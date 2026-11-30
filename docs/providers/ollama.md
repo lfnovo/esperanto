@@ -254,7 +254,7 @@ model = AIFactory.create_language(
 
 **Reasoning Effort (`reasoning_effort`):**
 
-Thinking models (for example GGUF builds of reasoning models) can spend the whole `max_tokens` budget on their reasoning trace and return an empty `content` with `finish_reason="length"`. Set `reasoning_effort` in `config` to control this:
+Thinking models (for example GGUF builds of reasoning models) can spend the whole `max_tokens` budget on their reasoning trace and return an empty `content`; Ollama reports the raw stop cause as `done_reason="length"`. Set `reasoning_effort` in `config` to control this:
 
 ```python
 # Turn thinking off (sends think: false)
