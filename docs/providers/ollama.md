@@ -271,7 +271,7 @@ model = AIFactory.create_language(
 | `"none"` | `think: false` |
 | `"low"`, `"medium"`, `"high"` | `think: "low"` / `"medium"` / `"high"` |
 
-- Any other value raises `ValueError` when the model is created.
+- Any non-`None` value other than `"none"`, `"low"`, `"medium"`, or `"high"` raises `ValueError` when the model is created.
 - It applies to `chat_complete()`, `achat_complete()` (streaming or not) and `to_langchain()` (`ChatOllama(reasoning=...)`).
 - Levels only change behavior on models that support them (gpt-oss). On other thinking models, any level behaves like "thinking on".
 - Models without thinking support ignore `"none"` and the levels without error.
