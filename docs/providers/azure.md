@@ -74,6 +74,54 @@ AZURE_OPENAI_API_VERSION="2024-10-21"
 2. Modality-specific env vars (`AZURE_OPENAI_*_LLM`, `AZURE_OPENAI_*_EMBEDDING`, etc.)
 3. Generic env vars (`AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, etc.)
 
+## API Modes: Classic and v1
+
+All four Azure providers (LLM, embeddings, speech-to-text, text-to-speech) support
+both Azure OpenAI request conventions. The mode is inferred from the endpoint, so
+there is no extra setting: an endpoint that ends in `/openai/v1` selects the v1 GA
+API, and anything else uses the classic deployment API.
+
+| | Classic (default) | v1 GA (endpoint ends in `/openai/v1`) |
+|---|---|---|
+| Endpoint | `https://<res>.openai.azure.com/` | `https://<res>.openai.azure.com/openai/v1` or `https://<res>.services.ai.azure.com/openai/v1` |
+| Request URL | `{endpoint}/openai/deployments/{deployment}/{path}?api-version={version}` | `{endpoint}/{path}` |
+| Deployment name | In the URL (and the `model` field) | In the `model` field |
+| `api_version` | Required | Optional |
+
+`{path}` is `chat/completions`, `embeddings`, `audio/transcriptions` or
+`audio/speech`, depending on the modality.
+
+**v1 example:**
+
+```bash
+AZURE_OPENAI_API_KEY="your-azure-api-key"
+AZURE_OPENAI_ENDPOINT="https://your-resource.openai.azure.com/openai/v1"
+# AZURE_OPENAI_API_VERSION is not needed
+```
+
+```python
+from esperanto.factory import AIFactory
+
+# Same code as classic mode; only the endpoint differs.
+model = AIFactory.create_language("azure", "your-gpt4-deployment")
+embedder = AIFactory.create_embedding("azure", "your-embedding-deployment")
+```
+
+In v1 mode `api_version` is never required. If you still set one (through
+`api_version`, `AZURE_OPENAI_API_VERSION*` or `OPENAI_API_VERSION`), it is sent as
+`?api-version=...`, which Azure accepts for preview features.
+
+The mode follows the endpoint of each modality, so you can mix them, for example
+a v1 endpoint in `AZURE_OPENAI_ENDPOINT_LLM` and a classic one in
+`AZURE_OPENAI_ENDPOINT_STT`.
+
+> **Note:** `to_langchain()` on the Azure language model still builds an
+> `AzureChatOpenAI` client from the endpoint and deployment, which targets the
+> classic API. It is not adapted for v1 endpoints.
+
+See Microsoft's [API version lifecycle](https://learn.microsoft.com/en-us/azure/ai-services/openai/api-version-lifecycle)
+for details on the v1 GA API.
+
 ## Quick Start
 
 ### Via Factory (Recommended)
@@ -554,6 +602,17 @@ Error: Invalid API version
 **Solution:** Use a valid API version. Recommended:
 - `2024-10-21` - Latest stable version (recommended for all modalities)
 - `2024-12-01-preview` - Preview features (e.g., embeddings with custom dimensions)
+
+Or avoid the problem: point the endpoint at `https://<res>.openai.azure.com/openai/v1`
+to use the v1 GA API, which does not require an API version (see
+[API Modes](#api-modes-classic-and-v1)).
+
+**Missing API Version:**
+```
+ValueError: Azure OpenAI API version not found.
+```
+**Solution:** Set `AZURE_OPENAI_API_VERSION` (or the modality-specific variable), or
+use an endpoint ending in `/openai/v1`.
 
 **Rate Limit Error:**
 ```
