@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Feature Requests and Ideas
+    url: https://github.com/lfnovo/esperanto/discussions/new?category=ideas
+    about: Propose features, integrations, and contribution ideas.
+  - name: Questions and Support
+    url: https://github.com/lfnovo/esperanto/discussions/new?category=q-a
+    about: Ask how to use Esperanto or get help with configuration.
+  - name: Report a Security Vulnerability
+    url: https://github.com/lfnovo/esperanto/security/advisories/new
+    about: Report security vulnerabilities privately.
