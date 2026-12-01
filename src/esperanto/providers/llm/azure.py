@@ -89,10 +89,12 @@ class AzureLanguageModel(LanguageModel):
                 "Azure OpenAI endpoint not found. Set AZURE_OPENAI_ENDPOINT_LLM "
                 "or AZURE_OPENAI_ENDPOINT environment variable, or provide in config."
             )
-        if not self.api_version:
+        if not self.api_version and not self._is_v1_endpoint:
             raise ValueError(
                 "Azure OpenAI API version not found. Set AZURE_OPENAI_API_VERSION_LLM "
-                "or AZURE_OPENAI_API_VERSION environment variable, or provide in config."
+                "or AZURE_OPENAI_API_VERSION environment variable, or provide in config. "
+                "Alternatively, point the endpoint at the v1 API (ending in "
+                "'/openai/v1'), which does not require an API version."
             )
         if not self.deployment_name:
             raise ValueError("Azure OpenAI deployment name (model_name) not found")
@@ -107,11 +109,24 @@ class AzureLanguageModel(LanguageModel):
             "Content-Type": "application/json",
         }
 
+    @property
+    def _is_v1_endpoint(self) -> bool:
+        """Whether the endpoint targets Azure's v1 GA API (``.../openai/v1``)."""
+        return (self.azure_endpoint or "").rstrip("/").endswith("/openai/v1")
+
     def _build_url(self, path: str) -> str:
-        """Build Azure OpenAI URL with deployment name."""
-        # Remove trailing slash from endpoint
+        """Build the Azure OpenAI request URL.
+
+        Classic: {endpoint}/openai/deployments/{deployment}/{path}?api-version={version}
+        v1 (endpoint ends in /openai/v1): {endpoint}/{path}, with the deployment
+        sent as ``model`` in the request and ``api-version`` only when configured.
+        """
         endpoint = self.azure_endpoint.rstrip('/')
-        # Azure URL pattern: {endpoint}/openai/deployments/{deployment}/{path}?api-version={version}
+        if self._is_v1_endpoint:
+            url = f"{endpoint}/{path}"
+            if self.api_version:
+                url += f"?api-version={self.api_version}"
+            return url
         return f"{endpoint}/openai/deployments/{self.deployment_name}/{path}?api-version={self.api_version}"
 
     def _handle_error(self, response: httpx.Response) -> None:
