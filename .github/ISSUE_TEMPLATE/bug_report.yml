@@ -12,7 +12,7 @@ body:
     attributes:
       value: |
         Remove API keys, credentials, and private data before sharing logs, snippets, or URLs.
-        Use the private reporting link for security vulnerabilities.
+        To report a vulnerability, [submit a private security report](https://github.com/lfnovo/esperanto/security/advisories/new).
   - type: input
     id: package-version
     attributes:
