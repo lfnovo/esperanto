@@ -107,12 +107,19 @@ model = AIFactory.create_language("azure", "your-gpt4-deployment")
 embedder = AIFactory.create_embedding("azure", "your-embedding-deployment")
 ```
 
-In v1 mode `api_version` is never required. If you still set one through
-`api_version`, `AZURE_OPENAI_API_VERSION` or the modality-specific variable
-(`AZURE_OPENAI_API_VERSION_LLM`, `_EMBEDDING`, `_STT` or `_TTS`), it is sent as
-`?api-version=...`, which Azure accepts for preview features. The LLM and embedding
+In v1 mode `api_version` is never required, and Esperanto only appends
+`?api-version=...` to the request URL when you configure one through `api_version`,
+`AZURE_OPENAI_API_VERSION` or the modality-specific variable
+(`AZURE_OPENAI_API_VERSION_LLM`, `_EMBEDDING`, `_STT` or `_TTS`). The LLM and embedding
 providers also read the legacy `OPENAI_API_VERSION`; the speech-to-text and
 text-to-speech providers do not.
+
+A dated `api-version` is not how the v1 API exposes preview features. Per Azure's
+[v1 API documentation](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/api-version-lifecycle),
+preview features are opted into with feature-specific preview headers (for example
+`aoai-evals: preview` while `/evals` was in preview) or are marked by a path segment
+such as `alpha`. Esperanto does not currently send custom preview headers, so features
+that need one are not reachable through these providers.
 
 The mode follows the endpoint of each modality, so you can mix them, for example
 a v1 endpoint in `AZURE_OPENAI_ENDPOINT_LLM` and a classic one in
