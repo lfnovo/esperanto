@@ -313,8 +313,15 @@ class OpenAILanguageModel(LanguageModel):
 
         return kwargs
 
+    def _is_gpt6_model(self) -> bool:
+        """Match GPT-6 aliases and versions without matching unrelated prefixes."""
+        model_name = self.get_model_name()
+        return model_name == "gpt-6" or model_name.startswith(("gpt-6-", "gpt-6."))
+
     def _is_reasoning_model(self) -> bool:
-        return self.get_model_name().startswith("o1") or self.get_model_name().startswith("o3") or self.get_model_name().startswith("o4") or self.get_model_name().startswith("gpt-5")
+        return self.get_model_name().startswith(
+            ("o1", "o3", "o4", "gpt-5")
+        ) or self._is_gpt6_model()
     
     def chat_complete(
         self,
@@ -382,8 +389,8 @@ class OpenAILanguageModel(LanguageModel):
         resolved_tool_choice = self._resolve_tool_choice(tool_choice)
         resolved_parallel = self._resolve_parallel_tool_calls(parallel_tool_calls)
 
-        # Transform messages for o1 models
-        if is_reasoning_model:
+        # Preserve GPT-6 roles; the legacy reasoning path rewrites system messages.
+        if is_reasoning_model and not self._is_gpt6_model():
             messages = self._transform_messages_for_o1(
                 [{**msg} for msg in messages]
             )  # Deep copy each message dict
@@ -503,8 +510,8 @@ class OpenAILanguageModel(LanguageModel):
         resolved_tool_choice = self._resolve_tool_choice(tool_choice)
         resolved_parallel = self._resolve_parallel_tool_calls(parallel_tool_calls)
 
-        # Transform messages for o1 models
-        if is_reasoning_model:
+        # Preserve GPT-6 roles; the legacy reasoning path rewrites system messages.
+        if is_reasoning_model and not self._is_gpt6_model():
             messages = self._transform_messages_for_o1(
                 [{**msg} for msg in messages]
             )  # Deep copy each message dict
@@ -625,4 +632,11 @@ class OpenAILanguageModel(LanguageModel):
             langchain_kwargs["temperature"] = 1
             langchain_kwargs["top_p"] = None
 
-        return ChatOpenAI(**self._clean_config(langchain_kwargs))
+        langchain_kwargs = self._clean_config(langchain_kwargs)
+        if self._is_gpt6_model():
+            # Omit sampling instead of the legacy temperature=1. Keep explicit
+            # None after cleaning so LangChain cannot fill sampling defaults.
+            langchain_kwargs["temperature"] = None
+            langchain_kwargs["top_p"] = None
+
+        return ChatOpenAI(**langchain_kwargs)
