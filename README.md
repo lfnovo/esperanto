@@ -31,7 +31,7 @@ Whether you're building a quick prototype or a production application serving mi
 
 - **Unified Interface**: Work with multiple LLM providers using a consistent API
 - **Provider Support**:
-  - OpenAI (GPT-4o, o1, o3, o4, Whisper, TTS)
+  - OpenAI (GPT-6 family, GPT-4o, o1, o3, o4, Whisper, TTS)
   - OpenAI-Compatible (LM Studio, Ollama, vLLM, custom endpoints)
   - Anthropic (Claude models)
   - OpenRouter (Access to multiple models)
