@@ -103,6 +103,7 @@ tts = OpenAITextToSpeech(
 - **o1-preview** - Advanced reasoning model (o1 series)
 - **o1-mini** - Lighter o1 model
 - **o3-mini** - Latest o3 series model
+- **GPT-6 family** (e.g. `gpt-6-luna`) - Uses the GPT-6 request parameter handling described below.
 
 **Configuration:**
 
