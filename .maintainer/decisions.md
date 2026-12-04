@@ -29,3 +29,17 @@ been made by this profile bootstrap.
 - Evidence: explicit maintainer approval during the 2.27.0 release session and
   local execution of `make package-check` on Python 3.13.11.
 - This decision configures the gate; it does not authorize merging or publishing.
+
+## 2026-12-04 — Discussions for decisions, Issues for execution
+
+- Decision: needs-design and awaiting-demand stop being Issue states. Decision,
+  design and demand questions continue in Discussions (Ideas, one thread per
+  theme); Issues hold executable work and pull requests hold review. Triage
+  assigns ready, discussion or close; the legacy labels stay and are not deleted.
+- Decision: the OpenAI-compatible profile is the default path for provider
+  additions; a native class is exceptional and decided case by case. Eden AI
+  (#264) is not a general precedent for other aggregators.
+- Evidence: maintainer decision in the 2026-12-04 maintenance organization
+  session; `.maintainer/triage.md` and `[triage]` in `profile.toml`.
+- This changes triage policy only; it does not migrate issues, edit labels or
+  decide support for any pending provider.

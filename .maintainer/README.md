@@ -30,7 +30,10 @@ integration tests belong to release bucket C.
 
 Discussions use the plugin's pull graduation policy: proposals become issues when
 someone will implement them, with verified bugs and explicit maintainer requests
-as exceptions. Close answered threads and threads whose graduated work has landed.
+as exceptions.
+Issues are for execution, Discussions for decisions and demand, and pull
+requests for review: needs-design and awaiting-demand are no longer Issue states
+(see `triage.md`). Close answered threads and threads whose graduated work has landed.
 Public responses use English and the sources listed in discussions.public_anchors.
 
 Agent instructions live in `AGENTS.md`, at the root and in each documented
