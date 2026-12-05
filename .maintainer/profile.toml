@@ -63,6 +63,7 @@ extras = ["transformers", "validation"]
 identity = "sha256"
 
 # Labels verified in GitHub; missing preset labels were created with owner approval.
+# needs_design and awaiting_demand are legacy states (see [triage]); keep the labels.
 [labels]
 needs_triage = "needs-triage"
 needs_design = "needs-design"
@@ -72,10 +73,16 @@ ready = "ready"
 released = "released"
 bug = "bug"
 
+# needs-design and awaiting-demand are no longer Issue states: decision, design and
+# demand questions move to Discussions (state "discussion"). Their labels stay
+# mapped so triage recognises them on issues not yet reclassified; they are not
+# assigned and are not deleted.
+# "discussion" is applied by converting or linking the issue to a Discussion, not
+# by a label: it intentionally has no [labels] entry (see triage.md).
 [triage]
 preset = "maturity-ladder"
-assignable = ["close", "needs-design", "ready"]
-extra_states = {}
+assignable = ["close", "ready", "discussion"]
+extra_states = { discussion = "decision, design or demand question; continues in a GitHub Discussion, not in the Issue queue" }
 rules = ".maintainer/triage.md"
 batch_approval = "one-at-a-time"
 
