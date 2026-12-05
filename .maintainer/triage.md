@@ -20,12 +20,45 @@ the author, comments and cross-references. When several issues share one theme,
 convert the canonical one and link the others from it; keep in an issue any part
 that is already executable. Never delete an issue to move it.
 
+Only an open question that blocks implementation moves an issue. A small,
+bounded decision inside an otherwise executable issue (a name, a default, how
+to split one sub-scope) is settled in the issue or its pull request and does
+not force a migration. Issues retained for execution keep this exception: when
+only part of the scope depends on an open design, that part links to the
+Discussion and the rest stays ready.
+
 ## States triage assigns
 
 - ready: resolved design, concrete implementation pointers and acceptance criteria.
 - discussion: a decision, design or demand question; the issue moves to the
   theme's Discussion, as above, and the thread names the open questions.
 - close: implemented, duplicated or superseded (see close criteria).
+
+`ready` is applied as a label. `discussion` is an action, not a label: there
+is no `discussion` label and none is mapped in `[labels]`, so do not create
+one in pre-flight and do not use the generic add-label recipe for this
+outcome. Applying it means either converting the issue with GitHub's
+convert-to-discussion (Ideas category), or, when the theme already has a
+thread, commenting on the issue with a link to that thread, adding a link
+back from the thread, and closing the issue as tracked there. Remove
+needs-triage before converting or closing; legacy labels stay on the converted
+or closed issue. `close` uses the open-door close recipe.
+
+### Example verdict (dry run, nothing written)
+
+```text
+Issue:     #NNN "Design: one content type for image input across chat,
+           embedding and reranking"
+Labels:    needs-design (legacy)
+Premises:  no shared image type in src/esperanto/common_types; PR #191
+           prototypes chat-only passthrough; no Ideas thread on the theme.
+Verdict:   discussion — the open question is the interface, not the code.
+Action:    convert to Discussion (Ideas); no label added; the legacy label
+           stays on the issue. The executable DashScope text embedding
+           stays in its own ready issue and links to the thread for the
+           multimodal part.
+Writes:    none until the maintainer confirms this verdict.
+```
 
 ## Existing labels
 
@@ -55,20 +88,52 @@ streaming behavior, and explicit handling of unsupported capabilities.
 
 ## Provider additions
 
-- The OpenAI-compatible profile is the default path: when a provider's endpoint
-  works through `OpenAICompatibleProfile` for the requested modalities, the
-  answer is a profile, following CONTRIBUTING.md and the notability bar in
-  ARCHITECTURE.md.
+A provider request answers two separate questions, in this order. Record both
+answers in the verdict; a yes to one never implies the other.
+
+1. Admission: should Esperanto ship this provider at all? This depends on
+   the provider, not on the code path.
+2. Technical form: if admitted, profile or native class? This depends on the
+   API, not on popularity.
+
+Admission:
+
+- Profiles follow CONTRIBUTING.md (Acceptance Criteria): a real, operating
+  service with a public API and demonstrated adoption (public docs, an active
+  pricing page, presence in benchmarks or rankings). A working
+  OpenAI-compatible endpoint is necessary, not sufficient: compatibility alone
+  neither admits nor rejects a provider.
+- The Provider Notability Bar in ARCHITECTURE.md says a working public
+  endpoint from a real company "is enough" for profiles, while its own header
+  and CONTRIBUTING.md require demonstrable adoption. Until the maintainer
+  aligns the two documents, triage applies the stricter CONTRIBUTING.md
+  reading, so no adopted requirement is silently weakened, and names the
+  discrepancy in the verdict when it decides the case.
+- A native class requires evidence that the provider itself is widely used,
+  in the issue: real usage of that provider, not only that many users need the
+  capability it offers. A new SDK dependency must also meet the CONTRIBUTING.md
+  download threshold.
+- When a provider is not admitted, point the requester to
+  `AIFactory.register_openai_compatible_profile()` at runtime; CONTRIBUTING.md
+  presents that as a supported path, not a rejection of their use case.
+
+Technical form:
+
+- The OpenAI-compatible profile is the default path: when the endpoint works
+  through `OpenAICompatibleProfile` for the requested modalities, the form is a
+  profile.
 - A native provider class is the exception, decided case by case: only when the
-  profile cannot cover a capability many users need (a different API shape or
-  required behavior the profile lacks), with that evidence in the issue.
+  profile cannot cover a required capability (a different API shape or required
+  behavior the profile lacks), with that evidence in the issue, and only for a
+  provider that passed the native admission bar above.
 - An accepted profile is not a precedent for the next one. Eden AI (#264) was
   accepted on its own evidence; each new aggregator or gateway is evaluated on
   its own (verified endpoint, adoption, modalities, overlap with existing
   profiles), not by similarity to an earlier acceptance.
 - Gaps of the generic OpenAI-compatible adapters (voice discovery, response
   formats, extra parameters) are recorded as gaps; by themselves they do not
-  justify a native class.
+  justify a native class. A change to a generic adapter is decided in its own
+  issue, separately from admitting the provider that motivated it.
 
 ## Close criteria
 

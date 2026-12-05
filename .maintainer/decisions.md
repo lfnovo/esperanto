@@ -35,11 +35,25 @@ been made by this profile bootstrap.
 - Decision: needs-design and awaiting-demand stop being Issue states. Decision,
   design and demand questions continue in Discussions (Ideas, one thread per
   theme); Issues hold executable work and pull requests hold review. Triage
-  assigns ready, discussion or close; the legacy labels stay and are not deleted.
-- Decision: the OpenAI-compatible profile is the default path for provider
-  additions; a native class is exceptional and decided case by case. Eden AI
-  (#264) is not a general precedent for other aggregators.
+  assigns ready, discussion or close; discussion is applied by converting or
+  linking the issue to a Discussion, not by a label. The legacy labels stay and
+  are not deleted. Small decisions inside an executable issue do not force a
+  migration.
+- Decision: provider requests answer admission and technical form separately.
+  The OpenAI-compatible profile is the default form; a native class is
+  exceptional, decided case by case, and needs evidence that the provider
+  itself is widely used. Profile admission follows the demonstrated-adoption
+  criteria of CONTRIBUTING.md; aligning the lower bar stated in the
+  ARCHITECTURE.md notability section is left to the maintainer. Eden AI (#264)
+  is not a general precedent for other aggregators.
+- Reasoning: Issues held undecided design and demand questions next to
+  executable work, so the queue no longer showed what could be picked up, and
+  the legacy labels marked waiting rather than a place to decide. Provider
+  requests were being judged by API compatibility or by similarity to earlier
+  acceptances, mixing whether to ship a provider with how to implement it.
 - Evidence: maintainer decision in the 2026-12-04 maintenance organization
   session; `.maintainer/triage.md` and `[triage]` in `profile.toml`.
-- This changes triage policy only; it does not migrate issues, edit labels or
-  decide support for any pending provider.
+- Scope: this changes the triage policy (where work lives and the states triage
+  assigns) and the provider-addition policy. It does not migrate issues, edit
+  labels, admit or reject any pending provider, change library code, or
+  authorize a merge or release.

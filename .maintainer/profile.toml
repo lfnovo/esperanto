@@ -77,6 +77,8 @@ bug = "bug"
 # demand questions move to Discussions (state "discussion"). Their labels stay
 # mapped so triage recognises them on issues not yet reclassified; they are not
 # assigned and are not deleted.
+# "discussion" is applied by converting or linking the issue to a Discussion, not
+# by a label: it intentionally has no [labels] entry (see triage.md).
 [triage]
 preset = "maturity-ladder"
 assignable = ["close", "ready", "discussion"]
