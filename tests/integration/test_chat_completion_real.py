@@ -913,8 +913,8 @@ class TestZaiChat:
 class TestEdenAIChat:
     """Real integration tests for Eden AI chat and model discovery."""
 
-    MODEL = "openai/gpt-5.5"
-    EMBEDDING_MODEL = "openai/text-embedding-3-small"
+    MODEL = "gpt-5.5"
+    EMBEDDING_MODEL = "mistral-embed"
 
     def test_sync_chat_complete(self):
         model = AIFactory.create_language("edenai", self.MODEL)
@@ -957,7 +957,7 @@ class TestEdenAIChat:
         assert all(model.type == "language" for model in models)
 
     def test_embedding_discovery_uses_the_embeddings_listing(self):
-        """The advertised default embedding model lives on the other endpoint."""
+        """The default embedding model comes from /v3/embeddings/models."""
         models = AIFactory.get_provider_models("edenai", model_type="embedding")
         ids = {model.id for model in models}
         assert self.EMBEDDING_MODEL in ids
@@ -968,14 +968,13 @@ class TestEdenAIChat:
         types = {model.type for model in models}
         assert types == {"language", "embedding"}
 
-    def test_eu_endpoint_serves_a_smaller_catalog(self):
-        """The EU endpoint keeps inference inside the EU, so it lists less."""
+    def test_eu_embedding_discovery(self):
+        """An explicit EU base_url reaches discovery and lists embeddings."""
         eu_models = AIFactory.get_provider_models(
             "edenai",
             model_type="embedding",
             base_url="https://api.eu.edenai.run/v3",
         )
-        global_models = AIFactory.get_provider_models(
-            "edenai", model_type="embedding"
-        )
-        assert 0 < len(eu_models) < len(global_models)
+        assert eu_models
+        assert all(model.type == "embedding" for model in eu_models)
+        assert self.EMBEDDING_MODEL in {model.id for model in eu_models}

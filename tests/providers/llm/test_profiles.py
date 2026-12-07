@@ -139,17 +139,14 @@ class TestProfileRegistry:
         assert profile.base_url == "https://api.edenai.run/v3"
         assert profile.api_key_env == "EDENAI_API_KEY"
         assert profile.base_url_env == "EDENAI_BASE_URL"
-        assert profile.default_model_for("language") == "openai/gpt-5.5"
+        assert profile.default_model_for("language") == "gpt-5.5"
         assert profile.display_name == "Eden AI"
         assert profile.owned_by == "Eden AI"
 
     def test_edenai_serves_language_and_embedding_only(self):
         profile = get_profile("edenai")
         assert profile.capabilities == {"language", "embedding"}
-        assert (
-            profile.default_model_for("embedding")
-            == "openai/text-embedding-3-small"
-        )
+        assert profile.default_model_for("embedding") == "mistral-embed"
 
     def test_get_unknown_profile_returns_none(self):
         assert get_profile("unknown-provider") is None
@@ -429,16 +426,27 @@ class TestProfileBehavior:
 
     def test_edenai_creation(self, isolate_edenai_env):
         model = AIFactory.create_language(
-            "edenai", "openai/gpt-5.5", config={"api_key": "test-key"}
+            "edenai", "gpt-5.5", config={"api_key": "test-key"}
         )
         assert model.provider == "edenai"
         assert model.base_url == "https://api.edenai.run/v3"
-        assert model._get_default_model() == "openai/gpt-5.5"
+        assert model._get_default_model() == "gpt-5.5"
 
     def test_edenai_env_var(self, isolate_edenai_env):
         with patch.dict(os.environ, {"EDENAI_API_KEY": "env-key"}, clear=False):
-            model = AIFactory.create_language("edenai", "openai/gpt-5.5")
+            model = AIFactory.create_language("edenai", "gpt-5.5")
             assert model.api_key == "env-key"
+
+    def test_edenai_defaults_apply_when_no_model_is_passed(self, isolate_edenai_env):
+        """A caller who passes no model gets the profile default, per modality."""
+        language = AIFactory.create_language(
+            "edenai", None, config={"api_key": "test-key"}
+        )
+        embedding = AIFactory.create_embedding(
+            "edenai", None, config={"api_key": "test-key"}
+        )
+        assert language.get_model_name() == "gpt-5.5"
+        assert embedding.get_model_name() == "mistral-embed"
 
     def test_edenai_eu_endpoint_override(self, isolate_edenai_env):
         """EDENAI_BASE_URL switches to the EU endpoint, same key and ids."""
@@ -450,7 +458,7 @@ class TestProfileBehavior:
             },
             clear=False,
         ):
-            model = AIFactory.create_language("edenai", "openai/gpt-5.5")
+            model = AIFactory.create_language("edenai", "gpt-5.5")
             assert model.base_url == "https://api.eu.edenai.run/v3"
 
     def test_novita_missing_api_key_raises(self):

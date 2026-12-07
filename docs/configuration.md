@@ -144,32 +144,30 @@ model = AIFactory.create_language(
 ```bash
 EDENAI_API_KEY=...
 # Optional: use the EU endpoint instead of the default one
-EDENAI_BASE_URL=https://api.eu.edenai.run/v3
+# EDENAI_BASE_URL=https://api.eu.edenai.run/v3
 ```
 
-Eden AI is a French company and the gateway runs on EU infrastructure. It exposes
-two endpoints on the same API surface and the same key: the default
-`https://api.edenai.run/v3`, which serves the full catalog, and
-`https://api.eu.edenai.run/v3`, which keeps inference inside the EU and therefore
-serves only the subset of the catalog available there. Model ids are identical on
-both, so a model that resolves on the default endpoint may not be reachable
-through the EU one.
+Eden AI exposes two endpoints on the same API surface and with the same key: the
+default `https://api.edenai.run/v3` and `https://api.eu.edenai.run/v3`, which Eden
+AI documents as keeping inference inside the EU
+([governance](https://www.edenai.co/docs/v3/data-governance/eu-endpoint)). Each has
+its own catalog, so pass a model `id` from the listing of the endpoint you use.
 
 ```python
 from esperanto.factory import AIFactory
 
 # Default endpoint: https://api.edenai.run/v3
-model = AIFactory.create_language("edenai", "openai/gpt-5.5")
+model = AIFactory.create_language("edenai", "gpt-5.5")
 
 # EU endpoint override
 model = AIFactory.create_language(
     "edenai",
-    "mistral/mistral-large-latest",
+    "mistral-large-latest",
     config={"base_url": "https://api.eu.edenai.run/v3"},
 )
 
 # Embeddings resolve under the same profile
-embedder = AIFactory.create_embedding("edenai", "openai/text-embedding-3-small")
+embedder = AIFactory.create_embedding("edenai", "mistral-embed")
 ```
 
 → **[Full Eden AI Setup Guide](./providers/edenai.md)**

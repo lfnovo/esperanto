@@ -725,8 +725,7 @@ def _fetch_edenai_listing(
     return [
         Model(
             id=model["id"],
-            # Eden AI reports the upstream vendor, which is also the first
-            # segment of the model id.
+            # Eden AI reports the upstream vendor separately from the id.
             owned_by=model.get("owned_by") or "edenai",
             context_window=model.get("context_length", None),
             type=model_type,
@@ -742,17 +741,14 @@ def get_edenai_models(
 ) -> List[Model]:
     """Get available models from Eden AI.
 
-    Eden AI is a French company and the gateway runs on EU infrastructure. Two
-    endpoints share the same API surface and the same key: the default
-    ``https://api.edenai.run/v3``, which serves the full catalog, and
-    ``https://api.eu.edenai.run/v3``, which keeps inference inside the EU and
-    therefore serves only the subset of the catalog available there. Pass
-    ``base_url`` or set ``EDENAI_BASE_URL`` to switch; model ids are identical.
+    Eden AI serves two endpoints with the same API surface and the same key:
+    ``https://api.edenai.run/v3`` and ``https://api.eu.edenai.run/v3``. Each has
+    its own catalog. Pass ``base_url`` or set ``EDENAI_BASE_URL`` to switch.
 
     Language and embedding models are listed on two separate endpoints,
-    ``/models`` and ``/embeddings/models``, and an id present on one is absent
-    from the other. Both are queried unless ``model_type`` narrows the request.
-    See https://www.edenai.co/docs/v3/llms/embeddings.
+    ``/models`` and ``/embeddings/models``. Both are queried unless
+    ``model_type`` narrows the request, and every entry is tagged with the type
+    of the listing it came from. See https://www.edenai.co/docs/v3/llms/embeddings.
 
     Neither listing requires authentication, so ``api_key`` is optional here,
     as it is for OpenRouter.
@@ -779,11 +775,13 @@ def get_edenai_models(
     ).rstrip("/")
 
     # Check cache
+    # model_type is passed through rather than coerced: _create_cache_key drops
+    # a None value, so None (both listings) cannot collide with a narrowing value.
     cache_key = _create_cache_key(
         "edenai",
         api_key=api_key or "",
         base_url=base_url,
-        model_type=model_type or "",
+        model_type=model_type,
     )
     cached_models = _model_cache.get(cache_key)
     if cached_models is not None:

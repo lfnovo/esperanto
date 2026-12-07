@@ -2,23 +2,23 @@
 
 ## Overview
 
-[Eden AI](https://www.edenai.co) is a European AI gateway that exposes language and embedding models from many labs (OpenAI, Anthropic, Google, Mistral, Cohere, DeepSeek, Qwen, and more) through a single OpenAI-compatible API and one key. Eden AI is a French company and the gateway runs on EU infrastructure, which matters for teams with European data-residency requirements.
+[Eden AI](https://www.edenai.co) is a European AI gateway that exposes language and embedding models from many labs (OpenAI, Anthropic, Google, Mistral, Cohere, DeepSeek, Qwen, and more) through a single OpenAI-compatible API and one key.
 
 **Two endpoints, one API surface and one key:**
 
 | Endpoint | What it serves |
 |----------|----------------|
 | `https://api.edenai.run/v3` | the default, serves the full catalog |
-| `https://api.eu.edenai.run/v3` | keeps inference inside the EU, and serves only the subset of the catalog available there, so it is a genuinely smaller list |
+| `https://api.eu.edenai.run/v3` | documented by Eden AI as keeping inference inside the EU ([governance](https://www.edenai.co/docs/v3/data-governance/eu-endpoint)) |
 
-Model ids are identical on both, so switching is a base URL change. A model that resolves on the default endpoint may not be reachable through the EU one, so list the models against the endpoint you intend to use before switching.
+Switching is a base URL change. Each endpoint has its own catalog, so pass a model `id` from the listing of the endpoint and modality you are using, exactly as the listing returns it.
 
 **Supported Capabilities:**
 
 | Capability | Supported | Notes |
 |------------|-----------|-------|
-| Language Models (LLM) | ✅ | OpenAI-compatible `/chat/completions` (default `openai/gpt-5.5`) |
-| Embeddings | ✅ | OpenAI-compatible `/embeddings` (default `openai/text-embedding-3-small`) |
+| Language Models (LLM) | ✅ | OpenAI-compatible `/chat/completions` (default `gpt-5.5`) |
+| Embeddings | ✅ | OpenAI-compatible `/embeddings` (default `mistral-embed`) |
 | Reranking | ❌ | Not exposed through this profile |
 | Speech-to-Text | ❌ | Not exposed through this profile |
 | Text-to-Speech | ❌ | Not exposed through this profile |
@@ -59,7 +59,7 @@ EDENAI_BASE_URL="https://api.eu.edenai.run/v3"
 from esperanto.factory import AIFactory
 
 # Create an Eden AI model
-model = AIFactory.create_language("edenai", "openai/gpt-5.5")
+model = AIFactory.create_language("edenai", "gpt-5.5")
 
 # Chat completion
 messages = [{"role": "user", "content": "Explain quantum computing"}]
@@ -70,13 +70,13 @@ print(response.choices[0].message.content)
 ### Embeddings
 
 ```python
-embedder = AIFactory.create_embedding("edenai", "openai/text-embedding-3-small")
+embedder = AIFactory.create_embedding("edenai", "mistral-embed")
 vectors = embedder.embed(["Eden AI is a European AI gateway"])
 ```
 
-Embedding models are listed on their own endpoint, `/v3/embeddings/models`, and
-none of them appears in `/v3/models`. Discovery queries both, so filter by
-modality rather than assuming one listing holds everything:
+Embedding models are listed on their own endpoint, `/v3/embeddings/models`.
+Discovery queries both, so filter by modality rather than assuming one listing
+holds everything:
 
 ```python
 llms = AIFactory.get_provider_models("edenai", model_type="language")
@@ -89,15 +89,13 @@ See https://www.edenai.co/docs/v3/llms/embeddings.
 
 ```python
 model = AIFactory.create_language(
-    "edenai", "mistral/mistral-large-latest",
+    "edenai", "mistral-large-latest",
     config={"base_url": "https://api.eu.edenai.run/v3"}
 )
 ```
 
-> The default embedding model, `openai/text-embedding-3-small`, is **not**
-> served on the EU endpoint. Pass an EU-eligible id such as
-> `mistral/mistral-embed` or `mistral/codestral-embed`, or list what is
-> actually available there before switching:
+> Both profile defaults resolve here too, so `EDENAI_BASE_URL` alone is enough.
+> For any other model, pick an id from this endpoint's own listing:
 >
 > ```python
 > AIFactory.get_provider_models(
@@ -111,18 +109,18 @@ model = AIFactory.create_language(
 
 ## Available Models
 
-Model ids are namespaced by the upstream vendor, as `<vendor>/<model>`. Pass any
-model `id` returned by `GET https://api.edenai.run/v3/models` for chat, or by
-`GET https://api.edenai.run/v3/embeddings/models` for embeddings. The two
-listings do not overlap. A few examples:
+Pass the `id` returned by `GET https://api.edenai.run/v3/models` for chat, or by
+`GET https://api.edenai.run/v3/embeddings/models` for embeddings, unchanged. A few
+examples:
 
 | Model | Vendor | Best For |
 |-------|--------|----------|
-| `openai/gpt-5.5` | OpenAI | General-purpose chat (default) |
-| `openai/gpt-5-mini` | OpenAI | Fast, cost-effective tasks |
-| `anthropic/claude-sonnet-latest` | Anthropic | Balanced performance, long context |
-| `mistral/mistral-large-latest` | Mistral | Available on the EU endpoint |
-| `openai/text-embedding-3-small` | OpenAI | Embeddings (default) |
+| `gpt-5.5` | OpenAI | General-purpose chat (default) |
+| `gpt-5-mini` | OpenAI | Fast, cost-effective tasks |
+| `claude-sonnet-5.5` | Anthropic | Balanced performance, long context |
+| `mistral-large-latest` | Mistral | Available on the EU endpoint |
+| `mistral-embed` | Mistral | Embeddings (default), available on both endpoints |
+| `text-embedding-3-small` | OpenAI | Embeddings, default endpoint |
 
 > The catalog changes frequently. Use `AIFactory.get_provider_models("edenai")`
 > to discover what is currently available, optionally with
@@ -134,7 +132,7 @@ listings do not overlap. A few examples:
 ### Streaming
 
 ```python
-model = AIFactory.create_language("edenai", "openai/gpt-5.5")
+model = AIFactory.create_language("edenai", "gpt-5.5")
 
 for chunk in model.chat_complete(messages, stream=True):
     print(chunk.choices[0].delta.content, end="")
@@ -144,7 +142,7 @@ for chunk in model.chat_complete(messages, stream=True):
 
 ```python
 model = AIFactory.create_language(
-    "edenai", "openai/gpt-5.5",
+    "edenai", "gpt-5.5",
     config={"structured": {"type": "json_object"}}
 )
 ```
@@ -179,13 +177,13 @@ response = await model.achat_complete(messages)
 ```python
 # With explicit API key
 model = AIFactory.create_language(
-    "edenai", "openai/gpt-5.5",
+    "edenai", "gpt-5.5",
     config={"api_key": "your-key"}
 )
 
 # With custom base URL
 model = AIFactory.create_language(
-    "edenai", "openai/gpt-5.5",
+    "edenai", "gpt-5.5",
     config={"base_url": "https://api.eu.edenai.run/v3"}
 )
 ```
@@ -194,5 +192,5 @@ model = AIFactory.create_language(
 
 - Eden AI exposes an OpenAI-compatible endpoint (`/chat/completions`, `/embeddings`, `/models`) under `https://api.edenai.run/v3`, so the standard Esperanto LLM features (streaming, tool calling, JSON mode) work with models that support them.
 - Because Eden AI aggregates many vendors, feature support (JSON mode, tool calling, reasoning) depends on the specific model you select, not on Eden AI itself. Some upstream vendors do not report a context window, in which case `context_window` is `None`.
-- Model ids carry the vendor as their first segment, so a fully qualified reference has two parts, `<vendor>/<model>`, and some vendors add their own path segments on top of that.
+- Pass the `id` exactly as the listing returns it, for the endpoint and the modality you are using.
 - `AIFactory.get_provider_models("edenai")` lists the catalog. The listing endpoint is public, so it works without a key, which makes it convenient to check availability before configuring anything.

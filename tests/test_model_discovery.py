@@ -497,12 +497,12 @@ class TestEdenAIDiscovery:
             "object": "list",
             "data": [
                 {
-                    "id": "openai/gpt-5.5",
+                    "id": "gpt-5.5",
                     "owned_by": "openai",
                     "context_length": 400000,
                 },
                 {
-                    "id": "mistral/mistral-large-latest",
+                    "id": "mistral-large-latest",
                     "owned_by": "mistral",
                     "context_length": 131072,
                 },
@@ -514,7 +514,7 @@ class TestEdenAIDiscovery:
 
         assert len(models) == 2
         assert all(isinstance(m, Model) for m in models)
-        assert models[0].id == "openai/gpt-5.5"
+        assert models[0].id == "gpt-5.5"
         assert models[0].owned_by == "openai"
         assert models[0].context_window == 400000
         assert models[0].type == "language"
@@ -524,7 +524,7 @@ class TestEdenAIDiscovery:
     def test_get_edenai_models_queries_both_listings(self, mock_get):
         """Language and embedding models live on two separate endpoints.
 
-        openai/text-embedding-3-small is absent from /v3/models and present on
+        text-embedding-3-small is absent from /v3/models and present on
         /v3/embeddings/models, so a single call to the former cannot discover
         the advertised default embedding model.
         """
@@ -533,7 +533,7 @@ class TestEdenAIDiscovery:
         language_response.json.return_value = {
             "data": [
                 {
-                    "id": "openai/gpt-5.5",
+                    "id": "gpt-5.5",
                     "owned_by": "openai",
                     "context_length": 400000,
                 }
@@ -544,7 +544,7 @@ class TestEdenAIDiscovery:
         embedding_response.json.return_value = {
             "data": [
                 {
-                    "id": "openai/text-embedding-3-small",
+                    "id": "text-embedding-3-small",
                     "owned_by": "openai",
                 }
             ]
@@ -558,8 +558,8 @@ class TestEdenAIDiscovery:
             "https://api.edenai.run/v3/embeddings/models",
         ]
         assert {m.id: m.type for m in models} == {
-            "openai/gpt-5.5": "language",
-            "openai/text-embedding-3-small": "embedding",
+            "gpt-5.5": "language",
+            "text-embedding-3-small": "embedding",
         }
 
     @patch("esperanto.model_discovery.httpx.get")
@@ -568,7 +568,7 @@ class TestEdenAIDiscovery:
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            "data": [{"id": "openai/text-embedding-3-small", "owned_by": "openai"}]
+            "data": [{"id": "text-embedding-3-small", "owned_by": "openai"}]
         }
         mock_get.return_value = mock_response
 
@@ -668,7 +668,7 @@ class TestEdenAIDiscovery:
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            "data": [{"id": "openai/text-embedding-3-small", "owned_by": "openai"}]
+            "data": [{"id": "text-embedding-3-small", "owned_by": "openai"}]
         }
         mock_get.return_value = mock_response
 
@@ -687,7 +687,7 @@ class TestEdenAIDiscovery:
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            "data": [{"id": "mistral/mistral-embed", "owned_by": "mistral"}]
+            "data": [{"id": "mistral-embed", "owned_by": "mistral"}]
         }
         mock_get.return_value = mock_response
 
@@ -701,7 +701,31 @@ class TestEdenAIDiscovery:
             mock_get.call_args.args[0]
             == "https://api.eu.edenai.run/v3/embeddings/models"
         )
-        assert [m.id for m in models] == ["mistral/mistral-embed"]
+        assert [m.id for m in models] == ["mistral-embed"]
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_empty_model_type_does_not_poison_the_unfiltered_cache(self, mock_get):
+        """An empty model_type matches no listing, and must not be cached as None.
+
+        Both values are falsy, so coercing one into the other would make the
+        empty call store its empty result under the key the unfiltered call
+        reads, and every later unfiltered call would return nothing.
+        """
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"data": [{"id": "gpt-5.5"}]}
+        mock_get.return_value = mock_response
+
+        assert get_edenai_models(api_key="test-key", model_type="") == []
+        assert mock_get.call_count == 0
+
+        models = get_edenai_models(api_key="test-key")
+
+        assert [call.args[0] for call in mock_get.call_args_list] == [
+            "https://api.edenai.run/v3/models",
+            "https://api.edenai.run/v3/embeddings/models",
+        ]
+        assert [m.type for m in models] == ["language", "embedding"]
 
 
 class TestSiliconFlowDiscovery:
