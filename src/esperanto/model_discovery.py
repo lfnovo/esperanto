@@ -1006,6 +1006,7 @@ def get_openai_compatible_models(
 
 
 _MINIMAX_CONTEXT_WINDOWS = {
+    "MiniMax-M4": 1_000_000,
     "MiniMax-M3": 1_000_000,
     "MiniMax-M2.7": 204_800,
     "MiniMax-M2.7-highspeed": 204_800,

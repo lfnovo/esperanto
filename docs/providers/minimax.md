@@ -2,7 +2,7 @@
 
 ## Overview
 
-MiniMax provides `MiniMax-M3` with a 1M-token context window through an
+MiniMax provides `MiniMax-M4` and `MiniMax-M3` with 1M-token context windows through an
 OpenAI-compatible API, plus a native Text-to-Speech API.
 
 > [!IMPORTANT]
@@ -16,7 +16,7 @@ OpenAI-compatible API, plus a native Text-to-Speech API.
 
 | Capability | Supported | Notes |
 |------------|-----------|-------|
-| Language Models (LLM) | ✅ | MiniMax-M3 and M2 series |
+| Language Models (LLM) | ✅ | MiniMax-M4, MiniMax-M3 and M2 series |
 | Embeddings | ❌ | Not available |
 | Reranking | ❌ | Not available |
 | Speech-to-Text | ❌ | Not available |
@@ -68,7 +68,8 @@ MiniMax language models use Esperanto's standard OpenAI-compatible path.
 
 | Model | Context Window | Best For |
 |-------|---------------|----------|
-| `MiniMax-M3` | 1,000,000 | Latest coding and agent workloads |
+| `MiniMax-M4` | 1,000,000 | Coding and multimodal chat |
+| `MiniMax-M3` | 1,000,000 | Coding and agent workloads |
 | `MiniMax-M2.7` | 204,800 | General-purpose workloads |
 | `MiniMax-M2.7-highspeed` | 204,800 | Latency-sensitive workloads |
 | `MiniMax-M2.5` | 204,800 | Legacy workloads |
