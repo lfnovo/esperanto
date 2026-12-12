@@ -9,16 +9,16 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 | [OpenAI](./openai.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | [OpenAI-Compatible](./openai-compatible.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ⚠️* |
 | [Anthropic](./anthropic.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| [Google (GenAI)](./google.md) | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ |
+| [Google (GenAI)](./google.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | [Vertex AI](./vertex.md) | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ |
 | [Azure OpenAI](./azure.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | [Groq](./groq.md) | ✅ | ❌ | ❌ | ✅ | ❌ | ✅ |
 | [Ollama](./ollama.md) | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| [Mistral](./mistral.md) | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
+| [Mistral](./mistral.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | [DeepSeek](./deepseek.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | [SiliconFlow](./siliconflow.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | [Perplexity](./perplexity.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| [xAI](./xai.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| [xAI](./xai.md) | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ |
 | [DashScope (Qwen)](./dashscope.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | [MiniMax](./minimax.md) | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ |
 | [Novita](./openai-compatible.md)* | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
@@ -32,6 +32,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 | [Voyage](./voyage.md) | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | [Cohere](./cohere.md) | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
 | [ElevenLabs](./elevenlabs.md) | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| [Deepgram](./deepgram.md) | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
 
 *⚠️ OpenAI-Compatible: JSON mode support depends on the specific endpoint implementation
 
@@ -347,6 +348,7 @@ Require API keys, pay-per-use:
 - [Voyage](./voyage.md)
 - [Cohere](./cohere.md)
 - [ElevenLabs](./elevenlabs.md)
+- [Deepgram](./deepgram.md)
 
 ### Cloud Enterprise Providers
 

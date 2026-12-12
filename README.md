@@ -161,7 +161,7 @@ pip install "langchain-mistralai>=1.1.1,<2.0.0"
 | DashScope    | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | MiniMax      | ✅          | ❌               | ❌                | ❌             | ✅             | ✅        |
 | Z.ai         | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
-| OpenRouter   | ✅          | ❌               | ❌                | ✅             | ✅             | ✅        |
+| OpenRouter   | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | PayPerQ (PPQ)| ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | Lokutor    | ❌          | ❌               | ❌                | ✅             | ✅             | ❌        |
 
