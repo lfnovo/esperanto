@@ -2,16 +2,16 @@
 
 ## Overview
 
-SiliconFlow provides an OpenAI-compatible API for DeepSeek, Qwen, and other language models. Esperanto exposes it as a built-in OpenAI-compatible provider profile.
+SiliconFlow provides an OpenAI-compatible API for DeepSeek, Qwen, and other language models, plus embedding and speech-to-text endpoints. Esperanto exposes it as a built-in OpenAI-compatible provider profile.
 
 **Supported Capabilities:**
 
 | Capability | Supported | Notes |
 |------------|-----------|-------|
 | Language Models (LLM) | ✅ | DeepSeek, Qwen, and other SiliconFlow-hosted models |
-| Embeddings | ❌ | Not exposed by this provider profile |
+| Embeddings | ✅ | Default model: `BAAI/bge-m3` |
 | Reranking | ❌ | Not exposed by this provider profile |
-| Speech-to-Text | ❌ | Not exposed by this provider profile |
+| Speech-to-Text | ✅ | Default model: `FunAudioLLM/SenseVoiceSmall` |
 | Text-to-Speech | ❌ | Not exposed by this provider profile |
 
 **Official Documentation:** https://docs.siliconflow.com/ (China: https://docs.siliconflow.cn/)
@@ -65,6 +65,34 @@ model = AIFactory.create_language(
     config={"base_url": "https://api.siliconflow.cn/v1"},
 )
 ```
+
+## Embeddings
+
+SiliconFlow exposes OpenAI-compatible embedding endpoints. Use the built-in
+profile with its default model, or pass any SiliconFlow embedding model:
+
+```python
+from esperanto import AIFactory
+
+embedding = AIFactory.create_embedding("siliconflow", "BAAI/bge-m3")
+vectors = embedding.embed(["Hello from SiliconFlow"])
+```
+
+When `model_name` is omitted, the profile default `BAAI/bge-m3` is used.
+
+## Speech-to-Text
+
+SiliconFlow exposes an OpenAI-compatible transcription endpoint. Use the built-in
+profile with its default model, or pass any SiliconFlow STT model:
+
+```python
+from esperanto import AIFactory
+
+stt = AIFactory.create_speech_to_text("siliconflow", "FunAudioLLM/SenseVoiceSmall")
+transcription = stt.transcribe("audio.mp3")
+```
+
+When `model_name` is omitted, the profile default `FunAudioLLM/SenseVoiceSmall` is used.
 
 ## Available Models
 

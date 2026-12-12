@@ -155,6 +155,10 @@ class TestCapabilityDiscovery:
         for name in ("deepseek", "xai", "dashscope", "minimax", "novita"):
             assert caps[name] == {"language"}
 
+    def test_siliconflow_declares_embedding_and_speech_to_text(self):
+        caps = get_profile_capabilities()
+        assert caps["siliconflow"] == {"language", "embedding", "speech_to_text"}
+
     def test_available_providers_merges_by_capability(self, _env):
         _register(
             name="multi",

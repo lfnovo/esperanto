@@ -32,7 +32,7 @@ Complete setup guides for each provider:
 - [Groq](./providers/groq.md) - Fastest inference
 - [Mistral](./providers/mistral.md) - European AI
 - [DeepSeek](./providers/deepseek.md) - Cost-effective reasoning
-- [SiliconFlow](./providers/siliconflow.md) - Cost-effective OpenAI-compatible models
+- [SiliconFlow](./providers/siliconflow.md) - Cost-effective OpenAI-compatible models (LLM, embedding, speech-to-text)
 - [Perplexity](./providers/perplexity.md) - Web-search LLM
 - [xAI](./providers/xai.md) - Grok models
 - [OpenRouter](./providers/openrouter.md) - 100+ models, one API

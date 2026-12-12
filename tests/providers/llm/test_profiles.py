@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
+from esperanto.common_types import ProviderCapabilityError
 from esperanto.factory import AIFactory
 from esperanto.providers.llm.profiles import (
     _USER_PROFILES,
@@ -78,6 +79,13 @@ class TestProfileRegistry:
         assert profile.base_url_env == "SILICONFLOW_BASE_URL"
         assert profile.default_model_for("language") == "deepseek-ai/DeepSeek-V3.1-Terminus"
         assert profile.display_name == "SiliconFlow"
+
+    def test_get_siliconflow_profile_is_multimodal(self):
+        profile = get_profile("siliconflow")
+        assert profile is not None
+        assert profile.capabilities == {"language", "embedding", "speech_to_text"}
+        assert profile.default_model_for("embedding") == "BAAI/bge-m3"
+        assert profile.default_model_for("speech_to_text") == "FunAudioLLM/SenseVoiceSmall"
 
     def test_get_xai_profile(self):
         profile = get_profile("xai")
@@ -205,6 +213,24 @@ class TestFactoryIntegration:
         assert model.base_url == "https://api.siliconflow.com/v1"
         assert model.api_key == "test-key"
 
+    def test_create_embedding_with_siliconflow_profile(self):
+        with patch.dict(os.environ, {"SILICONFLOW_API_KEY": "key"}, clear=False):
+            model = AIFactory.create_embedding("siliconflow", None)
+        assert model.provider == "siliconflow"
+        assert model.base_url == "https://api.siliconflow.com/v1"
+        assert model.model_name == "BAAI/bge-m3"
+
+    def test_create_speech_to_text_with_siliconflow_profile(self):
+        with patch.dict(os.environ, {"SILICONFLOW_API_KEY": "key"}, clear=False):
+            model = AIFactory.create_speech_to_text("siliconflow", None)
+        assert model.provider == "siliconflow"
+        assert model.base_url == "https://api.siliconflow.com/v1"
+        assert model.model_name == "FunAudioLLM/SenseVoiceSmall"
+
+    def test_siliconflow_tts_not_supported(self):
+        with pytest.raises(ProviderCapabilityError):
+            AIFactory.create_text_to_speech("siliconflow", None)
+
     def test_create_language_with_xai_profile(self):
         model = AIFactory.create_language(
             "xai", "grok-2-latest", config={"api_key": "test-key"}
@@ -247,6 +273,9 @@ class TestFactoryIntegration:
         assert "novita" in providers["language"]
         # Class-based providers also present
         assert "openai" in providers["language"]
+        # SiliconFlow profile also serves embedding and speech_to_text
+        assert "siliconflow" in providers["embedding"]
+        assert "siliconflow" in providers["speech_to_text"]
 
     def test_get_available_providers_includes_user_profiles(self):
         AIFactory.register_openai_compatible_profile(
