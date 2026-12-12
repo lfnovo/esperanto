@@ -253,6 +253,106 @@ def test_generate_speech_with_response_format(tts_model):
     # Check content_type is mapped correctly
     assert response.content_type == "audio/wav"
 
+def test_lokutor_profile_forces_wav_and_default_voice(mock_httpx_clients):
+    """Lokutor returns WAV bytes; profile must force wav format and a valid default voice."""
+    model = OpenAICompatibleTextToSpeechModel(
+        model_name="tts-1",
+        api_key="test-key",
+        base_url="https://api.lokutor.com/v1",
+        config={"_profile_name": "lokutor"},
+    )
+    model.client, model.async_client = mock_httpx_clients
+    response = model.generate_speech(text="Hello world")  # default voice/format
+    call_args = model.client.post.call_args
+    json_payload = call_args[1]["json"]
+    assert json_payload["voice"] == "alloy"
+    assert json_payload["response_format"] == "wav"
+    assert response.content_type == "audio/wav"
+    assert response.voice == "alloy"
+
+
+def _lokutor_tts_model(mock_httpx_clients):
+    model = OpenAICompatibleTextToSpeechModel(
+        model_name="tts-1",
+        api_key="test-key",
+        base_url="https://api.lokutor.com/v1",
+        config={"_profile_name": "lokutor"},
+    )
+    model.client, model.async_client = mock_httpx_clients
+    return model
+
+
+def test_lokutor_profile_rejects_mp3_output_file(mock_httpx_clients, tmp_path):
+    """Lokutor resolves to WAV; an .mp3 output_file would mislabel the bytes."""
+    model = _lokutor_tts_model(mock_httpx_clients)
+    output_file = tmp_path / "speech.mp3"
+    with pytest.raises(
+        ValueError, match=r"output_file extension '\.mp3' does not match resolved response_format 'wav'"
+    ):
+        model.generate_speech(text="Hello world", output_file=str(output_file))
+    model.client.post.assert_not_called()
+    assert not output_file.exists()
+
+
+@pytest.mark.asyncio
+async def test_lokutor_profile_rejects_mp3_output_file_async(mock_httpx_clients, tmp_path):
+    """Async: Lokutor rejects an .mp3 output_file (resolved format is WAV)."""
+    model = _lokutor_tts_model(mock_httpx_clients)
+    output_file = tmp_path / "speech.mp3"
+    with pytest.raises(
+        ValueError, match=r"output_file extension '\.mp3' does not match resolved response_format 'wav'"
+    ):
+        await model.agenerate_speech(text="Hello world", output_file=str(output_file))
+    model.async_client.post.assert_not_called()
+    assert not output_file.exists()
+
+
+def test_lokutor_profile_accepts_wav_output_file(mock_httpx_clients, tmp_path):
+    """Lokutor accepts a .wav output_file matching the resolved format."""
+    model = _lokutor_tts_model(mock_httpx_clients)
+    output_file = tmp_path / "speech.wav"
+    response = model.generate_speech(text="Hello world", output_file=str(output_file))
+    assert response.content_type == "audio/wav"
+    assert output_file.read_bytes() == b"mock audio data for openai compatible testing"
+    model.client.post.assert_called_once()
+
+
+def test_generate_speech_rejects_output_file_mismatching_requested_format(
+    tts_model, tmp_path
+):
+    """Generic: output_file extension must match the requested/resolved format."""
+    output_file = tmp_path / "speech.mp3"
+    with pytest.raises(
+        ValueError, match=r"does not match resolved response_format 'wav'"
+    ):
+        tts_model.generate_speech(
+            text="Hello world",
+            voice="default",
+            output_file=str(output_file),
+            response_format="wav",
+        )
+    tts_model.client.post.assert_not_called()
+    assert not output_file.exists()
+
+
+@pytest.mark.asyncio
+async def test_lokutor_profile_forces_wav_and_default_voice_async(mock_httpx_clients):
+    """Async: Lokutor profile forces wav format and valid default voice."""
+    model = OpenAICompatibleTextToSpeechModel(
+        model_name="tts-1",
+        api_key="test-key",
+        base_url="https://api.lokutor.com/v1",
+        config={"_profile_name": "lokutor"},
+    )
+    model.client, model.async_client = mock_httpx_clients
+    response = await model.agenerate_speech(text="Hello world")
+    call_args = model.async_client.post.call_args
+    json_payload = call_args[1]["json"]
+    assert json_payload["voice"] == "alloy"
+    assert json_payload["response_format"] == "wav"
+    assert response.content_type == "audio/wav"
+
+
 
 def test_generate_speech_default_response_format(tts_model):
     """Test that default response_format is mp3."""
