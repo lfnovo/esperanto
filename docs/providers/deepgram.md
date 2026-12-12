@@ -2,7 +2,7 @@
 
 ## Overview
 
-Deepgram provides high-quality text-to-speech via its Aura model family. Aura-2 supports English, Spanish, French, German, Italian, Japanese, and Dutch voices; legacy Aura-1 voices are also available for English.
+Deepgram provides high-quality speech-to-text via its Nova and Whisper model families, and text-to-speech via its Aura model family. Aura-2 supports English, Spanish, French, German, Italian, Japanese, and Dutch voices; legacy Aura-1 voices are also available for English.
 
 **Supported Capabilities:**
 
@@ -11,16 +11,16 @@ Deepgram provides high-quality text-to-speech via its Aura model family. Aura-2 
 | Language Models (LLM) | ❌ | Not available |
 | Embeddings | ❌ | Not available |
 | Reranking | ❌ | Not available |
-| Speech-to-Text | ❌ | Not available |
+| Speech-to-Text | ✅ | Nova-3 (default), Nova-2, and Whisper models (`whisper-large` through `whisper-tiny`) |
 | Text-to-Speech | ✅ | Aura-2 and Aura-1 voice families |
 
-**Official Documentation:** https://developers.deepgram.com/docs/tts-overview
+**Official Documentation:** https://developers.deepgram.com/docs/tts-overview (TTS) and https://developers.deepgram.com/docs/listen-overview (STT)
 
 ## Prerequisites
 
 ### Account Requirements
 - Deepgram account (sign up at https://deepgram.com)
-- API key with TTS access
+- API key with STT and/or TTS access (the same `DEEPGRAM_API_KEY` is used for both)
 
 ### Getting API Keys
 1. Visit https://console.deepgram.com
@@ -41,6 +41,7 @@ DEEPGRAM_API_KEY="your-api-key"
 ```python
 from esperanto.factory import AIFactory
 
+# Text-to-speech
 model = AIFactory.create_text_to_speech("deepgram", "aura-2-thalia-en")
 response = model.generate_speech(
     text="Hello from Deepgram!",
@@ -48,20 +49,82 @@ response = model.generate_speech(
 )
 with open("output.mp3", "wb") as f:
     f.write(response.audio_data)
+
+# Speech-to-text
+transcriber = AIFactory.create_speech_to_text("deepgram", "nova-3")
+result = transcriber.transcribe("audio.mp3")
+print(result.text)
 ```
 
 ### Direct Instantiation
 
 ```python
 from esperanto.providers.tts.deepgram import DeepgramTextToSpeechModel
+from esperanto.providers.stt.deepgram import DeepgramSpeechToTextModel
 
 model = DeepgramTextToSpeechModel(
     api_key="your-api-key",
     model_name="aura-2-thalia-en",
 )
+
+transcriber = DeepgramSpeechToTextModel(
+    api_key="your-api-key",
+    model_name="nova-3",
+)
+result = transcriber.transcribe("audio.mp3")
 ```
 
-## Async Usage
+## Speech-to-Text
+
+Deepgram provides speech-to-text via its Nova and Whisper model families.
+
+**Available Models:**
+
+| Model | Description |
+|-------|-------------|
+| `nova-3` | Default; latest Nova model |
+| `nova-2` | Previous-generation Nova model |
+| `whisper-large` | Whisper large |
+| `whisper-medium` | Whisper medium |
+| `whisper-small` | Whisper small |
+| `whisper-base` | Whisper base |
+| `whisper-tiny` | Whisper tiny |
+
+```python
+from esperanto.factory import AIFactory
+
+transcriber = AIFactory.create_speech_to_text("deepgram", "nova-3")
+response = transcriber.transcribe(
+    "audio.mp3",
+    language="en",  # optional; omit for Deepgram language detection
+)
+print(response.text)
+print(response.duration)  # audio duration in seconds, when provided
+```
+
+`transcribe` accepts a file path (`str`) or a file-like object (`BinaryIO`);
+for file-like objects the content type is derived from the `name` attribute
+when present. The response includes utterance-level `segments` when
+Deepgram returns them, with per-utterance `channel`, `confidence`, `id`,
+and `speaker` fields in `segment.metadata`. Note that the `language`
+parameter is forwarded to Deepgram, while `prompt` is accepted by the
+common interface but not forwarded by this provider.
+
+Async:
+
+```python
+import asyncio
+from esperanto.factory import AIFactory
+
+async def transcribe_async():
+    transcriber = AIFactory.create_speech_to_text("deepgram", "nova-3")
+    response = await transcriber.atranscribe("audio.mp3")
+    print(response.text)
+
+asyncio.run(transcribe_async())
+```
+
+## Async Usage (Text-to-Speech)
 
 ```python
 import asyncio
@@ -79,7 +142,7 @@ async def main():
 asyncio.run(main())
 ```
 
-## Parameters
+## Text-to-Speech Parameters
 
 The following keyword arguments to `generate_speech` / `agenerate_speech` are forwarded as Deepgram query parameters (other keyword arguments are ignored):
 
@@ -172,6 +235,7 @@ Voices are available as the `DEEPGRAM_VOICES` constant in `esperanto.providers.t
 
 ## See Also
 
+- [Speech-to-Text Guide](../capabilities/speech-to-text.md)
 - [Text-to-Speech Guide](../capabilities/text-to-speech.md)
 - [OpenAI Provider](./openai.md)
 - [ElevenLabs Provider](./elevenlabs.md)
