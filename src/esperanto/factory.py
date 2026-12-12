@@ -352,13 +352,13 @@ class AIFactory:
 
     @classmethod
     def create_embedding(
-        cls, provider: str, model_name: str, config: Optional[Dict[str, Any]] = None
+        cls, provider: str, model_name: Optional[str] = None, config: Optional[Dict[str, Any]] = None
     ) -> EmbeddingModel:
         """Create an embedding model instance.
 
         Args:
             provider: Provider name
-            model_name: Name of the model to use
+            model_name: Optional name of the model to use
             config: Optional configuration for the model
 
         Returns:
