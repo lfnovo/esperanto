@@ -185,8 +185,7 @@ def test_transcribe_with_file_path(stt_model, tmp_path):
     assert response.model == "faster-whisper-large-v3"
 
 
-def test_lokutor_profile_rejects_non_wav(tmp_path, mock_httpx_clients):
-    """Lokutor STT accepts WAV only (profile constraint)."""
+def _lokutor_stt_model(mock_httpx_clients):
     model = OpenAICompatibleSpeechToTextModel(
         model_name="whisper-1",
         api_key="test-key",
@@ -194,10 +193,81 @@ def test_lokutor_profile_rejects_non_wav(tmp_path, mock_httpx_clients):
         config={"_profile_name": "lokutor"},
     )
     model.client, model.async_client = mock_httpx_clients
+    return model
+
+
+def test_lokutor_profile_rejects_non_wav(tmp_path, mock_httpx_clients):
+    """Lokutor STT accepts WAV only (profile constraint)."""
+    model = _lokutor_stt_model(mock_httpx_clients)
     audio_file = tmp_path / "test.mp3"
     audio_file.write_bytes(b"fake audio data")
-    with pytest.raises((ValueError, RuntimeError), match="Lokutor STT supports only .wav"):
+    # Validation runs before the try block, so the ValueError surfaces
+    # unwrapped (not rewrapped as RuntimeError) and no upload happens.
+    with pytest.raises(ValueError, match=r"Lokutor STT supports only \.wav"):
         model.transcribe(str(audio_file))
+    model.client.post.assert_not_called()
+
+
+def test_lokutor_profile_rejects_named_bytesio_mp3(mock_httpx_clients):
+    """Lokutor STT rejects a named BytesIO stream whose name is .mp3."""
+    model = _lokutor_stt_model(mock_httpx_clients)
+    audio_data = BytesIO(b"fake audio data")
+    audio_data.name = "test.mp3"
+    with pytest.raises(ValueError, match=r"Lokutor STT supports only \.wav"):
+        model.transcribe(audio_data)
+    model.client.post.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_lokutor_profile_rejects_non_wav_async(tmp_path, mock_httpx_clients):
+    """Lokutor atranscribe rejects non-WAV input (async validation path)."""
+    model = _lokutor_stt_model(mock_httpx_clients)
+    audio_file = tmp_path / "test.mp3"
+    audio_file.write_bytes(b"fake audio data")
+    with pytest.raises(ValueError, match=r"Lokutor STT supports only \.wav"):
+        await model.atranscribe(str(audio_file))
+    model.async_client.post.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_lokutor_profile_rejects_named_bytesio_mp3_async(mock_httpx_clients):
+    """Lokutor atranscribe rejects a named BytesIO stream whose name is .mp3."""
+    model = _lokutor_stt_model(mock_httpx_clients)
+    audio_data = BytesIO(b"fake audio data")
+    audio_data.name = "test.mp3"
+    with pytest.raises(ValueError, match=r"Lokutor STT supports only \.wav"):
+        await model.atranscribe(audio_data)
+    model.async_client.post.assert_not_called()
+
+
+def test_lokutor_profile_accepts_unnamed_bytesio(mock_httpx_clients, mock_stt_response):
+    """Lokutor STT accepts unnamed streams via a WAV fallback filename."""
+    model = _lokutor_stt_model(mock_httpx_clients)
+    audio_data = BytesIO(b"fake WAV audio data")
+    assert not hasattr(audio_data, "name")
+    response = model.transcribe(audio_data)
+    assert response.text == mock_stt_response["text"]
+    model.client.post.assert_called_once()
+    files = model.client.post.call_args[1]["files"]
+    filename, _stream, mime_type = files["file"]
+    assert filename == "audio.wav"
+    assert mime_type in {"audio/wav", "audio/x-wav"}
+
+
+@pytest.mark.asyncio
+async def test_lokutor_profile_accepts_unnamed_bytesio_async(
+    mock_httpx_clients, mock_stt_response
+):
+    """Lokutor atranscribe accepts unnamed streams via a WAV fallback filename."""
+    model = _lokutor_stt_model(mock_httpx_clients)
+    audio_data = BytesIO(b"fake WAV audio data")
+    response = await model.atranscribe(audio_data)
+    assert response.text == mock_stt_response["text"]
+    model.async_client.post.assert_called_once()
+    files = model.async_client.post.call_args[1]["files"]
+    filename, _stream, mime_type = files["file"]
+    assert filename == "audio.wav"
+    assert mime_type in {"audio/wav", "audio/x-wav"}
 
 
 def test_lokutor_profile_accepts_wav(tmp_path, mock_httpx_clients, mock_stt_response):

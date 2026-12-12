@@ -238,10 +238,34 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
         ext = Path(filename).suffix.lower()
         if ext not in supported:
             allowed = ", ".join(supported)
-            display = profile.display_name or profile.name
+            display = (profile.display_name or profile.name) if profile else "openai-compatible"
             raise ValueError(
                 f"{display} STT supports only {allowed} input. Got: {ext or 'unknown'}"
             )
+
+    def _stream_filename(self, audio_file: Any) -> str:
+        """Resolve the multipart filename for a file-like (non-path) input.
+
+        Named streams keep their name. Unnamed streams (e.g. a bare
+        ``BytesIO``) have no format to infer, so fall back to a
+        profile-compatible extension when the profile restricts STT input
+        (e.g. ``audio.wav`` for Lokutor) instead of the generic ``audio.mp3``,
+        which would be rejected by that same profile's validation.
+        """
+        name = getattr(audio_file, "name", None)
+        # ``name`` may be a str path, a Path, or a non-path value (e.g. an
+        # int file descriptor); only a string-like name with a suffix is a
+        # usable filename.
+        if name is not None and not isinstance(name, (str, Path)):
+            name = None
+        if name is not None:
+            name_str = str(name)
+            if Path(name_str).suffix:
+                return name_str
+        profile = getattr(self, "_profile", None)
+        supported = getattr(profile, "stt_supported_extensions", None) if profile else None
+        fallback_ext = supported[0] if supported else ".mp3"
+        return f"audio{fallback_ext}"
 
     def transcribe(
         self,
@@ -261,14 +285,22 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
 
         Raises:
             RuntimeError: If transcription fails
+            ValueError: If audio input violates profile restrictions
         """
+        # Validate before the try so the ValueError is not rewrapped as a
+        # RuntimeError by the blanket handler below.
+        stream_filename: Optional[str] = None
+        if isinstance(audio_file, str):
+            self._validate_audio_input(audio_file)
+        else:
+            stream_filename = self._stream_filename(audio_file)
+            self._validate_audio_input(stream_filename)
         try:
             kwargs = self._get_api_kwargs(language, prompt)
 
             # Handle file input
             if isinstance(audio_file, str):
                 # For file path, open and send as multipart form data
-                self._validate_audio_input(audio_file)
                 mime_type = self._get_audio_mime_type(audio_file)
                 with open(audio_file, "rb") as f:
                     files: Dict[str, Any] = {"file": (audio_file, f, mime_type)}
@@ -280,8 +312,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
                     )
             else:
                 # For BinaryIO, send the file object directly
-                filename = getattr(audio_file, 'name', 'audio.mp3')
-                self._validate_audio_input(filename)
+                filename = stream_filename or "audio.mp3"
                 mime_type = self._get_audio_mime_type(filename)
                 files = {"file": (filename, audio_file, mime_type)}
                 response = self.client.post(
@@ -321,14 +352,22 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
 
         Raises:
             RuntimeError: If transcription fails
+            ValueError: If audio input violates profile restrictions
         """
+        # Validate before the try so the ValueError is not rewrapped as a
+        # RuntimeError by the blanket handler below.
+        stream_filename: Optional[str] = None
+        if isinstance(audio_file, str):
+            self._validate_audio_input(audio_file)
+        else:
+            stream_filename = self._stream_filename(audio_file)
+            self._validate_audio_input(stream_filename)
         try:
             kwargs = self._get_api_kwargs(language, prompt)
 
             # Handle file input
             if isinstance(audio_file, str):
                 # For file path, open and send as multipart form data
-                self._validate_audio_input(audio_file)
                 mime_type = self._get_audio_mime_type(audio_file)
                 with open(audio_file, "rb") as f:
                     files: Dict[str, Any] = {"file": (audio_file, f, mime_type)}
@@ -340,8 +379,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
                     )
             else:
                 # For BinaryIO, send the file object directly
-                filename = getattr(audio_file, 'name', 'audio.mp3')
-                self._validate_audio_input(filename)
+                filename = stream_filename or "audio.mp3"
                 mime_type = self._get_audio_mime_type(filename)
                 files = {"file": (filename, audio_file, mime_type)}
                 response = await self.async_client.post(
