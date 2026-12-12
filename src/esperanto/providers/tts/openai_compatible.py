@@ -213,6 +213,21 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
             return self._profile.name
         return "openai-compatible"
 
+    def _resolve_voice(self, voice: str) -> str:
+        profile = getattr(self, "_profile", None)
+        default_voice = getattr(profile, "tts_default_voice", None) if profile else None
+        if voice == "default" and default_voice:
+            return default_voice
+        return voice
+
+    def _resolve_response_format(self, requested: str) -> str:
+        profile = getattr(self, "_profile", None)
+        supported = getattr(profile, "tts_supported_formats", None) if profile else None
+        if supported and requested not in supported:
+            # Profile constrains output format (e.g. Lokutor returns WAV bytes).
+            return supported[0]
+        return requested
+
     def generate_speech(
         self,
         text: str,
@@ -235,7 +250,9 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
             RuntimeError: If speech generation fails
         """
         try:
-            response_format = kwargs.pop("response_format", "mp3")
+            requested_format = kwargs.pop("response_format", "mp3")
+            response_format = self._resolve_response_format(requested_format)
+            voice = self._resolve_voice(voice)
 
             # Prepare request payload using OpenAI standard format
             payload = {
@@ -300,7 +317,9 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
             RuntimeError: If speech generation fails
         """
         try:
-            response_format = kwargs.pop("response_format", "mp3")
+            requested_format = kwargs.pop("response_format", "mp3")
+            response_format = self._resolve_response_format(requested_format)
+            voice = self._resolve_voice(voice)
 
             # Prepare request payload using OpenAI standard format
             payload = {

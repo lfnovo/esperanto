@@ -82,6 +82,15 @@ class OpenAICompatibleProfile:
     instead of raising, mirroring the generic openai-compatible path.
     (Kept last so new fields don't shift existing positional slots.)"""
 
+    stt_supported_extensions: Optional[tuple] = None
+    """Restrict STT input to these file extensions (lowercase, with dot). None = no restriction."""
+
+    tts_supported_formats: Optional[tuple] = None
+    """Restrict TTS output to these response formats. None = no restriction."""
+
+    tts_default_voice: Optional[str] = None
+    """Default TTS voice for this profile (overrides adapter default)."""
+
     def __post_init__(self) -> None:
         # Validate declared capabilities against the known modalities, so a typo
         # can't leak an invalid category into get_available_providers().
@@ -206,6 +215,9 @@ BUILTIN_PROFILES: Dict[str, OpenAICompatibleProfile] = {
         default_models={"speech_to_text": "whisper-1", "text_to_speech": "tts-1"},
         owned_by="Lokutor",
         display_name="Lokutor",
+        stt_supported_extensions=(".wav",),
+        tts_supported_formats=("wav",),
+        tts_default_voice="alloy",
     ),
     "omlx": OpenAICompatibleProfile(
         name="omlx",

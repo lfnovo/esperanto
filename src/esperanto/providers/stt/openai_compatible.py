@@ -229,6 +229,20 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
 
         return mime_type
 
+    def _validate_audio_input(self, filename: str) -> None:
+        """Validate audio input against profile restrictions."""
+        profile = getattr(self, "_profile", None)
+        supported = getattr(profile, "stt_supported_extensions", None) if profile else None
+        if not supported:
+            return
+        ext = Path(filename).suffix.lower()
+        if ext not in supported:
+            allowed = ", ".join(supported)
+            display = profile.display_name or profile.name
+            raise ValueError(
+                f"{display} STT supports only {allowed} input. Got: {ext or 'unknown'}"
+            )
+
     def transcribe(
         self,
         audio_file: Union[str, BinaryIO],
@@ -254,6 +268,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             # Handle file input
             if isinstance(audio_file, str):
                 # For file path, open and send as multipart form data
+                self._validate_audio_input(audio_file)
                 mime_type = self._get_audio_mime_type(audio_file)
                 with open(audio_file, "rb") as f:
                     files: Dict[str, Any] = {"file": (audio_file, f, mime_type)}
@@ -266,6 +281,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             else:
                 # For BinaryIO, send the file object directly
                 filename = getattr(audio_file, 'name', 'audio.mp3')
+                self._validate_audio_input(filename)
                 mime_type = self._get_audio_mime_type(filename)
                 files = {"file": (filename, audio_file, mime_type)}
                 response = self.client.post(
@@ -312,6 +328,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             # Handle file input
             if isinstance(audio_file, str):
                 # For file path, open and send as multipart form data
+                self._validate_audio_input(audio_file)
                 mime_type = self._get_audio_mime_type(audio_file)
                 with open(audio_file, "rb") as f:
                     files: Dict[str, Any] = {"file": (audio_file, f, mime_type)}
@@ -324,6 +341,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             else:
                 # For BinaryIO, send the file object directly
                 filename = getattr(audio_file, 'name', 'audio.mp3')
+                self._validate_audio_input(filename)
                 mime_type = self._get_audio_mime_type(filename)
                 files = {"file": (filename, audio_file, mime_type)}
                 response = await self.async_client.post(

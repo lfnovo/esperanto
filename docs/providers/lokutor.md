@@ -2,7 +2,7 @@
 
 ## Overview
 
-[Lokutor](https://lokutor.com) (Lokutor) is an OpenAI-compatible API for text to speech and speech to text. It exposes OpenAI's request bodies under `/v1/audio/speech` and `/v1/audio/transcriptions`, and accepts the model names `tts-1` and `whisper-1`. Speech is supported in English, Spanish, Catalan, Galician, Basque, Portuguese, French, Italian, German, Dutch, Polish, Romanian, and Russian; voices can be listed without a key (`GET /v1/audio/voices`), and OpenAI's voice names are accepted too. Output formats are mp3, opus, wav, and pcm; requests are not streamed (each request returns the whole file).
+[Lokutor](https://lokutor.com) is an OpenAI-compatible API for text-to-speech and speech-to-text. It exposes OpenAI-style request bodies under `/v1/audio/speech` and `/v1/audio/transcriptions`, and accepts the model names `tts-1` and `whisper-1`. Speech is supported in English, Spanish, Catalan, Galician, Basque, Portuguese, French, Italian, German, Dutch, Polish, Romanian, and Russian; voices can be listed without a key (`GET /v1/audio/voices`), and OpenAI's voice names are accepted too.
 
 **Supported Capabilities:**
 
@@ -11,8 +11,8 @@
 | Language Models (LLM) | ❌ | Not available |
 | Embeddings | ❌ | Not available |
 | Reranking | ❌ | Not available |
-| Speech-to-Text | ✅ | OpenAI-compatible `/v1/audio/transcriptions`, default `whisper-1` |
-| Text-to-Speech | ✅ | OpenAI-compatible `/v1/audio/speech`, default `tts-1` |
+| Speech-to-Text | ✅ | OpenAI-compatible `/v1/audio/transcriptions`, default `whisper-1` (WAV input) |
+| Text-to-Speech | ✅ | OpenAI-compatible `/v1/audio/speech`, default `tts-1` (WAV output) |
 
 > The modalities the profile declares resolve under the `lokutor` profile — `create_speech_to_text` and `create_text_to_speech` — all against `https://api.lokutor.com/v1` with `LOKUTOR_API_KEY`. Pass a `model_name` to pick a specific model per capability; omit it to use the defaults above.
 
@@ -74,4 +74,4 @@ model = AIFactory.create_speech_to_text(
 ## Notes
 
 - The `lokutor` profile declares only the `speech_to_text` and `text_to_speech` capabilities; requesting the `language` modality with provider `lokutor` raises a capability error.
-- The endpoint is OpenAI-compatible, so all standard Esperanto STT/TTS features (input/output formats, voice selection, timeouts) work through the shared `openai-compatible` implementation.
+- The endpoint is OpenAI-compatible and uses Esperanto's shared `openai-compatible` STT/TTS implementation. Lokutor's API documents streaming responses and multiple audio formats; the current Esperanto integration buffers the full response and, for Lokutor, validates WAV-only STT input and treats TTS output as WAV (`content_type` reflects the WAV bytes). Voice selection/timeouts follow the shared adapter behavior.

@@ -26,7 +26,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 | [oMLX](./openai-compatible.md)* | ✅ | ✅ | ❌ | ❌ | ❌ | ⚠️* |
 | [OpenRouter](./openrouter.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | [PayPerQ (PPQ)](./ppq.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
-| [Lokutor](./lokutor.md) | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| [Lokutor](./lokutor.md)* | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
 | [Transformers](./transformers.md) | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | [Jina](./jina.md) | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | [Voyage](./voyage.md) | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |

@@ -185,6 +185,37 @@ def test_transcribe_with_file_path(stt_model, tmp_path):
     assert response.model == "faster-whisper-large-v3"
 
 
+def test_lokutor_profile_rejects_non_wav(tmp_path, mock_httpx_clients):
+    """Lokutor STT accepts WAV only (profile constraint)."""
+    model = OpenAICompatibleSpeechToTextModel(
+        model_name="whisper-1",
+        api_key="test-key",
+        base_url="https://api.lokutor.com/v1",
+        config={"_profile_name": "lokutor"},
+    )
+    model.client, model.async_client = mock_httpx_clients
+    audio_file = tmp_path / "test.mp3"
+    audio_file.write_bytes(b"fake audio data")
+    with pytest.raises((ValueError, RuntimeError), match="Lokutor STT supports only .wav"):
+        model.transcribe(str(audio_file))
+
+
+def test_lokutor_profile_accepts_wav(tmp_path, mock_httpx_clients, mock_stt_response):
+    """Lokutor STT allows WAV input."""
+    model = OpenAICompatibleSpeechToTextModel(
+        model_name="whisper-1",
+        api_key="test-key",
+        base_url="https://api.lokutor.com/v1",
+        config={"_profile_name": "lokutor"},
+    )
+    model.client, model.async_client = mock_httpx_clients
+    audio_file = tmp_path / "test.wav"
+    audio_file.write_bytes(b"fake audio data")
+    response = model.transcribe(str(audio_file))
+    assert response.text == mock_stt_response["text"]
+    model.client.post.assert_called_once()
+
+
 def test_transcribe_with_file_object(stt_model):
     """Test synchronous transcription with file object."""
     audio_data = BytesIO(b"fake audio data")
