@@ -78,7 +78,7 @@ embedding = AIFactory.create_embedding("siliconflow", "BAAI/bge-m3")
 vectors = embedding.embed(["Hello from SiliconFlow"])
 ```
 
-When `model_name` is omitted, the profile default `BAAI/bge-m3` is used.
+Pass `model_name=None` (or omit it) to use the profile default `BAAI/bge-m3`.
 
 ## Speech-to-Text
 
