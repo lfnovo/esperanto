@@ -26,6 +26,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 | [oMLX](./openai-compatible.md)* | ✅ | ✅ | ❌ | ❌ | ❌ | ⚠️* |
 | [OpenRouter](./openrouter.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | [PayPerQ (PPQ)](./ppq.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
+| [Lokutor](./lokutor.md) | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
 | [Transformers](./transformers.md) | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | [Jina](./jina.md) | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | [Voyage](./voyage.md) | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -37,6 +38,8 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 *Novita is available as a built-in OpenAI-compatible LLM profile. Use `AIFactory.create_language("novita", "moonshotai/kimi-k2.5")` with `NOVITA_API_KEY`. See [OpenAI-Compatible](./openai-compatible.md) for the shared setup path.
 
 *oMLX is a built-in OpenAI-compatible profile for the local [oMLX](https://github.com/madroidmaq/omlx) MLX server (language + embedding, no API key). Use `AIFactory.create_language("omlx", "<your-model>")`; base URL defaults to `http://localhost:11435/v1` (override via `OMLX_API_BASE`). See [OpenAI-Compatible](./openai-compatible.md).
+
+*Lokutor is a built-in OpenAI-compatible profile for [Lokutor](https://lokutor.com) speech-to-text and text-to-speech (default models `whisper-1` and `tts-1`). Use `AIFactory.create_speech_to_text("lokutor", "whisper-1")` and `AIFactory.create_text_to_speech("lokutor", "tts-1")` with `LOKUTOR_API_KEY`. See [OpenAI-Compatible](./openai-compatible.md) for the shared setup path.
 
 ## Quick Selection Guide
 
@@ -55,6 +58,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 - **[Groq](./groq.md)**: LLM + STT (fastest inference)
 - **[Vertex AI](./vertex.md)**: LLM + Embedding + TTS (Google Cloud)
 - **[ElevenLabs](./elevenlabs.md)**: STT + TTS (premium voice quality)
+- **[Lokutor](./lokutor.md)**: STT + TTS (OpenAI-compatible profile, multilingual)
 #### Need Privacy/Local Deployment?
 
 **Fully Local:**
@@ -338,6 +342,7 @@ Require API keys, pay-per-use:
 - [Novita](./openai-compatible.md) (OpenAI-compatible profile)
 - [Z.ai](./zai.md)
 - [PayPerQ (PPQ)](./ppq.md) (OpenAI-compatible profile)
+- [Lokutor](./lokutor.md) (OpenAI-compatible profile, STT + TTS)
 - [Jina](./jina.md)
 - [Voyage](./voyage.md)
 - [Cohere](./cohere.md)

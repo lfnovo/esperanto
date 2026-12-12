@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
+from esperanto.common_types import ProviderCapabilityError
 from esperanto.factory import AIFactory
 from esperanto.providers.llm.profiles import (
     _USER_PROFILES,
@@ -60,6 +61,7 @@ class TestProfileRegistry:
         assert "siliconflow" in BUILTIN_PROFILES
         assert "xai" in BUILTIN_PROFILES
         assert "novita" in BUILTIN_PROFILES
+        assert "lokutor" in BUILTIN_PROFILES
 
     def test_get_builtin_profile(self):
         profile = get_profile("deepseek")
@@ -121,6 +123,20 @@ class TestProfileRegistry:
         assert profile.default_model_for("embedding") == "openai/text-embedding-3-small"
         assert profile.default_model_for("speech_to_text") == "nova-3"
         assert profile.default_model_for("text_to_speech") == "deepgram_aura_2"
+
+    def test_get_lokutor_profile(self):
+        profile = get_profile("lokutor")
+        assert profile is not None
+        assert profile.name == "lokutor"
+        assert profile.base_url == "https://api.lokutor.com/v1"
+        assert profile.api_key_env == "LOKUTOR_API_KEY"
+        assert profile.default_model_for("speech_to_text") == "whisper-1"
+        assert profile.default_model_for("text_to_speech") == "tts-1"
+        assert profile.display_name == "Lokutor"
+
+    def test_lokutor_is_multimodal(self):
+        profile = get_profile("lokutor")
+        assert profile.capabilities == {"speech_to_text", "text_to_speech"}
 
     def test_get_zai_profile(self):
         profile = get_profile("zai")
@@ -247,6 +263,8 @@ class TestFactoryIntegration:
         assert "novita" in providers["language"]
         # Class-based providers also present
         assert "openai" in providers["language"]
+        assert "lokutor" in providers["speech_to_text"]
+        assert "lokutor" in providers["text_to_speech"]
 
     def test_get_available_providers_includes_user_profiles(self):
         AIFactory.register_openai_compatible_profile(
@@ -486,6 +504,43 @@ class TestProfileBehavior:
         assert model.provider == "ppq"
         assert model.base_url == "https://api.ppq.ai/v1"
         assert model.model_name == "deepgram_aura_2"
+
+    def test_lokutor_stt_creation(self):
+        with patch.dict(os.environ, {"LOKUTOR_API_KEY": "key"}, clear=False):
+            model = AIFactory.create_speech_to_text("lokutor", None)
+        assert model.provider == "lokutor"
+        assert model.base_url == "https://api.lokutor.com/v1"
+        assert model.model_name == "whisper-1"
+
+    def test_lokutor_tts_creation(self):
+        with patch.dict(os.environ, {"LOKUTOR_API_KEY": "key"}, clear=False):
+            model = AIFactory.create_text_to_speech("lokutor", None)
+        assert model.provider == "lokutor"
+        assert model.base_url == "https://api.lokutor.com/v1"
+        assert model.model_name == "tts-1"
+
+    def test_lokutor_env_var(self):
+        with patch.dict(os.environ, {"LOKUTOR_API_KEY": "env-key"}, clear=False):
+            model = AIFactory.create_speech_to_text("lokutor", None)
+            assert model.api_key == "env-key"
+
+    def test_lokutor_env_var_base_url(self):
+        with patch.dict(
+            os.environ,
+            {"LOKUTOR_API_KEY": "key", "LOKUTOR_BASE_URL": "https://custom.lokutor.com/v1"},
+            clear=False,
+        ):
+            model = AIFactory.create_speech_to_text("lokutor", None)
+            assert model.base_url == "https://custom.lokutor.com/v1"
+
+    def test_lokutor_missing_api_key_raises(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with pytest.raises(ValueError, match="Lokutor API key not found"):
+                AIFactory.create_speech_to_text("lokutor", None)
+
+    def test_lokutor_does_not_support_language(self):
+        with pytest.raises(ProviderCapabilityError):
+            AIFactory.create_language("lokutor", "m")
 
     def test_xai_response_format_stripped(self):
         model = AIFactory.create_language(

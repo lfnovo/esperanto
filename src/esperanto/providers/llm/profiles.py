@@ -197,6 +197,16 @@ BUILTIN_PROFILES: Dict[str, OpenAICompatibleProfile] = {
         owned_by="PayPerQ",
         display_name="PayPerQ",
     ),
+    "lokutor": OpenAICompatibleProfile(
+        name="lokutor",
+        base_url="https://api.lokutor.com/v1",
+        api_key_env="LOKUTOR_API_KEY",
+        base_url_env="LOKUTOR_BASE_URL",
+        capabilities={"speech_to_text", "text_to_speech"},
+        default_models={"speech_to_text": "whisper-1", "text_to_speech": "tts-1"},
+        owned_by="Lokutor",
+        display_name="Lokutor",
+    ),
     "omlx": OpenAICompatibleProfile(
         name="omlx",
         base_url="http://localhost:11435/v1",
