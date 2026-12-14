@@ -22,4 +22,4 @@ Every public capability behaves the same way across all providers that support i
 
 ## Consequences
 - Every other decision in this folder refines or serves this one.
-- A feature that works on OpenAI and breaks on Anthropic is a bug, not a partial implementation (D-017).
+- A feature that works on OpenAI and breaks on Anthropic is a bug, not a partial implementation.

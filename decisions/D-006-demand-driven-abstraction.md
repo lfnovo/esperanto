@@ -17,4 +17,4 @@ Extend an abstraction (profile system, base class, parameter surface) only when 
 - Generalize ahead of demand: rejected, abstractions built without demand miss its real shape.
 
 ## Consequences
-- Pairs with D-010 (promote metadata fields only when 2+ providers share them) and D-012.
+- New abstractions arrive late but shaped by real requests; until then, provider-specific data travels through escape hatches.

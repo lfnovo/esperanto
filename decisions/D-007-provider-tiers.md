@@ -1,5 +1,5 @@
 ---
-id: D-008
+id: D-007
 title: "Providers come in three tiers"
 status: active
 kind: decision
@@ -9,7 +9,7 @@ governs: ["choose-models"]
 origin: ["ARCHITECTURE.md"]
 ---
 
-# D-008: Providers come in three tiers
+# D-007: Providers come in three tiers
 
 ## Decision
 - **First-class:** a fundamentally different API or SDK justifies its own class (OpenAI, Anthropic, Google/Vertex, Azure, Ollama, Mistral).

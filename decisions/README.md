@@ -27,7 +27,7 @@ pairs_with: ["D-006"]   # related, neither refines the other
 governs: ["choose-models"]   # feature ids from features.json
 origin: ["#107", "#101"]     # issues or PRs it came from
 decided_by: "..."       # pending only: what will settle it
-superseded_by: "D-0NN"  # superseded only
+supersedes: ["D-0NN"]  # the decision(s) this one replaces
 ---
 ```
 
@@ -36,16 +36,18 @@ Body: **Context**, **Decision** (written as a rule someone can follow), **Altern
 Rules:
 
 1. **One layer for now.** No split into strategy, architecture and product. A principle is just a decision with wide reach, at the top of a `refines` chain.
-2. **Immutable once active.** Changing your mind is a new file that supersedes the old one; the old one gets `status: superseded` and `superseded_by`.
+2. **Immutable once active.** Changing your mind is a new file that lists the old one in `supersedes`; the only edit the old file takes is `status: superseded`.
 3. **Written in the PR that makes the choice**, while the context is loaded.
-4. **No hand-kept index.** A list of decisions is generated, never maintained by hand.
+4. **Links point back, never forward.** A decision links only to decisions that already exist: the newer one carries the link (`refines`, `pairs_with`, `supersedes`) and the older file is never edited to point at it. The reverse view ("refined by", "superseded by") is derived by tooling, so a link cannot go stale on one side.
+5. **Mentions are links.** A decision named in a body is a relative markdown link to its file, e.g. `[D-002](D-002-graceful-degradation.md)`.
+6. **No hand-kept index.** A list of decisions is generated, never maintained by hand.
 
 Statuses:
 
 | Status | Meaning |
 |---|---|
 | `active` | In force. Code must follow it. |
-| `superseded` | Replaced; points to its replacement. |
+| `superseded` | Replaced; the replacement points back to it through `supersedes`. |
 | `pending` | Open, with a known way to settle it (`decided_by`). |
 | `reserved` | Deliberately not built. No PR fills it without a decision first. |
 
@@ -67,15 +69,15 @@ The PR description lists the decisions it touches:
 
 ## What this first take found
 
-- **D-018 is jurisprudence that never became a principle.** Seven fixes replaced a retired default model (#186, #198, #245, #272, #274, #307, #310). It is marked `pending` until the team decides whether it becomes a rule with a release-time check.
+- **[D-018](D-018-default-model-must-be-served.md) is jurisprudence that never became a principle.** Seven fixes replaced a retired default model (#186, #198, #245, #272, #274, #307, #310). It is marked `pending` until the team decides whether it becomes a rule with a release-time check.
 - **`to_langchain()` dropping configuration happened three times** (#290, #308, #311). It is recorded as an edge (`framework-integrations` depends on `configure-connection`), and could become a decision too.
-- **The provider lists in `ARCHITECTURE.md` drift.** The profile tier lists DeepSeek, xAI, DashScope and MiniMax; `profiles.py` also has SiliconFlow, Novita, Z.ai, PPQ and oMLX. "Extended Providers" appears twice. D-008 treats the lists as examples and the code as the source of truth.
-- **D-019 is the open question from 2026-12-14** about the OpenAI class and the recommended default; it waits for the issue with scenarios and discarded options.
+- **The provider lists in `ARCHITECTURE.md` drift.** The profile tier lists DeepSeek, xAI, DashScope and MiniMax; `profiles.py` also has SiliconFlow, Novita, Z.ai, PPQ and oMLX. "Extended Providers" appears twice. [D-007](D-007-provider-tiers.md) treats the lists as examples and the code as the source of truth.
+- **[D-019](D-019-unsupported-recommended-model.md) is the open question from 2026-12-14** about the OpenAI class and the recommended default; it waits for the issue with scenarios and discarded options.
 
 ## Questions for the team
 
 1. Do the eight top features match how you would explain Esperanto on one page?
 2. Is "Configure the connection" a feature or a component?
-3. Should D-017 (test across providers) and D-006 live with product decisions, or as process principles apart?
+3. Should [D-017](D-017-test-across-providers.md) (test across providers) and [D-006](D-006-demand-driven-abstraction.md) live with product decisions, or as process principles apart?
 4. Should repeated `to_langchain()` fixes become a decision?
 5. Where should the generated index of decisions live: a section of `ARCHITECTURE.md`, or a generated `decisions/INDEX.md`?

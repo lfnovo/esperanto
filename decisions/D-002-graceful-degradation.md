@@ -21,4 +21,4 @@ When a provider cannot honor a feature, raise a clear error. Never ignore it sil
 - Silently skip the unsupported parameter: rejected, the user believes it ran.
 
 ## Consequences
-- Refined by D-003 (quirks are not unsupported features) and D-011 (unsupported response fields stay `None`).
+- Users learn about a gap at call time, before they ship, instead of from wrong results in production.

@@ -21,4 +21,4 @@ Esperanto picks runtime defaults that make typical workloads succeed after a pro
 - Mirror each provider's native defaults: rejected, swapping providers would break user code.
 
 ## Consequences
-- Refined by D-005 (no default beats a wrong one) and by the pending D-018 (the default model must still exist).
+- Typical workloads keep working after a provider swap with no code changes.
