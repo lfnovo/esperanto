@@ -21,6 +21,7 @@
       "parent": "esperanto",
       "purpose": "Let an application talk to any LLM with the same code, and switch providers without rewriting it.",
       "governed_by": [
+        "D-002",
         "D-003",
         "D-010",
         "D-011",
@@ -92,6 +93,7 @@
       "parent": "esperanto",
       "purpose": "Turn text into vectors for search and similarity, with the same call on every provider.",
       "governed_by": [
+        "D-002",
         "D-014"
       ],
       "paths": [
@@ -135,6 +137,7 @@
       "parent": "esperanto",
       "purpose": "Reorder search results by relevance to a query, with the same response on every provider.",
       "governed_by": [
+        "D-002",
         "D-010",
         "D-011",
         "D-014"
@@ -154,6 +157,7 @@
       "parent": "esperanto",
       "purpose": "Turn audio into text, with timestamps where the provider really has them.",
       "governed_by": [
+        "D-002",
         "D-010",
         "D-011",
         "D-014"
@@ -173,6 +177,7 @@
       "parent": "esperanto",
       "purpose": "Turn text into audio and choose among the provider's voices with the same code.",
       "governed_by": [
+        "D-002",
         "D-014"
       ],
       "paths": [
@@ -250,6 +255,7 @@
       "parent": "esperanto",
       "purpose": "Control timeouts, SSL, proxies and endpoints in one consistent way, by argument or environment.",
       "governed_by": [
+        "D-004",
         "D-013"
       ],
       "paths": [

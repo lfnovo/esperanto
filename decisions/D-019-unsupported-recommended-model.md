@@ -6,7 +6,6 @@ kind: decision
 date: 2026-12-14
 refines: ["D-004"]
 pairs_with: ["D-005", "D-018"]
-governs: ["choose-models"]
 origin: ["Team meeting 2026-12-14"]
 decided_by: "Gyovana's issue with the decision, scenarios and discarded options."
 ---

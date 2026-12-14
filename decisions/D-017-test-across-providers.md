@@ -4,7 +4,6 @@ title: "Every feature is tested across every provider that supports it"
 status: active
 kind: principle
 refines: ["D-001"]
-governs: ["esperanto"]
 origin: ["ARCHITECTURE.md"]
 ---
 

@@ -4,7 +4,6 @@ title: "Provider parity"
 status: active
 kind: principle
 date: 2026-05-01
-governs: ["esperanto"]
 origin: ["ARCHITECTURE.md"]
 ---
 

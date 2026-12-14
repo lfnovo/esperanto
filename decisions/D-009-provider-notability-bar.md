@@ -5,7 +5,6 @@ status: active
 kind: decision
 date: 2026-07-14
 refines: ["D-007"]
-governs: ["choose-models"]
 origin: ["PR review pattern (vanity provider PRs)"]
 ---
 

@@ -4,7 +4,6 @@ title: "The default model must be one the provider still serves"
 status: pending
 kind: decision
 refines: ["D-004"]
-governs: ["choose-models"]
 origin: ["#186", "#198", "#245", "#272", "#274", "#307", "#310"]
 decided_by: "The team decides whether this becomes a principle and whether a release-time check (a fitness function that calls each provider's model list) enforces it."
 ---

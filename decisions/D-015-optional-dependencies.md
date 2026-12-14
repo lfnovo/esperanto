@@ -3,7 +3,6 @@ id: D-015
 title: "Provider SDKs are optional dependencies"
 status: active
 kind: decision
-governs: ["esperanto"]
 origin: ["ARCHITECTURE.md"]
 ---
 

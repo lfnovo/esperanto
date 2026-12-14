@@ -4,7 +4,6 @@ title: "Own the interface instead of wrapping LangChain or LiteLLM"
 status: active
 kind: decision
 refines: ["D-001"]
-governs: ["esperanto", "framework-integrations"]
 origin: ["ARCHITECTURE.md"]
 ---
 

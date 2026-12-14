@@ -6,8 +6,8 @@
 
 `ARCHITECTURE.md` already holds Esperanto's principles with Why, Scope and Origin. What it cannot do is point a principle at the part of the product it governs, or let a pull request say which decision it follows. These files add the links:
 
-- each decision is one file, with typed links to the decisions it refines and the features it governs;
-- `features.json` lists what the product does, each feature linked to the decisions and the code paths behind it.
+- each decision is one file, with typed links to the decisions it refines;
+- `features.json` lists what the product does, each feature linked to the decisions and the code paths behind it. It is the only place where decisions and features are linked.
 
 `ARCHITECTURE.md` stays as the readable narrative. When they disagree, the decision file wins and `ARCHITECTURE.md` is updated in the same PR.
 
@@ -24,7 +24,6 @@ kind: principle         # principle (wide reach) | decision
 date: 2026-05-01
 refines: ["D-001"]      # parent decision(s): this one narrows them
 pairs_with: ["D-006"]   # related, neither refines the other
-governs: ["choose-models"]   # feature ids from features.json
 origin: ["#107", "#101"]     # issues or PRs it came from
 decided_by: "..."       # pending only: what will settle it
 supersedes: ["D-0NN"]  # the decision(s) this one replaces
@@ -40,7 +39,8 @@ Rules:
 3. **Written in the PR that makes the choice**, while the context is loaded.
 4. **Links point back, never forward.** A decision links only to decisions that already exist: the newer one carries the link (`refines`, `pairs_with`, `supersedes`) and the older file is never edited to point at it. The reverse view ("refined by", "superseded by") is derived by tooling, so a link cannot go stale on one side.
 5. **Mentions are links.** A decision named in a body is a relative markdown link to its file, e.g. `[D-002](D-002-graceful-degradation.md)`.
-6. **No hand-kept index.** A list of decisions is generated, never maintained by hand.
+6. **One direction between decisions and features.** The link lives only in `features.json` (`governed_by`); a decision file never lists features. Decisions are immutable and features get renamed and split, so the link belongs on the side that changes. The PR that adds a decision updates `features.json` in the same PR; "which features does D-NNN govern" is derived by tooling.
+7. **No hand-kept index.** A list of decisions is generated, never maintained by hand.
 
 Statuses:
 

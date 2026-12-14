@@ -3,7 +3,6 @@ id: D-013
 title: "Configuration priority: arguments, then environment, then provider defaults"
 status: active
 kind: decision
-governs: ["configure-connection"]
 origin: ["ARCHITECTURE.md"]
 ---
 

@@ -5,7 +5,6 @@ status: active
 kind: principle
 date: 2026-05-01
 refines: ["D-001"]
-governs: ["chat", "embeddings", "reranking", "speech-to-text", "text-to-speech"]
 origin: ["ARCHITECTURE.md"]
 ---
 

@@ -6,7 +6,6 @@ kind: decision
 date: 2026-07-17
 refines: ["D-001"]
 pairs_with: ["D-006"]
-governs: ["choose-models"]
 origin: ["#230"]
 ---
 

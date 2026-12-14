@@ -6,7 +6,6 @@ kind: decision
 date: 2026-05-12
 refines: ["D-002"]
 pairs_with: ["D-006"]
-governs: ["speech-to-text", "reranking", "chat"]
 origin: ["#185"]
 ---
 

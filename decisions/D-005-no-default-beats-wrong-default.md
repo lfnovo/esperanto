@@ -5,7 +5,6 @@ status: active
 kind: decision
 date: 2026-07-17
 refines: ["D-004"]
-governs: ["choose-models"]
 origin: ["#230"]
 ---
 

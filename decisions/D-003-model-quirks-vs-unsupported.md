@@ -5,7 +5,6 @@ status: active
 kind: decision
 date: 2026-05-01
 refines: ["D-002"]
-governs: ["chat"]
 origin: ["#100"]
 ---
 

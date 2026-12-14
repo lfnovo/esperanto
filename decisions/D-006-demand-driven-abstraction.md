@@ -4,7 +4,6 @@ title: "Extend abstractions only on demand"
 status: active
 kind: principle
 date: 2026-05-01
-governs: ["esperanto"]
 origin: ["Group A.1 design session"]
 ---
 

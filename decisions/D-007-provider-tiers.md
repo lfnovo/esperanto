@@ -5,7 +5,6 @@ status: active
 kind: decision
 date: 2026-05-01
 refines: ["D-001"]
-governs: ["choose-models"]
 origin: ["ARCHITECTURE.md"]
 ---
 

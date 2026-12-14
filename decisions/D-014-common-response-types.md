@@ -4,7 +4,6 @@ title: "All providers return Esperanto's common types"
 status: active
 kind: decision
 refines: ["D-001"]
-governs: ["chat", "embeddings", "reranking", "speech-to-text", "text-to-speech"]
 origin: ["ARCHITECTURE.md"]
 ---
 
