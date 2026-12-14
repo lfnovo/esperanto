@@ -2,13 +2,13 @@
 id: D-009
 title: "Provider notability bar"
 status: active
-kind: decision
-date: 2026-07-14
 refines: ["D-007"]
-origin: ["PR review pattern (vanity provider PRs)"]
 ---
 
 # D-009: Provider notability bar
+
+## Context
+Origin: PR review pattern (vanity provider PRs).
 
 ## Decision
 Accept providers that are real, operating services with a public API and demonstrable adoption. The bar scales with maintenance cost: low for profiles, higher for first-class classes. When legitimacy is not obvious, open an issue with evidence before implementing.

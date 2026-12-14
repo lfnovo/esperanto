@@ -2,15 +2,14 @@
 id: D-001
 title: "Provider parity"
 status: active
-kind: principle
-date: 2026-05-01
-origin: ["ARCHITECTURE.md"]
 ---
 
 # D-001: Provider parity
 
 ## Context
 Esperanto's whole value proposition is one interface for many AI providers. A user switches providers by changing one parameter and nothing else.
+
+Origin: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Decision
 Every public capability behaves the same way across all providers that support it. A feature that only one provider can serve does not enter the public interface without a cross-provider design discussed first in an issue. Interface consistency wins over feature count: ship later with full support rather than early with partial support.

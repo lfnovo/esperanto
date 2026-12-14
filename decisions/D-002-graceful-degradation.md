@@ -2,16 +2,15 @@
 id: D-002
 title: "Graceful degradation raises a clear error"
 status: active
-kind: principle
-date: 2026-05-01
 refines: ["D-001"]
-origin: ["ARCHITECTURE.md"]
 ---
 
 # D-002: Graceful degradation raises a clear error
 
 ## Context
 Some providers genuinely cannot support a feature.
+
+Origin: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Decision
 When a provider cannot honor a feature, raise a clear error. Never ignore it silently and never return something that looks like a result but is not.

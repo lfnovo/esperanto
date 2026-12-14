@@ -2,14 +2,14 @@
 id: D-010
 title: "Per-item metadata escape hatch"
 status: active
-kind: decision
-date: 2026-05-03
 refines: ["D-001"]
 pairs_with: ["D-006"]
-origin: ["#146"]
 ---
 
 # D-010: Per-item metadata escape hatch
+
+## Context
+Origin: [#146](https://github.com/lfnovo/esperanto/issues/146).
 
 ## Decision
 In collections of items returned by providers (segments, results, chunks), only universal fields are typed attributes. Provider-specific extras go in an optional `metadata` dict on the item. A field is promoted from `metadata` only when 2+ providers expose it with compatible semantics.

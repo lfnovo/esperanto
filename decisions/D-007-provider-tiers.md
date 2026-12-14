@@ -2,13 +2,13 @@
 id: D-007
 title: "Providers come in three tiers"
 status: active
-kind: decision
-date: 2026-05-01
 refines: ["D-001"]
-origin: ["ARCHITECTURE.md"]
 ---
 
 # D-007: Providers come in three tiers
+
+## Context
+Origin: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Decision
 - **First-class:** a fundamentally different API or SDK justifies its own class (OpenAI, Anthropic, Google/Vertex, Azure, Ollama, Mistral).

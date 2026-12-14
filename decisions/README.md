@@ -20,27 +20,25 @@ One file per decision: `D-NNN-slug.md`.
 id: D-004
 title: "Defaults make provider hot-swap work"
 status: active          # active | superseded | pending | reserved
-kind: principle         # principle (wide reach) | decision
-date: 2026-05-01
 refines: ["D-001"]      # parent decision(s): this one narrows them
 pairs_with: ["D-006"]   # related, neither refines the other
-origin: ["#107", "#101"]     # issues or PRs it came from
 decided_by: "..."       # pending only: what will settle it
 supersedes: ["D-0NN"]  # the decision(s) this one replaces
 ---
 ```
 
-Body: **Context**, **Decision** (written as a rule someone can follow), **Alternatives considered**, **Consequences**. Half a page.
+Body: **Context** (with links to the issues or PRs behind it when the decision predates its file), **Decision** (written as a rule someone can follow), **Alternatives considered**, **Consequences**. Half a page.
 
 Rules:
 
-1. **One layer for now.** No split into strategy, architecture and product. A principle is just a decision with wide reach, at the top of a `refines` chain.
-2. **Immutable once active.** Changing your mind is a new file that lists the old one in `supersedes`; the only edit the old file takes is `status: superseded`.
-3. **Written in the PR that makes the choice**, while the context is loaded.
-4. **Links point back, never forward.** A decision links only to decisions that already exist: the newer one carries the link (`refines`, `pairs_with`, `supersedes`) and the older file is never edited to point at it. The reverse view ("refined by", "superseded by") is derived by tooling, so a link cannot go stale on one side.
-5. **Mentions are links.** A decision named in a body is a relative markdown link to its file, e.g. `[D-002](D-002-graceful-degradation.md)`.
-6. **One direction between decisions and features.** The link lives only in `features.json` (`governed_by`); a decision file never lists features. Decisions are immutable and features get renamed and split, so the link belongs on the side that changes. The PR that adds a decision updates `features.json` in the same PR; "which features does D-NNN govern" is derived by tooling.
-7. **No hand-kept index.** A list of decisions is generated, never maintained by hand.
+1. **One layer for now.** No split into strategy, architecture and product. A principle is just a decision at the top of a `refines` chain; that is derived from the graph, not stored.
+2. **Git keeps the when and the where.** No `date` or `origin` field: the commit that adds the file says when the decision was made and which PR made it.
+3. **Immutable once active.** Changing your mind is a new file that lists the old one in `supersedes`; the only edit the old file takes is `status: superseded`.
+4. **Written in the PR that makes the choice**, while the context is loaded.
+5. **Links point back, never forward.** A decision links only to decisions that already exist: the newer one carries the link (`refines`, `pairs_with`, `supersedes`) and the older file is never edited to point at it. The reverse view ("refined by", "superseded by") is derived by tooling, so a link cannot go stale on one side.
+6. **Mentions are links.** A decision named in a body is a relative markdown link to its file, e.g. `[D-002](D-002-graceful-degradation.md)`.
+7. **One direction between decisions and features.** The link lives only in `features.json` (`governed_by`); a decision file never lists features. Decisions are immutable and features get renamed and split, so the link belongs on the side that changes. The PR that adds a decision updates `features.json` in the same PR; "which features does D-NNN govern" is derived by tooling.
+8. **No hand-kept index.** A list of decisions is generated, never maintained by hand.
 
 Statuses:
 

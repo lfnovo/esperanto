@@ -2,16 +2,15 @@
 id: D-003
 title: "Model quirks are sanitized; unsupported features raise"
 status: active
-kind: decision
-date: 2026-05-01
 refines: ["D-002"]
-origin: ["#100"]
 ---
 
 # D-003: Model quirks are sanitized; unsupported features raise
 
 ## Context
 Some models reject combinations of otherwise-supported parameters (e.g. Claude 4.x rejecting `temperature` + `top_p` together).
+
+Origin: [#100](https://github.com/lfnovo/esperanto/issues/100).
 
 ## Decision
 A request-shape quirk of a specific model is sanitized silently by the provider's request-builder, with a debug log. A feature the provider does not support at all raises a clear error ([D-002](D-002-graceful-degradation.md)).

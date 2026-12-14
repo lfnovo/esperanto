@@ -2,13 +2,13 @@
 id: D-008
 title: "Prefer the OpenAI-compatible endpoint"
 status: active
-kind: decision
-date: 2026-05-01
 refines: ["D-007"]
-origin: ["#104"]
 ---
 
 # D-008: Prefer the OpenAI-compatible endpoint
+
+## Context
+Origin: [#104](https://github.com/lfnovo/esperanto/issues/104).
 
 ## Decision
 When a provider offers both an OpenAI-compatible and a native endpoint, integrate through the OpenAI-compatible one. Native integrations are reserved for providers without a compatible endpoint.

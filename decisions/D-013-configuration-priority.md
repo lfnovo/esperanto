@@ -2,11 +2,12 @@
 id: D-013
 title: "Configuration priority: arguments, then environment, then provider defaults"
 status: active
-kind: decision
-origin: ["ARCHITECTURE.md"]
 ---
 
 # D-013: Configuration priority: arguments, then environment, then provider defaults
+
+## Context
+Origin: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Decision
 Configuration resolves in three tiers, highest first: constructor arguments or config dict, environment variables (`ESPERANTO_*`, `{PROVIDER}_API_KEY`), provider defaults.

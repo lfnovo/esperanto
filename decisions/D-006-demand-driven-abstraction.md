@@ -2,12 +2,12 @@
 id: D-006
 title: "Extend abstractions only on demand"
 status: active
-kind: principle
-date: 2026-05-01
-origin: ["Group A.1 design session"]
 ---
 
 # D-006: Extend abstractions only on demand
+
+## Context
+Origin: Group A.1 design session.
 
 ## Decision
 Extend an abstraction (profile system, base class, parameter surface) only when there is concrete demand, typically two or more provider requests for the same shape.
