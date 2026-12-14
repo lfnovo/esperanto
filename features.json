@@ -1,0 +1,317 @@
+{
+  "version": 0,
+  "status": "draft",
+  "note": "First take, generated from ARCHITECTURE.md, docs/, src/ and the commit history up to 2026-12-01. Names and boundaries are hypotheses for the team to correct.",
+  "root": {
+    "id": "esperanto",
+    "name": "Esperanto",
+    "purpose": "One interface to AI models from any provider: switch providers by changing one parameter.",
+    "governed_by": [
+      "D-001",
+      "D-006",
+      "D-015",
+      "D-016",
+      "D-017"
+    ]
+  },
+  "features": [
+    {
+      "id": "chat",
+      "name": "Converse with language models",
+      "parent": "esperanto",
+      "purpose": "Let an application talk to any LLM with the same code, and switch providers without rewriting it.",
+      "governed_by": [
+        "D-003",
+        "D-010",
+        "D-011",
+        "D-014"
+      ],
+      "paths": [
+        "src/esperanto/providers/llm/**",
+        "src/esperanto/common_types/response.py"
+      ],
+      "docs": [
+        "docs/capabilities/llm.md"
+      ],
+      "owner": null
+    },
+    {
+      "id": "chat.streaming",
+      "name": "Stream responses",
+      "parent": "chat",
+      "purpose": "Show answers as they are generated, with the same chunk shape on every provider.",
+      "governed_by": [],
+      "paths": [
+        "src/esperanto/providers/llm/**"
+      ],
+      "docs": [],
+      "owner": null
+    },
+    {
+      "id": "chat.tool-calling",
+      "name": "Call tools",
+      "parent": "chat",
+      "purpose": "Let the model ask the application to run functions, defined once and understood by every provider.",
+      "governed_by": [],
+      "paths": [
+        "src/esperanto/providers/llm/**",
+        "src/esperanto/common_types/response.py"
+      ],
+      "docs": [
+        "docs/features/tool-calling.md"
+      ],
+      "owner": null
+    },
+    {
+      "id": "chat.structured-output",
+      "name": "Get structured output",
+      "parent": "chat",
+      "purpose": "Get answers that follow a schema the application can parse, on any provider that supports it.",
+      "governed_by": [],
+      "paths": [
+        "src/esperanto/providers/llm/structured_output.py"
+      ],
+      "docs": [],
+      "owner": null
+    },
+    {
+      "id": "chat.reasoning",
+      "name": "Read the model's reasoning",
+      "parent": "chat",
+      "purpose": "Separate the model's reasoning from its final answer when the provider exposes it.",
+      "governed_by": [],
+      "paths": [
+        "src/esperanto/providers/llm/**"
+      ],
+      "docs": [],
+      "owner": null
+    },
+    {
+      "id": "embeddings",
+      "name": "Generate embeddings",
+      "parent": "esperanto",
+      "purpose": "Turn text into vectors for search and similarity, with the same call on every provider.",
+      "governed_by": [
+        "D-014"
+      ],
+      "paths": [
+        "src/esperanto/providers/embedding/**",
+        "src/esperanto/utils/embedding.py"
+      ],
+      "docs": [
+        "docs/capabilities/embedding.md"
+      ],
+      "owner": null
+    },
+    {
+      "id": "embeddings.task-aware",
+      "name": "Task-aware embeddings",
+      "parent": "embeddings",
+      "purpose": "Tell the model what the vectors are for (query, document, classification) and get better vectors, even where the provider has no such option.",
+      "governed_by": [],
+      "paths": [
+        "src/esperanto/providers/embedding/**"
+      ],
+      "docs": [
+        "docs/advanced/task-aware-embeddings.md"
+      ],
+      "owner": null
+    },
+    {
+      "id": "embeddings.batching",
+      "name": "Embed large inputs",
+      "parent": "embeddings",
+      "purpose": "Embed many texts in one call without hitting each provider's batch limits.",
+      "governed_by": [],
+      "paths": [
+        "src/esperanto/providers/embedding/**"
+      ],
+      "docs": [],
+      "owner": null
+    },
+    {
+      "id": "reranking",
+      "name": "Rerank results",
+      "parent": "esperanto",
+      "purpose": "Reorder search results by relevance to a query, with the same response on every provider.",
+      "governed_by": [
+        "D-010",
+        "D-011",
+        "D-014"
+      ],
+      "paths": [
+        "src/esperanto/providers/reranker/**",
+        "src/esperanto/common_types/reranker.py"
+      ],
+      "docs": [
+        "docs/capabilities/reranking.md"
+      ],
+      "owner": null
+    },
+    {
+      "id": "speech-to-text",
+      "name": "Transcribe audio",
+      "parent": "esperanto",
+      "purpose": "Turn audio into text, with timestamps where the provider really has them.",
+      "governed_by": [
+        "D-010",
+        "D-011",
+        "D-014"
+      ],
+      "paths": [
+        "src/esperanto/providers/stt/**",
+        "src/esperanto/common_types/stt.py"
+      ],
+      "docs": [
+        "docs/capabilities/speech-to-text.md"
+      ],
+      "owner": null
+    },
+    {
+      "id": "text-to-speech",
+      "name": "Synthesize speech",
+      "parent": "esperanto",
+      "purpose": "Turn text into audio and choose among the provider's voices with the same code.",
+      "governed_by": [
+        "D-014"
+      ],
+      "paths": [
+        "src/esperanto/providers/tts/**",
+        "src/esperanto/common_types/tts.py"
+      ],
+      "docs": [
+        "docs/capabilities/text-to-speech.md"
+      ],
+      "owner": null
+    },
+    {
+      "id": "choose-models",
+      "name": "Choose and create models",
+      "parent": "esperanto",
+      "purpose": "Pick a provider and a model by name, discover what each provider offers, and start from a default that works.",
+      "governed_by": [
+        "D-004",
+        "D-005",
+        "D-007",
+        "D-008",
+        "D-009",
+        "D-012",
+        "D-018",
+        "D-019"
+      ],
+      "paths": [
+        "src/esperanto/factory.py",
+        "src/esperanto/model_discovery.py",
+        "src/esperanto/utils/model_cache.py"
+      ],
+      "docs": [
+        "docs/advanced/model-discovery.md"
+      ],
+      "owner": null
+    },
+    {
+      "id": "choose-models.profiles",
+      "name": "Add OpenAI-compatible providers by config",
+      "parent": "choose-models",
+      "purpose": "Reach a new OpenAI-compatible provider, built in or registered by the user, without writing a class.",
+      "governed_by": [
+        "D-007",
+        "D-008",
+        "D-012"
+      ],
+      "paths": [
+        "src/esperanto/providers/llm/profiles.py",
+        "src/esperanto/providers/llm/openai_compatible.py",
+        "src/esperanto/providers/embedding/openai_compatible.py"
+      ],
+      "docs": [],
+      "owner": null
+    },
+    {
+      "id": "choose-models.defaults",
+      "name": "Start from a working default model",
+      "parent": "choose-models",
+      "purpose": "Get a model that works today when the user names only the provider, or a clear error when no default can be right.",
+      "governed_by": [
+        "D-004",
+        "D-005",
+        "D-018",
+        "D-019"
+      ],
+      "paths": [
+        "src/esperanto/providers/**"
+      ],
+      "docs": [],
+      "owner": null
+    },
+    {
+      "id": "configure-connection",
+      "name": "Configure the connection",
+      "parent": "esperanto",
+      "purpose": "Control timeouts, SSL, proxies and endpoints in one consistent way, by argument or environment.",
+      "governed_by": [
+        "D-013"
+      ],
+      "paths": [
+        "src/esperanto/utils/timeout.py",
+        "src/esperanto/utils/ssl.py",
+        "src/esperanto/utils/connect.py"
+      ],
+      "docs": [
+        "docs/configuration.md",
+        "docs/advanced/timeout-configuration.md",
+        "docs/advanced/connection-resource-management.md"
+      ],
+      "owner": null
+    },
+    {
+      "id": "framework-integrations",
+      "name": "Use with agent frameworks",
+      "parent": "esperanto",
+      "purpose": "Hand an Esperanto model to LangChain and keep the configuration the user set. Pydantic AI is still a spec (specs/), not a shipped integration.",
+      "governed_by": [
+        "D-016"
+      ],
+      "paths": [
+        "src/esperanto/providers/llm/base.py",
+        "src/esperanto/providers/reranker/base.py"
+      ],
+      "docs": [
+        "docs/advanced/langchain-integration.md"
+      ],
+      "owner": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "choose-models.profiles",
+      "to": "chat",
+      "type": "spans",
+      "why": "Profiles serve the language modality (#230 extended the mechanism to other modalities)."
+    },
+    {
+      "from": "choose-models.profiles",
+      "to": "embeddings",
+      "type": "spans",
+      "why": "Opt-in modality declaration (D-012)."
+    },
+    {
+      "from": "framework-integrations",
+      "to": "configure-connection",
+      "type": "depends_on",
+      "why": "to_langchain() must carry the configured timeout and options (#290, #308, #311)."
+    },
+    {
+      "from": "chat.structured-output",
+      "to": "chat.tool-calling",
+      "type": "shares_component",
+      "why": "Both go through the response normalizers."
+    },
+    {
+      "from": "choose-models.defaults",
+      "to": "text-to-speech",
+      "type": "spans",
+      "why": "Default model fixes touched every modality (D-018)."
+    }
+  ]
+}
