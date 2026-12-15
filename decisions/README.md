@@ -19,10 +19,9 @@ One file per decision: `D-NNN-slug.md`.
 ---
 id: D-004
 title: "Defaults make provider hot-swap work"
-status: active          # active | superseded | pending | reserved
+status: active          # active | superseded
 refines: ["D-001"]      # parent decision(s): this one narrows them
 pairs_with: ["D-006"]   # related, neither refines the other
-decided_by: "..."       # pending only: what will settle it
 supersedes: ["D-0NN"]  # the decision(s) this one replaces
 ---
 ```
@@ -46,8 +45,14 @@ Statuses:
 |---|---|
 | `active` | In force. Code must follow it. |
 | `superseded` | Replaced; the replacement points back to it through `supersedes`. |
-| `pending` | Open, with a known way to settle it (`decided_by`). |
-| `reserved` | Deliberately not built. No PR fills it without a decision first. |
+
+Something deliberately not built is an `active` decision whose rule is "we do not do X".
+
+## Open decisions live in issues
+
+This folder holds only what has been decided. A decision still open is a conversation, so it lives in an issue labeled `needs-design` (or a discussion while it is still exploration), with the question, the evidence, the options and the decisions it would refine. The PR that settles it adds the file here and links it from `features.json`.
+
+An agent or contributor whose change touches the subject of an open `needs-design` issue stops and asks instead of deciding it in the PR.
 
 ## Feature map: `features.json`
 
@@ -67,10 +72,10 @@ The PR description lists the decisions it touches:
 
 ## What this first take found
 
-- **[D-018](D-018-default-model-must-be-served.md) is jurisprudence that never became a principle.** Seven fixes replaced a retired default model (#186, #198, #245, #272, #274, #307, #310). It is marked `pending` until the team decides whether it becomes a rule with a release-time check.
+- **Retired default models are jurisprudence that never became a principle.** Seven fixes replaced a retired default model (#186, #198, #245, #272, #274, #307, #310). The question of making it a rule with a check is open in #353.
 - **`to_langchain()` dropping configuration happened three times** (#290, #308, #311). It is recorded as an edge (`framework-integrations` depends on `configure-connection`), and could become a decision too.
 - **The provider lists in `ARCHITECTURE.md` drift.** The profile tier lists DeepSeek, xAI, DashScope and MiniMax; `profiles.py` also has SiliconFlow, Novita, Z.ai, PPQ and oMLX. "Extended Providers" appears twice. [D-007](D-007-provider-tiers.md) treats the lists as examples and the code as the source of truth.
-- **[D-019](D-019-unsupported-recommended-model.md) is the open question from 2026-12-14** about the OpenAI class and the recommended default; it waits for the issue with scenarios and discarded options.
+- **The OpenAI class and the recommended default** (raised on 2026-12-14) is an open decision; it goes to its own issue with scenarios and discarded options.
 
 ## Questions for the team
 

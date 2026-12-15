@@ -200,9 +200,7 @@
         "D-007",
         "D-008",
         "D-009",
-        "D-012",
-        "D-018",
-        "D-019"
+        "D-012"
       ],
       "paths": [
         "src/esperanto/factory.py",
@@ -239,9 +237,7 @@
       "purpose": "Get a model that works today when the user names only the provider, or a clear error when no default can be right.",
       "governed_by": [
         "D-004",
-        "D-005",
-        "D-018",
-        "D-019"
+        "D-005"
       ],
       "paths": [
         "src/esperanto/providers/**"
@@ -317,7 +313,7 @@
       "from": "choose-models.defaults",
       "to": "text-to-speech",
       "type": "spans",
-      "why": "Default model fixes touched every modality (D-018)."
+      "why": "Default model fixes touched every modality (open decision #353)."
     }
   ]
 }
