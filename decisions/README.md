@@ -59,10 +59,10 @@ An agent or contributor whose change touches an open design question stops and a
 ## Feature map: `features.json`
 
 - `root`: the product, the decisions that govern everything, and the shared code every feature relies on (connection, timeouts, SSL).
-- `features`: a tree (`parent`), each with a `purpose` written from the user's side, the decisions it is `governed_by` beyond what it inherits, the `paths` that implement it and its `docs`.
+- `features`: a tree (`parent`), each with a `purpose` written from the user's side, the decisions it is `governed_by` beyond what it inherits, the `paths` where its code starts and its `docs`.
 - `edges`: typed lateral links (`spans`, `depends_on`, `shares_component`) with a `why`.
 
-A feature inherits every decision that governs its ancestors. Code that falls under no feature's `paths` is a signal: either a feature is missing or the code is.
+A feature inherits every decision that governs its ancestors. `paths` say where to start reading, not which files a feature owns: a feature can cross many files and a file can serve many features, so a file outside every `paths` is not by itself a problem.
 
 ### Feature or decision?
 
