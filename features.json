@@ -8,10 +8,22 @@
     "purpose": "One interface to AI models from any provider: switch providers by changing one parameter.",
     "governed_by": [
       "D-001",
+      "D-004",
       "D-006",
+      "D-013",
       "D-015",
       "D-016",
       "D-017"
+    ],
+    "paths": [
+      "src/esperanto/utils/timeout.py",
+      "src/esperanto/utils/ssl.py",
+      "src/esperanto/utils/connect.py"
+    ],
+    "docs": [
+      "docs/configuration.md",
+      "docs/advanced/timeout-configuration.md",
+      "docs/advanced/connection-resource-management.md"
     ]
   },
   "features": [
@@ -246,27 +258,6 @@
       "owner": null
     },
     {
-      "id": "configure-connection",
-      "name": "Configure the connection",
-      "parent": "esperanto",
-      "purpose": "Control timeouts, SSL, proxies and endpoints in one consistent way, by argument or environment.",
-      "governed_by": [
-        "D-004",
-        "D-013"
-      ],
-      "paths": [
-        "src/esperanto/utils/timeout.py",
-        "src/esperanto/utils/ssl.py",
-        "src/esperanto/utils/connect.py"
-      ],
-      "docs": [
-        "docs/configuration.md",
-        "docs/advanced/timeout-configuration.md",
-        "docs/advanced/connection-resource-management.md"
-      ],
-      "owner": null
-    },
-    {
       "id": "framework-integrations",
       "name": "Use with agent frameworks",
       "parent": "esperanto",
@@ -296,12 +287,6 @@
       "to": "embeddings",
       "type": "spans",
       "why": "Opt-in modality declaration (D-012)."
-    },
-    {
-      "from": "framework-integrations",
-      "to": "configure-connection",
-      "type": "depends_on",
-      "why": "to_langchain() must carry the configured timeout and options (#290, #308, #311)."
     },
     {
       "from": "chat.structured-output",
