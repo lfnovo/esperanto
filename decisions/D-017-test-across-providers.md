@@ -8,7 +8,7 @@ refines: ["D-001"]
 # D-017: Every feature is tested across every provider that supports it
 
 ## Context
-Origin: [ARCHITECTURE.md](../ARCHITECTURE.md).
+With dozens of provider implementations across five model types, manual testing is impractical, and a feature verified on one provider says nothing about the others.
 
 ## Decision
 Every provider has unit tests with mocked API responses that check the Esperanto response format. Every feature is tested on every provider that supports it. Tests check the interface, not provider internals.

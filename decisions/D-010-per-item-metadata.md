@@ -9,6 +9,8 @@ pairs_with: ["D-006"]
 # D-010: Per-item metadata escape hatch
 
 ## Context
+Provider-specific extras on returned items vary widely: Whisper returns six numeric fields per segment, Mistral one, Google speaker IDs. Promoting any of them to a typed field breaks parity for providers that lack it and forces every new provider to fake or null-fill it.
+
 Origin: [#146](https://github.com/lfnovo/esperanto/issues/146).
 
 ## Decision

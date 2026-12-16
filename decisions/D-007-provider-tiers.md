@@ -8,7 +8,7 @@ refines: ["D-001"]
 # D-007: Providers come in three tiers
 
 ## Context
-Origin: [ARCHITECTURE.md](../ARCHITECTURE.md).
+Providers differ in how much of their API is genuinely their own. Some need dedicated code for a different message format, auth or SDK; many expose an OpenAI-compatible endpoint that only needs a different URL and key. Treating them all alike either duplicates code or hides real differences.
 
 ## Decision
 - **First-class:** a fundamentally different API or SDK justifies its own class (OpenAI, Anthropic, Google/Vertex, Azure, Ollama, Mistral).
@@ -17,4 +17,4 @@ Origin: [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Consequences
 - Adding an OpenAI-compatible provider is a few lines of config.
-- The provider lists in ARCHITECTURE.md are examples; `profiles.py` and `factory.py` are the source of truth.
+- `profiles.py` and `factory.py` are the source of truth for which provider sits in which tier; any list elsewhere is an example.

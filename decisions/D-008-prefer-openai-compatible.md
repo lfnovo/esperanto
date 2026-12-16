@@ -8,6 +8,8 @@ refines: ["D-007"]
 # D-008: Prefer the OpenAI-compatible endpoint
 
 ## Context
+OpenAI-compatible is the de-facto standard. Integrating natively when a compatible endpoint exists creates a second code path and more maintenance, with no parity benefit.
+
 Origin: [#104](https://github.com/lfnovo/esperanto/issues/104).
 
 ## Decision

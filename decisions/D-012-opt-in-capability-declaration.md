@@ -9,6 +9,8 @@ pairs_with: ["D-006"]
 # D-012: Capabilities are declared opt-in
 
 ## Context
+A declarative mechanism that applies to every modality starts lying: extending profiles to embeddings would have made providers advertise embedding support they do not have. Hybrid providers (a profile for language, a dedicated class for speech) also need a way to declare only what the profile covers.
+
 Origin: [#230](https://github.com/lfnovo/esperanto/issues/230).
 
 ## Decision

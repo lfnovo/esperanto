@@ -21,4 +21,3 @@ A request-shape quirk of a specific model is sanitized by the provider's request
 
 ## Consequences
 - Request-builders own a list of known quirks per model.
-- The current code logs at debug level; moving it to a warning is a follow-up change. [#323](https://github.com/lfnovo/esperanto/issues/323) is a live case.

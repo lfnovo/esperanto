@@ -8,7 +8,7 @@ refines: ["D-007"]
 # D-009: Provider notability bar
 
 ## Context
-Origin: PR review pattern (vanity provider PRs).
+A uniform interface over many providers attracts requests to add providers mainly for visibility. Each provider adds maintenance, and a provider list that includes every endpoint stops being trustworthy.
 
 ## Decision
 A new provider is accepted when it meets all four of these, checked the same way by any maintainer:
