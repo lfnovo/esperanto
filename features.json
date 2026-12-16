@@ -9,7 +9,9 @@
     "governed_by": [
       "D-001",
       "D-004",
+      "D-005",
       "D-006",
+      "D-009",
       "D-013",
       "D-015",
       "D-016",
@@ -19,6 +21,7 @@
       "D-023"
     ],
     "paths": [
+      "src/esperanto/factory.py",
       "src/esperanto/utils/timeout.py",
       "src/esperanto/utils/ssl.py",
       "src/esperanto/utils/connect.py"
@@ -205,20 +208,12 @@
       "owner": null
     },
     {
-      "id": "choose-models",
-      "name": "Choose and create models",
+      "id": "discover-models",
+      "name": "Discover models",
       "parent": "esperanto",
-      "purpose": "Pick a provider and a model by name, discover what each provider offers, and start from a default that works.",
-      "governed_by": [
-        "D-004",
-        "D-005",
-        "D-007",
-        "D-008",
-        "D-009",
-        "D-012"
-      ],
+      "purpose": "List the models a provider offers before creating one, to choose among them or show them to a user.",
+      "governed_by": [],
       "paths": [
-        "src/esperanto/factory.py",
         "src/esperanto/model_discovery.py",
         "src/esperanto/utils/model_cache.py"
       ],
@@ -228,9 +223,9 @@
       "owner": null
     },
     {
-      "id": "choose-models.profiles",
-      "name": "Add OpenAI-compatible providers by config",
-      "parent": "choose-models",
+      "id": "register-provider",
+      "name": "Register an OpenAI-compatible provider",
+      "parent": "esperanto",
       "purpose": "Reach a new OpenAI-compatible provider, built in or registered by the user, without writing a class.",
       "governed_by": [
         "D-007",
@@ -241,21 +236,6 @@
         "src/esperanto/providers/llm/profiles.py",
         "src/esperanto/providers/llm/openai_compatible.py",
         "src/esperanto/providers/embedding/openai_compatible.py"
-      ],
-      "docs": [],
-      "owner": null
-    },
-    {
-      "id": "choose-models.defaults",
-      "name": "Start from a working default model",
-      "parent": "choose-models",
-      "purpose": "Get a model that works today when the user names only the provider, or a clear error when no default can be right.",
-      "governed_by": [
-        "D-004",
-        "D-005"
-      ],
-      "paths": [
-        "src/esperanto/providers/**"
       ],
       "docs": [],
       "owner": null
@@ -281,13 +261,13 @@
   ],
   "edges": [
     {
-      "from": "choose-models.profiles",
+      "from": "register-provider",
       "to": "chat",
       "type": "spans",
       "why": "Profiles serve the language modality (#230 extended the mechanism to other modalities)."
     },
     {
-      "from": "choose-models.profiles",
+      "from": "register-provider",
       "to": "embeddings",
       "type": "spans",
       "why": "Opt-in modality declaration (D-012)."
@@ -297,12 +277,6 @@
       "to": "chat.tool-calling",
       "type": "shares_component",
       "why": "Both go through the response normalizers."
-    },
-    {
-      "from": "choose-models.defaults",
-      "to": "text-to-speech",
-      "type": "spans",
-      "why": "Default model fixes touched every modality (open decision #353)."
     }
   ]
 }
