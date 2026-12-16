@@ -14,9 +14,11 @@ A uniform interface over many providers attracts requests to add providers mainl
 A new provider is accepted when it meets all four of these, checked the same way by any maintainer:
 
 1. it is already supported by other major libraries;
-2. it has real use by Esperanto's maintainers or by whoever requests it;
+2. it has public evidence of adoption beyond whoever requests it, such as published customers, a sizable community, or a listing on major model aggregators;
 3. whoever requests it commits to maintaining the code;
 4. it has public documentation.
+
+A commitment to maintain the code (point 3) never makes up for points 1 and 2: Esperanto does not add small or unknown services, whoever offers to maintain them.
 
 The bar scales with maintenance cost: a profile needs the four points, a first-class class also needs an API that a profile cannot express. When a point is not obvious, open a discussion with the evidence before implementing.
 
