@@ -13,7 +13,7 @@ A provider's native default can break the parity promise (e.g. Ollama's 2048 `nu
 Origin: [#107](https://github.com/lfnovo/esperanto/issues/107), [#101](https://github.com/lfnovo/esperanto/issues/101).
 
 ## Decision
-Esperanto picks default runtime parameters (such as Ollama's `num_ctx`) that make typical workloads succeed after a provider swap, even when that overrides the provider's own default. Users can always override via config or per call. This decision covers parameters only; default models are a separate question (#355).
+Esperanto picks default runtime parameters (such as Ollama's `num_ctx`) that make typical workloads succeed after a provider swap, even when that overrides the provider's own default. Users can always override via config or per call.
 
 ## Alternatives considered
 - Mirror each provider's native defaults: rejected, swapping providers would break user code.
