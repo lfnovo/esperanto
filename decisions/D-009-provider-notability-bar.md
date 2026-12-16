@@ -11,7 +11,15 @@ refines: ["D-007"]
 Origin: PR review pattern (vanity provider PRs).
 
 ## Decision
-Accept providers that are real, operating services with a public API and demonstrable adoption. The bar scales with maintenance cost: low for profiles, higher for first-class classes. When legitimacy is not obvious, open an issue with evidence before implementing.
+A new provider is accepted when it meets all four of these, checked the same way by any maintainer:
+
+1. it is already supported by other major libraries;
+2. it has real use by Esperanto's maintainers or by whoever requests it;
+3. whoever requests it commits to maintaining the code;
+4. it has public documentation.
+
+The bar scales with maintenance cost: a profile needs the four points, a first-class class also needs an API that a profile cannot express. When a point is not obvious, open a discussion with the evidence before implementing.
 
 ## Alternatives considered
 - Accept every working endpoint: rejected, the provider list would become a directory of backlinks.
+- "Demonstrable adoption" alone: rejected, it depends on who is judging.

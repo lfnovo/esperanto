@@ -13,7 +13,8 @@
       "D-013",
       "D-015",
       "D-016",
-      "D-017"
+      "D-017",
+      "D-020"
     ],
     "paths": [
       "src/esperanto/utils/timeout.py",
@@ -263,7 +264,8 @@
       "parent": "esperanto",
       "purpose": "Hand an Esperanto model to LangChain and keep the configuration the user set. Pydantic AI is still a spec (specs/), not a shipped integration.",
       "governed_by": [
-        "D-016"
+        "D-016",
+        "D-021"
       ],
       "paths": [
         "src/esperanto/providers/llm/base.py",

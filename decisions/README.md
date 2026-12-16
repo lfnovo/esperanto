@@ -49,11 +49,11 @@ Statuses:
 
 Something deliberately not built is an `active` decision whose rule is "we do not do X".
 
-## Open decisions live in issues
+## Where an open decision lives
 
-This folder holds only what has been decided. A decision still open is a conversation, so it lives in an issue labeled `needs-design` (or a discussion while it is still exploration), with the question, the evidence, the options and the decisions it would refine. The PR that settles it adds the file here and links it from `features.json`.
+This folder holds only what has been decided. Where everything else goes (a discussion while the question is open, a `needs-design` issue once someone will implement it) is set in [`.maintainer/README.md`](../.maintainer/README.md). The PR that settles a decision adds its file here and links it from `features.json`.
 
-An agent or contributor whose change touches the subject of an open `needs-design` issue stops and asks instead of deciding it in the PR.
+An agent or contributor whose change touches an open design question stops and asks instead of deciding it in the PR.
 
 ## Feature map: `features.json`
 
