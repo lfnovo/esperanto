@@ -64,6 +64,10 @@ An agent or contributor whose change touches an open design question stops and a
 
 A feature inherits every decision that governs its ancestors. Code that falls under no feature's `paths` is a signal: either a feature is missing or the code is.
 
+### Feature or decision?
+
+Ask how you would notice it was lost. A feature would disappear from the list of things Esperanto does; a decision would break only in a concrete case. "Generate embeddings" is a feature; "large inputs are split into batches the provider accepts" is a sub-feature of it; "every response has the same shape" is a decision.
+
 ## How a PR uses this
 
 The PR description lists the decisions it touches:
