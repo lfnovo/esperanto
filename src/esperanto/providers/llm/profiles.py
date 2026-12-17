@@ -130,7 +130,12 @@ BUILTIN_PROFILES: Dict[str, OpenAICompatibleProfile] = {
         base_url="https://api.siliconflow.com/v1",
         api_key_env="SILICONFLOW_API_KEY",
         base_url_env="SILICONFLOW_BASE_URL",
-        default_models={"language": "deepseek-ai/DeepSeek-V3.1-Terminus"},
+        capabilities={"language", "embedding", "speech_to_text"},
+        default_models={
+            "language": "deepseek-ai/DeepSeek-V3.1-Terminus",
+            "embedding": "BAAI/bge-m3",
+            "speech_to_text": "FunAudioLLM/SenseVoiceSmall",
+        },
         owned_by="SiliconFlow",
         display_name="SiliconFlow",
     ),
