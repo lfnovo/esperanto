@@ -16,8 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   opens one Realtime session and asks the model to read the text word for word.
   It has no default model. Its WebSocket client and `ffmpeg` (through
   `imageio-ffmpeg`, used for MP3 output) are in the new optional `realtime` extra
-  (`pip install "esperanto[realtime]"`). `speed` (0.25 to 1.5) and
-  `instructions` are mapped onto the Realtime session; other `/audio/speech`
+  (`pip install "esperanto[realtime]"`). `response_format` (mp3, wav, pcm),
+  `speed` (0.25 to 1.5) and `instructions` are mapped onto the Realtime
+  session; other `/audio/speech`
   parameters raise a `ValueError`. Esperanto keeps no list of Realtime voices:
   the voice name is sent as given. (#365)
 

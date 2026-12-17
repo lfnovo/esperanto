@@ -89,7 +89,9 @@ Voices vary significantly by provider. Common patterns:
 ### OpenAI Voices
 
 OpenAI retires the `/audio/speech` models on 2027-01-06; the `openai` provider
-warns about it on every call. The `openai-realtime` provider replaces them. Its
+emits a `FutureWarning` about it on every call (Python's default filter shows it
+once per calling line; use `warnings.simplefilter("always")` to see each one).
+The `openai-realtime` provider replaces them. Its
 voices differ from the ones below, and Esperanto keeps no list of them: pass a
 voice name from OpenAI's Realtime documentation. See the
 [OpenAI guide](../providers/openai.md).

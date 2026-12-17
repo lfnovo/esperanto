@@ -12,7 +12,7 @@ OpenAI provides access to GPT models, Whisper speech recognition, text-to-speech
 | Embeddings | ✅ | text-embedding-3-small/large, ada-002 |
 | Reranking | ❌ | Not available |
 | Speech-to-Text | ✅ | Whisper models |
-| Text-to-Speech | ✅ | TTS-1, TTS-1-HD (retired 2027-01-06); Realtime via `openai-realtime` |
+| Text-to-Speech | ✅ | TTS-1, TTS-1-HD (retire on 2027-01-06); Realtime via `openai-realtime` |
 
 **Official Documentation:** https://platform.openai.com/docs
 
@@ -511,13 +511,14 @@ response = speaker.generate_speech(
 )
 
 # Async
-response = await speaker.agenerate_speech(
-    text="Hello, world!",
-    voice="alloy",
-    response_format="wav",
-    speed=1.2,
-    instructions="Warm and calm, like a podcast host.",
-)
+async def generate_audio_async():
+    return await speaker.agenerate_speech(
+        text="Hello, world!",
+        voice="alloy",
+        response_format="wav",
+        speed=1.2,
+        instructions="Warm and calm, like a podcast host.",
+    )
 ```
 
 The provider reads `OPENAI_API_KEY`, and honours the usual timeout and SSL

@@ -1,5 +1,6 @@
 """Tests for the OpenAI Realtime TTS provider (no network, no real ffmpeg)."""
 
+import asyncio
 import base64
 import json
 import ssl
@@ -296,6 +297,10 @@ async def test_agenerate_speech_mp3_uses_async_ffmpeg(model, async_ws, monkeypat
 
     assert response.audio_data == b"ID3async"
     process.communicate.assert_awaited_once_with(PCM)
+    command = list(spawn.await_args[0])
+    assert command[0] == "/usr/bin/ffmpeg"
+    assert command[command.index("-f") + 1] == "s16le"
+    assert command[-3:] == ["-f", "mp3", "pipe:1"]
 
 
 # --- Errors ------------------------------------------------------------------------
@@ -466,6 +471,13 @@ def test_unsupported_format_raises(model, sync_ws):
         model.generate_speech("Hi", response_format="opus")
 
 
+@pytest.mark.parametrize("response_format", [[], {}, None, 3])
+def test_non_string_format_raises_value_error(model, sync_ws, response_format):
+    sync_ws()
+    with pytest.raises(ValueError, match="Unsupported response_format"):
+        model.generate_speech("Hi", response_format=response_format)
+
+
 def test_empty_text_raises(model, sync_ws):
     sync_ws()
     with pytest.raises(ValueError, match="Text"):
@@ -491,6 +503,33 @@ def test_timeout_from_config(sync_ws):
     tts = OpenAIRealtimeTextToSpeechModel(model_name=MODEL, api_key="k", timeout=42)
     tts.generate_speech("Hi", response_format="pcm")
     assert fake.calls[0][1]["open_timeout"] == 42
+
+
+def test_sync_timeout_without_response_done(sync_ws, monkeypatch):
+    sync_ws(audio_events()[:-1])  # no response.done
+    clock = iter([0.0, 0.0, 100.0])
+    monkeypatch.setattr(openai_realtime.time, "monotonic", lambda: next(clock))
+    tts = OpenAIRealtimeTextToSpeechModel(model_name=MODEL, api_key="k", timeout=1)
+    with pytest.raises(RuntimeError, match="No complete response from OpenAI Realtime"):
+        tts.generate_speech("Hi", response_format="pcm")
+
+
+class HangingAsyncWebSocket(FakeAsyncWebSocket):
+    """Sends its events, then never answers again."""
+
+    async def recv(self):
+        if self.events:
+            return self.events.pop(0)
+        await asyncio.Event().wait()
+
+
+async def test_async_timeout_without_response_done(monkeypatch):
+    fake = FakeConnect(HangingAsyncWebSocket(audio_events()[:-1]))
+    monkeypatch.setattr(openai_realtime, "_async_connect", fake)
+    tts = OpenAIRealtimeTextToSpeechModel(model_name=MODEL, api_key="k", timeout=0.05)
+    with pytest.raises(RuntimeError, match="No complete response from OpenAI Realtime"):
+        await tts.agenerate_speech("Hi", response_format="pcm")
+    assert fake.socket.closed
 
 
 def test_ssl_verification_disabled_is_honoured(sync_ws):

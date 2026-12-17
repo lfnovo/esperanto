@@ -354,5 +354,8 @@ class OpenAITextToSpeechModel(OpenAILegacyTextToSpeechModel):
 
 def _warn_retirement() -> None:
     """Emit the retirement warning, pointing at the caller's line."""
-    # stacklevel=3: this helper, then generate_speech, then the caller.
+    # stacklevel=3: this helper, then generate_speech, then the caller. When
+    # asyncio runs agenerate_speech directly (asyncio.run, create_task, gather),
+    # there is no calling line, so the warning points into asyncio instead; it
+    # is still emitted, but the default filter shows it once for that location.
     warnings.warn(OPENAI_TTS_RETIREMENT_WARNING, FutureWarning, stacklevel=3)

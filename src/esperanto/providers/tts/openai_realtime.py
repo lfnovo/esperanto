@@ -235,7 +235,10 @@ class OpenAIRealtimeTextToSpeechModel(TextToSpeechModel):
                 "The 'openai-realtime' provider does not support these "
                 f"parameters: {', '.join(sorted(kwargs))}."
             )
-        if response_format not in OUTPUT_FORMAT_TO_CONTENT_TYPE:
+        if (
+            not isinstance(response_format, str)
+            or response_format not in OUTPUT_FORMAT_TO_CONTENT_TYPE
+        ):
             raise ValueError(
                 f"Unsupported response_format '{response_format}' for "
                 "'openai-realtime'. Supported: "
