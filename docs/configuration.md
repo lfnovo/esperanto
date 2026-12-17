@@ -225,6 +225,12 @@ AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com
 AZURE_OPENAI_API_VERSION=2024-02-01
 ```
 
+**v1 GA API (no `api-version` needed):** end the endpoint with `/openai/v1`.
+```bash
+AZURE_OPENAI_API_KEY=...
+AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/openai/v1
+```
+
 **Modality-specific configuration (takes precedence):**
 ```bash
 # For LLM

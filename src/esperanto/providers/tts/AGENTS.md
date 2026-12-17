@@ -9,7 +9,7 @@ Text-to-speech (TTS) provider implementations for generating audio from text.
 - **`elevenlabs.py`**: ElevenLabs TTS with multilingual support
 - **`google.py`**: Google Cloud Text-to-Speech (massive voice catalog)
 - **`vertex.py`**: Google Vertex AI TTS
-- **`azure.py`**: Azure Speech Service TTS
+- **`azure.py`**: Azure OpenAI TTS (deployment-based REST, classic and v1 GA API)
 - **`openai_compatible.py`**: Generic OpenAI-compatible TTS API
 - **`minimax.py`**: MiniMax native T2A v2 API (`/v1/t2a_v2`, hex-encoded audio)
 - **`xai.py`**: xAI TTS API
@@ -207,11 +207,16 @@ return AudioResponse(
 
 ### Azure
 
-- Uses Speech SDK or REST API
-- Different authentication (subscription key + region)
-- Supports neural voices and custom voices
-- Full SSML support with Azure-specific tags
-- Real-time streaming support
+- Azure OpenAI TTS deployments via REST `/audio/speech` (OpenAI voices), not the
+  native Azure Speech Service
+- Authentication: `api-key` header from `AZURE_OPENAI_API_KEY_TTS` /
+  `AZURE_OPENAI_API_KEY` or `config["api_key"]`
+- Classic URL: `{azure_endpoint}/openai/deployments/{deployment}/audio/speech?api-version={api_version}`;
+  `api_version` is required
+- **v1 GA API**: when `azure_endpoint` ends in `/openai/v1` (inferred, no config
+  flag) the URL is `{azure_endpoint}/audio/speech`, the deployment goes in the
+  `model` field (always sent there), and `api_version` is optional (appended as
+  `?api-version=` only when set). See `docs/providers/azure.md`
 
 ### Vertex AI
 

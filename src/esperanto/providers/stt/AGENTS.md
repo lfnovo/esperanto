@@ -249,6 +249,11 @@ the provider's real capabilities.
   `config["api_key"]`.
 - URL is built from `{azure_endpoint}/openai/deployments/{deployment_name}/audio/transcriptions?api-version={api_version}`,
   so `model_name` is the *deployment name*, not the underlying model.
+- **v1 GA API**: when `azure_endpoint` ends in `/openai/v1` (inferred, no config
+  flag) the URL is `{azure_endpoint}/audio/transcriptions`, the deployment goes in
+  the `model` form field (it is always sent there), and `api_version` becomes
+  optional (appended as `?api-version=` only when set). Classic mode still
+  requires `api_version`. See `docs/providers/azure.md`.
 - Same OpenAI Whisper response shape, including `verbose_json` (segments,
   duration, language). Esperanto sends `response_format="verbose_json"` for
   Whisper deployments so callers get the segments + duration for free.

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Azure OpenAI v1 GA API support.** The Azure LLM, embedding, speech-to-text
+  and text-to-speech providers now use Azure's v1 API when the endpoint ends in
+  `/openai/v1` (for example `AZURE_OPENAI_ENDPOINT=https://<res>.openai.azure.com/openai/v1`),
+  with no new config flag. In v1 mode the URL is `{endpoint}/{path}` without
+  `api-version`, the deployment name is sent as `model`, and `api_version` is
+  optional (appended as `?api-version=` only when set). Classic endpoints are
+  unchanged and still require `api_version`; the error message now points to
+  the `/openai/v1` alternative. `to_langchain()` is not adapted for v1
+  endpoints. (#262)
+
 ## [2.28.0] - 2026-10-03
 
 ### Added
