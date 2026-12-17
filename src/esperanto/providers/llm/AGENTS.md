@@ -238,3 +238,11 @@ Some providers (OpenAI o1, DeepSeek R1) have reasoning models with special const
 - Reasoning traces in responses
 
 Handle these models separately or with conditional logic based on model name.
+
+OpenAI and OpenAI-compatible providers recognize `gpt-6`, `gpt-6-*`, and
+`gpt-6.*` as reasoning models. They omit sampling parameters, convert the token
+limit field, and preserve GPT-6 message roles instead of applying the legacy
+system-to-user rewrite. In `to_langchain()`, keep explicit `None` sampling
+values after `_clean_config()` so LangChain cannot fill sampling defaults.
+The native default-850 omission and LangChain's configured-limit behavior remain
+distinct. Offline regression coverage lives in `tests/providers/llm/test_openai_gpt6.py`.
