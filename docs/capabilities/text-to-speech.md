@@ -89,9 +89,10 @@ Voices vary significantly by provider. Common patterns:
 ### OpenAI Voices
 
 OpenAI retires the `/audio/speech` models on 2027-01-06; the `openai` provider
-warns about it on every call. The `openai-realtime` provider replaces them and
-has its own voices (alloy, ash, ballad, cedar, coral, echo, marin, sage, shimmer,
-verse). See the [OpenAI guide](../providers/openai.md).
+warns about it on every call. The `openai-realtime` provider replaces them. Its
+voices differ from the ones below, and Esperanto keeps no list of them: pass a
+voice name from OpenAI's Realtime documentation. See the
+[OpenAI guide](../providers/openai.md).
 
 - `alloy`: Neutral, balanced
 - `echo`: Male, clear

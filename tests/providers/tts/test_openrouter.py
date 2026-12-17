@@ -271,8 +271,13 @@ async def test_no_retirement_warning(tts_model):
     """Only the `openai` provider warns; this one shares the Legacy code silently."""
     import warnings
 
-    from esperanto.providers.tts.openai import OpenAILegacyTextToSpeechModel
+    from esperanto.providers.tts.openai import (
+        OpenAILegacyTextToSpeechModel,
+        OpenAITextToSpeechModel,
+    )
 
+    # Still a subclass of the `openai` class, so isinstance checks keep working.
+    assert isinstance(tts_model, OpenAITextToSpeechModel)
     assert isinstance(tts_model, OpenAILegacyTextToSpeechModel)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")

@@ -4,12 +4,13 @@
 ``/audio/speech`` endpoint and is shared by every provider that speaks it
 (``openai``, ``openrouter``, ``openai-compatible``). ``OpenAITextToSpeechModel``
 is the ``openai`` provider itself, which also warns about OpenAI retiring that
-endpoint's models.
+endpoint's models. ``openrouter`` and ``openai-compatible`` subclass it with the
+warning switched off.
 """
 import os
 import warnings
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import ClassVar, Dict, List, Optional, Union
 
 import httpx
 
@@ -317,7 +318,14 @@ class OpenAITextToSpeechModel(OpenAILegacyTextToSpeechModel):
     and once OpenAI turns one off, OpenAI's own error is surfaced. Created
     directly with no model, it keeps using ``tts-1``. For new code, use the
     ``openai-realtime`` provider.
+
+    ``OpenRouterTextToSpeechModel`` and ``OpenAICompatibleTextToSpeechModel``
+    stay subclasses of this class, so existing ``isinstance`` checks keep
+    working, but they set ``_RETIREMENT_WARNING = False``: the retirement
+    concerns OpenAI's own endpoint, not theirs.
     """
+
+    _RETIREMENT_WARNING: ClassVar[bool] = True
 
     def generate_speech(
         self,
@@ -327,7 +335,8 @@ class OpenAITextToSpeechModel(OpenAILegacyTextToSpeechModel):
         **kwargs
     ) -> AudioResponse:
         """Generate speech, warning about the 2027-01-06 retirement first."""
-        _warn_retirement()
+        if self._RETIREMENT_WARNING:
+            _warn_retirement()
         return super().generate_speech(text, voice, output_file, **kwargs)
 
     async def agenerate_speech(
@@ -338,7 +347,8 @@ class OpenAITextToSpeechModel(OpenAILegacyTextToSpeechModel):
         **kwargs
     ) -> AudioResponse:
         """Async generate speech, warning about the 2027-01-06 retirement first."""
-        _warn_retirement()
+        if self._RETIREMENT_WARNING:
+            _warn_retirement()
         return await super().agenerate_speech(text, voice, output_file, **kwargs)
 
 

@@ -108,8 +108,8 @@ def async_ws(monkeypatch):
 
 @pytest.fixture
 def fake_ffmpeg(monkeypatch):
-    """ffmpeg present on PATH, encoding mocked."""
-    monkeypatch.setattr(openai_realtime.shutil, "which", lambda name: "/usr/bin/ffmpeg")
+    """ffmpeg found, encoding mocked."""
+    monkeypatch.setattr(openai_realtime, "_find_ffmpeg", lambda: "/usr/bin/ffmpeg")
     run = Mock(return_value=subprocess.CompletedProcess([], 0, b"ID3mp3-bytes", b""))
     monkeypatch.setattr(openai_realtime.subprocess, "run", run)
     return run
@@ -117,7 +117,7 @@ def fake_ffmpeg(monkeypatch):
 
 @pytest.fixture
 def no_ffmpeg(monkeypatch):
-    monkeypatch.setattr(openai_realtime.shutil, "which", lambda name: None)
+    monkeypatch.setattr(openai_realtime, "_find_ffmpeg", lambda: None)
 
 
 @pytest.fixture
@@ -170,11 +170,28 @@ def test_missing_extra_names_it(monkeypatch):
         OpenAIRealtimeTextToSpeechModel(model_name=MODEL, api_key="test-key")
 
 
-def test_available_voices(model):
-    voices = model.available_voices
-    assert "alloy" in voices
-    assert "nova" not in voices
-    assert voices["marin"].id == "marin"
+def test_no_hard_coded_voice_list(model):
+    """Esperanto keeps no Realtime voice list (#356); the name goes to OpenAI."""
+    assert model.available_voices == {}
+
+
+def test_any_voice_name_is_sent_as_given(model, sync_ws):
+    fake = sync_ws()
+    model.generate_speech("Hi", voice="some-new-voice", response_format="pcm")
+    assert fake.socket.sent[0]["session"]["audio"]["output"]["voice"] == "some-new-voice"
+
+
+def test_unknown_voice_surfaces_openai_error(model, sync_ws):
+    sync_ws(
+        [
+            {
+                "type": "error",
+                "error": {"message": "Invalid value: 'nova'. Supported values are: ..."},
+            }
+        ]
+    )
+    with pytest.raises(RuntimeError, match="Invalid value: 'nova'"):
+        model.generate_speech("Hi", voice="nova", response_format="pcm")
 
 
 def test_models_lists_realtime_only(model):
@@ -269,7 +286,7 @@ async def test_agenerate_speech_wav(model, async_ws):
 
 async def test_agenerate_speech_mp3_uses_async_ffmpeg(model, async_ws, monkeypatch):
     async_ws()
-    monkeypatch.setattr(openai_realtime.shutil, "which", lambda name: "/usr/bin/ffmpeg")
+    monkeypatch.setattr(openai_realtime, "_find_ffmpeg", lambda: "/usr/bin/ffmpeg")
     process = Mock(returncode=0)
     process.communicate = AsyncMock(return_value=(b"ID3async", b""))
     spawn = AsyncMock(return_value=process)
@@ -357,9 +374,90 @@ def test_connection_error_wrapped(model, monkeypatch):
 
 def test_unsupported_parameter_raises(model, sync_ws):
     fake = sync_ws()
-    with pytest.raises(ValueError, match="speed"):
-        model.generate_speech("Hi", response_format="pcm", speed=1.2)
+    with pytest.raises(ValueError, match="stream_format"):
+        model.generate_speech("Hi", response_format="pcm", stream_format="sse")
     assert fake.calls == []
+
+
+# --- Voice style: /audio/speech parameters mapped onto the session -------------
+
+
+def test_speed_is_mapped_to_session(model, sync_ws):
+    fake = sync_ws()
+    model.generate_speech("Hi", response_format="pcm", speed=1.25)
+    assert fake.socket.sent[0]["session"]["audio"]["output"]["speed"] == 1.25
+
+
+def test_no_speed_leaves_session_default(model, sync_ws):
+    fake = sync_ws()
+    model.generate_speech("Hi", response_format="pcm")
+    assert "speed" not in fake.socket.sent[0]["session"]["audio"]["output"]
+
+
+@pytest.mark.parametrize("speed", [0.1, 1.6, 4.0, "fast", True])
+def test_speed_out_of_range_raises_before_connecting(model, sync_ws, speed):
+    fake = sync_ws()
+    with pytest.raises(ValueError, match="speed from 0.25 to 1.5"):
+        model.generate_speech("Hi", response_format="pcm", speed=speed)
+    assert fake.calls == []
+
+
+def test_instructions_are_added_to_verbatim_instructions(model, sync_ws):
+    fake = sync_ws()
+    model.generate_speech(
+        "Hi", response_format="pcm", instructions="Calm, warm, slow pace."
+    )
+    sent = fake.socket.sent[0]["session"]["instructions"]
+    assert sent.startswith(openai_realtime.VERBATIM_INSTRUCTIONS)
+    assert sent.endswith("Calm, warm, slow pace.")
+    # The text itself still goes as the user message, not as instructions.
+    assert fake.socket.sent[1]["item"]["content"][0]["text"] == "Hi"
+
+
+async def test_speed_and_instructions_async(model, async_ws):
+    fake = async_ws()
+    await model.agenerate_speech(
+        "Hi", response_format="pcm", speed=0.8, instructions="Cheerful."
+    )
+    session = fake.socket.sent[0]["session"]
+    assert session["audio"]["output"]["speed"] == 0.8
+    assert session["instructions"].endswith("Cheerful.")
+
+
+@pytest.mark.parametrize("instructions", ["", "   ", 42])
+def test_invalid_instructions_raise(model, sync_ws, instructions):
+    sync_ws()
+    with pytest.raises(ValueError, match="instructions"):
+        model.generate_speech("Hi", response_format="pcm", instructions=instructions)
+
+
+# --- Finding ffmpeg -------------------------------------------------------------
+
+
+def test_find_ffmpeg_prefers_imageio_ffmpeg(monkeypatch):
+    fake = Mock(get_ffmpeg_exe=Mock(return_value="/bundled/ffmpeg"))
+    monkeypatch.setattr(openai_realtime, "_imageio_ffmpeg", fake)
+    monkeypatch.setattr(openai_realtime.shutil, "which", lambda name: "/usr/bin/ffmpeg")
+    assert openai_realtime._find_ffmpeg() == "/bundled/ffmpeg"
+
+
+def test_find_ffmpeg_falls_back_to_path(monkeypatch):
+    fake = Mock(get_ffmpeg_exe=Mock(side_effect=RuntimeError("none")))
+    monkeypatch.setattr(openai_realtime, "_imageio_ffmpeg", fake)
+    monkeypatch.setattr(openai_realtime.shutil, "which", lambda name: "/usr/bin/ffmpeg")
+    assert openai_realtime._find_ffmpeg() == "/usr/bin/ffmpeg"
+
+
+def test_find_ffmpeg_without_imageio_ffmpeg(monkeypatch):
+    monkeypatch.setattr(openai_realtime, "_imageio_ffmpeg", None)
+    monkeypatch.setattr(openai_realtime.shutil, "which", lambda name: None)
+    assert openai_realtime._find_ffmpeg() is None
+
+
+def test_missing_ffmpeg_message_names_the_extra(model, sync_ws, no_ffmpeg):
+    sync_ws()
+    with pytest.raises(RuntimeError, match=r"esperanto\[realtime\]"):
+        model.generate_speech("Hi")
 
 
 def test_unsupported_format_raises(model, sync_ws):

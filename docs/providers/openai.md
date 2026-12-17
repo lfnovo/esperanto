@@ -467,20 +467,37 @@ pip install "esperanto[realtime]"
 ```
 
 Without it, creating the provider raises an `ImportError` that names the extra.
-MP3 output also needs [`ffmpeg`](https://ffmpeg.org/) on `PATH`; WAV and PCM do
-not. Without `ffmpeg`, an MP3 request raises a `RuntimeError` before connecting.
+The extra also installs [`imageio-ffmpeg`](https://pypi.org/project/imageio-ffmpeg/),
+which ships an `ffmpeg` binary for common platforms (Windows, macOS, Linux
+glibc x86-64 and ARM64); MP3 output uses it. Where it has no binary, Esperanto
+uses an `ffmpeg` on `PATH`, and `IMAGEIO_FFMPEG_EXE` can point to a specific
+one. WAV and PCM output need no `ffmpeg`. Without any `ffmpeg`, an MP3 request
+raises a `RuntimeError` before connecting.
 
 **Models:** there is no default model; pass one, for example
 `gpt-realtime-2.1-mini`. Do not use `gpt-realtime-mini`, which OpenAI retires on
 2027-01-20.
 
-**Voices:** the Realtime voices differ from the `/audio/speech` ones: alloy, ash,
-ballad, cedar, coral, echo, marin, sage, shimmer and verse. `nova`, `fable` and
-`onyx` are not among them.
+**Voices:** the Realtime voices differ from the `/audio/speech` ones (`nova`, for
+example, is not one of them), and OpenAI's list changes over time. Esperanto
+keeps no copy of it: `available_voices` is empty, the voice name is sent as
+given, and an unknown voice surfaces OpenAI's own error. Pass a voice from
+OpenAI's Realtime documentation; the default is `alloy`.
 
 **Output formats** (`response_format`): `mp3` (default, needs `ffmpeg`), `wav`,
-and `pcm` (raw 16-bit mono at 24 kHz). Other `/audio/speech` parameters such as
-`speed` are not supported and raise a `ValueError`.
+and `pcm` (raw 16-bit mono at 24 kHz).
+
+**Voice style:** two `/audio/speech` parameters are mapped onto the Realtime
+session:
+
+- `speed`: sent as the session's output speed. Realtime accepts 0.25 to 1.5
+  (`/audio/speech` accepted up to 4.0); a value outside that range raises a
+  `ValueError` before connecting.
+- `instructions`: how the voice should sound (tone, accent, pace). It is added
+  to the instruction to read the text word for word; the text itself is never
+  sent as instructions.
+
+Any other `/audio/speech` parameter raises a `ValueError` that names it.
 
 ```python
 from esperanto.factory import AIFactory
@@ -498,6 +515,8 @@ response = await speaker.agenerate_speech(
     text="Hello, world!",
     voice="alloy",
     response_format="wav",
+    speed=1.2,
+    instructions="Warm and calm, like a podcast host.",
 )
 ```
 
