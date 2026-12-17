@@ -1,5 +1,13 @@
-"""OpenAI Text-to-Speech provider implementation."""
+"""OpenAI Text-to-Speech provider implementation.
+
+``OpenAILegacyTextToSpeechModel`` holds the request logic for OpenAI's
+``/audio/speech`` endpoint and is shared by every provider that speaks it
+(``openai``, ``openrouter``, ``openai-compatible``). ``OpenAITextToSpeechModel``
+is the ``openai`` provider itself, which also warns about OpenAI retiring that
+endpoint's models.
+"""
 import os
+import warnings
 from pathlib import Path
 from typing import Dict, List, Optional, Union
 
@@ -17,10 +25,21 @@ RESPONSE_FORMAT_TO_CONTENT_TYPE = {
 }
 
 
-class OpenAITextToSpeechModel(TextToSpeechModel):
-    """OpenAI Text-to-Speech provider implementation.
-    
-    Supports the TTS-1 model with multiple voice options.
+OPENAI_TTS_RETIREMENT_WARNING = (
+    "OpenAI retires the text-to-speech models served by /v1/audio/speech on "
+    "2027-01-06. Use the 'openai-realtime' provider instead, for example "
+    "AIFactory.create_text_to_speech('openai-realtime', 'gpt-realtime-2.1-mini')."
+)
+
+
+class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
+    """Shared implementation of OpenAI's ``/audio/speech`` endpoint.
+
+    The ``openai`` provider, ``OpenRouterTextToSpeechModel`` and
+    ``OpenAICompatibleTextToSpeechModel`` inherit from this class. It emits no
+    retirement warning, so providers that only reuse the request format keep
+    behaving as they do today.
+
     Available voices: alloy, echo, fable, onyx, nova, shimmer
     """
     
@@ -288,3 +307,42 @@ class OpenAITextToSpeechModel(TextToSpeechModel):
 
         except Exception as e:
             raise RuntimeError(f"Failed to generate speech: {str(e)}") from e
+
+
+class OpenAITextToSpeechModel(OpenAILegacyTextToSpeechModel):
+    """OpenAI Text-to-Speech provider (``openai``), served by ``/audio/speech``.
+
+    Every call emits a ``FutureWarning``: OpenAI retires the models served by
+    ``/audio/speech`` on 2027-01-06. Models passed by name are sent as they are,
+    and once OpenAI turns one off, OpenAI's own error is surfaced. Created
+    directly with no model, it keeps using ``tts-1``. For new code, use the
+    ``openai-realtime`` provider.
+    """
+
+    def generate_speech(
+        self,
+        text: str,
+        voice: str = "alloy",
+        output_file: Optional[Union[str, Path]] = None,
+        **kwargs
+    ) -> AudioResponse:
+        """Generate speech, warning about the 2027-01-06 retirement first."""
+        _warn_retirement()
+        return super().generate_speech(text, voice, output_file, **kwargs)
+
+    async def agenerate_speech(
+        self,
+        text: str,
+        voice: str = "alloy",
+        output_file: Optional[Union[str, Path]] = None,
+        **kwargs
+    ) -> AudioResponse:
+        """Async generate speech, warning about the 2027-01-06 retirement first."""
+        _warn_retirement()
+        return await super().agenerate_speech(text, voice, output_file, **kwargs)
+
+
+def _warn_retirement() -> None:
+    """Emit the retirement warning, pointing at the caller's line."""
+    # stacklevel=3: this helper, then generate_speech, then the caller.
+    warnings.warn(OPENAI_TTS_RETIREMENT_WARNING, FutureWarning, stacklevel=3)

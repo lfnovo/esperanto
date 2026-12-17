@@ -9,10 +9,10 @@ from esperanto.providers.profile_mixin import ProfileAwareMixin
 from esperanto.utils.logging import logger
 
 from .base import AudioResponse, Voice
-from .openai import RESPONSE_FORMAT_TO_CONTENT_TYPE, OpenAITextToSpeechModel
+from .openai import RESPONSE_FORMAT_TO_CONTENT_TYPE, OpenAILegacyTextToSpeechModel
 
 
-class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechModel):
+class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAILegacyTextToSpeechModel):
     """OpenAI-compatible Text-to-Speech provider implementation for custom endpoints.
 
     This provider extends OpenAI's TTS implementation to work with any OpenAI-compatible
@@ -20,7 +20,7 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
     by all endpoints.
 
     Note: Unlike STT and Embedding providers that inherit from base classes and manually
-    initialize HTTP clients, this TTS provider inherits from OpenAITextToSpeechModel
+    initialize HTTP clients, this TTS provider inherits from OpenAILegacyTextToSpeechModel
     to reuse existing client initialization and voice handling logic.
 
     Example:

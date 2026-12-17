@@ -12,7 +12,7 @@ OpenAI provides access to GPT models, Whisper speech recognition, text-to-speech
 | Embeddings | ✅ | text-embedding-3-small/large, ada-002 |
 | Reranking | ❌ | Not available |
 | Speech-to-Text | ✅ | Whisper models |
-| Text-to-Speech | ✅ | TTS-1, TTS-1-HD |
+| Text-to-Speech | ✅ | TTS-1, TTS-1-HD (retired 2027-01-06); Realtime via `openai-realtime` |
 
 **Official Documentation:** https://platform.openai.com/docs
 
@@ -352,6 +352,17 @@ if response.segments:
 
 ### Text-to-Speech
 
+> **OpenAI retires the `/audio/speech` models on 2027-01-06.** Every call to the
+> `openai` TTS provider emits a `FutureWarning` that says so, whatever the model.
+> Models passed by name are sent as they are; once OpenAI turns one off, OpenAI's
+> own error is surfaced, and Esperanto does not switch to another model. For new
+> code, use the [`openai-realtime` provider](#text-to-speech-with-the-realtime-api-openai-realtime).
+>
+> The factory needs a model: `AIFactory.create_text_to_speech("openai")` with no
+> model raises a `ValueError` before any request. `OpenAITextToSpeechModel()`
+> created directly with no model still uses `tts-1`. OpenRouter and
+> OpenAI-compatible TTS share the same request code and emit no warning.
+
 **Available Models:**
 - **tts-1** - Standard quality, faster generation
 - **tts-1-hd** - High quality, more natural sounding
@@ -439,6 +450,61 @@ async def generate_audio_async():
     )
     print(f"Audio saved to async_output.mp3")
 ```
+
+### Text-to-Speech with the Realtime API (`openai-realtime`)
+
+OpenAI recommends `gpt-realtime-2.1-mini` as the replacement for the
+`/audio/speech` models. It is served by the Realtime API over a WebSocket, so it
+is a provider of its own, `openai-realtime`, with the same `generate_speech` /
+`agenerate_speech` interface and `AudioResponse` as every other TTS provider.
+Each call opens a Realtime session, sends the text with an instruction to read
+it word for word, collects the audio and closes the session.
+
+**Install:** the WebSocket client is an optional extra.
+
+```bash
+pip install "esperanto[realtime]"
+```
+
+Without it, creating the provider raises an `ImportError` that names the extra.
+MP3 output also needs [`ffmpeg`](https://ffmpeg.org/) on `PATH`; WAV and PCM do
+not. Without `ffmpeg`, an MP3 request raises a `RuntimeError` before connecting.
+
+**Models:** there is no default model; pass one, for example
+`gpt-realtime-2.1-mini`. Do not use `gpt-realtime-mini`, which OpenAI retires on
+2027-01-20.
+
+**Voices:** the Realtime voices differ from the `/audio/speech` ones: alloy, ash,
+ballad, cedar, coral, echo, marin, sage, shimmer and verse. `nova`, `fable` and
+`onyx` are not among them.
+
+**Output formats** (`response_format`): `mp3` (default, needs `ffmpeg`), `wav`,
+and `pcm` (raw 16-bit mono at 24 kHz). Other `/audio/speech` parameters such as
+`speed` are not supported and raise a `ValueError`.
+
+```python
+from esperanto.factory import AIFactory
+
+speaker = AIFactory.create_text_to_speech("openai-realtime", "gpt-realtime-2.1-mini")
+
+response = speaker.generate_speech(
+    text="Hello, world!",
+    voice="marin",
+    output_file="greeting.mp3",
+)
+
+# Async
+response = await speaker.agenerate_speech(
+    text="Hello, world!",
+    voice="alloy",
+    response_format="wav",
+)
+```
+
+The provider reads `OPENAI_API_KEY`, and honours the usual timeout and SSL
+configuration. The model is conversational: the instruction asks it to read the
+text verbatim, but check the output for texts that look like questions or
+instructions.
 
 ## Advanced Features
 

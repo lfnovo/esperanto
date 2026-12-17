@@ -7,10 +7,10 @@ from typing import Dict, List, Optional, Union
 from esperanto.utils.logging import logger
 
 from .base import AudioResponse, Model, Voice
-from .openai import OpenAITextToSpeechModel
+from .openai import OpenAILegacyTextToSpeechModel
 
 
-class OpenRouterTextToSpeechModel(OpenAITextToSpeechModel):
+class OpenRouterTextToSpeechModel(OpenAILegacyTextToSpeechModel):
     """OpenRouter Text-to-Speech provider.
 
     OpenRouter exposes an OpenAI-compatible audio speech endpoint

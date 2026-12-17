@@ -263,3 +263,64 @@ def test_models(tts_model):
     # Model type is None when not explicitly provided by the API
     assert models[0].type is None
     assert models[1].type is None
+
+
+# --- Retirement warning (#365) ---------------------------------------------
+
+
+def _future_warnings(caught):
+    return [w for w in caught if issubclass(w.category, FutureWarning)]
+
+
+@pytest.mark.parametrize("model_name", ["tts-1", "tts-1-hd", "gpt-4o-mini-tts"])
+def test_generate_speech_warns_about_retirement(mock_httpx_clients, model_name):
+    """Every call warns, whatever the model, and the model is sent as is."""
+    model = OpenAITextToSpeechModel(api_key="test-key", model_name=model_name)
+    model.client, model.async_client = mock_httpx_clients
+
+    with pytest.warns(FutureWarning) as caught:
+        model.generate_speech(text="Hello", voice="alloy")
+
+    messages = [str(w.message) for w in _future_warnings(caught)]
+    assert len(messages) == 1
+    assert "2027-01-06" in messages[0]
+    assert "openai-realtime" in messages[0]
+    assert model.client.post.call_args[1]["json"]["model"] == model_name
+
+
+async def test_agenerate_speech_warns_about_retirement(tts_model):
+    with pytest.warns(FutureWarning, match="2027-01-06") as caught:
+        await tts_model.agenerate_speech(text="Hello", voice="alloy")
+    assert len(_future_warnings(caught)) == 1
+
+
+def test_retirement_warning_points_at_the_caller(tts_model):
+    with pytest.warns(FutureWarning) as caught:
+        tts_model.generate_speech(text="Hello", voice="alloy")
+    assert _future_warnings(caught)[0].filename == __file__
+
+
+def test_direct_constructor_keeps_tts1_with_warning(mock_httpx_clients):
+    model = OpenAITextToSpeechModel(api_key="test-key")
+    model.client, model.async_client = mock_httpx_clients
+
+    with pytest.warns(FutureWarning, match="openai-realtime"):
+        response = model.generate_speech(text="Hello", voice="alloy")
+
+    assert model.model_name == "tts-1"
+    assert model.client.post.call_args[1]["json"]["model"] == "tts-1"
+    assert response.model == "tts-1"
+
+
+def test_retired_model_surfaces_openai_error(tts_model):
+    """No automatic switch: OpenAI's own error comes back."""
+    error = Mock()
+    error.status_code = 404
+    error.json.return_value = {"error": {"message": "The model `tts-1` does not exist"}}
+    tts_model.client.post.side_effect = None
+    tts_model.client.post.return_value = error
+
+    with pytest.warns(FutureWarning):
+        with pytest.raises(RuntimeError, match="does not exist"):
+            tts_model.generate_speech(text="Hello", voice="alloy")
+    assert tts_model.client.post.call_count == 1

@@ -262,3 +262,20 @@ async def test_agenerate_speech_saves_to_file(tts_model, tmp_path):
     await tts_model.agenerate_speech(text="Hello", voice="en-US-AvaNeural", output_file=output_file)
     assert output_file.exists()
     assert output_file.read_bytes() == b"mock audio data for testing"
+
+
+# --- No OpenAI retirement warning (#365) -------------------------------------
+
+
+async def test_no_retirement_warning(tts_model):
+    """Only the `openai` provider warns; this one shares the Legacy code silently."""
+    import warnings
+
+    from esperanto.providers.tts.openai import OpenAILegacyTextToSpeechModel
+
+    assert isinstance(tts_model, OpenAILegacyTextToSpeechModel)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        tts_model.generate_speech(text="Hello", voice="alloy")
+        await tts_model.agenerate_speech(text="Hello", voice="alloy")
+    assert not [w for w in caught if issubclass(w.category, FutureWarning)]

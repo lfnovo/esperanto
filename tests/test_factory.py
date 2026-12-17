@@ -309,6 +309,45 @@ class TestCreateSpeechToText:
         )
 
 
+class TestOpenAITextToSpeechModelRequired:
+    """The factory asks for a model for OpenAI TTS (#365)."""
+
+    @patch.object(AIFactory, "_import_provider_class")
+    def test_openai_without_model_raises_before_creating(self, mock_import):
+        import pytest
+
+        for model_name in (None, ""):
+            with pytest.raises(ValueError, match="needs a model") as exc:
+                AIFactory.create_text_to_speech(
+                    "openai", model_name, config={"api_key": "sk-test"}
+                )
+            assert "openai-realtime" in str(exc.value)
+        mock_import.assert_not_called()
+
+    @patch.object(AIFactory, "_import_provider_class")
+    def test_openai_with_model_still_created(self, mock_import):
+        mock_cls = MagicMock()
+        mock_import.return_value = mock_cls
+
+        AIFactory.create_text_to_speech("openai", "tts-1")
+
+        mock_cls.assert_called_once_with(model_name="tts-1")
+
+    @patch.object(AIFactory, "_import_provider_class")
+    def test_other_providers_keep_their_defaults(self, mock_import):
+        mock_cls = MagicMock()
+        mock_import.return_value = mock_cls
+
+        AIFactory.create_text_to_speech("openrouter")
+
+        mock_cls.assert_called_once_with(model_name=None)
+
+    def test_openai_realtime_registered(self):
+        cls = AIFactory._import_provider_class("text_to_speech", "openai-realtime")
+        assert cls.__name__ == "OpenAIRealtimeTextToSpeechModel"
+        assert "openai-realtime" in AIFactory.get_available_providers()["text_to_speech"]
+
+
 class TestOpenRouterAudioRegistration:
     """Verify OpenRouter is registered for the audio modalities (issue #223)."""
 
