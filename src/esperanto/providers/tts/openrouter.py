@@ -26,6 +26,9 @@ class OpenRouterTextToSpeechModel(OpenAITextToSpeechModel):
     the model supports (see its page on https://openrouter.ai/models).
     """
 
+    # The /audio/speech retirement is OpenAI's; OpenRouter's endpoint is unaffected.
+    _RETIREMENT_WARNING = False
+
     DEFAULT_MODEL = "microsoft/mai-voice-2"
     DEFAULT_VOICE = "en-US-AvaNeural"
     DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"

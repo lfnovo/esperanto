@@ -32,6 +32,7 @@ Whether you're building a quick prototype or a production application serving mi
 - **Unified Interface**: Work with multiple LLM providers using a consistent API
 - **Provider Support**:
   - OpenAI (GPT-4o, o1, o3, o4, Whisper, TTS)
+  - OpenAI Realtime (`openai-realtime`, text-to-speech through the Realtime API; needs the `realtime` extra)
   - OpenAI-Compatible (LM Studio, Ollama, vLLM, custom endpoints)
   - Anthropic (Claude models)
   - OpenRouter (Access to multiple models)
@@ -116,6 +117,18 @@ This installs:
 - `scikit-learn` - Advanced embedding features
 - `numpy` - Numerical computations
 
+**OpenAI Realtime Text-to-Speech**
+
+The `openai-realtime` provider needs the realtime extra:
+
+```bash
+pip install "esperanto[realtime]"
+```
+
+This installs:
+- `websockets` - WebSocket client for the Realtime API
+- `imageio-ffmpeg` - A bundled `ffmpeg`, used for MP3 output
+
 **LangChain Integration**
 
 If you plan to use any of the `.to_langchain()` methods, you need to install the correct LangChain SDKs manually:
@@ -185,7 +198,7 @@ print(providers)
 #     'embedding': ['openai', 'openai-compatible', 'google', 'ollama', 'vertex', 'transformers', 'voyage', 'mistral', 'azure', 'jina', 'openrouter', 'cohere'],
 #     'reranker': ['jina', 'voyage', 'transformers', 'cohere'],
 #     'speech_to_text': ['openai', 'groq', 'elevenlabs', 'openai-compatible', 'azure', 'google', 'mistral', 'deepgram'],
-#     'text_to_speech': ['openai', 'elevenlabs', 'google', 'vertex', 'openai-compatible', 'azure', 'xai', 'mistral', 'deepgram', 'minimax']
+#     'text_to_speech': ['openai', 'openai-realtime', 'elevenlabs', 'google', 'vertex', 'openai-compatible', 'azure', 'xai', 'mistral', 'deepgram', 'minimax']
 # }
 
 # Create model instances

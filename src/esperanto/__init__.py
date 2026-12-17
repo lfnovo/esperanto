@@ -150,6 +150,13 @@ except ImportError:
     MiniMaxTextToSpeechModel = None  # type: ignore[assignment,misc]
 
 try:
+    from esperanto.providers.tts.openai_realtime import (
+        OpenAIRealtimeTextToSpeechModel,
+    )
+except ImportError:
+    OpenAIRealtimeTextToSpeechModel = None  # type: ignore[assignment,misc]
+
+try:
     from esperanto.providers.llm.cohere import CohereLanguageModel
 except ImportError:
     CohereLanguageModel = None  # type: ignore[assignment,misc]
@@ -216,6 +223,7 @@ __all__ = [
     "OpenRouterTextToSpeechModel",
     "OpenRouterSpeechToTextModel",
     "MiniMaxTextToSpeechModel",
+    "OpenAIRealtimeTextToSpeechModel",
     "CohereLanguageModel",
     "CohereEmbeddingModel",
     "CohereRerankerModel",

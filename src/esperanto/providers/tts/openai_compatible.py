@@ -20,8 +20,9 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
     by all endpoints.
 
     Note: Unlike STT and Embedding providers that inherit from base classes and manually
-    initialize HTTP clients, this TTS provider inherits from OpenAITextToSpeechModel
-    to reuse existing client initialization and voice handling logic.
+    initialize HTTP clients, this TTS provider inherits from OpenAITextToSpeechModel (with its
+    retirement warning switched off) to reuse existing client initialization
+    and voice handling logic.
 
     Example:
         >>> from esperanto import AIFactory
@@ -32,6 +33,9 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
         ... )
         >>> response = tts.generate_speech("Hello world", voice="default")
     """
+
+    # The /audio/speech retirement is OpenAI's; other endpoints are unaffected.
+    _RETIREMENT_WARNING = False
 
     def __init__(
         self,

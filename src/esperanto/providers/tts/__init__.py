@@ -9,6 +9,7 @@ __all__ = ["TextToSpeechModel"]
 # They will be imported dynamically by AIFactory when needed
 __all__ += [
     "OpenAITextToSpeechModel",
+    "OpenAIRealtimeTextToSpeechModel",
     "ElevenLabsTextToSpeechModel",
     "GoogleTextToSpeechModel",
     "OpenAICompatibleTextToSpeechModel",

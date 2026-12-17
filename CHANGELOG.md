@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`openai-realtime` text-to-speech provider.** Generates speech with OpenAI's
+  Realtime API (for example `gpt-realtime-2.1-mini`, OpenAI's recommended
+  replacement for the `/audio/speech` models) through the same
+  `generate_speech` / `agenerate_speech` interface and `AudioResponse`. Each call
+  opens one Realtime session and asks the model to read the text word for word.
+  It has no default model. Its WebSocket client and `ffmpeg` (through
+  `imageio-ffmpeg`, used for MP3 output) are in the new optional `realtime` extra
+  (`pip install "esperanto[realtime]"`). `response_format` (mp3, wav, pcm),
+  `speed` (0.25 to 1.5) and `instructions` are mapped onto the Realtime
+  session; other `/audio/speech`
+  parameters raise a `ValueError`. Esperanto keeps no list of Realtime voices:
+  the voice name is sent as given. (#365)
+
+### Changed
+
+- **The `openai` TTS provider warns about OpenAI's retirement.** OpenAI retires
+  every model served by `/audio/speech` on 2027-01-06. Every call to the
+  `openai` TTS provider now emits a `FutureWarning` that names the date and the
+  `openai-realtime` provider, whatever the model. Models passed by name are sent
+  as before; once OpenAI turns one off, OpenAI's own error is surfaced.
+  OpenRouter and OpenAI-compatible TTS emit no warning. (#365)
+- **`AIFactory.create_text_to_speech("openai")` needs a model.** Without one it
+  now raises a `ValueError` asking for a model, before any request, instead of
+  OpenAI's raw 400. `OpenAITextToSpeechModel()` created directly with no model
+  still uses `tts-1`. (#365)
+- **OpenAI `/audio/speech` code moved to `OpenAILegacyTextToSpeechModel`.**
+  `OpenAITextToSpeechModel` inherits from it, and `OpenRouterTextToSpeechModel`
+  and `OpenAICompatibleTextToSpeechModel` remain subclasses of
+  `OpenAITextToSpeechModel` with the warning switched off, so imports and
+  `isinstance` checks keep working. (#365)
+
 ## [2.28.0] - 2026-10-03
 
 ### Added
