@@ -31,6 +31,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 | [Voyage](./voyage.md) | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | [Cohere](./cohere.md) | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
 | [ElevenLabs](./elevenlabs.md) | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| [Gradium](./gradium.md) | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
 
 *⚠️ OpenAI-Compatible: JSON mode support depends on the specific endpoint implementation
 
@@ -181,6 +182,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 
 **Premium Quality:**
 - **[ElevenLabs](./elevenlabs.md)**: Advanced speech recognition
+- **[Gradium](./gradium.md)**: Speech recognition
 
 **Local Deployment:**
 - **[OpenAI-Compatible](./openai-compatible.md)**: faster-whisper, local Whisper
@@ -189,6 +191,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 
 **Best Voice Quality:**
 - **[ElevenLabs](./elevenlabs.md)**: Premium voices, voice cloning, emotional control
+- **[Gradium](./gradium.md)**: Single-voice and full-duplex dialogue synthesis
 
 **Best Overall:**
 - **[OpenAI](./openai.md)**: tts-1, tts-1-hd (natural voices, good quality)
@@ -342,6 +345,7 @@ Require API keys, pay-per-use:
 - [Voyage](./voyage.md)
 - [Cohere](./cohere.md)
 - [ElevenLabs](./elevenlabs.md)
+- [Gradium](./gradium.md)
 
 ### Cloud Enterprise Providers
 

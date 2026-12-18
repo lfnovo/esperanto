@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Gradium provider (speech-to-text and text-to-speech).**
+  Add support for `AIFactory.create_speech_to_text("gradium")`, `AIFactory.create_text_to_speech("gradium")`, and two- or three-voice dialogue through `generate_multi_speaker_speech` (Gradium Full-Duplex TTS, model `full-duplex-tts`).
+
 ## [2.28.0] - 2026-10-03
 
 ### Added

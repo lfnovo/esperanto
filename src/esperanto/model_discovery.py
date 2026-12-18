@@ -6,7 +6,7 @@ models from providers without instantiating provider classes.
 
 import hashlib
 import os
-from typing import Any, Callable, Dict, List, Literal, Optional
+from typing import Any, Callable, Dict, List, Literal, Optional, Tuple
 
 import httpx
 
@@ -1068,6 +1068,29 @@ def get_minimax_models(
     return models
 
 
+def get_gradium_models(
+    api_key: Optional[str] = None,
+    base_url: Optional[str] = None,
+    model_type: Optional[str] = None,
+) -> List[Model]:
+    """Known Gradium models.
+
+    Gradium has no model variants yet, so we use the default ones.
+    """
+    from esperanto.providers.stt.gradium import GRADIUM_STT_MODELS
+    from esperanto.providers.tts.gradium import GRADIUM_TTS_MODELS
+
+    known: List[Tuple[str, Literal["text_to_speech", "speech_to_text"]]] = [
+        *((name, "text_to_speech") for name in GRADIUM_TTS_MODELS),
+        *((name, "speech_to_text") for name in GRADIUM_STT_MODELS),
+    ]
+    return [
+        Model(id=model_id, owned_by="gradium", context_window=None, type=kind)
+        for model_id, kind in known
+        if model_type in (None, kind)
+    ]
+
+
 def get_transformers_models(
     cache_dir: Optional[str] = None,
 ) -> List[Model]:
@@ -1247,4 +1270,5 @@ PROVIDER_MODELS_REGISTRY: Dict[str, Callable[..., List[Model]]] = {
     "deepgram": get_deepgram_models,
     "cohere": get_cohere_models,
     "minimax": get_minimax_models,
+    "gradium": get_gradium_models,
 }
