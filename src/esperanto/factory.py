@@ -56,6 +56,7 @@ class AIFactory:
             "google": "esperanto.providers.stt.google:GoogleSpeechToTextModel",
             "mistral": "esperanto.providers.stt.mistral:MistralSpeechToTextModel",
             "deepgram": "esperanto.providers.stt.deepgram:DeepgramSpeechToTextModel",
+            "gradium": "esperanto.providers.stt.gradium:GradiumSpeechToTextModel",
             "openrouter": "esperanto.providers.stt.openrouter:OpenRouterSpeechToTextModel",
         },
         "text_to_speech": {
@@ -70,6 +71,7 @@ class AIFactory:
             "deepgram": "esperanto.providers.tts.deepgram:DeepgramTextToSpeechModel",
             "openrouter": "esperanto.providers.tts.openrouter:OpenRouterTextToSpeechModel",
             "minimax": "esperanto.providers.tts.minimax:MiniMaxTextToSpeechModel",
+            "gradium": "esperanto.providers.tts.gradium:GradiumTextToSpeechModel",
         },
         "reranker": {
             "jina": "esperanto.providers.reranker.jina:JinaRerankerModel",
@@ -262,7 +264,7 @@ class AIFactory:
         discovery_func = PROVIDER_MODELS_REGISTRY[provider]
 
         # Providers with multi-modality discovery use model_type for filtering.
-        if provider in {"openai", "minimax", "edenai"} and model_type is not None:
+        if provider in {"openai", "minimax", "edenai", "gradium"} and model_type is not None:
             config["model_type"] = model_type
 
         # Call the discovery function with config

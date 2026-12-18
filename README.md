@@ -43,6 +43,7 @@ Whether you're building a quick prototype or a production application serving mi
   - Ollama (Local deployment multiple models)
   - Transformers (Universal local models - Qwen, CrossEncoder, BAAI, Jina, Mixedbread)
   - ElevenLabs (Text-to-Speech, Speech-to-Text)
+  - Gradium (Speech-to-Text, Text-to-Speech, multi-speaker Full-Duplex TTS)
   - Azure OpenAI (Chat, Embedding, Whisper, TTS)
   - Mistral (Mistral Large, Small, Embedding, etc.)
   - DeepSeek (deepseek-chat)
@@ -153,6 +154,7 @@ pip install "langchain-mistralai>=1.1.1,<2.0.0"
 | Transformers | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | ElevenLabs   | ❌          | ❌               | ❌                | ✅             | ✅             | ❌        |
 | Deepgram     | ❌          | ❌               | ❌                | ❌             | ✅             | ❌        |
+| Gradium      | ❌          | ❌               | ❌                | ✅             | ✅             | ❌        |
 | Azure OpenAI | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | Mistral      | ✅          | ✅               | ❌                | ❌             | ❌             | ✅        |
 | DeepSeek     | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
@@ -188,8 +190,8 @@ print(providers)
 # {
 #     'language': ['anthropic', 'azure', 'cohere', 'dashscope', 'deepseek', 'edenai', 'google', 'groq', 'minimax', 'mistral', 'novita', 'ollama', 'omlx', 'openai', 'openai-compatible', 'openrouter', 'perplexity', 'ppq', 'siliconflow', 'vertex', 'xai', 'zai'],
 #     'embedding': ['azure', 'cohere', 'edenai', 'google', 'jina', 'mistral', 'ollama', 'omlx', 'openai', 'openai-compatible', 'openrouter', 'ppq', 'transformers', 'vertex', 'voyage'],
-#     'speech_to_text': ['azure', 'deepgram', 'elevenlabs', 'google', 'groq', 'mistral', 'openai', 'openai-compatible', 'openrouter', 'ppq'],
-#     'text_to_speech': ['azure', 'deepgram', 'elevenlabs', 'google', 'minimax', 'mistral', 'openai', 'openai-compatible', 'openrouter', 'ppq', 'vertex', 'xai'],
+#     'speech_to_text': ['azure', 'deepgram', 'elevenlabs', 'google', 'gradium', 'groq', 'mistral', 'openai', 'openai-compatible', 'openrouter', 'ppq'],
+#     'text_to_speech': ['azure', 'deepgram', 'elevenlabs', 'google', 'gradium', 'minimax', 'mistral', 'openai', 'openai-compatible', 'openrouter', 'ppq', 'vertex', 'xai'],
 #     'reranker': ['jina', 'voyage', 'transformers', 'cohere'],
 # }
 

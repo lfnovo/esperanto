@@ -16,6 +16,7 @@ Text-to-speech (TTS) provider implementations for generating audio from text.
 - **`mistral.py`**: Mistral TTS API
 - **`deepgram.py`**: Deepgram TTS API
 - **`openrouter.py`**: OpenRouter TTS API
+- **`gradium.py`**: Gradium TTS API
 
 ## Patterns
 
