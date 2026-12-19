@@ -157,15 +157,10 @@ class CohereLanguageModel(LanguageModel):
             elif role == "assistant" and msg.get("tool_calls"):
                 tool_calls: List[Dict[str, Any]] = []
                 for tc in msg["tool_calls"]:
-                    if isinstance(tc, dict):
-                        tc_id = tc.get("id", "")
-                        func_info = tc.get("function", {})
-                        func_name = func_info.get("name", "")
-                        func_args = func_info.get("arguments", "{}")
-                    else:
-                        tc_id = tc.id
-                        func_name = tc.function.name
-                        func_args = tc.function.arguments
+                    tc_id = tc.get("id", "")
+                    func_info = tc.get("function", {})
+                    func_name = func_info.get("name", "")
+                    func_args = func_info.get("arguments", "{}")
 
                     # Cohere expects arguments as a JSON string (same as Esperanto).
                     if not isinstance(func_args, str):
@@ -554,6 +549,7 @@ class CohereLanguageModel(LanguageModel):
         ``ChatCompletion`` response (out of scope for v1).
         """
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
 
@@ -626,6 +622,7 @@ class CohereLanguageModel(LanguageModel):
     ) -> Union[ChatCompletion, AsyncGenerator[ChatCompletionChunk, None]]:
         """Send an async chat completion request to the Cohere v2 chat API."""
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
 

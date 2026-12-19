@@ -237,15 +237,9 @@ class GoogleLanguageModel(LanguageModel):
 
                 # Add functionCall parts for each tool call
                 for tc in msg["tool_calls"]:
-                    # Handle both dict and ToolCall objects
-                    if isinstance(tc, dict):
-                        func_info = tc.get("function", {})
-                        func_name = func_info.get("name", "")
-                        func_args = func_info.get("arguments", "{}")
-                    else:
-                        # ToolCall object
-                        func_name = tc.function.name
-                        func_args = tc.function.arguments
+                    func_info = tc.get("function", {})
+                    func_name = func_info.get("name", "")
+                    func_args = func_info.get("arguments", "{}")
 
                     # Parse arguments JSON to dict (Google expects dict, not JSON string)
                     try:
@@ -442,6 +436,7 @@ class GoogleLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
         resolved_structured = resolve_structured_output(
@@ -717,6 +712,7 @@ class GoogleLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
         resolved_structured = resolve_structured_output(

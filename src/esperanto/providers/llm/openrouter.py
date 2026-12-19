@@ -206,6 +206,7 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         # Per-call values flow raw into _get_api_kwargs which tracks
         # explicit-ness for the magic-default skip (issue #102 + cubic feedback).
@@ -320,6 +321,7 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         # Per-call values flow raw into _get_api_kwargs which tracks
         # explicit-ness for the magic-default skip (issue #102 + cubic feedback).

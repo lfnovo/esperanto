@@ -5,7 +5,13 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, AsyncGenerator, Dict, Generator, List, Optional, Union
 
-from esperanto.common_types import ChatCompletion, ChatCompletionChunk, Model, Tool
+from esperanto.common_types import (
+    ChatCompletion,
+    ChatCompletionChunk,
+    Model,
+    Tool,
+    ToolCall,
+)
 from esperanto.utils.connect import HttpConnectionMixin
 
 
@@ -186,6 +192,21 @@ class LanguageModel(HttpConnectionMixin, ABC):
         if top_p is not None:
             return top_p
         return self.top_p
+
+    @staticmethod
+    def _normalize_tool_calls(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Replay response objects as request dicts without changing caller history."""
+        normalized = []
+        for message in messages:
+            item = message.copy()
+            if item.get("role") == "assistant" and item.get("tool_calls"):
+                # The streaming index identifies a delta, not a historical call.
+                item["tool_calls"] = [
+                    tc.model_dump(exclude={"index"}) if isinstance(tc, ToolCall) else tc
+                    for tc in item["tool_calls"]
+                ]
+            normalized.append(item)
+        return normalized
 
     def _warn_if_validate_with_streaming(
         self,

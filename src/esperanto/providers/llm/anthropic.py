@@ -296,17 +296,10 @@ class AnthropicLanguageModel(LanguageModel):
 
                 # Add tool_use blocks for each tool call
                 for tc in msg["tool_calls"]:
-                    # Handle both dict and ToolCall objects
-                    if isinstance(tc, dict):
-                        tc_id = tc.get("id", "")
-                        func_info = tc.get("function", {})
-                        func_name = func_info.get("name", "")
-                        func_args = func_info.get("arguments", "{}")
-                    else:
-                        # ToolCall object
-                        tc_id = tc.id
-                        func_name = tc.function.name
-                        func_args = tc.function.arguments
+                    tc_id = tc.get("id", "")
+                    func_info = tc.get("function", {})
+                    func_name = func_info.get("name", "")
+                    func_args = func_info.get("arguments", "{}")
 
                     # Parse arguments JSON to dict (Anthropic expects dict, not JSON string)
                     try:
@@ -738,6 +731,7 @@ class AnthropicLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
         resolved_structured = resolve_structured_output(
@@ -855,6 +849,7 @@ class AnthropicLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
         resolved_structured = resolve_structured_output(

@@ -182,15 +182,9 @@ class VertexLanguageModel(VertexAuthMixin, LanguageModel):
 
                 # Add functionCall parts for each tool call
                 for tc in msg["tool_calls"]:
-                    # Handle both dict and ToolCall objects
-                    if isinstance(tc, dict):
-                        func_info = tc.get("function", {})
-                        func_name = func_info.get("name", "")
-                        func_args = func_info.get("arguments", "{}")
-                    else:
-                        # ToolCall object
-                        func_name = tc.function.name
-                        func_args = tc.function.arguments
+                    func_info = tc.get("function", {})
+                    func_name = func_info.get("name", "")
+                    func_args = func_info.get("arguments", "{}")
 
                     # Parse arguments JSON to dict (Vertex expects dict, not JSON string)
                     try:
@@ -457,6 +451,7 @@ class VertexLanguageModel(VertexAuthMixin, LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         effective_max_tokens = self._resolve_max_tokens(max_tokens)
         effective_temperature = self._resolve_temperature(temperature)
@@ -663,6 +658,7 @@ class VertexLanguageModel(VertexAuthMixin, LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         effective_max_tokens = self._resolve_max_tokens(max_tokens)
         effective_temperature = self._resolve_temperature(temperature)
