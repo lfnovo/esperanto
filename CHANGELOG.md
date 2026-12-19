@@ -943,6 +943,7 @@ See the [3.0 migration guide](docs/migrating-to-3.0.md#model-discovery) for the 
 [2.17.0]: https://github.com/lfnovo/esperanto/compare/v2.16.0...v2.17.0
 [2.16.0]: https://github.com/lfnovo/esperanto/compare/v2.15.0...v2.16.0
 [2.15.0]: https://github.com/lfnovo/esperanto/compare/v2.14.0...v2.15.0
+[2.14.1]: https://github.com/lfnovo/esperanto/compare/v2.14.0...1b0efca7615b118067abfc9eaa3b556cf636497a
 [2.14.0]: https://github.com/lfnovo/esperanto/compare/v2.13.0...v2.14.0
 [2.13.0]: https://github.com/lfnovo/esperanto/compare/v2.12.1...v2.13.0
 [2.12.1]: https://github.com/lfnovo/esperanto/compare/v2.12.0...v2.12.1
