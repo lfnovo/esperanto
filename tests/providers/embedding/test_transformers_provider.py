@@ -95,6 +95,7 @@ def test_model_list():
     assert "transformers" in models["embedding"]
 
 
+@pytest.mark.hf_model
 def test_quantization():
     """Test model initialization with quantization."""
     pytest.importorskip("bitsandbytes")

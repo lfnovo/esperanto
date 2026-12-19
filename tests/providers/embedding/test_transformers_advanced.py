@@ -39,7 +39,8 @@ def advanced_model():
 
 @pytest.fixture
 @patch("esperanto.providers.embedding.transformers.TransformersEmbeddingModel._initialize_model")
-def qwen_model(mock_initialize):
+@patch("esperanto.providers.embedding.transformers.TransformersEmbeddingModel._initialize_chunker")
+def qwen_model(mock_chunker, mock_initialize):
     """Create a Qwen3 model instance for testing large context handling."""
     return AIFactory.create_embedding(
         provider="transformers",

@@ -1,4 +1,5 @@
 import os
+import subprocess
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -279,6 +280,16 @@ def _clean_provider_env(request, monkeypatch):
         monkeypatch.setenv(name, "")
         monkeypatch.delenv(name)
 
+    # Vertex tries the CLI even if google-auth is missing. A child process
+    # can use host credentials and is outside pytest-socket's control.
+    run = subprocess.run
+
+    def guarded_run(args, *positional, **kwargs):
+        if isinstance(args, (list, tuple)) and args and args[0] == "gcloud":
+            raise FileNotFoundError("gcloud is disabled in tests")
+        return run(args, *positional, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", guarded_run)
     try:
         import google.auth
         from google.auth.exceptions import DefaultCredentialsError
