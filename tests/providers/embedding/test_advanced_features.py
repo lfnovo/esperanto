@@ -2,7 +2,6 @@
 
 from unittest.mock import AsyncMock, Mock, patch
 
-import numpy as np
 import pytest
 
 from esperanto.common_types.task_type import EmbeddingTaskType
@@ -234,6 +233,7 @@ class TestGracefulDegradation:
         )
         
         # Create test embeddings
+        np = pytest.importorskip("numpy")
         test_embeddings = np.random.randn(3, 384).astype(np.float32)
         
         # Should use truncation fallback instead of PCA
@@ -381,6 +381,7 @@ class TestEdgeCases:
         )
         
         # Create test embeddings
+        np = pytest.importorskip("numpy")
         test_embeddings = np.random.randn(2, 384).astype(np.float32)
         
         # Should handle gracefully

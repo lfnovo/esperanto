@@ -11,7 +11,7 @@ ruff:
 	ruff check . --fix
 
 test:
-	uv run pytest -v
+	uv run --locked pytest --ignore=tests/integration -q $(PYTEST_ARGS)
 
 package-check:
 	uv run python scripts/package_check.py

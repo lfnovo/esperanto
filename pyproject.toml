@@ -48,7 +48,14 @@ package-dir = {"esperanto" = "src/esperanto"}
 asyncio_mode = "auto"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
-addopts = "-v --cov=esperanto --cov-report=term-missing -m 'not release and not hf_model' --allow-hosts=127.0.0.1 --allow-unix-socket"
+addopts = "--strict-markers -m 'not release and not hf_model' --allow-hosts=127.0.0.1 --allow-unix-socket"
+filterwarnings = [
+    # Tests still exercise these 2.x compatibility paths.
+    'ignore:The `\.models` property is deprecated:DeprecationWarning',
+    'ignore:OpenAICompatibleProfile\(default_model=.*is deprecated:DeprecationWarning',
+    'ignore:create_stt\(\) is deprecated:DeprecationWarning',
+    'ignore:SSL verification is disabled\.:UserWarning',
+]
 markers = [
     "hf_model: downloads and runs Hugging Face model weights",
     "release_skipif(condition, reason): check prerequisites after loading release credentials",

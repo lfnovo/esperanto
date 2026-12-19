@@ -1,6 +1,9 @@
 name: Test
 
 on:
+  workflow_call:
+  push:
+    branches: [main]
   pull_request:
     branches: [ main, 'feat/*' ]
 
@@ -12,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
       fail-fast: false
 
     steps:
@@ -25,23 +28,16 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
 
-    - name: Load cached venv
-      uses: actions/cache@v4
-      with:
-        path: .venv
-        key: venv-${{ runner.os }}-${{ matrix.python-version }}-${{ hashFiles('pyproject.toml') }}
+    - name: Install locked dependencies
+      run: uv sync --locked --all-extras
 
-    # Always run the sync — a cache hit only warms .venv; skipping the install on
-    # a hit lets a partial/poisoned cache (e.g. missing numpy/torch) persist
-    # forever. `uv sync` is fast and idempotent against a warm cache.
-    - name: Create venv and install dependencies
-      run: |
-        uv sync --all-extras && uv pip install mxbai-rerank
-
-    - name: Run tests
-      run: uv run pytest -v tests/providers tests/unit tests/common_types tests/test_deprecation_warnings.py
+    - name: Run offline suite
+      run: make test
+      env:
+        PYTEST_ARGS: --cov=esperanto --cov-report=term-missing --cov-fail-under=79
 
   hf-models:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -56,5 +52,5 @@ jobs:
           key: hf-${{ runner.os }}-${{ hashFiles('tests/providers/embedding/test_*transformers*.py', 'tests/providers/embedding/test_advanced_features.py') }}
           restore-keys: |
             hf-${{ runner.os }}-
-      - run: uv sync --all-extras
-      - run: uv run pytest tests/providers -m hf_model --no-cov
+      - run: uv sync --locked --all-extras
+      - run: uv run --locked pytest tests/providers -m hf_model

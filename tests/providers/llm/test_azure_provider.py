@@ -120,7 +120,7 @@ def test_initialization_missing_env_vars(monkeypatch, missing_var, error_msg_par
 
 def test_initialization_missing_model_name(mock_env_vars):
     """Test initialization failure if model_name (deployment_name) is missing."""
-    with pytest.raises(ValueError, match="Azure OpenAI deployment name \(model_name\) not found"):
+    with pytest.raises(ValueError, match=r"Azure OpenAI deployment name \(model_name\) not found"):
         AzureLanguageModel(model_name=None)
 
 def test_models_property(azure_model):

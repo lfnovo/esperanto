@@ -8,6 +8,10 @@ import pytest
 
 from esperanto.factory import AIFactory
 
+pytest.importorskip("torch")
+pytest.importorskip("transformers")
+pytest.importorskip("sentence_transformers")
+
 
 @pytest.fixture
 def model():

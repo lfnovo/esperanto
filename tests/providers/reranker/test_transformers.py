@@ -3,10 +3,13 @@
 from unittest.mock import Mock, patch
 
 import pytest
-import torch
 
 from esperanto.common_types.reranker import RerankResponse
 from esperanto.providers.reranker.transformers import TransformersRerankerModel
+
+torch = pytest.importorskip("torch")
+pytest.importorskip("transformers")
+pytest.importorskip("sentence_transformers")
 
 
 class TestTransformersRerankerStrategyDetection:

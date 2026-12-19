@@ -257,10 +257,14 @@ If you are an automated coding agent (harny, Claude Code in headless mode, etc.)
 The single command to confirm a change is acceptable:
 
 ```bash
-uv sync --all-extras && uv run pytest tests/providers tests/unit tests/common_types tests/test_deprecation_warnings.py -q --no-cov
+uv sync --locked --all-extras && make test
 ```
 
-This runs the mocked suite with only `127.0.0.1` and Unix sockets allowed. Use `monkeypatch` for environment changes. Tests that require Hugging Face weights use `@pytest.mark.hf_model` and run separately in CI with `uv run pytest tests/providers -m hf_model`. Pass = exit 0. The same scope is gated in CI via `.github/workflows/test.yml`.
+This runs all tests outside `tests/integration` except `release` and `hf_model`,
+including root-level tests. On Python 3.10 the offline baseline was 2,160 selected
+tests in about 20 seconds with coverage. CI runs Python 3.10–3.13 with a 79%
+line coverage floor (6,680 of 8,403 lines at baseline). Only `127.0.0.1`
+and Unix sockets are allowed. Use `monkeypatch` for environment changes. Tests that require Hugging Face weights use `@pytest.mark.hf_model` and run separately in CI with `uv run pytest tests/providers -m hf_model`. Pass = exit 0. The same scope is gated in CI via `.github/workflows/test.yml`.
 
 For a stricter local check that mirrors CI, also run:
 
