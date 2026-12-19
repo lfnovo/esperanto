@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Catching `EsperantoError` now covers both `ToolCallValidationError` and
+  `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
+
 ### Added
 
 - **Eden AI built-in profile.** Eden AI is now available as an
