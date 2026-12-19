@@ -1,0 +1,44 @@
+tests/providers/llm/test_base_model.py
+  s_8c2db4b4ab7181::t_6ed2eefec0aeab 21
+tests/providers/llm/test_azure_provider.py
+  s_8c2db4b4ab7181::t_0d45b0aec620e1 123
+AGENTS.md
+  s_8c2db4b4ab7181::t_5ad6b0fe2dd637 265-266
+  s_8c2db4b4ab7181::t_6ed2eefec0aeab 260,263-264,267
+Makefile
+  s_8c2db4b4ab7181::t_6ed2eefec0aeab 14
+.github/workflows/publish.yml
+  s_8c2db4b4ab7181::t_6ed2eefec0aeab 10-12,14
+tests/providers/embedding/test_transformers_advanced.py
+  s_8c2db4b4ab7181::t_384538b9a964e5 10-13
+  s_8c2db4b4ab7181::t_9f9f1bf95e8d89 14
+tests/providers/embedding/test_embedding_providers.py
+  s_8c2db4b4ab7181::t_6ed2eefec0aeab 267
+tests/providers/embedding/test_transformers_provider.py
+  s_8c2db4b4ab7181::t_384538b9a964e5 11-14
+.github/workflows/test.yml
+  s_8c2db4b4ab7181::t_6ed2eefec0aeab 4-6,18,31-32,34-37,40,55-56
+tests/providers/reranker/test_transformers.py
+  s_8c2db4b4ab7181::t_384538b9a964e5 10-12
+  s_8c2db4b4ab7181::t_821a1a94a7acbc 13
+pyproject.toml
+  s_8c2db4b4ab7181::t_6ed2eefec0aeab 51-58
+tests/providers/embedding/test_advanced_features.py
+  s_8c2db4b4ab7181::t_384538b9a964e5 236,384
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f8bf65a58366aff5c62070b01093b076b85ff6a",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    }
+  }
+}
