@@ -163,6 +163,7 @@ batch-relative one.
 - **Model loading**: Transformers provider needs to download models on first use - handle this gracefully
 - **Async implementation**: For local models (Transformers), don't spawn threads - use asyncio properly or run in executor
 - **Deprecation warnings**: Use `_get_models()` internally (not `.models` property)
+- **Azure API modes**: `azure.py` infers Azure's v1 GA API when `azure_endpoint` ends in `/openai/v1` (no config flag). v1 URL is `{endpoint}/embeddings`, versionless unless `api_version` is set (then `?api-version=` is appended); `api_version` is only required in classic mode (`{endpoint}/openai/deployments/{deployment}/embeddings?api-version=...`). The deployment is always sent as `model` in the body. See `docs/providers/azure.md`
 
 ## When Adding a New Provider
 

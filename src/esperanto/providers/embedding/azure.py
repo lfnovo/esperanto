@@ -67,10 +67,12 @@ class AzureEmbeddingModel(EmbeddingModel):
                 "Azure OpenAI endpoint not found. Set AZURE_OPENAI_ENDPOINT_EMBEDDING "
                 "or AZURE_OPENAI_ENDPOINT environment variable, or provide in config."
             )
-        if not self.api_version:
+        if not self.api_version and not self._is_v1_endpoint:
             raise ValueError(
                 "Azure OpenAI API version not found. Set AZURE_OPENAI_API_VERSION_EMBEDDING "
-                "or AZURE_OPENAI_API_VERSION environment variable, or provide in config."
+                "or AZURE_OPENAI_API_VERSION environment variable, or provide in config. "
+                "Alternatively, point the endpoint at the v1 API (ending in "
+                "'/openai/v1'), which does not require an API version."
             )
 
         # Initialize HTTP clients with configurable timeout
@@ -83,11 +85,24 @@ class AzureEmbeddingModel(EmbeddingModel):
             "Content-Type": "application/json",
         }
 
+    @property
+    def _is_v1_endpoint(self) -> bool:
+        """Whether the endpoint targets Azure's v1 GA API (``.../openai/v1``)."""
+        return (self.azure_endpoint or "").rstrip("/").endswith("/openai/v1")
+
     def _build_url(self) -> str:
-        """Build Azure OpenAI URL with deployment name."""
-        # Remove trailing slash from endpoint
+        """Build the Azure OpenAI embeddings URL.
+
+        Classic: {endpoint}/openai/deployments/{deployment}/embeddings?api-version={version}
+        v1 (endpoint ends in /openai/v1): {endpoint}/embeddings, with the deployment
+        sent as ``model`` in the request and ``api-version`` only when configured.
+        """
         endpoint = self.azure_endpoint.rstrip('/')
-        # Azure URL pattern: {endpoint}/openai/deployments/{deployment}/embeddings?api-version={version}
+        if self._is_v1_endpoint:
+            url = f"{endpoint}/embeddings"
+            if self.api_version:
+                url += f"?api-version={self.api_version}"
+            return url
         return f"{endpoint}/openai/deployments/{self.deployment_name}/embeddings?api-version={self.api_version}"
 
     def _handle_error(self, response: httpx.Response) -> None:
