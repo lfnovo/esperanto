@@ -100,7 +100,7 @@ return RerankResponse(
 
 - Imported by `factory.py` via `AIFactory._provider_modules["reranker"]`
 - Uses types from `esperanto.common_types.reranker` (`RerankResponse`, `RerankResult`)
-- Inherits mixins from `esperanto.utils.timeout` and `esperanto.utils.ssl`
+- Inherits `HttpConnectionMixin` from `esperanto.utils.connect` (which combines `TimeoutMixin` and `SSLMixin`)
 
 ## Gotchas
 

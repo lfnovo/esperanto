@@ -96,6 +96,7 @@ Providers inherit functionality via mixins:
 
 - `TimeoutMixin`: Configurable HTTP timeouts
 - `SSLMixin`: Configurable SSL verification
+- `HttpConnectionMixin`: Combines both and creates the httpx clients (`_create_http_clients()`)
 - Base class (e.g., `LanguageModel`): Provider-specific interface
 - Provider implementation: Actual API integration
 
@@ -190,6 +191,7 @@ See [docs/features/tool-calling.md](docs/features/tool-calling.md) for full docu
 
 All providers use utility mixins:
 
+- `HttpConnectionMixin._create_http_clients()` to build the httpx clients with the configured timeout and SSL settings
 - `TimeoutMixin._get_timeout()` for HTTP timeout configuration
 - `SSLMixin._get_ssl_verify()` for SSL verification settings
 - `ModelCache` for caching model lists (via model_discovery)
@@ -258,7 +260,7 @@ The single command to confirm a change is acceptable:
 uv sync --all-extras && uv run pytest tests/providers tests/unit tests/common_types tests/test_deprecation_warnings.py -q --no-cov
 ```
 
-This runs ~895 tests (mocked, no real API calls) in roughly 70 seconds. Pass = exit 0. The same scope is gated in CI via `.github/workflows/test.yml`.
+This runs the mocked suite (no real API calls). Pass = exit 0. The same scope is gated in CI via `.github/workflows/test.yml`.
 
 For a stricter local check that mirrors CI, also run:
 

@@ -5,8 +5,8 @@ Language model (LLM) provider implementations for chat completion APIs.
 ## Files
 
 - **`base.py`**: Abstract base class `LanguageModel` defining the interface all providers must implement
-- **`openai.py`**: OpenAI GPT models (GPT-4, GPT-3.5, etc.)
-- **`anthropic.py`**: Anthropic Claude models (Claude 3.7 Sonnet, etc.)
+- **`openai.py`**: OpenAI models (including reasoning models)
+- **`anthropic.py`**: Anthropic Claude models (native Messages API)
 - **`google.py`**: Google Gemini models
 - **`azure.py`**: Azure OpenAI Service integration
 - **`ollama.py`**: Local Ollama models
@@ -19,12 +19,14 @@ Language model (LLM) provider implementations for chat completion APIs.
 - **`vertex.py`**: Google Vertex AI
 - **`cohere.py`**: Cohere models (native v2 chat API, documents/citations passthrough)
 - **`openai_compatible.py`**: Generic OpenAI-compatible API provider (for custom endpoints)
+- **`profiles.py`**: `OpenAICompatibleProfile` — config-driven virtual providers built on the OpenAI-compatible provider
+- **`structured_output.py`**: Shared structured-output machinery (see Structured Output below)
 
 ## Patterns
 
 ### Base Class Contract
 
-All providers inherit from `LanguageModel` (base.py:14) and must:
+All providers inherit from `LanguageModel` (`base.py`) and must:
 
 1. **Implement abstract methods**:
    - `chat_complete()`: Synchronous chat completion
@@ -70,7 +72,7 @@ def __post_init__(self):
     self._create_http_clients()  # Creates self.client and self.async_client
 ```
 
-The `_create_http_clients()` method from base class handles timeout and SSL configuration via mixins.
+`_create_http_clients()` (from `HttpConnectionMixin`, `utils/connect.py`) handles timeout and SSL configuration.
 
 ### Streaming Implementation
 
@@ -128,7 +130,7 @@ in v1 (`stream=True` raises `ValueError`).
 - Imported by `factory.py` via `AIFactory._provider_modules["language"]`
 - Registered with provider name (e.g., "openai", "anthropic")
 - Uses types from `esperanto.common_types`
-- Inherits mixins from `esperanto.utils.timeout` and `esperanto.utils.ssl`
+- Inherits `HttpConnectionMixin` from `esperanto.utils.connect` (which combines `TimeoutMixin` and `SSLMixin`)
 
 ## Gotchas
 

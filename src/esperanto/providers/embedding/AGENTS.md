@@ -149,7 +149,7 @@ batch-relative one.
 - Imported by `factory.py` via `AIFactory._provider_modules["embedding"]`
 - Uses types from `esperanto.common_types` (Model)
 - Uses `EmbeddingTaskType` enum from `esperanto.common_types.task_type`
-- Inherits mixins from `esperanto.utils.timeout` and `esperanto.utils.ssl`
+- Inherits `HttpConnectionMixin` from `esperanto.utils.connect` (which combines `TimeoutMixin` and `SSLMixin`)
 
 ## Gotchas
 
