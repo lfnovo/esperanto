@@ -572,6 +572,8 @@ class TestMiniMaxDiscovery:
     def test_get_minimax_models_enriches_context_and_adds_tts(self, mock_discovery):
         mock_discovery.return_value = [
             Model(id="MiniMax-M4", owned_by="minimax"),
+            Model(id="MiniMax-M4-Highspeed", owned_by="minimax"),
+            Model(id="MiniMax-M3.1-Flash", owned_by="minimax"),
             Model(id="MiniMax-M3", owned_by="minimax"),
             Model(id="MiniMax-M2.7", owned_by="minimax"),
         ]
@@ -580,6 +582,9 @@ class TestMiniMaxDiscovery:
 
         by_id = {model.id: model for model in models}
         assert by_id["MiniMax-M4"].context_window == 1_000_000
+        # Matched case-insensitively against the "MiniMax-M4-highspeed" entry.
+        assert by_id["MiniMax-M4-Highspeed"].context_window == 1_000_000
+        assert by_id["MiniMax-M3.1-Flash"].context_window == 1_000_000
         assert by_id["MiniMax-M3"].context_window == 1_000_000
         assert by_id["MiniMax-M3"].type == "language"
         assert by_id["MiniMax-M2.7"].context_window == 204_800

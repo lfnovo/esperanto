@@ -1007,6 +1007,8 @@ def get_openai_compatible_models(
 
 _MINIMAX_CONTEXT_WINDOWS = {
     "MiniMax-M4": 1_000_000,
+    "MiniMax-M4-highspeed": 1_000_000,
+    "MiniMax-M3.1-Flash": 1_000_000,
     "MiniMax-M3": 1_000_000,
     "MiniMax-M2.7": 204_800,
     "MiniMax-M2.7-highspeed": 204_800,
@@ -1015,6 +1017,11 @@ _MINIMAX_CONTEXT_WINDOWS = {
     "MiniMax-M2.1": 204_800,
     "MiniMax-M2.1-highspeed": 204_800,
     "MiniMax-M2": 204_800,
+}
+# MiniMax's docs write "-Highspeed" for M4 while older IDs use "-highspeed";
+# look model IDs up case-insensitively so either casing is found.
+_MINIMAX_CONTEXT_WINDOWS_BY_LOWER_ID = {
+    model_id.lower(): window for model_id, window in _MINIMAX_CONTEXT_WINDOWS.items()
 }
 
 
@@ -1045,8 +1052,8 @@ def get_minimax_models(
             Model(
                 id=model.id,
                 owned_by="MiniMax",
-                context_window=_MINIMAX_CONTEXT_WINDOWS.get(
-                    model.id, model.context_window
+                context_window=_MINIMAX_CONTEXT_WINDOWS_BY_LOWER_ID.get(
+                    model.id.lower(), model.context_window
                 ),
                 type="language",
             )
