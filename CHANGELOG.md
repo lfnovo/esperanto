@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Eden AI built-in profile.** Eden AI is now available as an
+  OpenAI-compatible profile serving language and embedding, via
+  `AIFactory.create_language("edenai", "gpt-5.5")` and
+  `AIFactory.create_embedding("edenai", "mistral-embed")` with `EDENAI_API_KEY`.
+  Two endpoints share the same API surface and the same key, the default
+  `https://api.edenai.run/v3` and `https://api.eu.edenai.run/v3`; set
+  `EDENAI_BASE_URL` to switch. Discovery covers both declared modalities:
+  language models come from `/v3/models` and embedding models from
+  `/v3/embeddings/models`, so
+  `AIFactory.get_provider_models("edenai", model_type="embedding")` reaches the
+  embedding catalog. Neither listing requires a key. Closes #264.
 - **Azure OpenAI v1 GA API support.** The Azure LLM, embedding, speech-to-text
   and text-to-speech providers now use Azure's v1 API when the endpoint ends in
   `/openai/v1` (for example `AZURE_OPENAI_ENDPOINT=https://<res>.openai.azure.com/openai/v1`),

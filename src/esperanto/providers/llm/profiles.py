@@ -208,6 +208,21 @@ BUILTIN_PROFILES: Dict[str, OpenAICompatibleProfile] = {
         owned_by="oMLX",
         display_name="oMLX",
     ),
+    "edenai": OpenAICompatibleProfile(
+        name="edenai",
+        base_url="https://api.edenai.run/v3",
+        api_key_env="EDENAI_API_KEY",
+        base_url_env="EDENAI_BASE_URL",
+        capabilities={"language", "embedding"},
+        # Both defaults resolve on the EU endpoint as well as the default one,
+        # so EDENAI_BASE_URL alone never invalidates them.
+        default_models={
+            "language": "gpt-5.5",
+            "embedding": "mistral-embed",
+        },
+        owned_by="Eden AI",
+        display_name="Eden AI",
+    ),
 }
 
 _USER_PROFILES: Dict[str, OpenAICompatibleProfile] = {}
