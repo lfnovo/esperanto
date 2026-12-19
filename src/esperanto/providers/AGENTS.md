@@ -25,11 +25,12 @@ All provider types follow a consistent pattern:
 
 ```
 TimeoutMixin, SSLMixin
-    └── BaseModel (e.g., LanguageModel, EmbeddingModel)
-        └── ProviderImplementation (e.g., OpenAILanguageModel)
+    └── HttpConnectionMixin (utils/connect.py)
+        └── BaseModel (e.g., LanguageModel, EmbeddingModel)
+            └── ProviderImplementation (e.g., OpenAILanguageModel)
 ```
 
-All provider base classes inherit from:
+All provider base classes inherit from `HttpConnectionMixin`, which combines:
 
 - `TimeoutMixin`: Provides configurable HTTP timeouts
 - `SSLMixin`: Provides configurable SSL verification
@@ -53,7 +54,7 @@ All providers use httpx for HTTP requests:
 - `self.client`: Synchronous httpx.Client
 - `self.async_client`: Async httpx.AsyncClient
 - Both configured with timeout and SSL settings from mixins
-- Created via `_create_http_clients()` method (inherited from base class)
+- Created via `_create_http_clients()`, defined in `HttpConnectionMixin` (`utils/connect.py`)
 
 ### Model Discovery
 
