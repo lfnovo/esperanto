@@ -65,7 +65,7 @@ Providers must:
 
 **Usage in Providers:**
 
-The httpx clients get this setting through `HttpConnectionMixin._create_http_clients()` (`connect.py`), so a provider only calls `self._create_http_clients()` last in `__post_init__`. Call `_get_timeout()` directly only to pass the setting to another client, as the `to_langchain()` conversions do.
+The httpx clients get this setting through `HttpConnectionMixin._create_http_clients()` (`connect.py`), so a provider only calls `self._create_http_clients()` once its API key and base URL are set (usually at the end of `__post_init__`; the Google and Vertex embedding providers call it from `__init__` and keep initializing afterwards). Call `_get_timeout()` directly only to pass the setting to another client, as the `to_langchain()` conversions do.
 
 **Validation:**
 
@@ -94,7 +94,7 @@ Provides SSL verification configuration (ssl.py:12).
 
 **Usage in Providers:**
 
-The httpx clients get this setting through `HttpConnectionMixin._create_http_clients()` (`connect.py`), so a provider only calls `self._create_http_clients()` last in `__post_init__`. Call `_get_ssl_verify()` directly only to pass the setting to another client, as the `to_langchain()` conversions do.
+The httpx clients get this setting through `HttpConnectionMixin._create_http_clients()` (`connect.py`), so a provider only calls `self._create_http_clients()` once its API key and base URL are set (usually at the end of `__post_init__`; the Google and Vertex embedding providers call it from `__init__` and keep initializing afterwards). Call `_get_ssl_verify()` directly only to pass the setting to another client, as the `to_langchain()` conversions do.
 
 **Return Types:**
 
