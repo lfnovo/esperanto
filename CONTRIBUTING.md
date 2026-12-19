@@ -112,7 +112,18 @@ The hooks run `ruff check` and `mypy src/esperanto` — the same commands enforc
 uv run pytest -v
 ```
 
-4. Run linting:
+The default suite excludes `release` and `hf_model`. It permits IPv4 loopback
+and Unix sockets, clears provider settings and disables Google credential
+discovery. Use `monkeypatch.setenv` for test credentials. Keep credential
+checks and network probes out of collection. In integration tests use
+`@pytest.mark.release_skipif(lambda: not os.getenv("EXAMPLE_API_KEY"), reason="missing key")`
+so the condition runs after release credentials load.
+
+To test local models, run `uv run pytest tests/providers -m hf_model` with
+all extras installed. The first run downloads Hugging Face weights. CI runs
+these tests separately and caches the weights.
+
+5. Run linting:
 ```bash
 uv run ruff check .
 ```

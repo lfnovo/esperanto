@@ -22,6 +22,7 @@ def model():
     )
 
 
+@pytest.mark.hf_model
 def test_initialization(model):
     """Test model initialization."""
     assert model.provider == "transformers"
@@ -31,6 +32,7 @@ def test_initialization(model):
     assert model.pooling_config.attention_mask is True
 
 
+@pytest.mark.hf_model
 def test_embed(model):
     """Test embedding generation."""
     texts = ["Hello world", "This is a test"]
@@ -44,6 +46,7 @@ def test_embed(model):
 
 
 @pytest.mark.asyncio
+@pytest.mark.hf_model
 async def test_aembed(model):
     """Test async embedding generation."""
     texts = ["Hello world", "This is a test"]
@@ -56,6 +59,7 @@ async def test_aembed(model):
     assert all(len(emb) == 768 for emb in embeddings)
 
 
+@pytest.mark.hf_model
 def test_pooling_strategies(model):
     """Test different pooling strategies."""
     text = ["Test text"]
@@ -78,6 +82,7 @@ def test_pooling_strategies(model):
     assert max_embeddings != cls_embeddings
 
 
+@pytest.mark.hf_model
 def test_invalid_texts(model):
     """Test error handling for invalid inputs."""
     with pytest.raises(ValueError, match="Texts cannot be empty"):

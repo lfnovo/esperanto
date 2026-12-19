@@ -260,7 +260,7 @@ The single command to confirm a change is acceptable:
 uv sync --all-extras && uv run pytest tests/providers tests/unit tests/common_types tests/test_deprecation_warnings.py -q --no-cov
 ```
 
-This runs the mocked suite (no real API calls). Pass = exit 0. The same scope is gated in CI via `.github/workflows/test.yml`.
+This runs the mocked suite with only loopback and Unix sockets allowed. Use `monkeypatch` for environment changes. Tests that require Hugging Face weights use `@pytest.mark.hf_model` and run separately in CI with `uv run pytest tests/providers -m hf_model`. Pass = exit 0. The same scope is gated in CI via `.github/workflows/test.yml`.
 
 For a stricter local check that mirrors CI, also run:
 

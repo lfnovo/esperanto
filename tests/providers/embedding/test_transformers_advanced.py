@@ -38,7 +38,8 @@ def advanced_model():
 
 
 @pytest.fixture
-def qwen_model():
+@patch("esperanto.providers.embedding.transformers.TransformersEmbeddingModel._initialize_model")
+def qwen_model(mock_initialize):
     """Create a Qwen3 model instance for testing large context handling."""
     return AIFactory.create_embedding(
         provider="transformers",
@@ -54,12 +55,14 @@ def qwen_model():
 class TestBasicFunctionality:
     """Test basic functionality without advanced features."""
 
+    @pytest.mark.hf_model
     def test_initialization(self, basic_model):
         """Test model initialization."""
         assert basic_model.provider == "transformers"
         assert "all-MiniLM-L6-v2" in basic_model.get_model_name()
         assert basic_model.device == "cpu"
 
+    @pytest.mark.hf_model
     def test_embed_basic(self, basic_model):
         """Test basic embedding generation."""
         texts = ["Hello world", "This is a test"]
@@ -72,6 +75,7 @@ class TestBasicFunctionality:
         assert all(len(emb) == 384 for emb in embeddings)
 
     @pytest.mark.asyncio
+    @pytest.mark.hf_model
     async def test_aembed_basic(self, basic_model):
         """Test async embedding generation."""
         texts = ["Hello world", "This is a test"]
@@ -85,6 +89,7 @@ class TestBasicFunctionality:
 class TestTaskOptimization:
     """Test task-specific optimization features."""
 
+    @pytest.mark.hf_model
     def test_task_optimization_enabled(self, advanced_model):
         """Test that task optimization is applied."""
         text = "Machine learning is fascinating"
@@ -96,6 +101,7 @@ class TestTaskOptimization:
         assert processed[0].startswith("Represent this query for retrieving relevant documents:")
         assert text in processed[0]
 
+    @pytest.mark.hf_model
     def test_different_task_types(self, basic_model):
         """Test different task type optimizations."""
         text = "Sample text"
@@ -114,6 +120,7 @@ class TestTaskOptimization:
             assert processed[0].startswith(expected_prefix)
             assert text in processed[0]
 
+    @pytest.mark.hf_model
     def test_no_task_optimization_default(self, basic_model):
         """Test that no optimization is applied by default."""
         text = "Sample text"
@@ -123,6 +130,7 @@ class TestTaskOptimization:
         
         assert processed == [text]  # No change
 
+    @pytest.mark.hf_model
     def test_task_optimization_in_embedding(self, advanced_model):
         """Test that task optimization affects actual embeddings."""
         text = "Machine learning research"
@@ -145,6 +153,7 @@ class TestTaskOptimization:
 class TestLateChunking:
     """Test late chunking functionality."""
 
+    @pytest.mark.hf_model
     def test_no_chunking_short_text(self, advanced_model):
         """Test that short texts are not chunked."""
         short_text = "This is a short text that doesn't need chunking."
@@ -153,6 +162,7 @@ class TestLateChunking:
         assert len(chunked) == 1
         assert chunked[0] == short_text
 
+    @pytest.mark.hf_model
     def test_chunking_long_text(self, advanced_model):
         """Test that long texts are chunked."""
         # Create a long text that should be chunked
@@ -169,6 +179,7 @@ class TestLateChunking:
             estimated_tokens = len(chunk) // 4
             assert estimated_tokens <= advanced_model._max_chunk_tokens * 1.2  # Allow some variance
 
+    @pytest.mark.hf_model
     def test_sentence_splitting(self, advanced_model):
         """Test sentence-based splitting logic."""
         text = "First sentence. Second sentence! Third sentence? Fourth sentence."
@@ -182,6 +193,7 @@ class TestLateChunking:
         assert "Fourth sentence." in sentences[3]
 
     @patch('esperanto.providers.embedding.transformers.ADVANCED_FEATURES_AVAILABLE', False)
+    @pytest.mark.hf_model
     def test_fallback_chunking_without_dependencies(self, advanced_model):
         """Test that chunking works even without optional dependencies."""
         long_text = " ".join([f"Sentence {i}." for i in range(50)])
@@ -195,6 +207,7 @@ class TestLateChunking:
 class TestDimensionControl:
     """Test output dimension control functionality."""
 
+    @pytest.mark.hf_model
     def test_dimension_reduction(self, basic_model):
         """Test PCA-based dimension reduction."""
         basic_model.output_dimensions = 128
@@ -208,6 +221,7 @@ class TestDimensionControl:
         # PCA typically returns float64, but could be float32 depending on implementation
         assert reduced.dtype in [np.float32, np.float64]
 
+    @pytest.mark.hf_model
     def test_dimension_expansion(self, basic_model):
         """Test zero-padding dimension expansion."""
         basic_model.output_dimensions = 512
@@ -222,6 +236,7 @@ class TestDimensionControl:
         np.testing.assert_array_equal(expanded[:, :384], test_embeddings)
         np.testing.assert_array_equal(expanded[:, 384:], np.zeros((3, 128)))
 
+    @pytest.mark.hf_model
     def test_no_dimension_change(self, basic_model):
         """Test that embeddings are unchanged when target dimension equals current."""
         basic_model.output_dimensions = 384  # Set to match embedding dimension
@@ -231,6 +246,7 @@ class TestDimensionControl:
         
         np.testing.assert_array_equal(unchanged, test_embeddings)
 
+    @pytest.mark.hf_model
     def test_dimension_control_in_embedding(self, basic_model):
         """Test dimension control in actual embedding generation."""
         basic_model.output_dimensions = 256
@@ -242,6 +258,7 @@ class TestDimensionControl:
         assert len(embeddings[0]) == 256
 
     @patch('esperanto.providers.embedding.transformers.ADVANCED_FEATURES_AVAILABLE', False)
+    @pytest.mark.hf_model
     def test_dimension_control_fallback(self, basic_model):
         """Test dimension control fallback when PCA is not available."""
         basic_model.output_dimensions = 200
@@ -260,6 +277,7 @@ class TestDimensionControl:
 class TestIntegration:
     """Test integration of all advanced features."""
 
+    @pytest.mark.hf_model
     def test_full_pipeline(self, advanced_model):
         """Test the complete preprocessing pipeline."""
         texts = [
@@ -286,6 +304,7 @@ class TestIntegration:
         processed = qwen_model._apply_task_optimization([text])
         assert processed[0].startswith("Represent this document for retrieval:")
 
+    @pytest.mark.hf_model
     def test_config_parameter_extraction(self):
         """Test that config parameters are properly extracted."""
         model = AIFactory.create_embedding(
@@ -305,6 +324,7 @@ class TestIntegration:
         assert model.output_dimensions == 300
         assert model.truncate_at_max_length is False
 
+    @pytest.mark.hf_model
     def test_backward_compatibility(self, basic_model):
         """Test that existing code without advanced features still works."""
         texts = ["Simple test", "Another test"]
@@ -321,11 +341,13 @@ class TestIntegration:
 class TestErrorHandling:
     """Test error handling and edge cases."""
 
+    @pytest.mark.hf_model
     def test_empty_texts(self, advanced_model):
         """Test error handling for empty text lists."""
         with pytest.raises(ValueError, match="Texts cannot be empty"):
             advanced_model.embed([])
 
+    @pytest.mark.hf_model
     def test_invalid_task_type(self):
         """Test handling of invalid task types."""
         model = AIFactory.create_embedding(
@@ -340,6 +362,7 @@ class TestErrorHandling:
         # Should fall back to no task optimization
         assert model.task_type is None
 
+    @pytest.mark.hf_model
     def test_missing_optional_dependencies_warning(self):
         """Test warning when advanced features are requested but dependencies missing."""
         with patch('esperanto.providers.embedding.transformers.ADVANCED_FEATURES_AVAILABLE', False):
@@ -362,6 +385,7 @@ class TestErrorHandling:
 class TestPerformance:
     """Test performance characteristics."""
 
+    @pytest.mark.hf_model
     def test_batch_processing(self, advanced_model):
         """Test that batch processing works with advanced features."""
         texts = [f"Test text number {i}" for i in range(10)]
@@ -371,6 +395,7 @@ class TestPerformance:
         assert len(embeddings) == len(texts)
         assert all(len(emb) == 256 for emb in embeddings)
 
+    @pytest.mark.hf_model
     def test_large_text_handling(self, advanced_model):
         """Test handling of very large texts."""
         large_text = "Long text. " * 1000  # Very long text
