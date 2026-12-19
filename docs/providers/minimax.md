@@ -69,9 +69,9 @@ MiniMax language models use Esperanto's standard OpenAI-compatible path.
 | Model | Context Window | Best For |
 |-------|---------------|----------|
 | `MiniMax-M4` | 1,000,000 | Coding and multimodal chat |
-| `MiniMax-M4-highspeed` | 1,000,000 | Same as M4, faster output |
+| `MiniMax-M4-Highspeed` | 1,000,000 | Same as M4, faster output |
 | `MiniMax-M3.1-Flash` | 1,000,000 | Coding with tunable thinking depth |
-| `MiniMax-M3` | 1,000,000 | Coding and agent workloads (legacy) |
+| `MiniMax-M3` | 1,000,000 | Coding and agent workloads |
 | `MiniMax-M2.7` | 204,800 | General-purpose workloads |
 | `MiniMax-M2.7-highspeed` | 204,800 | Latency-sensitive workloads |
 | `MiniMax-M2.5` | 204,800 | Legacy workloads |
