@@ -1,0 +1,57 @@
+src/esperanto/providers/embedding/base.py
+  s_8c2db4b4ab7181::t_657937d8865d24 356,364
+src/esperanto/providers/llm/base.py
+  s_8c2db4b4ab7181::t_657937d8865d24 37,45
+tests/test_deprecation_warnings.py
+  s_8c2db4b4ab7181::t_b9465b50a8642c 2,5,9-10,28-44,48-52,60,64-77,115,188-189,227-228,263-264,303-304
+  s_8c2db4b4ab7181::t_571203b6e35edc 20-27,45-47,53-59,61-63
+  s_8c2db4b4ab7181::t_82c930ba1adbba 13-14
+docs/providers/zai.md
+  s_8c2db4b4ab7181::t_a328d715acbed7 63-65
+src/esperanto/providers/stt/base.py
+  s_8c2db4b4ab7181::t_657937d8865d24 244,252
+src/esperanto/factory.py
+  s_8c2db4b4ab7181::t_8733be6dbf57d9 464,473,513,538,562
+README.md
+  s_8c2db4b4ab7181::t_a328d715acbed7 69-70
+src/esperanto/providers/reranker/base.py
+  s_8c2db4b4ab7181::t_657937d8865d24 54,62
+docs/migrating-to-3.0.md
+  s_8c2db4b4ab7181::t_a328d715acbed7 1-67
+src/esperanto/providers/llm/profiles.py
+  s_8c2db4b4ab7181::t_b9465b50a8642c 99-100
+pyproject.toml
+  s_8c2db4b4ab7181::t_04a71e4048bfb1 17
+src/esperanto/providers/llm/xai.py
+  s_8c2db4b4ab7181::t_8733be6dbf57d9 24
+docs/README.md
+  s_8c2db4b4ab7181::t_a328d715acbed7 7-8
+src/esperanto/common_types/response.py
+  s_8c2db4b4ab7181::t_8733be6dbf57d9 104-105
+src/esperanto/providers/tts/base.py
+  s_8c2db4b4ab7181::t_657937d8865d24 119,128
+docs/advanced/model-discovery.md
+  s_8c2db4b4ab7181::t_a328d715acbed7 710
+src/esperanto/providers/llm/deepseek.py
+  s_8c2db4b4ab7181::t_8733be6dbf57d9 26
+CHANGELOG.md
+  s_8c2db4b4ab7181::t_a328d715acbed7 8-13,16-32,35,822,910,926-959
+uv.lock
+  s_8c2db4b4ab7181::t_2cac39739f33ac 763
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "077e3a0896016b197a39ed1a6d6514f868e8c64f",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
