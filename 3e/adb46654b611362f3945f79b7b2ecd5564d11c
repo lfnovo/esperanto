@@ -1,0 +1,23 @@
+docs/providers/minimax.md
+  s_ab7ddf021721fa::t_46ffb22ecd8722 72,74
+src/esperanto/model_discovery.py
+  s_ab7ddf021721fa::t_25e02f8c4e65ba 1010,1021-1022
+tests/test_model_discovery.py
+  s_ab7ddf021721fa::t_c342a8353aede3 576-577,588
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3eadb46654b611362f3945f79b7b2ecd5564d11c",
+  "prompts": {},
+  "sessions": {
+    "s_ab7ddf021721fa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bfed790b-b61d-4697-b729-c8e9e5c89dbb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
