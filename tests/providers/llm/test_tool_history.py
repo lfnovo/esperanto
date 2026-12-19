@@ -2,6 +2,7 @@
 
 import json
 from copy import deepcopy
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -40,7 +41,10 @@ async def test_tool_call_history(name, builder, reply, use_async):
     transport = httpx.MockTransport(respond)
     with httpx.Client(transport=transport) as model.client:
         async with httpx.AsyncClient(transport=transport) as model.async_client:
-            for item in (wire, call):
+            sdk_call = SimpleNamespace(
+                id=call.id, function=SimpleNamespace(**wire["function"])
+            )
+            for item in (wire, call, sdk_call):
                 messages = [
                     {"role": "user", "content": "Temperature?"},
                     {"role": "assistant", "content": "", "tool_calls": [item]},
@@ -53,8 +57,8 @@ async def test_tool_call_history(name, builder, reply, use_async):
                     model.chat_complete(messages)
                 assert messages == before
 
-    original, replay = requests
-    assert replay == original
+    original, replay, sdk_replay = requests
+    assert replay == sdk_replay == original
     if name in ("google", "vertex"):
         assert replay["contents"][1]["parts"][0]["functionCall"] == {
             "name": "weather",
@@ -73,3 +77,13 @@ async def test_tool_call_history(name, builder, reply, use_async):
         ]
     else:
         assert replay["messages"][1]["tool_calls"] == [wire]
+
+
+@pytest.mark.asyncio
+async def test_ollama_rejects_missing_history_before_normalizing():
+    _, builder, reply = next(p for p in PARITY_PROVIDERS if p[0] == "ollama")
+    model = builder(reply)
+    with pytest.raises(ValueError, match="Messages cannot be empty"):
+        model.chat_complete(None)
+    with pytest.raises(ValueError, match="Messages cannot be empty"):
+        await model.achat_complete(None)

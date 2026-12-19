@@ -10,7 +10,6 @@ from esperanto.common_types import (
     ChatCompletionChunk,
     Model,
     Tool,
-    ToolCall,
 )
 from esperanto.utils.connect import HttpConnectionMixin
 
@@ -200,9 +199,19 @@ class LanguageModel(HttpConnectionMixin, ABC):
         for message in messages:
             item = message.copy()
             if item.get("role") == "assistant" and item.get("tool_calls"):
-                # The streaming index identifies a delta, not a historical call.
+                # SDK calls also expose attributes. Only replay request fields,
+                # never the index used to assemble streaming deltas.
                 item["tool_calls"] = [
-                    tc.model_dump(exclude={"index"}) if isinstance(tc, ToolCall) else tc
+                    tc
+                    if isinstance(tc, dict)
+                    else {
+                        "id": getattr(tc, "id", ""),
+                        "type": getattr(tc, "type", "function"),
+                        "function": {
+                            "name": tc.function.name,
+                            "arguments": tc.function.arguments,
+                        },
+                    }
                     for tc in item["tool_calls"]
                 ]
             normalized.append(item)

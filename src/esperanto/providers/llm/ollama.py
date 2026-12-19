@@ -300,7 +300,6 @@ class OllamaLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
-        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
         resolved_structured = resolve_structured_output(
@@ -316,6 +315,7 @@ class OllamaLanguageModel(LanguageModel):
 
         if not messages:
             raise ValueError("Messages cannot be empty")
+        messages = self._normalize_tool_calls(messages)
 
         # Validate message format - allow missing content for tool messages
         for message in messages:
@@ -427,7 +427,6 @@ class OllamaLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
-        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
         resolved_structured = resolve_structured_output(
@@ -443,6 +442,7 @@ class OllamaLanguageModel(LanguageModel):
 
         if not messages:
             raise ValueError("Messages cannot be empty")
+        messages = self._normalize_tool_calls(messages)
 
         # Resolve per-call overrides
         effective_max_tokens = self._resolve_max_tokens(max_tokens)
