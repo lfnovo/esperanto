@@ -80,9 +80,20 @@ class OpenAICompatibleProfile:
     """Whether the endpoint requires an API key. Set False for local/no-auth
     endpoints (e.g. oMLX): a missing key then falls back to 'not-required'
     instead of raising, mirroring the generic openai-compatible path.
-    (Kept last so new fields don't shift existing positional slots.)"""
+    (New fields are appended to preserve existing positional slots.)"""
+
+    max_embed_batch_size: Optional[int] = None
+    """Maximum texts per embedding request; None uses the adapter default."""
 
     def __post_init__(self) -> None:
+        ceiling = self.max_embed_batch_size
+        if ceiling is not None and (
+            not isinstance(ceiling, int) or isinstance(ceiling, bool) or ceiling <= 0
+        ):
+            raise ValueError(
+                f"max_embed_batch_size must be a positive integer, got {ceiling!r}"
+            )
+
         # Validate declared capabilities against the known modalities, so a typo
         # can't leak an invalid category into get_available_providers().
         invalid = sorted(c for c in self.capabilities if c not in _VALID_MODALITIES)
