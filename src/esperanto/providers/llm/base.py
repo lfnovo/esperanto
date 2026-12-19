@@ -202,7 +202,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 # SDK calls also expose attributes. Only replay request fields,
                 # never the index used to assemble streaming deltas.
                 item["tool_calls"] = [
-                    tc
+                    {key: value for key, value in tc.items() if key != "index"}
                     if isinstance(tc, dict)
                     else {
                         "id": getattr(tc, "id", ""),

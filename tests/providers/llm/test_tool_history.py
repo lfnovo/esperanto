@@ -44,7 +44,7 @@ async def test_tool_call_history(name, builder, reply, use_async):
             sdk_call = SimpleNamespace(
                 id=call.id, function=SimpleNamespace(**wire["function"])
             )
-            for item in (wire, call, sdk_call):
+            for item in (wire, call, sdk_call, call.model_dump()):
                 messages = [
                     {"role": "user", "content": "Temperature?"},
                     {"role": "assistant", "content": "", "tool_calls": [item]},
@@ -57,8 +57,8 @@ async def test_tool_call_history(name, builder, reply, use_async):
                     model.chat_complete(messages)
                 assert messages == before
 
-    original, replay, sdk_replay = requests
-    assert replay == sdk_replay == original
+    original, replay, sdk_replay, dumped = requests
+    assert replay == sdk_replay == dumped == original
     if name in ("google", "vertex"):
         assert replay["contents"][1]["parts"][0]["functionCall"] == {
             "name": "weather",
