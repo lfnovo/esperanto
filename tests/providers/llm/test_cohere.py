@@ -197,6 +197,8 @@ class TestCohereLanguageModel:
             ({"type": "function", "function": None}, "function name"),
             ({"type": "function", "function": {"name": ""}}, "function name"),
             ({"type": "function"}, "function name"),
+            ({"name": "get_weather"}, "function name"),
+            ({"type": "tool", "name": "unknown_tool"}, "function name"),
         ],
     )
     async def test_invalid_named_tool_choice(self, async_call, choice, error):
@@ -209,6 +211,23 @@ class TestCohereLanguageModel:
                 model.chat_complete(messages, tools=[_weather_tool()], tool_choice=choice)
         model.client.post.assert_not_called()
         model.async_client.post.assert_not_called()
+
+    def test_named_tool_keeps_matching_definitions_in_order(self):
+        model = _make_model()
+        first = _weather_tool()
+        clock = Tool(function=ToolFunction(name="get_time", description="Get time"))
+        last = Tool(function=ToolFunction(name="get_weather", description="Get forecast"))
+        model.chat_complete(
+            [{"role": "user", "content": "Weather in Tokyo?"}],
+            tools=[first, clock, last],
+            tool_choice={"type": "function", "function": {"name": "get_weather"}},
+        )
+
+        sent = model.client.post.call_args.kwargs["json"]["tools"]
+        assert [tool["function"]["description"] for tool in sent] == [
+            first.function.description,
+            last.function.description,
+        ]
 
     def test_tool_choice_conversion(self):
         model = _make_model()

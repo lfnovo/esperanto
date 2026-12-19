@@ -257,12 +257,14 @@ class CohereLanguageModel(LanguageModel):
             payload["stream"] = True
 
         if isinstance(tool_choice, dict) and (
-            tool_choice.get("type") == "function" or "function" in tool_choice
+            tool_choice.get("type") == "function"
+            or "function" in tool_choice
+            or "name" in tool_choice
         ):
             function = tool_choice.get("function")
             name = function.get("name") if isinstance(function, dict) else None
             if not isinstance(name, str) or not name.strip():
-                raise ValueError("tool_choice requires a non-empty function name")
+                raise ValueError("tool_choice requires a non-empty function name at function.name")
             tools = [tool for tool in tools or [] if tool.function.name == name]
             if not tools:
                 raise ValueError(f"Unknown tool in tool_choice: {name}")

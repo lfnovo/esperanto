@@ -427,6 +427,7 @@ for chunk in model.chat_complete(messages, tools=tools, stream=True):
 |----------|-------|-------------|-----------|----------------|
 | OpenAI | Yes | Yes | Yes | Yes |
 | Anthropic | Yes | Yes | Yes | Yes |
+| Cohere | Yes | Yes | Yes | No `parallel_tool_calls` control |
 | Google | Yes | Yes | Yes | Varies |
 | Groq | Yes | Yes | Yes | Yes |
 | Mistral | Yes | Yes | Yes | Yes |
@@ -455,7 +456,8 @@ for chunk in model.chat_complete(messages, tools=tools, stream=True):
 - `parallel_tool_calls=False` sets `disable_parallel_tool_use` with `"auto"` as the default choice. The flag is omitted for `"none"`
 
 #### Cohere
-- A named choice sends only the requested tool with `tool_choice="REQUIRED"`. A missing, empty or unknown function name raises `ValueError` before sending the request
+- A named choice sends only matching tool definitions in their original order with `tool_choice="REQUIRED"`
+- Use `function.name` for a named choice. A top-level `name` alone, a missing or empty function name, or an unknown name raises `ValueError` before sending the request
 - `"required"` and `"none"` keep the full list of tools
 
 #### Google (Gemini)
