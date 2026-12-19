@@ -1,0 +1,19 @@
+src/esperanto/utils/AGENTS.md
+  s_ab7ddf021721fa::t_2e36fcedb7ad2e 68,97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1464ac5b07fbc9ddf9b39d563affa1dc5971dfd8",
+  "prompts": {},
+  "sessions": {
+    "s_ab7ddf021721fa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bfed790b-b61d-4697-b729-c8e9e5c89dbb",
+        "model": "unknown"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
