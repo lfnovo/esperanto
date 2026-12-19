@@ -308,10 +308,10 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         ``config={"embed_batch_size": N}``.
 
         Resolution rules:
-        - unset → ``MAX_BATCH_SIZE`` (or ``None`` when that is 0);
-        - ``N > MAX_BATCH_SIZE`` → silently clamped to ``MAX_BATCH_SIZE`` with a
-          ``logging.debug`` message (a request-shape sanitize, not a feature drop);
-        - ``N <= 0`` → ``ValueError``.
+        - unset → the ceiling from ``_max_embed_batch_size()`` (or ``None`` if zero);
+        - ``N`` above the ceiling → clamped to the ceiling with a
+          ``logging.debug`` message;
+        - ``N`` not a positive integer → ``ValueError``.
         """
         ceiling = self._max_embed_batch_size()
         override = self._config.get("embed_batch_size")
@@ -322,7 +322,7 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
                 )
             if 0 < ceiling < override:
                 logging.debug(
-                    "embed_batch_size=%s exceeds %s MAX_BATCH_SIZE=%s; clamping to %s",
+                    "embed_batch_size=%s exceeds %s batch ceiling=%s; clamping to %s",
                     override,
                     type(self).__name__,
                     ceiling,

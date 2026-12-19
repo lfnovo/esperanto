@@ -83,10 +83,11 @@ under a token budget). `N` is clamped to the provider maximum — you can never
 exceed the API's hard limit — and `N <= 0` raises `ValueError`. Local providers
 with no cap (Ollama) send everything in one request unless you set a size.
 
-An OpenAI-compatible profile can declare `max_embed_batch_size=32` (or another
-positive integer) for an endpoint with a smaller limit. Without this field the
-adapter keeps its 2048-text ceiling. `embed_batch_size` can still lower the
-effective batch size, but cannot exceed the profile's ceiling.
+An [OpenAI-compatible profile](../providers/openai-compatible.md#multi-modality-profiles)
+can declare `max_embed_batch_size=32` (or another positive integer) for an
+endpoint with a smaller limit. Without this field the adapter keeps its
+2048-text ceiling. `embed_batch_size` can still lower the effective batch size,
+but cannot exceed the profile's ceiling.
 
 ### Input Format
 

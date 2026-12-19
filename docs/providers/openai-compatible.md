@@ -127,6 +127,10 @@ Notes:
 - **Opt-in.** Requesting a modality a profile doesn't declare raises
   `ProviderCapabilityError` (e.g. `create_embedding("deepseek", ...)` — DeepSeek
   is language-only). This keeps the provider matrix honest.
+- **Embedding batch ceiling.** Set `max_embed_batch_size` to a positive
+  integer in `OpenAICompatibleProfile(...)` if the endpoint accepts fewer
+  than 2048 texts per request. The model's `embed_batch_size` option can
+  lower the profile's ceiling but cannot raise it.
 - **Hybrid providers.** If a first-class class already exists for a name+modality
   (e.g. xAI has a first-class TTS class), a language-only profile of the same
   name leaves that class untouched — `create_text_to_speech("xai", ...)` still
