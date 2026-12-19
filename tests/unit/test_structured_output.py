@@ -219,6 +219,17 @@ def test_apply_populates_message_and_response_property():
     assert out.structured.city == "Paris"
 
 
+@pytest.mark.parametrize(
+    "prefix", ["", "<think>draft</think>", " \n<think>a\nb</think>\n<think>c</think>"]
+)
+def test_apply_ignores_only_leading_thinking_blocks(prefix):
+    resolved = resolve_structured_output({"type": "json_schema", "schema": Capital})
+    content = prefix + '{"city":"<think>Paris</think>","country":"France"}'
+    out = apply_structured_output(_completion(content=content), resolved)
+    assert out.structured.city == "<think>Paris</think>"
+    assert out.choices[0].message.content == content
+
+
 def test_apply_tool_calls_guard_leaves_structured_none():
     resolved = resolve_structured_output({"type": "json_schema", "schema": Capital})
     tc = [ToolCall(id="1", type="function", function=FunctionCall(name="f", arguments="{}"))]
@@ -229,7 +240,7 @@ def test_apply_tool_calls_guard_leaves_structured_none():
 
 
 @pytest.mark.parametrize("structured", [{"type": "json_object"}, {"type": "json_schema", "schema": Capital}])
-@pytest.mark.parametrize("content", [None, "", "  \n "])
+@pytest.mark.parametrize("content", [None, "", "  \n ", "<think>draft</think>\n"])
 def test_apply_empty_content_raises_empty_completion_error(structured, content):
     resolved = resolve_structured_output(structured)
     result = _completion(content=content, finish_reason="length")
@@ -279,9 +290,10 @@ def test_apply_multi_choice_parses_each():
     assert out.structured is out.choices[0].message.structured
 
 
-def test_apply_invalid_json_raises():
+@pytest.mark.parametrize("content", ["not json", "<think>draft</think>not json"])
+def test_apply_invalid_json_raises(content):
     resolved = resolve_structured_output({"type": "json_schema", "schema": Capital})
-    result = _completion(content="not json")
+    result = _completion(content=content)
     with pytest.raises(StructuredOutputValidationError):
         apply_structured_output(result, resolved)
 

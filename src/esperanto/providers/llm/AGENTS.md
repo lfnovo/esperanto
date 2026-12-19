@@ -95,7 +95,8 @@ supported. Shared machinery lives in `structured_output.py`:
   (skip parsing when the model returned tool calls; the choice is kept unchanged), the empty-content check
   (any structured mode: empty/whitespace content raises `EmptyCompletionError`
   with the choice's `finish_reason`), and schema-mode per-choice parsing; it sets
-  `message.structured` on each choice.
+  `message.structured` on each choice. Both checks skip leading `<think>...</think>`
+  blocks without changing `message.content` or values inside the JSON.
 - `parse_structured_output_content()` validates content (Pydantic `model_validate`
   or `jsonschema` for dict schemas), raising `StructuredOutputValidationError`.
 - `is_json_schema_unsupported_error()` detects "endpoint can't do json_schema"

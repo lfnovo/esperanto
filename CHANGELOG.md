@@ -30,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the `/openai/v1` alternative. `to_langchain()` is not adapted for v1
   endpoints. (#262)
 
+### Fixed
+
+- Structured output now skips leading `<think>...</think>` blocks when parsing
+  JSON schema responses and detecting empty answers, including Ollama responses
+  with a separate `thinking` field. (#381)
+
 ## [2.28.0] - 2026-10-03
 
 ### Added
