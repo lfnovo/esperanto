@@ -241,7 +241,7 @@ class SpeechToTextModel(HttpConnectionMixin, ABC):
         """List all available models for this provider.
 
         .. deprecated:: 2.8.0
-            The `.models` property is deprecated and will be removed in version 3.0.
+            The `.models` property is deprecated and will be removed in 3.0.
             Use `AIFactory.get_provider_models(provider_name)` instead for static
             model discovery without creating provider instances.
 
@@ -249,7 +249,7 @@ class SpeechToTextModel(HttpConnectionMixin, ABC):
             List[Model]: List of available models
         """
         warnings.warn(
-            f"The `.models` property is deprecated and will be removed in version 3.0. "
+            f"The `.models` property is deprecated and will be removed in 3.0. "
             f"Use AIFactory.get_provider_models('{self.provider}') instead for static "
             f"model discovery without creating provider instances.",
             DeprecationWarning,

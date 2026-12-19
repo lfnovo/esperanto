@@ -96,8 +96,8 @@ class OpenAICompatibleProfile:
         models = dict(self.default_models)
         if self.default_model is not None:
             warnings.warn(
-                "OpenAICompatibleProfile(default_model=...) is deprecated; "
-                'use default_models={"language": ...} instead.',
+                "OpenAICompatibleProfile(default_model=...) is deprecated and will be removed in 3.0. "
+                'Use default_models={"language": ...} instead.',
                 DeprecationWarning,
                 stacklevel=3,
             )
