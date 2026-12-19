@@ -179,7 +179,7 @@ the provider's real capabilities.
 
 - Imported by `factory.py` via `AIFactory._provider_modules["speech_to_text"]`
 - Uses `TranscriptionResponse` from `esperanto.common_types.stt`
-- Inherits mixins from `esperanto.utils.timeout` and `esperanto.utils.ssl`
+- Inherits `HttpConnectionMixin` from `esperanto.utils.connect` (which combines `TimeoutMixin` and `SSLMixin`)
 
 ## Gotchas
 

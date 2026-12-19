@@ -191,6 +191,7 @@ See [docs/features/tool-calling.md](docs/features/tool-calling.md) for full docu
 
 All providers use utility mixins:
 
+- `HttpConnectionMixin._create_http_clients()` to build the httpx clients with the configured timeout and SSL settings
 - `TimeoutMixin._get_timeout()` for HTTP timeout configuration
 - `SSLMixin._get_ssl_verify()` for SSL verification settings
 - `ModelCache` for caching model lists (via model_discovery)

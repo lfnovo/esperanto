@@ -127,7 +127,7 @@ If adding an entirely new provider type (not just a new provider for existing ty
 
 1. Create new directory under `src/esperanto/providers/{type}/`
 2. Create `base.py` with abstract base class
-3. Implement base class inheriting from `TimeoutMixin`, `SSLMixin`
+3. Implement base class inheriting from `HttpConnectionMixin` (`utils/connect.py`), which brings `TimeoutMixin`, `SSLMixin` and `_create_http_clients()`
 4. Define required abstract methods
 5. Create `__init__.py` exporting base class
 6. Add provider implementations

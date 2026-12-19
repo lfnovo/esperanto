@@ -145,7 +145,7 @@ return AudioResponse(
 
 - Imported by `factory.py` via `AIFactory._provider_modules["text_to_speech"]`
 - Uses `AudioResponse`, `Voice` from `esperanto.common_types.tts`
-- Inherits mixins from `esperanto.utils.timeout` and `esperanto.utils.ssl`
+- Inherits `HttpConnectionMixin` from `esperanto.utils.connect` (which combines `TimeoutMixin` and `SSLMixin`)
 
 ## Gotchas
 
