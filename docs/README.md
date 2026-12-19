@@ -26,7 +26,7 @@ Learn about each AI capability and how to use it:
 Complete setup guides for each provider:
 
 **Cloud API Providers:**
-- [OpenAI](./providers/openai.md) - GPT-4, Embeddings, Whisper, TTS
+- [OpenAI](./providers/openai.md) - GPT-6 family, GPT-4, Embeddings, Whisper, TTS
 - [Anthropic](./providers/anthropic.md) - Claude models
 - [Google (GenAI)](./providers/google.md) - Gemini, Embeddings, TTS
 - [Groq](./providers/groq.md) - Fastest inference
