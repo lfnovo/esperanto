@@ -96,6 +96,7 @@ Providers inherit functionality via mixins:
 
 - `TimeoutMixin`: Configurable HTTP timeouts
 - `SSLMixin`: Configurable SSL verification
+- `HttpConnectionMixin`: Combines both and creates the httpx clients (`_create_http_clients()`)
 - Base class (e.g., `LanguageModel`): Provider-specific interface
 - Provider implementation: Actual API integration
 
@@ -258,7 +259,7 @@ The single command to confirm a change is acceptable:
 uv sync --all-extras && uv run pytest tests/providers tests/unit tests/common_types tests/test_deprecation_warnings.py -q --no-cov
 ```
 
-This runs ~895 tests (mocked, no real API calls) in roughly 70 seconds. Pass = exit 0. The same scope is gated in CI via `.github/workflows/test.yml`.
+This runs the mocked suite (no real API calls). Pass = exit 0. The same scope is gated in CI via `.github/workflows/test.yml`.
 
 For a stricter local check that mirrors CI, also run:
 

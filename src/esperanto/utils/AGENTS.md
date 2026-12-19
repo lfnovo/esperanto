@@ -23,7 +23,7 @@ Utility modules providing cross-cutting functionality for all providers.
 Example inheritance:
 
 ```python
-class LanguageModel(TimeoutMixin, SSLMixin, ABC):
+class LanguageModel(HttpConnectionMixin, ABC):
     pass
 ```
 
@@ -207,23 +207,15 @@ Uses `threading.Lock()` for all operations:
 
 ### Mixin Usage in Base Classes
 
-All provider base classes inherit both mixins:
+All provider base classes inherit `HttpConnectionMixin`, which combines both mixins and defines `_create_http_clients()`:
 
 ```python
-from esperanto.utils.ssl import SSLMixin
-from esperanto.utils.timeout import TimeoutMixin
+from esperanto.utils.connect import HttpConnectionMixin
 
 @dataclass
-class LanguageModel(TimeoutMixin, SSLMixin, ABC):
+class LanguageModel(HttpConnectionMixin, ABC):
     def _get_provider_type(self) -> str:
         return "language"
-
-    def _create_http_clients(self):
-        import httpx
-        timeout = self._get_timeout()
-        verify = self._get_ssl_verify()
-        self.client = httpx.Client(timeout=timeout, verify=verify)
-        self.async_client = httpx.AsyncClient(timeout=timeout, verify=verify)
 ```
 
 ### Model Discovery Integration
