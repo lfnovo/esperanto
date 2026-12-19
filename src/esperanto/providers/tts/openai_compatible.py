@@ -213,6 +213,58 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
             return self._profile.name
         return "openai-compatible"
 
+    def _resolve_voice(self, voice: str) -> str:
+        profile = getattr(self, "_profile", None)
+        default_voice = getattr(profile, "tts_default_voice", None) if profile else None
+        if voice == "default" and default_voice:
+            return default_voice
+        return voice
+
+    def _resolve_response_format(self, requested: str) -> str:
+        profile = getattr(self, "_profile", None)
+        supported = getattr(profile, "tts_supported_formats", None) if profile else None
+        if supported and requested not in supported:
+            # Profile constrains output format (e.g. Lokutor returns WAV bytes).
+            return supported[0]
+        return requested
+
+    # Audio container extension(s) expected for each response_format.
+    _FORMAT_EXTENSIONS = {
+        "mp3": {".mp3"},
+        "wav": {".wav"},
+        "opus": {".opus"},
+        "pcm": {".pcm"},
+        "flac": {".flac"},
+        "aac": {".aac"},
+        "ogg": {".ogg"},
+    }
+
+    def _validate_output_file(
+        self, output_file: Optional[Union[str, Path]], response_format: str
+    ) -> None:
+        """Reject an ``output_file`` whose extension contradicts the resolved format.
+
+        ``_resolve_response_format`` can silently change the requested format
+        (e.g. a Lokutor profile turns the default/explicit ``mp3`` into
+        ``wav``); without this check the returned WAV bytes would be written
+        under an ``.mp3`` name. Extensionless paths make no format claim and
+        are allowed.
+        """
+        if not output_file:
+            return
+        suffix = Path(output_file).suffix.lower()
+        if not suffix:
+            return
+        fmt = str(response_format).lower()
+        expected = self._FORMAT_EXTENSIONS.get(fmt, {f".{fmt}"})
+        if suffix not in expected:
+            expected_str = ", ".join(sorted(expected))
+            raise ValueError(
+                f"output_file extension '{suffix}' does not match resolved "
+                f"response_format '{fmt}' (expected {expected_str}). "
+                f"Pass an output_file with a matching extension or no extension."
+            )
+
     def generate_speech(
         self,
         text: str,
@@ -233,10 +285,15 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
 
         Raises:
             RuntimeError: If speech generation fails
+            ValueError: If ``output_file`` extension contradicts the resolved format
         """
+        # Resolve and validate before the try so a ValueError from output-file
+        # validation is not rewrapped as a RuntimeError below.
+        requested_format = kwargs.pop("response_format", "mp3")
+        response_format = self._resolve_response_format(requested_format)
+        voice = self._resolve_voice(voice)
+        self._validate_output_file(output_file, response_format)
         try:
-            response_format = kwargs.pop("response_format", "mp3")
-
             # Prepare request payload using OpenAI standard format
             payload = {
                 "model": self.model_name,
@@ -298,10 +355,15 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
 
         Raises:
             RuntimeError: If speech generation fails
+            ValueError: If ``output_file`` extension contradicts the resolved format
         """
+        # Resolve and validate before the try so a ValueError from output-file
+        # validation is not rewrapped as a RuntimeError below.
+        requested_format = kwargs.pop("response_format", "mp3")
+        response_format = self._resolve_response_format(requested_format)
+        voice = self._resolve_voice(voice)
+        self._validate_output_file(output_file, response_format)
         try:
-            response_format = kwargs.pop("response_format", "mp3")
-
             # Prepare request payload using OpenAI standard format
             payload = {
                 "model": self.model_name,

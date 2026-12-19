@@ -2,7 +2,7 @@
 
 ## Overview
 
-Mistral AI provides high-performance language models and embeddings with a focus on efficiency, multilingual capabilities, and European data residency. Their models are known for excellent performance-to-cost ratios.
+Mistral AI provides high-performance language models and embeddings with a focus on efficiency, multilingual capabilities, and European data residency. Their models are known for excellent performance-to-cost ratios. Mistral also provides speech-to-text and text-to-speech via its Voxtral audio models.
 
 **Supported Capabilities:**
 
@@ -11,8 +11,8 @@ Mistral AI provides high-performance language models and embeddings with a focus
 | Language Models (LLM) | ✅ | Mistral Large, Small, Codestral, etc. |
 | Embeddings | ✅ | mistral-embed |
 | Reranking | ❌ | Not available |
-| Speech-to-Text | ❌ | Not available |
-| Text-to-Speech | ❌ | Not available |
+| Speech-to-Text | ✅ | Voxtral models (`voxtral-mini-latest`, `voxtral-small-latest`) — see [mistral_stt.md](./mistral_stt.md) |
+| Text-to-Speech | ✅ | Voxtral TTS (`voxtral-mini-tts-2603`) — see [mistral_tts.md](./mistral_tts.md) |
 
 **Official Documentation:** https://docs.mistral.ai
 
@@ -50,6 +50,12 @@ model = AIFactory.create_language("mistral", "mistral-large-latest")
 
 # Embedding model
 embedder = AIFactory.create_embedding("mistral", "mistral-embed")
+
+# Speech-to-text model (Voxtral)
+transcriber = AIFactory.create_speech_to_text("mistral", "voxtral-mini-latest")
+
+# Text-to-speech model (Voxtral TTS)
+tts = AIFactory.create_text_to_speech("mistral", "voxtral-mini-tts-2603")
 ```
 
 ### Direct Instantiation
@@ -57,6 +63,8 @@ embedder = AIFactory.create_embedding("mistral", "mistral-embed")
 ```python
 from esperanto.providers.llm.mistral import MistralLanguageModel
 from esperanto.providers.embedding.mistral import MistralEmbeddingModel
+from esperanto.providers.stt.mistral import MistralSpeechToTextModel
+from esperanto.providers.tts.mistral import MistralTextToSpeechModel
 
 # Language model
 llm = MistralLanguageModel(
@@ -68,6 +76,18 @@ llm = MistralLanguageModel(
 embedder = MistralEmbeddingModel(
     api_key="your-api-key",
     model_name="mistral-embed"
+)
+
+# Speech-to-text model
+transcriber = MistralSpeechToTextModel(
+    api_key="your-api-key",
+    model_name="voxtral-mini-latest"
+)
+
+# Text-to-speech model
+tts = MistralTextToSpeechModel(
+    api_key="your-api-key",
+    model_name="voxtral-mini-tts-2603"
 )
 ```
 
@@ -319,6 +339,64 @@ query_embedding = embedder.embed([query])
 # Use embeddings for similarity search (with your vector DB)
 ```
 
+### Speech-to-Text
+
+Mistral provides speech-to-text via its Voxtral models. See
+[Mistral Speech-to-Text](./mistral_stt.md) for the full guide.
+
+**Available Models:**
+
+| Model | Description |
+|-------|-------------|
+| `voxtral-mini-latest` | Default; fast, lightweight |
+| `voxtral-small-latest` | Higher accuracy |
+
+```python
+from esperanto.factory import AIFactory
+
+transcriber = AIFactory.create_speech_to_text("mistral", "voxtral-mini-latest")
+response = transcriber.transcribe(
+    "audio.mp3",
+    language="fr",              # optional ISO 639-1 hint
+    prompt="Podcast sur l'IA",  # optional context
+)
+print(response.text)
+print(response.language)  # auto-detected by Mistral when not provided
+```
+
+Mistral natively returns timestamped segments (with per-segment
+`confidence`, `speaker`, and `language` in `segment.metadata`) and a
+`usage` block; both are exposed on `response.segments` / `response.usage`.
+
+### Text-to-Speech
+
+Mistral provides text-to-speech via Voxtral TTS. See
+[Mistral Text-to-Speech](./mistral_tts.md) for the full guide, including
+voice discovery via `available_voices`.
+
+**Available Models:**
+
+| Model | Description |
+|-------|-------------|
+| `voxtral-mini-tts-2603` | Default Voxtral TTS model |
+
+```python
+from esperanto.factory import AIFactory
+
+tts = AIFactory.create_text_to_speech("mistral", "voxtral-mini-tts-2603")
+
+# Discover voices dynamically (queried from the Mistral API)
+for voice_id, voice in tts.available_voices.items():
+    print(f"{voice_id}: {voice.name} ({voice.gender})")
+
+response = tts.generate_speech(
+    text="Hello, world!",
+    voice="gb_jane_neutral",
+)
+with open("output.mp3", "wb") as f:
+    f.write(response.audio_data)
+```
+
 ## Advanced Features
 
 ### JSON Mode
@@ -561,6 +639,10 @@ config={"timeout": 120.0, "max_tokens": 1024}
 
 - [Language Models Guide](../capabilities/llm.md)
 - [Embeddings Guide](../capabilities/embedding.md)
+- [Speech-to-Text Guide](../capabilities/speech-to-text.md)
+- [Text-to-Speech Guide](../capabilities/text-to-speech.md)
+- [Mistral Speech-to-Text](./mistral_stt.md)
+- [Mistral Text-to-Speech](./mistral_tts.md)
 - [OpenAI Provider](./openai.md)
 - [Anthropic Provider](./anthropic.md)
 - [Google Provider](./google.md)
