@@ -48,7 +48,7 @@ Whether you're building a quick prototype or a production application serving mi
   - DeepSeek (deepseek-chat)
   - SiliconFlow (DeepSeek, Qwen, and other OpenAI-compatible models)
   - DashScope / Qwen (qwen-turbo, qwen-plus, qwen-max)
-  - MiniMax (MiniMax-M3 with 1M context, Text-to-Speech)
+  - MiniMax (MiniMax-M4 and MiniMax-M3 with 1M context, Text-to-Speech)
   - Z.ai (GLM models: glm-5.2, glm-4.5-flash)
   - PayPerQ / PPQ (pay-as-you-go gateway to hundreds of models)
   - Voyage (Embeddings, Reranking)
