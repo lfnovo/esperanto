@@ -209,6 +209,13 @@ class TestOpenAIToolCalling:
 class TestAnthropicToolCalling:
     """Real integration tests for Anthropic tool calling."""
 
+    def test_disable_tool_use(self, weather_tools):
+        model = AIFactory.create_language("anthropic", "claude-haiku-4-5-20251001")
+        response = model.chat_complete(
+            messages=TOOL_TRIGGER_MESSAGE, tools=weather_tools, tool_choice="none"
+        )
+        assert not response.choices[0].message.tool_calls
+
     def test_basic_tool_call(self, weather_tools):
         """Test that Anthropic returns a tool call for a weather query."""
         model = AIFactory.create_language("anthropic", "claude-haiku-4-5-20251001")
@@ -286,6 +293,20 @@ class TestAnthropicToolCalling:
             word in content_lower
             for word in ["22", "72", "sunny", "temperature", "weather", "tokyo"]
         ), f"Expected weather-related response, got: {message.content}"
+
+
+@pytest.mark.release
+@pytest.mark.skipif(not os.getenv("COHERE_API_KEY"), reason="COHERE_API_KEY not configured")
+def test_cohere_named_tool_choice():
+    model = AIFactory.create_language("cohere", "command-a-03-2025")
+    clock = Tool(function=ToolFunction(name="get_time", description="Get the current time"))
+    response = model.chat_complete(
+        messages=TOOL_TRIGGER_MESSAGE,
+        tools=[clock, WEATHER_TOOL],
+        tool_choice={"type": "function", "function": {"name": "get_weather"}},
+    )
+    calls = response.choices[0].message.tool_calls
+    assert calls and all(call.function.name == "get_weather" for call in calls)
 
 
 # =============================================================================

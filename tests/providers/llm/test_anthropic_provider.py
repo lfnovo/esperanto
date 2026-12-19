@@ -799,9 +799,9 @@ class TestToolChoiceConversion:
         assert result == {"type": "any"}
 
     def test_convert_none_choice(self, anthropic_model):
-        """Test converting 'none' tool_choice returns None."""
+        """Test that 'none' explicitly disables tool use."""
         result = anthropic_model._convert_tool_choice_to_anthropic("none")
-        assert result is None
+        assert result == {"type": "none"}
 
     def test_convert_specific_tool(self, anthropic_model):
         """Test converting specific tool choice."""
@@ -1592,11 +1592,11 @@ async def test_forced_tool_choice_falls_back_to_auto_async(tool_choice, sample_t
 
     with pytest.warns(UserWarning, match="does not support forced tool choice") as record:
         await model.achat_complete(
-            [{"role": "user", "content": "Hi"}], tools=sample_tools, tool_choice=tool_choice
+            [{"role": "user", "content": "Hi"}], tools=sample_tools, tool_choice=tool_choice, parallel_tool_calls=False
         )
 
     payload = model.async_client.post.call_args[1]["json"]
-    assert payload["tool_choice"] == {"type": "auto"}
+    assert payload["tool_choice"] == {"type": "auto", "disable_parallel_tool_use": True}
     assert record[0].filename == __file__
 
 
@@ -1615,6 +1615,31 @@ def test_forced_tool_choice_fallback_keeps_parallel_setting(sample_tools):
     assert payload["tool_choice"] == {"type": "auto", "disable_parallel_tool_use": True}
 
 
+@pytest.mark.parametrize("async_call", [False, True])
+@pytest.mark.parametrize(
+    "choice,parallel,expected",
+    [
+        ("none", None, {"type": "none"}),
+        ("none", False, {"type": "none"}),
+        (None, False, {"type": "auto", "disable_parallel_tool_use": True}),
+    ],
+)
+async def test_tool_choice_payload(async_call, choice, parallel, expected, sample_tools):
+    model = _tool_model("claude-sonnet-5", _text_response())
+    messages = [{"role": "user", "content": "Hi"}]
+    kwargs = dict(tools=sample_tools, tool_choice=choice, parallel_tool_calls=parallel)
+    if async_call:
+        await model.achat_complete(messages, **kwargs)
+        client = model.async_client
+    else:
+        model.chat_complete(messages, **kwargs)
+        client = model.client
+
+    payload = client.post.call_args.kwargs["json"]
+    assert payload["tools"]
+    assert payload["tool_choice"] == expected
+
+
 def test_forced_tool_choice_fallback_matches_suffixed_ids(sample_tools):
     model = _tool_model("claude-opus-5-5-20261001", _text_response())
 
@@ -1625,7 +1650,7 @@ def test_forced_tool_choice_fallback_matches_suffixed_ids(sample_tools):
 
 
 @pytest.mark.parametrize("model_name", NO_FORCED_TOOL_CHOICE_MODELS)
-@pytest.mark.parametrize("tool_choice,expected", [("auto", {"type": "auto"}), ("none", None)])
+@pytest.mark.parametrize("tool_choice,expected", [("auto", {"type": "auto"}), ("none", {"type": "none"})])
 def test_unforced_tool_choice_does_not_warn(model_name, tool_choice, expected, sample_tools):
     model = _tool_model(model_name, _text_response())
 
@@ -1634,10 +1659,7 @@ def test_unforced_tool_choice_does_not_warn(model_name, tool_choice, expected, s
         model.chat_complete([{"role": "user", "content": "Hi"}], tools=sample_tools, tool_choice=tool_choice)
 
     payload = model.client.post.call_args[1]["json"]
-    if expected is None:
-        assert "tool_choice" not in payload
-    else:
-        assert payload["tool_choice"] == expected
+    assert payload["tool_choice"] == expected
 
 
 @pytest.mark.parametrize("model_name", ["claude-sonnet-5", "claude-opus-5", "claude-haiku-4-5-20251001"])

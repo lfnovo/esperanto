@@ -183,9 +183,7 @@ class AnthropicLanguageModel(LanguageModel):
         elif tool_choice == "required":
             result["type"] = "any"
         elif tool_choice == "none":
-            # Anthropic doesn't have a direct "none" equivalent
-            # Return None to not send tool_choice (tools will still be sent)
-            return None
+            return {"type": "none"}
         elif isinstance(tool_choice, dict):
             # Handle specific tool: {"type": "function", "function": {"name": "..."}}
             func_info = tool_choice.get("function", {})
@@ -221,6 +219,7 @@ class AnthropicLanguageModel(LanguageModel):
 
         # Handle parallel tool calls - Anthropic uses disable_parallel_tool_use
         if parallel_tool_calls is False:
+            result.setdefault("type", "auto")
             result["disable_parallel_tool_use"] = True
 
         return result if result else None
