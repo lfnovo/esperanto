@@ -144,7 +144,7 @@ class CohereLanguageModel(LanguageModel):
         """
         formatted: List[Dict[str, Any]] = []
 
-        for msg in messages:
+        for msg in self._normalize_tool_calls(messages):
             role = msg.get("role", "")
 
             if role == "tool":
@@ -549,7 +549,6 @@ class CohereLanguageModel(LanguageModel):
         ``ChatCompletion`` response (out of scope for v1).
         """
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
-        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
 
@@ -622,7 +621,6 @@ class CohereLanguageModel(LanguageModel):
     ) -> Union[ChatCompletion, AsyncGenerator[ChatCompletionChunk, None]]:
         """Send an async chat completion request to the Cohere v2 chat API."""
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
-        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
 

@@ -269,7 +269,7 @@ class AnthropicLanguageModel(LanguageModel):
         system_message = None
         formatted_messages: List[Dict[str, Any]] = []
 
-        for msg in messages:
+        for msg in self._normalize_tool_calls(messages):
             role = msg.get("role", "")
 
             if role == "system":
@@ -731,7 +731,6 @@ class AnthropicLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
-        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
         resolved_structured = resolve_structured_output(
@@ -849,7 +848,6 @@ class AnthropicLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
-        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
         resolved_structured = resolve_structured_output(

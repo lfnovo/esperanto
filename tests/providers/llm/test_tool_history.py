@@ -87,3 +87,20 @@ async def test_ollama_rejects_missing_history_before_normalizing():
         model.chat_complete(None)
     with pytest.raises(ValueError, match="Messages cannot be empty"):
         await model.achat_complete(None)
+
+
+@pytest.mark.parametrize("name", ["anthropic", "cohere"])
+def test_provider_formatters_accept_sdk_objects(name):
+    _, builder, reply = next(p for p in PARITY_PROVIDERS if p[0] == name)
+    model = builder(reply)
+    format_messages = model._prepare_messages if name == "anthropic" else model._format_messages
+    function = {"name": "weather", "arguments": "{}"}
+    sdk_call = SimpleNamespace(id="call_1", function=SimpleNamespace(**function))
+    wire = {"id": "call_1", "function": function, "type": "function"}
+
+    def history(call):
+        return [{"role": "assistant", "tool_calls": [call]}]
+
+    assert format_messages(history(sdk_call)) == format_messages(history(wire))
+    with pytest.raises(TypeError, match="tool call"):
+        format_messages(history(object()))
