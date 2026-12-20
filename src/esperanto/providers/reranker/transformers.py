@@ -7,7 +7,7 @@ import re
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Dict, List, Optional
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from esperanto.common_types import Model
 from esperanto.common_types.reranker import RerankResponse, RerankResult
@@ -58,6 +58,10 @@ def no_grad_decorator(func):
     if torch is not None and hasattr(torch, 'no_grad'):
         return torch.no_grad()(func)
     return func
+
+
+class _FallbackScores(list[float]):
+    """Identify a scorer failure without treating legitimate ties as errors."""
 
 
 @dataclass
@@ -290,16 +294,15 @@ class TransformersRerankerModel(RerankerModel):
         except Exception as e:
             raise RuntimeError(f"Failed to load Mixedbread v2 model {self.get_model_name()}: {str(e)}")
 
-    def _deprecated_fallback(self, documents: List[str]) -> List[float]:
+    def _warn_fallback(self) -> None:
         logging.getLogger(__name__).warning("Transformers scoring failed with %s, returning equal scores", self.strategy)
         warnings.warn(
             f"Transformers reranking failed with {self.strategy}. Returning equal scores "
             "is deprecated. In Esperanto 3.0, catch RuntimeError from rerank or arerank "
             "to handle scoring failures.",
             DeprecationWarning,
-            stacklevel=5,
+            stacklevel=3,
         )
-        return [0.0] * len(documents)
 
     def _score_all_pairs(self, query: str, documents: List[str]) -> List[float]:
         """Universal scoring method that dispatches to appropriate strategy."""
@@ -328,7 +331,7 @@ class TransformersRerankerModel(RerankerModel):
             return ordered_scores
             
         except Exception:
-            return self._deprecated_fallback(documents)
+            return _FallbackScores([0.0] * len(documents))
 
     def _rerank_sequence_classification(self, query: str, documents: List[str]) -> List[float]:
         """Rerank using AutoModelForSequenceClassification."""
@@ -342,7 +345,7 @@ class TransformersRerankerModel(RerankerModel):
             return scores.tolist() if hasattr(scores, 'tolist') else list(scores)
             
         except Exception:
-            return self._deprecated_fallback(documents)
+            return _FallbackScores([0.0] * len(documents))
 
     def _rerank_causal_lm(self, query: str, documents: List[str]) -> List[float]:
         """Rerank using AutoModelForCausalLM (Qwen style)."""
@@ -361,7 +364,7 @@ class TransformersRerankerModel(RerankerModel):
             return scores
             
         except Exception:
-            return self._deprecated_fallback(documents)
+            return _FallbackScores([0.0] * len(documents))
 
     def _rerank_mixedbread_v2(self, query: str, documents: List[str]) -> List[float]:
         """Rerank using mxbai-rerank library."""
@@ -385,7 +388,7 @@ class TransformersRerankerModel(RerankerModel):
             return scores
             
         except Exception:
-            return self._deprecated_fallback(documents)
+            return _FallbackScores([0.0] * len(documents))
 
     def _format_instruction(self, instruction: Optional[str], query: str, doc: str) -> str:
         """Format the instruction for Qwen reranker."""
@@ -447,7 +450,14 @@ class TransformersRerankerModel(RerankerModel):
         Returns:
             RerankResponse with ranked results.
         """
-        # Validate inputs
+        response, fallback = self._rerank_with_status(query, documents, top_k)
+        if fallback:
+            self._warn_fallback()
+        return response
+
+    def _rerank_with_status(
+        self, query: str, documents: List[str], top_k: Optional[int]
+    ) -> Tuple[RerankResponse, bool]:
         query, documents, top_k = self._validate_inputs(query, documents, top_k)
         
         # Score all query-document pairs using appropriate strategy
@@ -472,11 +482,13 @@ class TransformersRerankerModel(RerankerModel):
         if top_k < len(results):
             results = results[:top_k]
         
-        return RerankResponse(
+        response = RerankResponse(
             results=results,
             model=self.get_model_name(),
             usage=None  # Local models don't have usage stats
         )
+
+        return response, isinstance(raw_scores, _FallbackScores)
 
     async def arerank(
         self, 
@@ -496,17 +508,15 @@ class TransformersRerankerModel(RerankerModel):
         Returns:
             RerankResponse with ranked results.
         """
-        # Run the sync rerank method in a thread pool
-        loop = asyncio.get_event_loop()
+        # Warn on the caller's thread so the location points to the await site.
+        loop = asyncio.get_running_loop()
         with ThreadPoolExecutor() as executor:
-            result = await loop.run_in_executor(
-                executor, 
-                self.rerank, 
-                query, 
-                documents, 
-                top_k
+            response, fallback = await loop.run_in_executor(
+                executor, self._rerank_with_status, query, documents, top_k
             )
-        return result
+        if fallback:
+            self._warn_fallback()
+        return response
 
     def to_langchain(self):
         """Convert to LangChain-compatible reranker."""

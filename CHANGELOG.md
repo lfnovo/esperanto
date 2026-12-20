@@ -50,7 +50,7 @@ after a minor release with migration guidance.
 ### Deprecated
 
 Field deprecation warnings require Pydantic 2.7 or later.
-The following APIs are targeted for removal in 3.0. See the
+The following APIs and behaviours are targeted for change in 3.0. See the
 [migration guide](docs/migrating-to-3.0.md) for replacements and prerequisites.
 
 - Use `create_language`, `create_speech_to_text` and `create_text_to_speech`

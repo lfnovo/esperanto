@@ -411,40 +411,15 @@ class TestTransformersRerankerUniversalFunctionality:
                 # Model type is None when not explicitly provided by the API
                 assert all(model.type is None for model in models)
 
-    @patch('esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE', True)
-    def test_async_rerank_functionality(self):
-        """Test async rerank method."""
-        with patch('esperanto.providers.reranker.transformers.torch'), \
-             patch('esperanto.providers.reranker.transformers.AutoTokenizer'), \
-             patch('esperanto.providers.reranker.transformers.AutoModelForCausalLM'):
-            
-            mock_tokenizer = Mock()
-            mock_tokenizer.convert_tokens_to_ids.side_effect = lambda token: 100 if token == "yes" else 200
-            mock_tokenizer.decode.return_value = "decoded_text"
-            
-            with patch('esperanto.providers.reranker.transformers.AutoTokenizer.from_pretrained', return_value=mock_tokenizer), \
-                 patch('esperanto.providers.reranker.transformers.AutoModelForCausalLM.from_pretrained'):
-                
-                reranker = TransformersRerankerModel(model_name="Qwen/Qwen3-Reranker-4B")
-                
-                # Mock the sync rerank method
-                mock_result = RerankResponse(
-                    results=[],
-                    model="Qwen/Qwen3-Reranker-4B",
-                    usage=None
-                )
-                
-                with patch.object(reranker, 'rerank', return_value=mock_result) as mock_rerank:
-                    import asyncio
-                    
-                    async def test_async():
-                        result = await reranker.arerank("test", ["doc1", "doc2"])
-                        return result
-                    
-                    result = asyncio.run(test_async())
-                    
-                    assert result == mock_result
-                    mock_rerank.assert_called_once()
+    async def test_async_rerank_functionality(self):
+        """Successful scores should be ranked without a fallback warning."""
+        with patch.object(TransformersRerankerModel, "__post_init__"):
+            model = TransformersRerankerModel(model_name="local/test")
+        model._config = {"model_name": "local/test"}
+        with patch.object(model, "_score_all_pairs", return_value=[0.2, 0.8]) as scorer:
+            result = await model.arerank("test", ["doc1", "doc2"])
+        assert [item.index for item in result.results] == [1, 0]
+        scorer.assert_called_once_with("test", ["doc1", "doc2"])
 
     def test_provider_property(self):
         """Test provider property."""
@@ -503,8 +478,7 @@ class TestTransformersRerankerUniversalFunctionality:
                 
                 # Test that the causal_lm strategy handles errors gracefully
                 # by directly calling the strategy method that has error handling
-                with pytest.warns(DeprecationWarning, match="3.0.*RuntimeError"):
-                    scores = reranker._rerank_causal_lm("test query", ["doc1", "doc2"])
+                scores = reranker._rerank_causal_lm("test query", ["doc1", "doc2"])
                 
                 # Should return zero scores when processing fails
                 assert scores == [0.0, 0.0]
@@ -512,19 +486,26 @@ class TestTransformersRerankerUniversalFunctionality:
 
 @pytest.mark.parametrize("strategy", ["sentence_transformers", "sequence_classification", "causal_lm", "mixedbread_v2"])
 @pytest.mark.parametrize("use_async", [False, True])
-async def test_scoring_failure_warns_before_3_0(strategy, use_async):
+async def test_scoring_failure_warns_before_3_0(strategy, use_async, caplog):
     with patch.object(TransformersRerankerModel, "__post_init__"):
         model = TransformersRerankerModel(model_name="local/test")
     model._config = {"model_name": "local/test"}
     model.strategy = strategy
     model.model = Mock()
-    model.model.rank.side_effect = RuntimeError("failed")
-    model.model.compute_score.side_effect = RuntimeError("failed")
-    model._process_inputs = Mock(side_effect=RuntimeError("failed"))
+    model.model.rank.side_effect = RuntimeError("private scorer detail")
+    model.model.compute_score.side_effect = RuntimeError("private scorer detail")
+    model._process_inputs = Mock(side_effect=RuntimeError("private scorer detail"))
     args = ("query", ["first", "second"])
     with pytest.warns(DeprecationWarning, match=f"{strategy}.*3.0.*RuntimeError") as caught:
         response = await model.arerank(*args) if use_async else model.rerank(*args)
     assert len(caught) == 1
+    assert caught[0].filename == __file__
+    assert "private scorer detail" not in str(caught[0].message)
+    assert "private scorer detail" not in caplog.text
+    assert any(
+        record.name == TransformersRerankerModel.__module__ and strategy in record.getMessage()
+        for record in caplog.records
+    )
     assert [item.relevance_score for item in response.results] == [0.5, 0.5]
 
 
