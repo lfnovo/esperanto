@@ -27,7 +27,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
     tools: Optional[List[Tool]] = None
     tool_choice: Optional[Union[str, Dict[str, Any]]] = None
     parallel_tool_calls: Optional[bool] = None
-    _config: Dict[str, Any] = field(default_factory=dict, repr=False)
+    _config: Dict[str, Any] = field(default_factory=dict, init=False, repr=False)
 
     @property
     def models(self) -> List[Model]:
@@ -80,11 +80,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
         # Update with any provided config
         if hasattr(self, "config") and self.config:
             self._config.update(self.config)
-
-            # Update instance attributes from config
-            for key, value in self._config.items():
-                if hasattr(self, key):
-                    setattr(self, key, value)
+            self._apply_config_attributes(self._config)
 
     def _clean_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
         """Remove None values from config dictionary."""

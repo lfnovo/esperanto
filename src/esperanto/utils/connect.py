@@ -1,11 +1,16 @@
 """Connection utilities for Esperanto providers."""
 
+import logging
 from abc import ABC
+from inspect import getattr_static
+from typing import Any, ClassVar, Mapping
 
 import httpx
 
 from .ssl import SSLMixin
 from .timeout import TimeoutMixin
+
+logger = logging.getLogger(__name__)
 
 
 class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):
@@ -27,6 +32,22 @@ class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):
     # _create_http_clients() during each provider's __post_init__.
     client: httpx.Client
     async_client: httpx.AsyncClient
+
+    CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = frozenset({"timeout", "verify_ssl", "ssl_ca_bundle"})
+
+    def _apply_config_attributes(self, config: Mapping[str, Any]) -> None:
+        """Apply public instance data only. Other options remain available in _config."""
+        data = vars(self)
+        for key, value in config.items():
+            if not isinstance(key, str) or key.startswith("_") or key == "config" or key not in data:
+                logger.debug("Skipping config attribute %r", key)
+                continue
+            # Inspect the class directly so even a shadowed descriptor is safe.
+            member = getattr_static(type(self), key, None)
+            if callable(data[key]) or hasattr(type(member), "__get__") or hasattr(type(member), "__set__"):
+                logger.debug("Skipping config attribute %r", key)
+                continue
+            setattr(self, key, value)
 
     def _create_http_clients(self) -> None:
         """Create HTTP clients with configured timeout and SSL settings.

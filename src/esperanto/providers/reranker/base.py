@@ -18,7 +18,7 @@ class RerankerModel(HttpConnectionMixin, ABC):
     base_url: Optional[str] = None
     model_name: Optional[str] = None
     config: Optional[Dict[str, Any]] = field(default=None, repr=False)
-    _config: Dict[str, Any] = field(default_factory=dict, repr=False)
+    _config: Dict[str, Any] = field(default_factory=dict, init=False, repr=False)
 
     def __post_init__(self):
         """Initialize configuration after dataclass initialization."""
@@ -30,11 +30,7 @@ class RerankerModel(HttpConnectionMixin, ABC):
         # Update with any provided config
         if hasattr(self, "config") and self.config:
             self._config.update(self.config)
-
-            # Update instance attributes from config
-            for key, value in self._config.items():
-                if hasattr(self, key):
-                    setattr(self, key, value)
+            self._apply_config_attributes(self._config)
 
         # Set model name if not provided
         if not self.model_name:

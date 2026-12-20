@@ -46,6 +46,11 @@ after a minor release with migration guidance.
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
+- Embedding providers keep HTTP client settings and Azure endpoint options
+  out of request bodies. (#373)
+- Config keys no longer invoke properties or overwrite provider methods or
+  private state. Use `config=` for options. The previously ignored private
+  `_config=` argument now raises `TypeError` on the three remaining bases. (#375)
 
 ### Deprecated
 

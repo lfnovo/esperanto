@@ -22,13 +22,16 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
     # base class uses it to auto-batch large inputs so switching providers never
     # breaks otherwise-correct user code (ARCHITECTURE.md "Hot-Swap-First Defaults").
     MAX_BATCH_SIZE: ClassVar[int] = 0
+    CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = HttpConnectionMixin.CLIENT_CONFIG_KEYS | frozenset(
+        {"model_name", "api_key", "base_url", "organization", "embed_batch_size", "_profile_name", "_config"}
+    )
 
     api_key: Optional[str] = field(default=None, repr=False)
     base_url: Optional[str] = None
     model_name: Optional[str] = None
     organization: Optional[str] = None
     config: Optional[Dict[str, Any]] = field(default=None, repr=False)
-    _config: Dict[str, Any] = field(default_factory=dict, repr=False)
+    _config: Dict[str, Any] = field(default_factory=dict, init=False, repr=False)
 
     def __post_init__(self):
         """Initialize configuration after dataclass initialization."""
@@ -40,11 +43,7 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         # Update with any provided config
         if hasattr(self, "config") and self.config:
             self._config.update(self.config)
-
-            # Update instance attributes from config
-            for key, value in self._config.items():
-                if hasattr(self, key):
-                    setattr(self, key, value)
+            self._apply_config_attributes(self._config)
 
         # Extract task-aware settings from config
         self.task_type = self._config.get("task_type")
@@ -275,17 +274,8 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         Returns:
             Filtered and serialized kwargs ready for API calls.
         """
-        # Start with a copy of the config
-        kwargs = self._config.copy()
-
-        # Remove common provider-specific kwargs
-        kwargs.pop("model_name", None)
-        kwargs.pop("api_key", None)
-        kwargs.pop("base_url", None)
-        kwargs.pop("organization", None)
-        # Client-side batching control — never send it in the request body, or
-        # providers that reject unknown fields would fail on a valid override.
-        kwargs.pop("embed_batch_size", None)
+        # Preserve provider-specific API options unless consumed locally.
+        kwargs = {key: value for key, value in self._config.items() if key not in self.CLIENT_CONFIG_KEYS}
 
         # Filter out unsupported advanced features
         kwargs = self._filter_unsupported_params(kwargs)
