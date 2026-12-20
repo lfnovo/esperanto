@@ -572,38 +572,12 @@ embedding_models = get_sorted_models(
 
 ### Caching Strategy
 
-The built-in cache expires after 1 hour. For custom caching:
-
-```python
-from functools import lru_cache
-from datetime import datetime, timedelta
-
-class ModelCache:
-    def __init__(self, ttl_minutes=60):
-        self.cache = {}
-        self.ttl = timedelta(minutes=ttl_minutes)
-
-    def get_models(self, provider, **kwargs):
-        cache_key = f"{provider}:{str(kwargs)}"
-
-        # Check cache
-        if cache_key in self.cache:
-            models, timestamp = self.cache[cache_key]
-            if datetime.now() - timestamp < self.ttl:
-                return models
-
-        # Fetch fresh data
-        models = AIFactory.get_provider_models(provider, **kwargs)
-
-        # Update cache
-        self.cache[cache_key] = (models, datetime.now())
-
-        return models
-
-# Usage
-cache = ModelCache(ttl_minutes=30)  # Custom 30-minute cache
-models = cache.get_models("openai", api_key="your-key")
-```
+The built-in cache keeps a snapshot for one hour. Each lookup returns a fresh
+list, so callers can sort, append or remove entries safely. OpenAI and
+OpenAI-compatible discovery separate catalogs by endpoint, credential and
+the model type passed to the discovery function. Anonymous requests to
+OpenAI-compatible endpoints have a separate entry. API keys are hashed
+before use in cache keys.
 
 ## Error Handling
 

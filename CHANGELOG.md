@@ -57,6 +57,8 @@ after a minor release with migration guidance.
   out of request bodies. (#373)
 - Config keys no longer invoke properties or overwrite provider methods or
   private state. (#375)
+- OpenAI-compatible discovery isolates catalogs by credential. Editing a returned
+  model list no longer changes subsequent discovery results. (#407)
 
 ### Deprecated
 
