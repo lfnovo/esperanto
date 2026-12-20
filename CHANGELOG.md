@@ -17,6 +17,10 @@ after a minor release with migration guidance.
 
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
+- `LanguageModel`, `EmbeddingModel` and `RerankerModel` now reject the private
+  constructor argument `_config=` with `TypeError`. It was ignored during
+  initialization. Pass options through the public `config=` argument, for
+  example `config={"timeout": 30}`. (#375)
 
 ### Added
 
@@ -49,8 +53,7 @@ after a minor release with migration guidance.
 - Embedding providers keep HTTP client settings and Azure endpoint options
   out of request bodies. (#373)
 - Config keys no longer invoke properties or overwrite provider methods or
-  private state. Use `config=` for options. The previously ignored private
-  `_config=` argument now raises `TypeError` on the three remaining bases. (#375)
+  private state. (#375)
 
 ### Deprecated
 
