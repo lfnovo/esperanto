@@ -3,6 +3,7 @@
 
 import hashlib
 import os
+import secrets
 from unittest.mock import MagicMock, patch
 
 import httpx
@@ -257,8 +258,10 @@ class TestAnthropicDiscovery:
         models1 = get_anthropic_models()
         models2 = get_anthropic_models()
 
-        # Should return same objects (from cache)
-        assert models1 is models2
+        # Reuse frozen models, but never share the caller's mutable list.
+        assert models1 == models2
+        assert models1 is not models2
+        assert models1[0] is models2[0]
 
 
 class TestGoogleDiscovery:
@@ -1022,37 +1025,93 @@ class TestAIFactoryIntegration:
             assert mock_func.call_count == 2
 
 
+@pytest.mark.parametrize("provider", ["openai", "openai-compatible"])
 class TestModelCacheIntegration:
-    """Test ModelCache integration in discovery."""
+    """Exercise the public discovery API with an isolated cache and fake catalogs."""
 
-    def test_cache_expiration(self):
-        """Test that cache entries expire after TTL."""
-        _model_cache.clear()
+    @pytest.fixture(autouse=True)
+    def isolate_cache(self, monkeypatch):
+        from esperanto.utils.model_cache import ModelCache
 
-        # This is a bit tricky to test without waiting an hour
-        # We'll just verify the cache can be cleared
-        get_anthropic_models()
-        assert len(_model_cache._cache) > 0
+        monkeypatch.setattr("esperanto.model_discovery._model_cache", ModelCache())
 
-        _model_cache.clear()
-        assert len(_model_cache._cache) == 0
+    @pytest.fixture
+    def credential(self):
+        return secrets.token_hex(16)
 
-    def test_different_configs_different_cache(self):
-        """Test that different configs create different cache entries."""
-        _model_cache.clear()
+    @pytest.fixture
+    def discover(self, provider, credential):
+        def lookup(key=credential, endpoint="https://example.invalid/v1", kind="language"):
+            return AIFactory.get_provider_models(provider, api_key=key, base_url=endpoint, model_type=kind)
 
-        with patch("esperanto.model_discovery.httpx.get") as mock_get:
-            mock_response = MagicMock()
-            mock_response.status_code = 200
-            mock_response.json.return_value = {"data": []}
-            mock_get.return_value = mock_response
+        return lookup
 
-            # Two different API keys should create different cache entries
-            get_openai_models(api_key="key1", model_type="language")
-            get_openai_models(api_key="key2", model_type="language")
+    @pytest.fixture
+    def get(self):
+        with patch("esperanto.model_discovery.httpx.get") as request:
+            request.side_effect = [
+                httpx.Response(200, json={"data": [{"id": f"gpt-{i}"}, {"id": "gpt-z"}, {"id": "text-embedding-test"}]})
+                for i in range(4)
+            ]
+            yield request
 
-            # Should make two HTTP requests (different cache keys)
-            assert mock_get.call_count == 2
+    def test_cache_identity(self, discover, get, credential):
+        from esperanto.model_discovery import _model_cache as cache
+
+        key = secrets.token_hex(16)
+        assert discover()[0].id == "gpt-0"
+        assert discover(key)[0].id == "gpt-1"
+        assert discover()[0].id == "gpt-0"
+        assert get.call_count == 2
+        assert discover(endpoint="https://other.invalid/v1")[0].id == "gpt-2"
+        assert get.call_count == 3
+        assert all(credential not in token and key not in token for token in cache._cache)
+
+    def test_native_model_type_filter(self, provider, get):
+        lookup = get_openai_models if provider == "openai" else get_openai_compatible_models
+        config = {"api_key": secrets.token_hex(16), "base_url": "https://example.invalid/v1"}
+        assert lookup(**config, model_type="language")[0].id == "gpt-0"
+        assert lookup(**config, model_type="embedding")[0].id == "text-embedding-test"
+        assert lookup(**config, model_type="language")[0].id == "gpt-0"
+        assert get.call_count == 2
+
+    def test_anonymous_catalog(self, provider, discover, get, monkeypatch):
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+        assert discover()[0].id == "gpt-0"
+        if provider == "openai":
+            with pytest.raises(ValueError, match="API key"):
+                discover(None)
+            assert get.call_count == 1
+        else:
+            assert discover(None)[0].id == "gpt-1"
+            assert "Authorization" not in get.call_args.kwargs["headers"]
+            assert discover("")[0].id == "gpt-1"
+            assert discover()[0].id == "gpt-0"
+            assert get.call_count == 2
+
+    def test_cache_isolates_cold_and_warm_results(self, discover, get):
+        cold = discover()
+        expected = cold.copy()
+        cold.clear()
+        warm = discover()
+        assert warm == expected
+        warm.append(expected[0])
+        reordered = discover()
+        assert reordered == expected
+        reordered.sort(key=lambda model: model.id, reverse=True)
+        assert reordered != expected
+        assert discover() == expected
+        assert get.call_count == 1
+
+    def test_cache_expiration(self, discover, get):
+        with patch("esperanto.utils.model_cache.time") as clock:
+            clock.time.return_value = 100
+            assert discover()[0].id == "gpt-0"
+            clock.time.return_value = 3699
+            assert discover()[0].id == "gpt-0"
+            clock.time.return_value = 3701
+            assert discover()[0].id == "gpt-1"
+            assert get.call_count == 2
 
 
 class TestErrorHandling:

@@ -39,7 +39,7 @@ All providers inherit from `EmbeddingModel` (base.py:16) and must:
 
 3. **Handle Advanced Features**:
    - Task-aware embeddings via `self.task_type` (EmbeddingTaskType enum)
-   - Late chunking via `self.late_chunking` boolean
+   - Late chunking via `self.late_chunking` boolean. Transformers records actual chunk counts per input before batching. Never infer the mapping from text length.
    - Output dimensions via `self.output_dimensions`
    - Truncation control via `self.truncate_at_max_length`
 
@@ -82,7 +82,7 @@ When passing config to APIs:
 
 - Use `_serialize_config_for_api()` to convert enums to strings (base.py:218)
 - Use `_filter_unsupported_params()` to remove features the provider doesn't support (base.py:238)
-- Use `_get_api_kwargs()` for clean kwargs dict (base.py:263)
+- Use `_get_api_kwargs()` to exclude client settings. Extend `EmbeddingModel.CLIENT_CONFIG_KEYS` with any provider-specific local options, as Azure does.
 
 ### HTTP Client Pattern
 
@@ -140,9 +140,14 @@ Google 250 and Vertex 25 (native `:batchEmbedContents` / multi-instance
 `:predict`; Vertex is conservative because `:predict` also caps at 20k tokens),
 Ollama 0 (passthrough). `transformers` keeps its own internal batching.
 
-When enumerating a batch's response for `validate_and_decode_embedding(idx, ...)`,
-start at `len(results)` so error messages report the original input index, not a
-batch-relative one.
+For OpenAI-style `data` rows, extend results with
+`decode_embedding_batch(response.json(), len(batch), offset=len(results))`
+from `esperanto.utils.embedding`. It checks the row count, restores input order
+from batch-local indices when present and reports global vector error positions.
+For Cohere's `embeddings.float` arrays, pass `offset=len(results)` to
+`_parse_response` in both paths. Start enumeration at this offset when
+calling `validate_and_decode_embedding` so errors refer to the original
+input position even in a short final batch.
 
 ## Integration
 

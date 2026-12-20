@@ -107,8 +107,8 @@ def _ollama_available(required_model: str = "") -> bool:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENAI_API_KEY"),
     reason="OPENAI_API_KEY not configured",
 )
 class TestOpenAIToolCalling:
@@ -202,12 +202,19 @@ class TestOpenAIToolCalling:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("ANTHROPIC_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("ANTHROPIC_API_KEY"),
     reason="ANTHROPIC_API_KEY not configured",
 )
 class TestAnthropicToolCalling:
     """Real integration tests for Anthropic tool calling."""
+
+    def test_disable_tool_use(self, weather_tools):
+        model = AIFactory.create_language("anthropic", "claude-haiku-4-5-20251001")
+        response = model.chat_complete(
+            messages=TOOL_TRIGGER_MESSAGE, tools=weather_tools, tool_choice="none"
+        )
+        assert not response.choices[0].message.tool_calls
 
     def test_basic_tool_call(self, weather_tools):
         """Test that Anthropic returns a tool call for a weather query."""
@@ -288,14 +295,28 @@ class TestAnthropicToolCalling:
         ), f"Expected weather-related response, got: {message.content}"
 
 
+@pytest.mark.release
+@pytest.mark.skipif(not os.getenv("COHERE_API_KEY"), reason="COHERE_API_KEY not configured")
+def test_cohere_named_tool_choice():
+    model = AIFactory.create_language("cohere", "command-a-03-2025")
+    clock = Tool(function=ToolFunction(name="get_time", description="Get the current time"))
+    response = model.chat_complete(
+        messages=TOOL_TRIGGER_MESSAGE,
+        tools=[clock, WEATHER_TOOL],
+        tool_choice={"type": "function", "function": {"name": "get_weather"}},
+    )
+    calls = response.choices[0].message.tool_calls
+    assert calls and all(call.function.name == "get_weather" for call in calls)
+
+
 # =============================================================================
 # Groq Tests
 # =============================================================================
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("GROQ_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("GROQ_API_KEY"),
     reason="GROQ_API_KEY not configured",
 )
 class TestGroqToolCalling:
@@ -386,8 +407,8 @@ class TestGroqToolCalling:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("MISTRAL_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("MISTRAL_API_KEY"),
     reason="MISTRAL_API_KEY not configured",
 )
 class TestMistralToolCalling:
@@ -478,8 +499,8 @@ class TestMistralToolCalling:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("DEEPSEEK_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("DEEPSEEK_API_KEY"),
     reason="DEEPSEEK_API_KEY not configured",
 )
 class TestDeepSeekToolCalling:
@@ -565,8 +586,8 @@ class TestDeepSeekToolCalling:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("XAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("XAI_API_KEY"),
     reason="XAI_API_KEY not configured",
 )
 class TestXAIToolCalling:
@@ -652,8 +673,8 @@ class TestXAIToolCalling:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENROUTER_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENROUTER_API_KEY"),
     reason="OPENROUTER_API_KEY not configured",
 )
 class TestOpenRouterToolCalling:
@@ -827,8 +848,8 @@ class TestPerplexityToolCalling:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("AZURE_OPENAI_API_KEY_LLM"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("AZURE_OPENAI_API_KEY_LLM"),
     reason="AZURE_OPENAI_API_KEY_LLM not configured",
 )
 class TestAzureToolCalling:
@@ -930,8 +951,8 @@ class TestAzureToolCalling:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not _ollama_available(required_model="qwen3:32b"),
+@pytest.mark.release_skipif(
+    lambda: not _ollama_available(required_model="qwen3:32b"),
     reason="Ollama not reachable, or qwen3:32b model not pulled (pull via: ollama pull qwen3:32b)",
 )
 class TestOllamaToolCalling:
@@ -1026,8 +1047,8 @@ class TestOllamaToolCalling:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
     reason="GOOGLE_API_KEY or GEMINI_API_KEY not configured",
 )
 class TestGoogleToolCalling:

@@ -1,5 +1,4 @@
 """Tests for the ElevenLabs TTS provider."""
-import os
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -33,10 +32,10 @@ def mock_httpx_response():
 
 
 @pytest.fixture
-def tts_model(mock_httpx_response):
+def tts_model(mock_httpx_response, monkeypatch):
     """Create a TTS model instance with mocked clients."""
     # Set API key in environment for testing
-    os.environ["ELEVENLABS_API_KEY"] = "test-key"
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
     
     model = ElevenLabsTextToSpeechModel(
         api_key="test-key",
@@ -72,11 +71,7 @@ def tts_model(mock_httpx_response):
     model.client = mock_client
     model.async_client = mock_async_client
     
-    yield model
-    
-    # Clean up environment variable
-    if "ELEVENLABS_API_KEY" in os.environ:
-        del os.environ["ELEVENLABS_API_KEY"]
+    return model
 
 
 def test_init(tts_model):

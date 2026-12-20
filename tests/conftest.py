@@ -1,3 +1,5 @@
+import os
+import subprocess
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -247,71 +249,58 @@ def groq_model(mock_groq_client):
     return model
 
 
-_PROVIDER_ENV_VARS = [
-    "OPENAI_API_KEY",
-    "OPENAI_BASE_URL",
-    "OPENAI_API_VERSION",
-    "ANTHROPIC_API_KEY",
-    "AZURE_OPENAI_API_KEY",
-    "AZURE_OPENAI_ENDPOINT",
-    "AZURE_OPENAI_API_VERSION",
-    "AZURE_OPENAI_API_KEY_LLM",
-    "AZURE_OPENAI_ENDPOINT_LLM",
-    "AZURE_OPENAI_API_VERSION_LLM",
-    "AZURE_OPENAI_API_KEY_STT",
-    "AZURE_OPENAI_ENDPOINT_STT",
-    "AZURE_OPENAI_API_VERSION_STT",
-    "AZURE_OPENAI_API_KEY_TTS",
-    "AZURE_OPENAI_ENDPOINT_TTS",
-    "AZURE_OPENAI_API_VERSION_TTS",
-    "OPENAI_COMPATIBLE_BASE_URL",
-    "OPENAI_COMPATIBLE_API_KEY",
-    "OPENAI_COMPATIBLE_BASE_URL_LLM",
-    "OPENAI_COMPATIBLE_API_KEY_LLM",
-    "OPENAI_COMPATIBLE_BASE_URL_STT",
-    "OPENAI_COMPATIBLE_API_KEY_STT",
-    "OPENAI_COMPATIBLE_BASE_URL_TTS",
-    "OPENAI_COMPATIBLE_API_KEY_TTS",
-    "OPENAI_COMPATIBLE_BASE_URL_EMBEDDING",
-    "OPENAI_COMPATIBLE_API_KEY_EMBEDDING",
-    "MISTRAL_API_KEY",
-    "GROQ_API_KEY",
-    "GOOGLE_API_KEY",
-    "GEMINI_API_KEY",
-    "GEMINI_API_BASE_URL",
-    "VERTEX_PROJECT",
-    "GOOGLE_CLOUD_PROJECT",
-    "VERTEX_LOCATION",
-    "GOOGLE_APPLICATION_CREDENTIALS",
-    "OLLAMA_BASE_URL",
-    "OLLAMA_API_BASE",
-    "PERPLEXITY_API_KEY",
-    "OPENROUTER_API_KEY",
-    "XAI_API_KEY",
-    "XAI_BASE_URL",
-    "VOYAGE_API_KEY",
-    "JINA_API_KEY",
-    "ELEVENLABS_API_KEY",
-    "DEEPSEEK_API_KEY",
-    "DASHSCOPE_API_KEY",
-    "MINIMAX_API_KEY",
-    "ZAI_API_KEY",
-    "ZAI_BASE_URL",
-    "PPQ_API_KEY",
-    "PPQ_BASE_URL",
-]
+def is_provider_env(name):
+    return name.startswith(
+        (
+            "ESPERANTO_",
+            "AZURE_OPENAI_",
+            "OPENAI_COMPATIBLE_",
+            "VERTEX_",
+            "GOOGLE_",
+        )
+    ) or name.endswith(("_API_KEY", "_BASE_URL", "_API_BASE", "_API_VERSION"))
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if item.get_closest_marker("release") or item.get_closest_marker("hf_model"):
+            item.add_marker(pytest.mark.enable_socket)
 
 
 @pytest.fixture(autouse=True)
 def _clean_provider_env(request, monkeypatch):
-    """Scrub provider env vars before each test to prevent local credentials
-    from leaking into provider tests (see #144 / PR #152).
-
-    EXCEPTION: tests marked with ``@pytest.mark.release`` deliberately need
-    real provider credentials in order to make actual API calls. Skip the
-    cleanup for those so the release suite (``uv run pytest -m release``)
-    can find the keys it needs."""
+    """Keep host credentials and provider defaults out of mocked tests."""
     if request.node.get_closest_marker("release"):
         return
-    for var in _PROVIDER_ENV_VARS:
-        monkeypatch.delenv(var, raising=False)
+    for name in list(os.environ):
+        if is_provider_env(name):
+            monkeypatch.delenv(name)
+    # Record absent keys too, so monkeypatch undoes writes by Transformers.
+    for name in ("TOKENIZERS_PARALLELISM", "TRANSFORMERS_CACHE"):
+        monkeypatch.setenv(name, "")
+        monkeypatch.delenv(name)
+
+    # Vertex tries the CLI even if google-auth is missing. A child process
+    # can use host credentials and is outside pytest-socket's control.
+    run = subprocess.run
+
+    def guarded_run(args, *positional, **kwargs):
+        if isinstance(args, (list, tuple)) and args and args[0] == "gcloud":
+            raise FileNotFoundError("gcloud is disabled in tests")
+        return run(args, *positional, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", guarded_run)
+    try:
+        import google.auth
+        from google.auth.exceptions import DefaultCredentialsError
+    except ImportError:
+        return
+    monkeypatch.setattr(
+        google.auth,
+        "default",
+        Mock(
+            side_effect=DefaultCredentialsError(
+                "Application Default Credentials are disabled in tests"
+            )
+        ),
+    )

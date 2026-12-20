@@ -8,6 +8,7 @@ Language model (LLM) provider implementations for chat completion APIs.
 - **`openai.py`**: OpenAI models (including reasoning models)
 - **`anthropic.py`**: Anthropic Claude models (native Messages API)
 - **`google.py`**: Google Gemini models
+- **`gemini_format.py`**: Shared Google and Vertex message mapping, tool conversion, generation settings and normalization. Only Google uses the SSE parsers. Vertex emits one chunk from the complete response. Keep auth and transport in each provider. Test shared changes in `test_gemini_format.py`.
 - **`azure.py`**: Azure OpenAI Service integration
 - **`ollama.py`**: Local Ollama models
 - **`groq.py`**: Groq inference API
@@ -111,16 +112,15 @@ Per-provider request shape (schema mode):
 - Ollama: `format=<schema dict>`
 - Cohere: `response_format={"type": "json_object", "schema": ...}`
 
-Anthropic forced tool choice: models matching `_NO_FORCED_TOOL_CHOICE_PREFIXES`
-(Opus 5.5, Sonnet 5.5, Fable 5.1, Mythos 5.1) reject `tool_choice` "any"/"tool"
-with a 400; `_convert_tool_choice_to_anthropic()` sends "auto" instead and warns.
-Add new model ids there when Anthropic ships more models with this restriction.
-
 Anthropic has no enforceable JSON mode: `{"type": "json"}` sends no constraint
 (prompt-guided only) and emits a `UserWarning`; only `json_schema` is enforced.
 Anthropic `stop_reason` maps to OpenAI `finish_reason` vocabulary
 (`end_turn`→`stop`, `tool_use`→`tool_calls`, `max_tokens`→`length`,
 `refusal`→`content_filter`).
+Ollama (native path) derives `finish_reason` from `done_reason`: tool calls →
+`tool_calls`, else `length` → `length`, else `stop`. When streaming, only the
+final chunk (`done: true`) carries a `finish_reason`. Track tool calls across
+the whole stream, including deltas before the final chunk.
 
 The parsed object is exposed at `response.structured` (a property mirroring
 `content`, reading `choices[0].message.structured`). Schema mode is non-streaming
@@ -174,11 +174,25 @@ Implement `_convert_messages()` or similar to transform Esperanto's standard for
 
 ### Tool/Function Calling
 
+Use `_normalize_tool_calls` before serializing assistant history. Accept dictionaries, Esperanto ToolCall objects and SDK objects without mutating the original messages or replaying streaming indices.
+
 Esperanto provides unified tool calling across all providers. The base class defines tool-related parameters:
 
 - `tools: Optional[List[Tool]]` - List of tools the model can call
 - `tool_choice: Optional[Union[str, Dict[str, Any]]]` - Controls tool usage ("auto", "required", "none", or specific tool)
 - `parallel_tool_calls: Optional[bool]` - Allow multiple tool calls per response
+
+Cohere named choices require `function.name` and send only matching tools
+with `REQUIRED`. A missing, empty, or unknown `function.name` raises `ValueError`
+before sending a request.
+
+Anthropic `none` disables tools even when parallel calls are
+disabled. A parallel restriction alone uses `auto`.
+
+Anthropic forced tool choice: models matching `_NO_FORCED_TOOL_CHOICE_PREFIXES`
+(Opus 5.5, Sonnet 5.5, Fable 5.1, Mythos 5.1) reject `tool_choice` "any"/"tool"
+with a 400; `_convert_tool_choice_to_anthropic()` sends "auto" instead and warns.
+Add new model ids there when Anthropic ships more models with this restriction.
 
 **Provider implementations must:**
 

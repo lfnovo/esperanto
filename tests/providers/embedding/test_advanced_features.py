@@ -2,13 +2,21 @@
 
 from unittest.mock import AsyncMock, Mock, patch
 
-import numpy as np
 import pytest
 
 from esperanto.common_types.task_type import EmbeddingTaskType
 from esperanto.factory import AIFactory
 from esperanto.providers.embedding.jina import JinaEmbeddingModel
 from esperanto.providers.embedding.openai import OpenAIEmbeddingModel
+
+
+@pytest.fixture(autouse=True)
+def require_model_dependencies(request):
+    """Keep non-Transformers cases in this mixed module runnable without extras."""
+    if request.node.get_closest_marker("hf_model"):
+        pytest.importorskip("torch")
+        pytest.importorskip("transformers")
+        pytest.importorskip("sentence_transformers")
 
 
 class TestFeatureDetection:
@@ -81,6 +89,7 @@ class TestFeatureDetection:
 class TestTaskPrefixVsNativeAPI:
     """Test task prefix addition vs native API usage."""
     
+    @pytest.mark.hf_model
     def test_prefix_based_optimization(self):
         """Test providers that use prefix-based task optimization."""
         # Transformers uses prefix-based optimization
@@ -155,6 +164,7 @@ class TestTaskPrefixVsNativeAPI:
         assert "task" in payload
         assert payload["task"] == "classification"
     
+    @pytest.mark.hf_model
     def test_no_task_optimization_when_disabled(self):
         """Test that no optimization occurs when task_type is None."""
         # Transformers model without task type
@@ -173,6 +183,7 @@ class TestTaskPrefixVsNativeAPI:
 class TestGracefulDegradation:
     """Test graceful degradation when features aren't supported."""
     
+    @pytest.mark.hf_model
     def test_missing_dependencies_warning(self):
         """Test warning when advanced features are requested but dependencies missing."""
         with patch('esperanto.providers.embedding.transformers.ADVANCED_FEATURES_AVAILABLE', False):
@@ -195,6 +206,7 @@ class TestGracefulDegradation:
                 assert "dependencies not available" in warning_msg.lower()
     
     @patch('esperanto.providers.embedding.transformers.ADVANCED_FEATURES_AVAILABLE', False)
+    @pytest.mark.hf_model
     def test_fallback_chunking_behavior(self):
         """Test fallback chunking when sentence-transformers not available."""
         model = AIFactory.create_embedding(
@@ -217,6 +229,7 @@ class TestGracefulDegradation:
         assert len(chunked) >= 1
     
     @patch('esperanto.providers.embedding.transformers.ADVANCED_FEATURES_AVAILABLE', False)
+    @pytest.mark.hf_model
     def test_fallback_dimension_control(self):
         """Test fallback dimension control when PCA not available."""
         model = AIFactory.create_embedding(
@@ -229,6 +242,7 @@ class TestGracefulDegradation:
         )
         
         # Create test embeddings
+        np = pytest.importorskip("numpy")
         test_embeddings = np.random.randn(3, 384).astype(np.float32)
         
         # Should use truncation fallback instead of PCA
@@ -238,6 +252,7 @@ class TestGracefulDegradation:
         # Should be simple truncation
         np.testing.assert_array_equal(reduced, test_embeddings[:, :200])
     
+    @pytest.mark.hf_model
     def test_invalid_task_type_handling(self):
         """Test handling of invalid task types."""
         model = AIFactory.create_embedding(
@@ -276,6 +291,7 @@ class TestGracefulDegradation:
 class TestEdgeCases:
     """Test edge cases and boundary conditions."""
     
+    @pytest.mark.hf_model
     def test_empty_input_validation(self):
         """Test handling of empty inputs."""
         model = AIFactory.create_embedding(
@@ -294,6 +310,7 @@ class TestEdgeCases:
             embeddings = model.embed([""])
             assert len(embeddings) == 1
     
+    @pytest.mark.hf_model
     def test_very_long_text_handling(self):
         """Test handling of extremely long texts."""
         model = AIFactory.create_embedding(
@@ -315,6 +332,7 @@ class TestEdgeCases:
         assert isinstance(embeddings[0], list)
         assert len(embeddings[0]) > 0
     
+    @pytest.mark.hf_model
     def test_special_characters_handling(self):
         """Test handling of texts with special characters."""
         model = AIFactory.create_embedding(
@@ -340,6 +358,7 @@ class TestEdgeCases:
         assert all(isinstance(emb, list) for emb in embeddings)
         assert all(len(emb) > 0 for emb in embeddings)
     
+    @pytest.mark.hf_model
     def test_large_batch_processing(self):
         """Test processing of large batches."""
         model = AIFactory.create_embedding(
@@ -358,6 +377,7 @@ class TestEdgeCases:
         assert all(isinstance(emb, list) for emb in embeddings)
         assert all(len(emb) == len(embeddings[0]) for emb in embeddings)  # Consistent dimensions
     
+    @pytest.mark.hf_model
     def test_zero_dimension_edge_case(self):
         """Test edge case with zero output dimensions."""
         model = AIFactory.create_embedding(
@@ -370,6 +390,7 @@ class TestEdgeCases:
         )
         
         # Create test embeddings
+        np = pytest.importorskip("numpy")
         test_embeddings = np.random.randn(2, 384).astype(np.float32)
         
         # Should handle gracefully
@@ -379,6 +400,7 @@ class TestEdgeCases:
         assert result.shape[0] == 2
         assert result.shape[1] == 0
     
+    @pytest.mark.hf_model
     def test_single_token_text(self):
         """Test handling of very short texts (single token)."""
         model = AIFactory.create_embedding(
@@ -396,6 +418,7 @@ class TestEdgeCases:
         assert all(len(emb) > 0 for emb in embeddings)
     
     @pytest.mark.asyncio
+    @pytest.mark.hf_model
     async def test_async_edge_cases(self):
         """Test edge cases in async operations."""
         model = AIFactory.create_embedding(
@@ -417,6 +440,7 @@ class TestEdgeCases:
 class TestCrossProviderConsistency:
     """Test consistency across different providers."""
     
+    @pytest.mark.hf_model
     def test_consistent_error_messages(self):
         """Test that similar errors have consistent messages across providers."""
         # Test empty input handling
@@ -436,6 +460,7 @@ class TestCrossProviderConsistency:
             # Error message should mention "empty"
             assert "empty" in str(exc_info.value).lower()
     
+    @pytest.mark.hf_model
     def test_consistent_return_types(self):
         """Test that all providers return consistent data types."""
         # Mock providers to avoid actual model loading/API calls

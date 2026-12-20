@@ -45,8 +45,8 @@ def _assert_capital(response):
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENAI_API_KEY"), reason="OPENAI_API_KEY not configured"
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENAI_API_KEY"), reason="OPENAI_API_KEY not configured"
 )
 def test_openai_structured_output_real():
     model = AIFactory.create_language(
@@ -57,8 +57,8 @@ def test_openai_structured_output_real():
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("ANTHROPIC_API_KEY"), reason="ANTHROPIC_API_KEY not configured"
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("ANTHROPIC_API_KEY"), reason="ANTHROPIC_API_KEY not configured"
 )
 def test_anthropic_structured_output_real():
     model = AIFactory.create_language(
@@ -69,8 +69,8 @@ def test_anthropic_structured_output_real():
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
     reason="GOOGLE_API_KEY or GEMINI_API_KEY not configured",
 )
 def test_google_structured_output_real():
@@ -82,8 +82,8 @@ def test_google_structured_output_real():
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("GROQ_API_KEY"), reason="GROQ_API_KEY not configured"
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("GROQ_API_KEY"), reason="GROQ_API_KEY not configured"
 )
 def test_groq_structured_output_real():
     # gpt-oss-120b (Esperanto's Groq default) supports response_format
@@ -96,8 +96,8 @@ def test_groq_structured_output_real():
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("MISTRAL_API_KEY"), reason="MISTRAL_API_KEY not configured"
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("MISTRAL_API_KEY"), reason="MISTRAL_API_KEY not configured"
 )
 def test_mistral_structured_output_real():
     model = AIFactory.create_language(
@@ -108,8 +108,8 @@ def test_mistral_structured_output_real():
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("COHERE_API_KEY"), reason="COHERE_API_KEY not configured"
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("COHERE_API_KEY"), reason="COHERE_API_KEY not configured"
 )
 def test_cohere_structured_output_real():
     model = AIFactory.create_language(
@@ -153,8 +153,8 @@ NESTED_PROMPT = [
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENAI_API_KEY"), reason="OPENAI_API_KEY not configured"
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENAI_API_KEY"), reason="OPENAI_API_KEY not configured"
 )
 def test_openai_structured_output_nested_schema_real():
     """A nested model puts its child under $defs, which also needs the flag."""
@@ -168,8 +168,8 @@ def test_openai_structured_output_nested_schema_real():
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENAI_API_KEY"), reason="OPENAI_API_KEY not configured"
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENAI_API_KEY"), reason="OPENAI_API_KEY not configured"
 )
 def test_openai_structured_output_optional_field_real():
     """An optional field can't satisfy strict mode; the call must still work."""
@@ -185,8 +185,8 @@ def test_openai_structured_output_optional_field_real():
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
     reason="GOOGLE_API_KEY or GEMINI_API_KEY not configured",
 )
 def test_google_structured_output_nested_schema_real():
@@ -223,8 +223,8 @@ REASONING_PROMPT = [
 
 @pytest.mark.release
 @pytest.mark.filterwarnings("ignore:Anthropic does not enforce:UserWarning")
-@pytest.mark.skipif(
-    not os.getenv("ANTHROPIC_API_KEY"), reason="ANTHROPIC_API_KEY not configured"
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("ANTHROPIC_API_KEY"), reason="ANTHROPIC_API_KEY not configured"
 )
 def test_anthropic_thinking_exhausts_budget_raises_empty_completion_real():
     model = AIFactory.create_language(

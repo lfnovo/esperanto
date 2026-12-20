@@ -55,8 +55,8 @@ MESSAGES = [{"role": "user", "content": "Say hello in one sentence."}]
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENAI_API_KEY"),
     reason="OPENAI_API_KEY not configured",
 )
 class TestOpenAIChat:
@@ -103,8 +103,8 @@ class TestOpenAIChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("ANTHROPIC_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("ANTHROPIC_API_KEY"),
     reason="ANTHROPIC_API_KEY not configured",
 )
 class TestAnthropicChat:
@@ -151,8 +151,8 @@ class TestAnthropicChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
     reason="GOOGLE_API_KEY or GEMINI_API_KEY not configured",
 )
 class TestGoogleChat:
@@ -204,8 +204,8 @@ class TestGoogleChat:
 
 @pytest.mark.release
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")),
     reason="Vertex AI requires VERTEX_PROJECT or GOOGLE_CLOUD_PROJECT (auth via ADC, GOOGLE_APPLICATION_CREDENTIALS, or gcloud)",
 )
 class TestVertexChat:
@@ -257,8 +257,8 @@ class TestVertexChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (
+@pytest.mark.release_skipif(
+    lambda: not (
         (os.getenv("AZURE_OPENAI_API_KEY_LLM") or os.getenv("AZURE_OPENAI_API_KEY"))
         and (os.getenv("AZURE_OPENAI_ENDPOINT_LLM") or os.getenv("AZURE_OPENAI_ENDPOINT"))
         and (
@@ -365,8 +365,8 @@ class TestAzureChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("MISTRAL_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("MISTRAL_API_KEY"),
     reason="MISTRAL_API_KEY not configured",
 )
 class TestMistralChat:
@@ -413,8 +413,8 @@ class TestMistralChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not _ollama_available(),
+@pytest.mark.release_skipif(
+    lambda: not _ollama_available(),
     reason="Ollama not reachable at configured base URL or localhost:11434",
 )
 class TestOllamaChat:
@@ -469,8 +469,8 @@ class TestOllamaChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("GROQ_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("GROQ_API_KEY"),
     reason="GROQ_API_KEY not configured",
 )
 class TestGroqChat:
@@ -517,8 +517,8 @@ class TestGroqChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENROUTER_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENROUTER_API_KEY"),
     reason="OPENROUTER_API_KEY not configured",
 )
 class TestOpenRouterChat:
@@ -565,8 +565,8 @@ class TestOpenRouterChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("PERPLEXITY_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("PERPLEXITY_API_KEY"),
     reason="PERPLEXITY_API_KEY not configured",
 )
 class TestPerplexityChat:
@@ -613,8 +613,8 @@ class TestPerplexityChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("DEEPSEEK_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("DEEPSEEK_API_KEY"),
     reason="DEEPSEEK_API_KEY not configured",
 )
 class TestDeepSeekChat:
@@ -661,8 +661,8 @@ class TestDeepSeekChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("XAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("XAI_API_KEY"),
     reason="XAI_API_KEY not configured",
 )
 class TestXAIChat:
@@ -709,8 +709,8 @@ class TestXAIChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("DASHSCOPE_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("DASHSCOPE_API_KEY"),
     reason="DASHSCOPE_API_KEY not configured",
 )
 class TestDashScopeChat:
@@ -757,8 +757,8 @@ class TestDashScopeChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("SILICONFLOW_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("SILICONFLOW_API_KEY"),
     reason="SILICONFLOW_API_KEY not configured",
 )
 class TestSiliconFlowChat:
@@ -810,8 +810,8 @@ class TestSiliconFlowChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("MINIMAX_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("MINIMAX_API_KEY"),
     reason="MINIMAX_API_KEY not configured",
 )
 class TestMiniMaxChat:
@@ -858,8 +858,8 @@ class TestMiniMaxChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("ZAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("ZAI_API_KEY"),
     reason="ZAI_API_KEY not configured",
 )
 class TestZaiChat:
@@ -906,8 +906,8 @@ class TestZaiChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("EDENAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("EDENAI_API_KEY"),
     reason="EDENAI_API_KEY not configured",
 )
 class TestEdenAIChat:

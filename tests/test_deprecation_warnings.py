@@ -1,16 +1,101 @@
 #!/usr/bin/env python3
-"""Tests for deprecation warnings on .models property."""
+"""Tests for deprecation warnings for the 3.0 migration."""
 
+import os
+import subprocess
+import sys
 import warnings
+from unittest.mock import patch
 
 import pytest
 
-from esperanto.common_types import Model
+from esperanto import AIFactory, OpenAICompatibleProfile
+from esperanto.common_types import Message, Model
 from esperanto.providers.embedding.base import EmbeddingModel
 from esperanto.providers.llm.base import LanguageModel
+from esperanto.providers.llm.deepseek import DeepSeekLanguageModel
+from esperanto.providers.llm.xai import XAILanguageModel
 from esperanto.providers.reranker.base import RerankerModel
 from esperanto.providers.stt.base import SpeechToTextModel
 from esperanto.providers.tts.base import TextToSpeechModel
+
+
+def test_private_config_warning_visible_to_scripts(tmp_path):
+    """Default filters show DeprecationWarning only when attributed to __main__."""
+    script = tmp_path / "construct.py"
+    script.write_text(
+        "from esperanto.providers.llm.openai import OpenAILanguageModel\n"
+        "from esperanto.providers.embedding.openai_compatible import OpenAICompatibleEmbeddingModel\n"
+        "OpenAILanguageModel(model_name='test', api_key='test', _config={})\n"
+        "OpenAICompatibleEmbeddingModel(model_name='test', base_url='https://example.invalid', "
+        "api_key='test', _config={})\n",
+        encoding="utf-8",
+    )
+    env = os.environ.copy()
+    env.pop("PYTHONWARNINGS", None)
+    result = subprocess.run(
+        [sys.executable, str(script)], capture_output=True, text=True, check=True, env=env, timeout=60
+    )
+    for line in (3, 4):
+        assert f"construct.py:{line}: DeprecationWarning: The ignored _config=" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "alias, replacement",
+    [
+        ("create_llm", "create_language"),
+        ("create_stt", "create_speech_to_text"),
+        ("create_tts", "create_text_to_speech"),
+    ],
+)
+def test_factory_alias(alias, replacement):
+    with patch.object(AIFactory, replacement) as factory:
+        with pytest.warns(DeprecationWarning, match=rf"3\.0.*{replacement}"):
+            assert getattr(AIFactory, alias)("openai", "model") is factory.return_value
+
+
+@pytest.mark.parametrize("key", ["api_key", "base_url"])
+def test_direct_tts_options(key):
+    with patch.object(AIFactory, "_create_instance") as factory:
+        with pytest.warns(DeprecationWarning, match=rf"3\.0.*config=.*{key}"):
+            AIFactory.create_text_to_speech("openai", "tts-1", **{key: "value"})
+        assert factory.call_args.kwargs[key] == "value"
+
+
+def test_profile_default_model():
+    with pytest.warns(DeprecationWarning, match=r"3\.0.*default_models.*language"):
+        profile = OpenAICompatibleProfile(
+            name="test",
+            base_url="https://example.org",
+            api_key_env="TEST_API_KEY",
+            default_model="model",
+        )
+    assert profile.default_model_for("language") == "model"
+
+
+@pytest.mark.parametrize(
+    "provider, shim",
+    [
+        ("deepseek", DeepSeekLanguageModel),
+        ("xai", XAILanguageModel),
+    ],
+)
+def test_provider_shims(provider, shim):
+    with pytest.warns(
+        DeprecationWarning, match=rf"3\.0.*AIFactory.create_language.*{provider}"
+    ):
+        model = shim(api_key="test-key")
+    assert model.provider == provider
+
+
+def test_function_call_warns_only_on_access():
+    call = {"name": "search", "arguments": "{}"}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        message = Message(role="assistant", function_call=call)
+        assert message.model_dump()["function_call"] == call
+    with pytest.warns(DeprecationWarning, match=r"3\.0.*tool_calls"):
+        assert message.function_call == call
 
 
 class TestLanguageModelDeprecation:
@@ -50,7 +135,7 @@ class TestLanguageModelDeprecation:
             assert len(w) == 1
             assert issubclass(w[0].category, DeprecationWarning)
             assert "deprecated" in str(w[0].message).lower()
-            assert "version 3.0" in str(w[0].message)
+            assert "3.0" in str(w[0].message)
             assert "AIFactory.get_provider_models" in str(w[0].message)
 
     def test_models_property_still_works(self):
@@ -123,6 +208,8 @@ class TestEmbeddingModelDeprecation:
             assert len(w) == 1
             assert issubclass(w[0].category, DeprecationWarning)
             assert "deprecated" in str(w[0].message).lower()
+            assert "3.0" in str(w[0].message)
+            assert "AIFactory.get_provider_models" in str(w[0].message)
 
 
 class TestRerankerModelDeprecation:
@@ -160,6 +247,8 @@ class TestRerankerModelDeprecation:
             assert len(w) == 1
             assert issubclass(w[0].category, DeprecationWarning)
             assert "deprecated" in str(w[0].message).lower()
+            assert "3.0" in str(w[0].message)
+            assert "AIFactory.get_provider_models" in str(w[0].message)
 
 
 class TestSTTModelDeprecation:
@@ -194,6 +283,8 @@ class TestSTTModelDeprecation:
             assert len(w) == 1
             assert issubclass(w[0].category, DeprecationWarning)
             assert "deprecated" in str(w[0].message).lower()
+            assert "3.0" in str(w[0].message)
+            assert "AIFactory.get_provider_models" in str(w[0].message)
 
 
 class TestTTSModelDeprecation:
@@ -232,6 +323,8 @@ class TestTTSModelDeprecation:
             assert len(w) == 1
             assert issubclass(w[0].category, DeprecationWarning)
             assert "deprecated" in str(w[0].message).lower()
+            assert "3.0" in str(w[0].message)
+            assert "AIFactory.get_provider_models" in str(w[0].message)
 
 
 class TestDeprecationMessage:
