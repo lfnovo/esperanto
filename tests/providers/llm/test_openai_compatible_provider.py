@@ -1,6 +1,7 @@
 """Tests for OpenAI-compatible language model provider."""
 
 import os
+from copy import deepcopy
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
@@ -618,6 +619,65 @@ class TestExtraBody:
     """Tests for extra_body passthrough in chat_complete / achat_complete."""
 
     MESSAGES = [{"role": "user", "content": "hi"}]
+    RESERVED = {
+        "stream": True,
+        "tools": [],
+        "tool_choice": "none",
+        "parallel_tool_calls": False,
+    }
+
+    @pytest.fixture
+    def mocked_model(self):
+        def make_model(config):
+            model = self._model(config=config)
+            model.client = Mock()
+            model.client.post.return_value = _make_mock_response()
+            model.async_client = AsyncMock()
+            model.async_client.post.return_value = _make_mock_response()
+            return model
+
+        with patch("langchain_openai.ChatOpenAI") as chat_openai:
+            yield make_model, chat_openai
+
+    @pytest.mark.parametrize("config", [
+        {}, {"extra_body": None}, {"extra_body": {}}, {"extra_body": RESERVED},
+    ])
+    def test_langchain_omits_empty_extra_body(self, mocked_model, config):
+        make_model, chat_openai = mocked_model
+        make_model(config).to_langchain()
+        assert "extra_body" not in chat_openai.call_args.kwargs
+
+    @pytest.mark.asyncio
+    async def test_langchain_extra_body_matches_native(self, mocked_model):
+        make_model, chat_openai = mocked_model
+        expected = {
+            "top_k": 40,
+            "guided_json": {"value": None, "enabled": False, "limit": 0, "stream": True},
+        }
+        config = {"extra_body": {**self.RESERVED, **deepcopy(expected)}}
+        snapshot = deepcopy(config)
+        model = make_model(config)
+        control = make_model({})
+        kwargs = {
+            "stream": False,
+            "tools": [self._tool()],
+            "tool_choice": "auto",
+            "parallel_tool_calls": True,
+        }
+        for instance in (control, model):
+            instance.chat_complete(self.MESSAGES, **kwargs)
+            await instance.achat_complete(self.MESSAGES, **kwargs)
+
+        model.to_langchain()
+        extras = chat_openai.call_args.kwargs["extra_body"]
+        assert extras == expected
+        for client in ("client", "async_client"):
+            baseline = getattr(control, client).post.call_args.kwargs["json"]
+            payload = getattr(model, client).post.call_args.kwargs["json"]
+            assert payload == {**baseline, **extras}
+
+        extras["guided_json"]["limit"] = 99
+        assert config == snapshot
 
     def _model(self, **kwargs):
         return OpenAICompatibleLanguageModel(
