@@ -23,6 +23,11 @@ def mock_openai_embedding_response():
                 "embedding": [0.1, 0.2, 0.3],
                 "index": 0,
                 "object": "embedding"
+            },
+            {
+                "embedding": [0.4, 0.5, 0.6],
+                "index": 1,
+                "object": "embedding"
             }
         ],
         "model": "text-embedding-3-small",
@@ -362,7 +367,7 @@ def test_openai_embed(openai_embedding_model):
     assert "Authorization" in headers
     assert headers["Authorization"] == "Bearer test-key"
     
-    assert embeddings == [[0.1, 0.2, 0.3]]
+    assert embeddings == [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]
 
 
 @pytest.mark.asyncio
@@ -387,7 +392,7 @@ async def test_openai_aembed(openai_embedding_model):
     assert "Authorization" in headers
     assert headers["Authorization"] == "Bearer test-key"
     
-    assert embeddings == [[0.1, 0.2, 0.3]]
+    assert embeddings == [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]
 
 
 def test_openai_models(openai_embedding_model):

@@ -151,9 +151,9 @@ texts = ["Hello, world!", "Another text"]
 response = model.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
-    print(f"Vector: {embedding_obj.embedding[:5]}...")  # First 5 values
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
+    print(f"Vector: {vector[:5]}...")  # First 5 values
 ```
 
 **Example - GPU Acceleration:**
@@ -270,7 +270,7 @@ texts = [
 ]
 
 response = model.embed(texts)
-print(f"Generated {len(response.data)} multilingual embeddings")
+print(f"Generated {len(response)} multilingual embeddings")
 ```
 
 ### Reranking

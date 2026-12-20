@@ -7,8 +7,8 @@ import httpx
 from esperanto.common_types import Model
 from esperanto.providers.llm.profiles import OpenAICompatibleProfile
 from esperanto.providers.profile_mixin import ProfileAwareMixin
-from esperanto.utils import validate_and_decode_embedding
 from esperanto.utils.connect import _DefaultConfig
+from esperanto.utils.embedding import decode_embedding_batch
 from esperanto.utils.logging import logger
 
 from .base import EmbeddingModel
@@ -228,10 +228,9 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
                 self._handle_error(response)
 
                 # Parse response
-                response_data = response.json()
-                for idx, data in enumerate(response_data["data"], start=len(results)):
-                    raw = data.get("embedding")
-                    results.append(validate_and_decode_embedding(idx, raw))
+                results.extend(
+                    decode_embedding_batch(response.json(), len(batch), offset=len(results))
+                )
             return results
 
         except Exception as e:
@@ -271,10 +270,9 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
                 self._handle_error(response)
 
                 # Parse response
-                response_data = response.json()
-                for idx, data in enumerate(response_data["data"], start=len(results)):
-                    raw = data.get("embedding")
-                    results.append(validate_and_decode_embedding(idx, raw))
+                results.extend(
+                    decode_embedding_batch(response.json(), len(batch), offset=len(results))
+                )
             return results
 
         except Exception as e:
