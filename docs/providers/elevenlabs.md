@@ -277,7 +277,9 @@ for voice_id, voice_info in voices.items():
 ### Speech-to-Text
 
 **Available Models:**
-- **scribe_v2** - Multilingual speech recognition
+- **scribe_v2** - Multilingual speech recognition (default)
+- **scribe_v1**
+- **scribe_v1_experimental**
 
 **Configuration:**
 
