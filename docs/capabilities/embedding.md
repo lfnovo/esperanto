@@ -155,7 +155,7 @@ query_vector = embedder.embed(
 | Feature | Native Support | Emulated Support |
 |---------|---------------|------------------|
 | Task Types | Jina, Google | OpenAI, Transformers, Others |
-| Late Chunking | Jina | - |
+| Late Chunking | Jina | Transformers |
 | Output Dimensions | Jina, OpenAI | - |
 
 → **See [Task-Aware Embeddings Guide](../advanced/task-aware-embeddings.md)** for detailed information.
@@ -188,7 +188,15 @@ embedder = AIFactory.create_embedding(
 )
 ```
 
-**Supported**: Jina (native), potentially others via provider-specific APIs
+Jina handles late chunking natively. With `late_chunking=True`, Transformers
+splits each text locally and averages its chunk vectors, returning one vector
+per input in the original order. An inconsistent vector count raises
+`RuntimeError`.
+
+If you previously embedded multiple texts at a time with Transformers and
+late chunking enabled, earlier versions could mix chunks across documents.
+[Check existing indexes and re-embed affected documents](../providers/transformers.md#semantic-late-chunking)
+using the original texts, model and settings.
 
 ## Provider Selection
 
@@ -200,7 +208,7 @@ embedder = AIFactory.create_embedding(
 - **Jina**: Advanced features (task types, late chunking, dimensions control)
 - **Google**: Native task type support, competitive pricing
 - **Voyage**: Specialized for retrieval, strong performance
-- **Transformers**: Local deployment, privacy-focused, no API costs
+- **Transformers** supports local embedding and late chunking without API calls.
 - **Azure**: Enterprise compliance, private deployment
 - **Ollama**: Local models, simple setup
 
