@@ -282,9 +282,11 @@ class GoogleLanguageModel(GeminiFormatMixin):
 
         if should_stream:
             def generate():
+                seen_tools = False
                 for chunk_data in self._parse_sse_stream(response):
-                    chunk = self._normalize_chunk(chunk_data)
-                    if chunk:  # Only yield if chunk is not None
+                    chunk = self._normalize_chunk(chunk_data, seen_tools=seen_tools)
+                    if chunk:
+                        seen_tools = seen_tools or bool(chunk.choices[0].delta.tool_calls)
                         yield chunk
             return generate()
 
@@ -410,9 +412,11 @@ class GoogleLanguageModel(GeminiFormatMixin):
 
         if should_stream:
             async def generate():
+                seen_tools = False
                 async for chunk_data in self._parse_sse_stream_async(response):
-                    chunk = self._normalize_chunk(chunk_data)
-                    if chunk:  # Only yield if chunk is not None
+                    chunk = self._normalize_chunk(chunk_data, seen_tools=seen_tools)
+                    if chunk:
+                        seen_tools = seen_tools or bool(chunk.choices[0].delta.tool_calls)
                         yield chunk
 
             return generate()

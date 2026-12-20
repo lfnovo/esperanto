@@ -1,10 +1,14 @@
 """Shared Gemini wire contract exercised through both provider classes."""
 
+import json
+
+import httpx
 import pytest
 
 from esperanto.common_types import Tool, ToolFunction
 
 from .test_structured_output_parity import (
+    _build_anthropic,
     _build_google,
     _build_vertex,
     _google_response,
@@ -53,7 +57,7 @@ def test_history_mapping(model):
                 {"id": "call_1", "function": {"name": "weather", "arguments": "{}"}}
             ],
         },
-        {"role": "tool", "tool_call_id": "weather", "content": '{"temp": 22}'},
+        {"role": "tool", "tool_call_id": "call_1", "content": '{"temp": 22}'},
     ]
     contents, system = model._format_messages(messages)
     assert system == {"parts": [{"text": "guidance"}]}
@@ -70,3 +74,162 @@ def test_completion_and_chunk_mapping(model):
     chunk = model._normalize_chunk(data).choices[0]
     assert choice.message.content == chunk.delta.content == "partial"
     assert choice.finish_reason == chunk.finish_reason == "length"
+
+
+def test_unknown_role_rejected_before_request(model):
+    with pytest.raises(ValueError, match="developer"):
+        model.chat_complete([{"role": "developer", "content": "instructions"}])
+    model.client.post.assert_not_called()
+
+
+@pytest.mark.parametrize("build", [_build_google, _build_vertex, _build_anthropic])
+def test_system_instructions_preserve_order(build):
+    provider = build({})
+    messages = [
+        {"role": "system", "content": "first"},
+        {"role": "user", "content": "hello"},
+        {"role": "system", "content": "second"},
+    ]
+    if provider.provider == "anthropic":
+        system, _ = provider._prepare_messages(messages)
+    else:
+        _, instruction = provider._format_messages(messages)
+        system = instruction["parts"][0]["text"]
+    assert system == "first\n\nsecond"
+
+
+def test_tool_results_match_by_id_across_out_of_order_responses(model):
+    def call(name):
+        return {"functionCall": {"name": name, "args": {}}}
+
+    response = {"candidates": [{"content": {"parts": [call("weather"), call("time")]}}]}
+    calls = model._normalize_response(response).choices[0].message.tool_calls
+    contents, _ = model._format_messages(
+        [
+            {"role": "assistant", "tool_calls": calls},
+            {
+                "role": "tool",
+                "tool_call_id": calls[1].id,
+                "name": "wrong",
+                "content": "{}",
+            },
+            {"role": "tool", "tool_call_id": calls[0].id, "content": "{}"},
+            {
+                "role": "tool",
+                "tool_call_id": "unmatched",
+                "name": "fallback",
+                "content": "{}",
+            },
+            {"role": "tool", "tool_call_id": "legacy", "content": "{}"},
+        ]
+    )
+    assert [item["parts"][0]["functionResponse"]["name"] for item in contents[1:]] == [
+        "time",
+        "weather",
+        "fallback",
+        "legacy",
+    ]
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "SAFETY",
+        "RECITATION",
+        "BLOCKLIST",
+        "PROHIBITED_CONTENT",
+        "SPII",
+        "IMAGE_SAFETY",
+        "IMAGE_PROHIBITED_CONTENT",
+        "IMAGE_RECITATION",
+        "OTHER",
+        "NEW_REASON",
+        "STOP",
+        "MAX_TOKENS",
+    ],
+)
+def test_finish_only_candidate(model, reason):
+    data = {"candidates": [{"finishReason": reason}]}
+    expected = {
+        "OTHER": "other",
+        "NEW_REASON": "new_reason",
+        "STOP": "stop",
+        "MAX_TOKENS": "length",
+    }.get(reason, "content_filter")
+    assert model._normalize_response(data).choices[0].finish_reason == expected
+    assert model._normalize_chunk(data).choices[0].finish_reason == expected
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("blocked", [False, True])
+async def test_safety_through_public_api(model, use_async, stream, blocked):
+    data = (
+        {"promptFeedback": {"blockReason": "SAFETY"}}
+        if blocked
+        else {"candidates": [{"finishReason": "SAFETY"}]}
+    )
+    response = (
+        httpx.Response(200, text=f"data: {json.dumps(data)}\n\n")
+        if stream and model.provider == "google"
+        else httpx.Response(200, json=data)
+    )
+    model.client.post.return_value = response
+    model.async_client.post.return_value = response
+    messages = [{"role": "user", "content": "test"}]
+
+    async def request():
+        if use_async:
+            result = await model.achat_complete(messages, stream=stream)
+            if stream:
+                (result,) = [chunk async for chunk in result]
+        else:
+            result = model.chat_complete(messages, stream=stream)
+            if stream:
+                (result,) = list(result)
+        return result.choices[0].finish_reason
+
+    if blocked:
+        with pytest.raises(RuntimeError, match="SAFETY"):
+            await request()
+    else:
+        assert await request() == "content_filter"
+
+
+def test_anthropic_native_system_blocks_keep_metadata():
+    block = {"type": "text", "text": "second", "cache_control": {"type": "ephemeral"}}
+    system, _ = _build_anthropic({})._prepare_messages(
+        [
+            {"role": "system", "content": "first"},
+            {"role": "system", "content": [block]},
+        ]
+    )
+    assert system == [{"type": "text", "text": "first"}, block]
+
+
+def test_metadata_only_chunk_is_not_a_blocked_prompt(model):
+    assert model._normalize_chunk({"usageMetadata": {"totalTokenCount": 1}}) is None
+    with pytest.raises(RuntimeError, match="no candidates"):
+        model._normalize_response({"candidates": []})
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+async def test_google_stream_remembers_earlier_function_call(use_async):
+    model = _build_google({})
+    parts = [{"functionCall": {"name": "weather", "args": {}}}]
+    events = [{"content": {"parts": parts}}, {"finishReason": "STOP"}]
+    body = "".join(
+        "data: " + json.dumps({"candidates": [item]}) + "\n\n" for item in events
+    )
+    response = httpx.Response(200, text=body)
+    model.client.post.return_value = response
+    model.async_client.post.return_value = response
+    messages = [{"role": "user", "content": "weather?"}]
+    if use_async:
+        stream = await model.achat_complete(messages, stream=True)
+        first, last = [chunk async for chunk in stream]
+    else:
+        first, last = model.chat_complete(messages, stream=True)
+    assert first.choices[0].delta.tool_calls[0].function.name == "weather"
+    assert last.choices[0].finish_reason == "tool_calls"
+    assert not last.choices[0].delta.tool_calls

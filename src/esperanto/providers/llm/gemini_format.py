@@ -19,8 +19,56 @@ from esperanto.common_types import (
     ToolCall,
     Usage,
 )
+from esperanto.common_types.response import to_dict
 from esperanto.providers.llm.base import LanguageModel
 from esperanto.providers.llm.structured_output import ResolvedStructuredOutput
+
+_FINISH_REASONS = {
+    "STOP": "stop",
+    "MAX_TOKENS": "length",
+    "SAFETY": "content_filter",
+    "RECITATION": "content_filter",
+    "BLOCKLIST": "content_filter",
+    "PROHIBITED_CONTENT": "content_filter",
+    "SPII": "content_filter",
+    "IMAGE_SAFETY": "content_filter",
+    "IMAGE_PROHIBITED_CONTENT": "content_filter",
+    "IMAGE_RECITATION": "content_filter",
+}
+
+
+def _finish_reason(reason: str, has_calls: bool) -> str:
+    if has_calls:
+        return "tool_calls"
+    return _FINISH_REASONS.get(reason.upper(), reason.lower())
+
+
+def _read_parts(
+    candidate: Dict[str, Any], *, streaming: bool
+) -> tuple[Optional[str], List[ToolCall]]:
+    """Decode text and calls consistently for whole responses and deltas."""
+    text = []
+    calls = []
+    parts = (candidate.get("content") or {}).get("parts") or []
+    for index, part in enumerate(parts):
+        if "text" in part:
+            text.append(part["text"])
+        elif "functionCall" in part:
+            call = part["functionCall"]
+            args = call.get("args", {})
+            calls.append(
+                ToolCall(
+                    index=index if streaming else None,
+                    id=f"call_{uuid.uuid4().hex[:12]}",
+                    function=FunctionCall(
+                        name=call.get("name", ""),
+                        arguments=json.dumps(args)
+                        if isinstance(args, dict)
+                        else str(args),
+                    ),
+                )
+            )
+    return "".join(text) if text else None, calls
 
 
 class GeminiFormatMixin(LanguageModel):
@@ -41,16 +89,18 @@ class GeminiFormatMixin(LanguageModel):
             Tuple of (formatted_messages, system_instruction) for Gemini API.
         """
         formatted = []
-        system_instruction = None
+        instructions: List[str] = []
+        call_names: Dict[str, str] = {}
 
         for msg in messages:
             role = msg.get("role", "")
             content = msg.get("content")
 
             if role == "system":
-                # Only the first system message is used
-                if system_instruction is None:
-                    system_instruction = {"parts": [{"text": content}]}
+                if content is not None:
+                    if not isinstance(content, str):
+                        raise ValueError("Gemini system messages require text content")
+                    instructions.append(content)
 
             elif role == "tool":
                 # Convert tool result to Gemini's functionResponse format
@@ -67,7 +117,9 @@ class GeminiFormatMixin(LanguageModel):
                         "parts": [
                             {
                                 "functionResponse": {
-                                    "name": tool_call_id,  # Gemini uses name, we use the tool_call_id
+                                    "name": call_names.get(tool_call_id)
+                                    or msg.get("name")
+                                    or tool_call_id,
                                     "response": response_content,
                                 }
                             }
@@ -85,15 +137,12 @@ class GeminiFormatMixin(LanguageModel):
 
                 # Add functionCall parts for each tool call
                 for tc in msg["tool_calls"]:
-                    # Handle both dict and ToolCall objects
-                    if isinstance(tc, dict):
-                        func_info = tc.get("function", {})
-                        func_name = func_info.get("name", "")
-                        func_args = func_info.get("arguments", "{}")
-                    else:
-                        # ToolCall object
-                        func_name = tc.function.name
-                        func_args = tc.function.arguments
+                    call = to_dict(tc)
+                    function = to_dict(call.get("function", {}))
+                    func_name = function.get("name", "")
+                    func_args = function.get("arguments", "{}")
+                    if call.get("id") and func_name:
+                        call_names[call["id"]] = func_name
 
                     # Parse arguments JSON to dict (Gemini expects dict, not JSON string)
                     try:
@@ -122,6 +171,12 @@ class GeminiFormatMixin(LanguageModel):
             elif role == "assistant":
                 formatted.append({"role": "model", "parts": [{"text": content or ""}]})
 
+            else:
+                raise ValueError(f"Unsupported Gemini message role: {role!r}")
+
+        system_instruction = (
+            {"parts": [{"text": "\n\n".join(instructions)}]} if instructions else None
+        )
         return formatted, system_instruction
 
     def _create_generation_config(
@@ -257,63 +312,26 @@ class GeminiFormatMixin(LanguageModel):
                     except json.JSONDecodeError:
                         continue
 
+    def _candidate(
+        self, data: Dict[str, Any], *, streaming: bool
+    ) -> Optional[Dict[str, Any]]:
+        candidates = data.get("candidates")
+        if candidates:
+            return candidates[0]
+        reason = (data.get("promptFeedback") or {}).get("blockReason")
+        if reason:
+            raise RuntimeError(f"{self.provider} blocked the prompt: {reason}")
+        if streaming and "usageMetadata" in data:
+            return None
+        raise RuntimeError(f"{self.provider} returned no candidates")
+
     def _normalize_response(self, response_data: Dict[str, Any]) -> ChatCompletion:
-        """Normalize Gemini response to our format.
-
-        Handles both text content and functionCall parts from Gemini responses.
-        """
-        candidate = response_data["candidates"][0]
-        content = candidate.get("content", {})
-        parts = content.get("parts", [])
-
-        # Extract text content and tool calls from parts
-        text_parts: List[str] = []
-        tool_calls: List[ToolCall] = []
-
-        for part in parts:
-            if "text" in part:
-                text_parts.append(part["text"])
-            elif "functionCall" in part:
-                # Convert Gemini functionCall to Esperanto ToolCall
-                fc = part["functionCall"]
-                func_args = fc.get("args", {})
-                # Convert args dict to JSON string (Esperanto uses JSON string)
-                arguments_str = (
-                    json.dumps(func_args)
-                    if isinstance(func_args, dict)
-                    else str(func_args)
-                )
-
-                tool_calls.append(
-                    ToolCall(
-                        id=f"call_{uuid.uuid4().hex[:12]}",  # Gemini doesn't provide ID
-                        type="function",
-                        function=FunctionCall(
-                            name=fc.get("name", ""),
-                            arguments=arguments_str,
-                        ),
-                    )
-                )
-
-        # Combine text parts
-        text_content = "".join(text_parts) if text_parts else None
-
-        # Map Gemini finishReason to standard finish_reason
-        finish_reason = "stop"
-        if "finishReason" in candidate:
-            gemini_reason = candidate["finishReason"].upper()
-            if gemini_reason == "STOP":
-                finish_reason = "stop"
-            elif gemini_reason == "MAX_TOKENS":
-                finish_reason = "length"
-            elif gemini_reason in ("SAFETY", "RECITATION", "OTHER"):
-                finish_reason = "stop"
-            else:
-                finish_reason = gemini_reason.lower()
-
-        # If we have tool calls, set finish_reason appropriately
-        if tool_calls:
-            finish_reason = "tool_calls"
+        candidate = self._candidate(response_data, streaming=False)
+        assert candidate is not None
+        text_content, tool_calls = _read_parts(candidate, streaming=False)
+        finish_reason = _finish_reason(
+            candidate.get("finishReason") or "STOP", bool(tool_calls)
+        )
 
         return ChatCompletion(
             id=str(uuid.uuid4()),
@@ -345,65 +363,20 @@ class GeminiFormatMixin(LanguageModel):
         )
 
     def _normalize_chunk(
-        self, chunk_data: Dict[str, Any]
+        self, chunk_data: Dict[str, Any], *, seen_tools: bool = False
     ) -> Optional[ChatCompletionChunk]:
-        """Normalize Gemini stream chunk to our format.
-
-        Handles both text content and functionCall parts in streaming responses.
-        """
-        if "candidates" not in chunk_data or not chunk_data["candidates"]:
+        candidate = self._candidate(chunk_data, streaming=True)
+        if candidate is None:
             return None
-
-        candidate = chunk_data["candidates"][0]
-        if "content" not in candidate or "parts" not in candidate["content"]:
+        text_content, tool_calls_data = _read_parts(candidate, streaming=True)
+        reason = candidate.get("finishReason")
+        if not reason and text_content is None and not tool_calls_data:
             return None
-
-        parts = candidate["content"]["parts"]
-
-        # Extract text and tool calls from parts
-        text_parts: List[str] = []
-        tool_calls_data: List[ToolCall] = []
-
-        for idx, part in enumerate(parts):
-            if "text" in part:
-                text_parts.append(part["text"])
-            elif "functionCall" in part:
-                fc = part["functionCall"]
-                func_args = fc.get("args", {})
-                arguments_str = (
-                    json.dumps(func_args)
-                    if isinstance(func_args, dict)
-                    else str(func_args)
-                )
-
-                tool_calls_data.append(
-                    ToolCall(
-                        index=idx,
-                        id=f"call_{uuid.uuid4().hex[:12]}",
-                        type="function",
-                        function=FunctionCall(
-                            name=fc.get("name", ""),
-                            arguments=arguments_str,
-                        ),
-                    )
-                )
-
-        text_content = "".join(text_parts) if text_parts else None
-
-        # Determine finish_reason
-        finish_reason = None
-        if "finishReason" in candidate:
-            gemini_reason = candidate["finishReason"].upper()
-            if gemini_reason == "STOP":
-                finish_reason = "stop"
-            elif gemini_reason == "MAX_TOKENS":
-                finish_reason = "length"
-            else:
-                finish_reason = gemini_reason.lower()
-
-            # If we had tool calls, set finish_reason to tool_calls
-            if tool_calls_data:
-                finish_reason = "tool_calls"
+        finish_reason = (
+            _finish_reason(reason, seen_tools or bool(tool_calls_data))
+            if reason
+            else None
+        )
 
         return ChatCompletionChunk(
             id=str(uuid.uuid4()),

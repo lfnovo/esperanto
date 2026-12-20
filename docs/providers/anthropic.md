@@ -75,6 +75,9 @@ print(response.choices[0].message.content)
 
 ### Language Models (LLM)
 
+Esperanto joins system messages in order with a blank line between text
+instructions. Native system content blocks retain their metadata.
+
 **Available Models:**
 
 | Model | Context Window | Best For |

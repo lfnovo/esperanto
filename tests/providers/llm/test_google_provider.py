@@ -681,7 +681,7 @@ class TestMessageFormatting:
             },
             {
                 "role": "tool",
-                "tool_call_id": "get_weather",
+                "tool_call_id": "call_123",
                 "content": '{"temperature": 72, "condition": "sunny"}'
             }
         ]
