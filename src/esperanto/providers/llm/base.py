@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any, AsyncGenerator, Dict, Generator, List, Optional, Union
 
 from esperanto.common_types import ChatCompletion, ChatCompletionChunk, Model, Tool
-from esperanto.utils.connect import HttpConnectionMixin
+from esperanto.utils.connect import HttpConnectionMixin, _DefaultConfig
 
 
 @dataclass
@@ -27,7 +27,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
     tools: Optional[List[Tool]] = None
     tool_choice: Optional[Union[str, Dict[str, Any]]] = None
     parallel_tool_calls: Optional[bool] = None
-    _config: Dict[str, Any] = field(default_factory=dict, init=False, repr=False)
+    _config: Dict[str, Any] = field(default_factory=_DefaultConfig, repr=False)
 
     @property
     def models(self) -> List[Model]:
@@ -64,6 +64,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
 
     def __post_init__(self):
         """Initialize configuration after dataclass initialization."""
+        self._warn_private_config()
         # Initialize config with default values
         self._config = {
             "model_name": self.model_name,

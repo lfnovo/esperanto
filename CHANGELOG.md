@@ -17,10 +17,6 @@ after a minor release with migration guidance.
 
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
-- `LanguageModel`, `EmbeddingModel` and `RerankerModel` now reject the private
-  constructor argument `_config=` with `TypeError`. It was ignored during
-  initialization. Pass options through the public `config=` argument, for
-  example `config={"timeout": 30}`. (#375)
 
 ### Added
 
@@ -61,6 +57,9 @@ Field deprecation warnings require Pydantic 2.7 or later.
 The following APIs are targeted for removal in 3.0. See the
 [migration guide](docs/migrating-to-3.0.md) for replacements and prerequisites.
 
+- `LanguageModel`, `EmbeddingModel` and `RerankerModel` warn when passed the
+  ignored private constructor argument `_config=`. Use `config={"timeout": 30}`
+  to pass options before `_config=` is removed in 3.0. (#375)
 - Use `create_language`, `create_speech_to_text` and `create_text_to_speech`
   in place of `AIFactory.create_llm`, `create_stt` and `create_tts`.
 - Reading `Message.function_call` now warns. Use `Message.tool_calls`.

@@ -1,6 +1,7 @@
 """Connection utilities for Esperanto providers."""
 
 import logging
+import warnings
 from abc import ABC
 from inspect import getattr_static
 from typing import Any, ClassVar, Mapping
@@ -11,6 +12,10 @@ from .ssl import SSLMixin
 from .timeout import TimeoutMixin
 
 logger = logging.getLogger(__name__)
+
+
+class _DefaultConfig(dict[str, Any]):
+    """Distinguish an omitted _config from an explicit empty dict during 2.x."""
 
 
 class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):
@@ -34,6 +39,15 @@ class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):
     async_client: httpx.AsyncClient
 
     CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = frozenset({"timeout", "verify_ssl", "ssl_ca_bundle"})
+
+    def _warn_private_config(self) -> None:
+        if "_config" in vars(self) and not isinstance(vars(self)["_config"], _DefaultConfig):
+            warnings.warn(
+                "The ignored _config= argument is deprecated and will be removed in 3.0. "
+                "Use config= to pass provider options.",
+                DeprecationWarning,
+                stacklevel=3,
+            )
 
     def _apply_config_attributes(self, config: Mapping[str, Any]) -> None:
         """Apply public instance data only. Other options remain available in _config."""

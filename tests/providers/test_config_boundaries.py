@@ -56,9 +56,14 @@ def test_config_does_not_invoke_or_shadow_members(cls, method, provider):
 @pytest.mark.parametrize(
     "cls", [OpenAILanguageModel, OpenAIEmbeddingModel, JinaRerankerModel]
 )
-def test_private_config_is_not_a_constructor_parameter(cls):
-    with pytest.raises(TypeError, match="_config"):
-        cls(model_name="test", api_key="test", _config={})
+@pytest.mark.parametrize("legacy", [{}, {"timeout": 5}])
+def test_private_config_warns_and_remains_ignored(cls, legacy):
+    with (
+        patch.object(HttpConnectionMixin, "_create_http_clients"),
+        pytest.warns(DeprecationWarning, match="_config=.*3.0.*Use config="),
+    ):
+        model = cls(model_name="test", api_key="test", _config=legacy, config={"timeout": 30})
+    assert model._config["timeout"] == 30
 
 
 def test_config_skips_shadowed_descriptors_and_class_constants():

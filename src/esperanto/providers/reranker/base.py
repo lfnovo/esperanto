@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from esperanto.common_types import Model
 from esperanto.common_types.reranker import RerankResponse
-from esperanto.utils.connect import HttpConnectionMixin
+from esperanto.utils.connect import HttpConnectionMixin, _DefaultConfig
 
 
 @dataclass
@@ -18,10 +18,11 @@ class RerankerModel(HttpConnectionMixin, ABC):
     base_url: Optional[str] = None
     model_name: Optional[str] = None
     config: Optional[Dict[str, Any]] = field(default=None, repr=False)
-    _config: Dict[str, Any] = field(default_factory=dict, init=False, repr=False)
+    _config: Dict[str, Any] = field(default_factory=_DefaultConfig, repr=False)
 
     def __post_init__(self):
         """Initialize configuration after dataclass initialization."""
+        self._warn_private_config()
         # Initialize config with default values
         self._config = {
             "model_name": self.model_name,
