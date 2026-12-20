@@ -243,7 +243,7 @@ All providers use utility mixins:
 
 - **Run the default offline suite**: `make test`
 - **Run specific test**: `uv run pytest tests/providers/llm/test_openai_provider.py -v`
-- **Release tests** require maintainer authorization as described below.
+- **Release tests** call live APIs with provider credentials and can incur charges. Exclude them from automated validation.
 - **Validate package artifacts**: `make package-check`
 - **Check types**: `uv run mypy src/esperanto`
 - **Fix lint issues**: `uv run ruff check . --fix`
