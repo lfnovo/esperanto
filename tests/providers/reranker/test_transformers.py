@@ -1,5 +1,6 @@
 """Comprehensive tests for universal Transformers reranker provider with 4-strategy architecture."""
 
+import warnings
 from unittest.mock import Mock, patch
 
 import pytest
@@ -416,8 +417,13 @@ class TestTransformersRerankerUniversalFunctionality:
         with patch.object(TransformersRerankerModel, "__post_init__"):
             model = TransformersRerankerModel(model_name="local/test")
         model._config = {"model_name": "local/test"}
-        with patch.object(model, "_score_all_pairs", return_value=[0.2, 0.8]) as scorer:
+        with (
+            patch.object(model, "_score_all_pairs", return_value=[0.2, 0.8]) as scorer,
+            warnings.catch_warnings(record=True) as caught,
+        ):
+            warnings.simplefilter("always", DeprecationWarning)
             result = await model.arerank("test", ["doc1", "doc2"])
+        assert not any(issubclass(item.category, DeprecationWarning) for item in caught)
         assert [item.index for item in result.results] == [1, 0]
         scorer.assert_called_once_with("test", ["doc1", "doc2"])
 
