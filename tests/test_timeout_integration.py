@@ -320,7 +320,6 @@ class TestHTTPClientTimeoutIntegration:
                 self.model_name = kwargs.get("model_name", "test")
                 self.api_key = "test-key"
                 self.base_url = "https://api.test.com"
-                self._config = {}
                 super().__post_init__()
                 self._create_http_clients()
 
@@ -357,7 +356,6 @@ class TestHTTPClientTimeoutIntegration:
                 self.model_name = kwargs.get("model_name", "test")
                 self.api_key = "test-key"
                 self.base_url = "https://api.test.com"
-                self._config = {}
                 super().__post_init__()
                 self._create_http_clients()
 

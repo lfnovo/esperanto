@@ -151,9 +151,9 @@ texts = ["Hello, world!", "Another text"]
 response = model.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
-    print(f"Vector: {embedding_obj.embedding[:5]}...")  # First 5 values
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
+    print(f"Vector: {vector[:5]}...")  # First 5 values
 ```
 
 **Example - GPU Acceleration:**
@@ -270,14 +270,20 @@ texts = [
 ]
 
 response = model.embed(texts)
-print(f"Generated {len(response.data)} multilingual embeddings")
+print(f"Generated {len(response)} multilingual embeddings")
 ```
 
 ### Reranking
 
 **Universal Model Support - 4 Strategies:**
 
-The Transformers reranker **automatically detects** the correct strategy for any model:
+The reranker selects a strategy by model name, then by checkpoint architecture.
+Generic sequence classifiers use CrossEncoder. Jina rerankers require a
+`compute_score` method. Only enable `trust_remote_code=True` for code you trust.
+
+If scoring fails or the ranking is incomplete, `rerank` and `arerank` raise
+`RuntimeError` with the model and strategy. The original exception is available
+as `__cause__`. Valid ties still receive equal scores.
 
 | Strategy | Models | Use Case |
 |----------|--------|----------|
@@ -355,7 +361,9 @@ query = "artificial intelligence applications"
 documents = ["AI doc 1", "AI doc 2", "unrelated doc"]
 
 for model_name in models:
-    reranker = AIFactory.create_reranker("transformers", model_name)
+    # Only enable remote code after reviewing and trusting the Jina checkpoint.
+    config = {"trust_remote_code": True} if model_name.startswith("jinaai/") else {}
+    reranker = AIFactory.create_reranker("transformers", model_name, config=config)
     results = reranker.rerank(query, documents, top_k=2)
     print(f"{model_name}: {results.results[0].relevance_score:.3f}")
 ```
@@ -380,7 +388,8 @@ results = reranker.rerank(query, large_document_list, top_k=10)
 # Use multilingual model for international queries
 reranker = AIFactory.create_reranker(
     "transformers",
-    "jinaai/jina-reranker-v2-base-multilingual"
+    "jinaai/jina-reranker-v2-base-multilingual",
+    config={"trust_remote_code": True},  # Only for trusted checkpoint code.
 )
 
 # Works with 100+ languages

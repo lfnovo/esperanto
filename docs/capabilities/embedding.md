@@ -47,8 +47,7 @@ texts = [
     "Deep learning uses neural networks"
 ]
 
-response = embedder.embed(texts)
-vectors = [item.embedding for item in response.data]
+vectors = embedder.embed(texts)
 ```
 
 #### `aembed(texts)`
@@ -56,8 +55,7 @@ vectors = [item.embedding for item in response.data]
 Asynchronous embedding generation (identical interface to `embed`).
 
 ```python
-response = await embedder.aembed(texts)
-vectors = [item.embedding for item in response.data]
+vectors = await embedder.aembed(texts)
 ```
 
 ## Parameters
@@ -214,8 +212,7 @@ texts = [
     "Machine learning models process data"
 ]
 
-response = embedder.embed(texts)
-vectors = [item.embedding for item in response.data]
+vectors = embedder.embed(texts)
 
 print(f"Generated {len(vectors)} vectors")
 print(f"Vector dimension: {len(vectors[0])}")
@@ -264,8 +261,7 @@ embedder = AIFactory.create_embedding(
 large_corpus = [...]  # Many documents
 
 # Process asynchronously
-response = await embedder.aembed(large_corpus)
-vectors = [item.embedding for item in response.data]
+vectors = await embedder.aembed(large_corpus)
 ```
 
 ### Dimensionality Control
@@ -287,8 +283,8 @@ text = ["Sample text for embedding"]
 full_vector = embedder_full.embed(text)
 small_vector = embedder_small.embed(text)
 
-print(f"Full: {len(full_vector.data[0].embedding)} dims")
-print(f"Small: {len(small_vector.data[0].embedding)} dims")
+print(f"Full: {len(full_vector[0])} dims")
+print(f"Small: {len(small_vector[0])} dims")
 ```
 
 ## Similarity Computation
@@ -308,8 +304,8 @@ embedder = AIFactory.create_embedding("openai", "text-embedding-3-small")
 texts = ["AI and machine learning", "Artificial intelligence research"]
 response = embedder.embed(texts)
 
-vec1 = response.data[0].embedding
-vec2 = response.data[1].embedding
+vec1 = response[0]
+vec2 = response[1]
 
 similarity = cosine_similarity(vec1, vec2)
 print(f"Similarity: {similarity:.4f}")

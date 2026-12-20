@@ -43,12 +43,23 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- **Transformers reranking (#376).** A failed scorer could return fabricated
+  scores of `0.5`. This data correctness fix ships in 2.x because callers
+  cannot distinguish a failed ranking from a genuine tie. Scoring failures
+  and malformed rankings now raise `RuntimeError`. Catch it around `rerank`
+  or `arerank` if you want to keep the original retrieval order on failure.
+  Generic sequence classifiers use CrossEncoder, and Mixedbread v2 scores
+  are matched to the original document indices.
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
 - OpenAI, OpenAI-compatible, Azure, Jina, Mistral, OpenRouter and Voyage now
   restore embedding order from response indices and reject batches with
   invalid indices or a different number of vectors than inputs. (#406)
+- Embedding providers keep HTTP client settings and Azure endpoint options
+  out of request bodies. (#373)
+- Config keys no longer invoke properties or overwrite provider methods or
+  private state. (#375)
 
 ### Deprecated
 
@@ -56,6 +67,9 @@ Field deprecation warnings require Pydantic 2.7 or later.
 The following APIs are targeted for removal in 3.0. See the
 [migration guide](docs/migrating-to-3.0.md) for replacements and prerequisites.
 
+- `LanguageModel`, `EmbeddingModel` and `RerankerModel` warn when passed the
+  ignored private constructor argument `_config=`. Use `config={"timeout": 30}`
+  to pass options before `_config=` is removed in 3.0. (#375)
 - Use `create_language`, `create_speech_to_text` and `create_text_to_speech`
   in place of `AIFactory.create_llm`, `create_stt` and `create_tts`.
 - Reading `Message.function_call` now warns. Use `Message.tool_calls`.

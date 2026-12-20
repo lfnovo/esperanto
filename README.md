@@ -373,12 +373,9 @@ from esperanto.factory import AIFactory
 model = AIFactory.create_embedding("openai", "text-embedding-3-small")
 texts = ["Hello, world!", "Another text"]
 
-# All embedding responses follow this structure
-response = model.embed(texts)
-print(response.data[0].embedding)     # Vector for first text
-print(response.data[0].index)         # Index of the text (0)
-print(response.model)                 # The model used
-print(response.usage.total_tokens)    # Token usage information
+# Each vector corresponds to the input at the same position.
+vectors = model.embed(texts)
+print(vectors[0])  # Vector for the first text
 ```
 
 ### Reranking Responses

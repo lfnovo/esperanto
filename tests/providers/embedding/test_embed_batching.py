@@ -389,6 +389,31 @@ def test_invalid_data_shape(response):
         model.embed(["first"])
 
 
+@pytest.mark.parametrize("raw", ["12", {"1": 1}, True, 1.0, [False]])
+def test_non_vector_values_are_rejected(raw):
+    response = {"data": [{"embedding": raw}]}
+    model = _make_model(OpenAIEmbeddingModel, lambda batch: response)
+    with pytest.raises(RuntimeError, match="index 0"):
+        model.embed(["first"])
+
+
+@pytest.mark.parametrize("method", ["embed", "aembed"])
+async def test_cohere_validation_uses_global_index(method):
+    def response(batch):
+        data = _cohere_response(batch)
+        if "t3" in batch:
+            data["embeddings"]["float"][1] = [None]
+        return data
+
+    model = _make_model(CohereEmbeddingModel, response, config={"embed_batch_size": 2})
+    texts = ["t0", "t1", "t2", "t3"]
+    with pytest.raises(RuntimeError, match="index 3"):
+        if method == "embed":
+            model.embed(texts)
+        else:
+            await model.aembed(texts)
+
+
 def test_invalid_vector_value_is_not_exposed():
     response = {"data": [{"embedding": ["private-value"]}]}
     model = _make_model(OpenAIEmbeddingModel, lambda batch: response)

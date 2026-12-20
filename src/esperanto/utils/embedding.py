@@ -43,8 +43,11 @@ def decode_embedding_batch(
 
     vectors = []
     for pos, row in enumerate(rows, start=offset):
+        raw = row.get("embedding")
+        if raw is not None and (not isinstance(raw, list) or any(isinstance(v, bool) for v in raw)):
+            raise RuntimeError(f"Invalid embedding at index {pos}: expected a vector")
         try:
-            vectors.append(validate_and_decode_embedding(pos, row.get("embedding")))
+            vectors.append(validate_and_decode_embedding(pos, raw))
         except (TypeError, ValueError, OverflowError):
             # Float conversion errors can include the raw value.
             raise RuntimeError(f"Invalid embedding at index {pos}") from None

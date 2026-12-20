@@ -1,5 +1,7 @@
 """Comprehensive tests for universal Transformers reranker provider with 4-strategy architecture."""
 
+import logging
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pytest
@@ -218,7 +220,7 @@ class TestTransformersRerankerSentenceTransformersStrategy:
         
         assert reranker.strategy == "sentence_transformers"
         assert reranker.model == mock_model
-        mock_cross_encoder.assert_called_once_with("cross-encoder/ms-marco-MiniLM-L-6-v2")
+        mock_cross_encoder.assert_called_once_with("cross-encoder/ms-marco-MiniLM-L-6-v2", device=reranker.device)
 
     @patch('esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE', True)
     @patch('esperanto.providers.reranker.transformers.SENTENCE_TRANSFORMERS_AVAILABLE', False)
@@ -341,21 +343,12 @@ class TestTransformersRerankerMixedbreadV2Strategy:
     def test_mixedbread_v2_rerank_functionality(self):
         """Test reranking functionality for mixedbread v2 strategy."""
         with patch('esperanto.providers.reranker.transformers.MxbaiRerankV2') as mock_mxbai:
-            # Mock RankResult objects with attributes
-            mock_result_1 = Mock()
-            mock_result_1.corpus_id = 0
-            mock_result_1.score = 0.8
-            
-            mock_result_2 = Mock() 
-            mock_result_2.corpus_id = 2
-            mock_result_2.score = 0.6
-            
-            mock_result_3 = Mock()
-            mock_result_3.corpus_id = 1
-            mock_result_3.score = 0.3
-            
             mock_model = Mock()
-            mock_model.rank.return_value = [mock_result_1, mock_result_2, mock_result_3]
+            mock_model.rank.return_value = [
+                SimpleNamespace(corpus_id=0, score=0.8),
+                SimpleNamespace(corpus_id=2, score=0.6),
+                SimpleNamespace(corpus_id=1, score=0.3),
+            ]
             mock_mxbai.return_value = mock_model
             
             reranker = TransformersRerankerModel(model_name="mixedbread-ai/mxbai-rerank-large-v2")
@@ -485,28 +478,120 @@ class TestTransformersRerankerUniversalFunctionality:
                 assert langchain_reranker is not None
                 assert hasattr(langchain_reranker, 'compress_documents')
 
-    @patch('esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE', True)
-    def test_error_handling_in_score_all_pairs(self):
-        """Test error handling when strategy methods fail."""
-        with patch('esperanto.providers.reranker.transformers.torch'), \
-             patch('esperanto.providers.reranker.transformers.AutoTokenizer'), \
-             patch('esperanto.providers.reranker.transformers.AutoModelForCausalLM'):
-            
-            mock_tokenizer = Mock()
-            mock_tokenizer.convert_tokens_to_ids.side_effect = lambda token: 100 if token == "yes" else 200
-            mock_tokenizer.decode.return_value = "decoded_text"
-            
-            with patch('esperanto.providers.reranker.transformers.AutoTokenizer.from_pretrained', return_value=mock_tokenizer), \
-                 patch('esperanto.providers.reranker.transformers.AutoModelForCausalLM.from_pretrained'):
-                
-                reranker = TransformersRerankerModel(model_name="Qwen/Qwen3-Reranker-4B")
-                
-                # Test that the causal_lm strategy handles errors gracefully
-                # by directly calling the strategy method that has error handling
-                scores = reranker._rerank_causal_lm("test query", ["doc1", "doc2"])
-                
-                # Should return zero scores when processing fails
-                assert scores == [0.0, 0.0]
+
+@pytest.fixture
+def stub_reranker():
+    with (
+        patch("esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE", True),
+        patch.object(TransformersRerankerModel, "_load_model"),
+    ):
+        reranker = TransformersRerankerModel(model_name="local/checkpoint", device="cpu")
+    reranker.model = Mock()
+    return reranker
+
+
+@pytest.mark.parametrize("method", ["rerank", "arerank"])
+@pytest.mark.parametrize(
+    "strategy",
+    ["sentence_transformers", "sequence_classification", "causal_lm", "mixedbread_v2"],
+)
+async def test_error_handling_in_score_all_pairs(stub_reranker, method, strategy):
+    error = RuntimeError("scoring failed")
+    stub_reranker.strategy = strategy
+    stub_reranker.model.rank.side_effect = error
+    stub_reranker.model.compute_score.side_effect = error
+    stub_reranker._process_inputs = Mock(side_effect=error)
+    handlers = logging.getLogger().handlers.copy()
+    with patch("logging.warning") as warning, pytest.raises(RuntimeError) as exc:
+        if method == "arerank":
+            await stub_reranker.arerank("q", ["a", "b"])
+        else:
+            stub_reranker.rerank("q", ["a", "b"])
+    assert exc.value.__cause__ is error
+    assert "local/checkpoint" in str(exc.value)
+    assert strategy in str(exc.value)
+    warning.assert_not_called()
+    assert logging.getLogger().handlers == handlers
+
+
+@pytest.mark.parametrize(
+    "indices", [[None, 1], [-1, 1], [0, 2], [0, 0], [1], [False, 1]]
+)
+def test_mixedbread_invalid_indices(stub_reranker, indices):
+    stub_reranker.strategy = "mixedbread_v2"
+    stub_reranker.model.rank.return_value = [
+        SimpleNamespace(score=0.5)
+        if idx is None
+        else SimpleNamespace(index=idx, score=0.5)
+        for idx in indices
+    ]
+    with pytest.raises(RuntimeError, match="mixedbread_v2") as exc:
+        stub_reranker.rerank("q", ["a", "b"])
+    assert isinstance(exc.value.__cause__, ValueError)
+
+
+def test_mixedbread_rank_result_index(stub_reranker):
+    stub_reranker.strategy = "mixedbread_v2"
+    stub_reranker.model.rank.return_value = [
+        SimpleNamespace(index=1, score=0.9),
+        SimpleNamespace(index=0, score=0.1),
+    ]
+    result = stub_reranker.rerank("q", ["a", "b"])
+    assert [(r.index, r.relevance_score) for r in result.results] == [
+        (1, 1.0),
+        (0, 0.0),
+    ]
+
+
+@pytest.mark.parametrize("scores", [[0.1], [0.2, float("nan")]])
+def test_invalid_score_vector(stub_reranker, scores):
+    stub_reranker.strategy = "sequence_classification"
+    stub_reranker.model.compute_score.return_value = scores
+    with pytest.raises(RuntimeError, match="sequence_classification"):
+        stub_reranker.rerank("q", ["a", "b"])
+
+
+def test_generic_sequence_classifier_uses_cross_encoder():
+    with (
+        patch("esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE", True),
+        patch(
+            "esperanto.providers.reranker.transformers.SENTENCE_TRANSFORMERS_AVAILABLE",
+            True,
+        ),
+        patch("esperanto.providers.reranker.transformers.AutoConfig") as config,
+        patch("esperanto.providers.reranker.transformers.CrossEncoder") as encoder,
+    ):
+        config.from_pretrained.return_value.architectures = [
+            "BertForSequenceClassification"
+        ]
+        encoder.return_value.rank.return_value = [
+            {"corpus_id": 1, "score": 0.8},
+            {"corpus_id": 0, "score": 0.2},
+        ]
+        model = TransformersRerankerModel(model_name="local/bert", device="cpu")
+        result = model.rerank("q", ["a", "b"])
+    encoder.assert_called_once_with("local/bert", device="cpu")
+    assert [(r.index, r.relevance_score) for r in result.results] == [
+        (1, 1.0),
+        (0, 0.0),
+    ]
+
+
+def test_jina_without_compute_score_fails_at_load():
+    with (
+        patch("esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE", True),
+        patch(
+            "esperanto.providers.reranker.transformers.AutoModelForSequenceClassification"
+        ) as loader,
+        patch("esperanto.providers.reranker.transformers.AutoTokenizer"),
+    ):
+        loader.from_pretrained.return_value = Mock(spec=["to", "eval"])
+        with pytest.raises(
+            ValueError, match="jinaai/jina-reranker-v2.*trust_remote_code"
+        ):
+            TransformersRerankerModel(
+                model_name="jinaai/jina-reranker-v2", device="cpu"
+            )
 
 
 class TestTransformersRerankerInputValidation:
