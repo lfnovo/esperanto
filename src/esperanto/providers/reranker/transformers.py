@@ -1,11 +1,13 @@
 """Universal transformers reranker provider with 4-strategy architecture."""
 
 import asyncio
+import math
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Dict, List, Optional
+from numbers import Integral
+from typing import TYPE_CHECKING, Dict, Iterable, List, Optional
 
 from esperanto.common_types import Model
 from esperanto.common_types.reranker import RerankResponse, RerankResult
@@ -134,7 +136,7 @@ class TransformersRerankerModel(RerankerModel):
 
     def _detect_device(self) -> str:
         """Auto-detect the best available device."""
-        if self.device:
+        if self.device and self.device != "auto":
             return self.device
             
         if torch.cuda.is_available():
@@ -163,7 +165,8 @@ class TransformersRerankerModel(RerankerModel):
             if hasattr(config, 'architectures') and config.architectures:
                 arch_str = str(config.architectures).lower()
                 if "sequenceclassification" in arch_str:
-                    return "sequence_classification"
+                    # Only explicit Jina profiles implement compute_score.
+                    return "sentence_transformers"
                 elif "causallm" in arch_str:
                     return "causal_lm"
                     
@@ -203,21 +206,30 @@ class TransformersRerankerModel(RerankerModel):
             )
         
         try:
-            self.model = CrossEncoder(self.get_model_name())
+            self.model = CrossEncoder(self.get_model_name(), device=self.device)
         except Exception as e:
             raise RuntimeError(f"Failed to load CrossEncoder model {self.get_model_name()}: {str(e)}")
 
     def _load_sequence_classification_model(self):
         """Load AutoModelForSequenceClassification model."""
+        model_name = self.get_model_name()
         try:
-            model_name = self.get_model_name()
-            
             self.model = AutoModelForSequenceClassification.from_pretrained(
                 model_name,
                 dtype="auto",
                 trust_remote_code=self.trust_remote_code,
                 cache_dir=self.cache_dir
             )
+        except Exception as e:
+            raise RuntimeError(f"Failed to load sequence classification model {model_name}: {e}") from e
+
+        if not callable(getattr(self.model, "compute_score", None)):
+            raise ValueError(
+                f"Model '{model_name}' does not expose compute_score. Check that this "
+                "checkpoint supports it. Only set trust_remote_code=True for trusted code."
+            )
+
+        try:
             self.tokenizer = AutoTokenizer.from_pretrained(
                 model_name,
                 cache_dir=self.cache_dir
@@ -227,7 +239,7 @@ class TransformersRerankerModel(RerankerModel):
             self.model.eval()
             
         except Exception as e:
-            raise RuntimeError(f"Failed to load sequence classification model {self.get_model_name()}: {str(e)}")
+            raise RuntimeError(f"Failed to load sequence classification model {model_name}: {e}") from e
 
     def _load_causal_lm_model(self):
         """Load AutoModelForCausalLM model (Qwen style)."""
@@ -301,87 +313,57 @@ class TransformersRerankerModel(RerankerModel):
         else:
             raise ValueError(f"Unknown reranker strategy: {self.strategy}")
 
-    def _rerank_sentence_transformers(self, query: str, documents: List[str]) -> List[float]:
-        """Rerank using sentence_transformers CrossEncoder."""
-        try:
-            # Use CrossEncoder.rank method
-            ranks = self.model.rank(query, documents)
-            
-            # Reorder scores to match original document order
-            ordered_scores = [0.0] * len(documents)
-            for rank in ranks:
-                ordered_scores[rank['corpus_id']] = rank['score']
-            
-            return ordered_scores
-            
-        except Exception as e:
-            import logging
-            logging.warning(f"CrossEncoder reranker error: {str(e)}")
-            return [0.0] * len(documents)
+    @staticmethod
+    def _ordered_scores(
+        pairs: Iterable[tuple[object, float]], count: int
+    ) -> List[float]:
+        """Require a complete ranking before mapping scores back to document order."""
+        scores: Dict[int, float] = {}
+        for index, score in pairs:
+            if not isinstance(index, Integral) or isinstance(index, bool):
+                raise ValueError(f"Invalid document index or corpus_id: {index!r}")
+            index = int(index)
+            if not 0 <= index < count:
+                raise ValueError(f"Document index out of range: {index}")
+            if index in scores:
+                raise ValueError(f"Duplicate document index: {index}")
+            scores[index] = score
+        if len(scores) != count:
+            raise ValueError(f"Expected {count} scores, got {len(scores)}")
+        return [scores[i] for i in range(count)]
 
-    def _rerank_sequence_classification(self, query: str, documents: List[str]) -> List[float]:
-        """Rerank using AutoModelForSequenceClassification."""
-        try:
-            # Format query-document pairs 
-            sentence_pairs = [[query, doc] for doc in documents]
-            
-            # Compute scores using model's compute_score method
-            scores = self.model.compute_score(sentence_pairs, max_length=1024)
-            
-            return scores.tolist() if hasattr(scores, 'tolist') else list(scores)
-            
-        except Exception as e:
-            import logging
-            logging.warning(f"Sequence classification reranker error: {str(e)}")
-            return [0.0] * len(documents)
+    def _rerank_sentence_transformers(
+        self, query: str, documents: List[str]
+    ) -> List[float]:
+        ranks = self.model.rank(query, documents)
+        return self._ordered_scores(
+            ((rank["corpus_id"], rank["score"]) for rank in ranks), len(documents)
+        )
+
+    def _rerank_sequence_classification(
+        self, query: str, documents: List[str]
+    ) -> List[float]:
+        pairs = [[query, doc] for doc in documents]
+        scores = self.model.compute_score(pairs, max_length=1024)
+        return scores.tolist() if hasattr(scores, "tolist") else list(scores)
 
     def _rerank_causal_lm(self, query: str, documents: List[str]) -> List[float]:
-        """Rerank using AutoModelForCausalLM (Qwen style)."""
-        try:
-            # Format all query-document pairs using Qwen instruction format
-            instruction = 'Given a web search query, retrieve relevant passages that answer the query'
-            pairs = [
-                self._format_instruction(instruction, query, doc) 
-                for doc in documents
-            ]
-            
-            # Process inputs and compute scores
-            inputs = self._process_inputs(pairs)
-            scores = self._compute_logits(inputs)
-            
-            return scores
-            
-        except Exception as e:
-            import logging
-            logging.warning(f"Causal LM reranker error: {str(e)}")
-            return [0.0] * len(documents)
+        instruction = (
+            "Given a web search query, retrieve relevant passages that answer the query"
+        )
+        pairs = [self._format_instruction(instruction, query, doc) for doc in documents]
+        return self._compute_logits(self._process_inputs(pairs))
 
     def _rerank_mixedbread_v2(self, query: str, documents: List[str]) -> List[float]:
-        """Rerank using mxbai-rerank library."""
-        try:
-            # Use mxbai library rank method
-            results = self.model.rank(query, documents, return_documents=True, top_k=len(documents))
-            
-            # Extract scores and reorder to match original document order
-            scores = [0.0] * len(documents)
-            for i, result in enumerate(results):
-                # mxbai returns RankResult objects with attributes, not dicts
-                original_index = getattr(result, 'corpus_id', None)
-                score = getattr(result, 'score', 0.0)
-                
-                if original_index is not None and 0 <= original_index < len(scores):
-                    scores[original_index] = score
-                else:
-                    # Handle missing or invalid corpus_id
-                    import logging
-                    logging.warning(f"Invalid or missing corpus_id for result {i}: {original_index}")
-            
-            return scores
-            
-        except Exception as e:
-            import logging
-            logging.warning(f"Mixedbread v2 reranker error: {str(e)}")
-            return [0.0] * len(documents)
+        results = self.model.rank(
+            query, documents, return_documents=True, top_k=len(documents)
+        )
+        # mxbai-rerank 0.1.6 uses index. Also accept the corpus_id shape.
+        pairs = (
+            (getattr(result, "index", getattr(result, "corpus_id", None)), result.score)
+            for result in results
+        )
+        return self._ordered_scores(pairs, len(documents))
 
     def _format_instruction(self, instruction: Optional[str], query: str, doc: str) -> str:
         """Format the instruction for Qwen reranker."""
@@ -446,12 +428,19 @@ class TransformersRerankerModel(RerankerModel):
         # Validate inputs
         query, documents, top_k = self._validate_inputs(query, documents, top_k)
         
-        # Score all query-document pairs using appropriate strategy
-        raw_scores = self._score_all_pairs(query, documents)
-        
-        # Normalize scores using base class method
-        normalized_scores = self._normalize_scores(raw_scores)
-        
+        try:
+            raw_scores = self._score_all_pairs(query, documents)
+            if len(raw_scores) != len(documents):
+                raise ValueError(f"Expected {len(documents)} scores, got {len(raw_scores)}")
+            if not all(math.isfinite(score) for score in raw_scores):
+                raise ValueError("Expected finite relevance scores")
+            normalized_scores = self._normalize_scores(raw_scores)
+        except Exception as exc:
+            raise RuntimeError(
+                f"Transformers reranker '{self.get_model_name()}' failed "
+                f"with strategy '{self.strategy}': {exc}"
+            ) from exc
+
         # Create results with original indices
         results = []
         for i, (document, score) in enumerate(zip(documents, normalized_scores)):

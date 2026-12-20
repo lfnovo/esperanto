@@ -43,6 +43,13 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- **Transformers reranking (#376).** A failed scorer could return fabricated
+  scores of `0.5`. This data correctness fix ships in 2.x because callers
+  cannot distinguish a failed ranking from a genuine tie. Scoring failures
+  and malformed rankings now raise `RuntimeError`. Catch it around `rerank`
+  or `arerank` if you want to keep the original retrieval order on failure.
+  Generic sequence classifiers use CrossEncoder, and Mixedbread v2 scores
+  are matched to the original document indices.
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
