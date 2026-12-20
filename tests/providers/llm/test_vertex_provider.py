@@ -936,7 +936,6 @@ class TestCredentials:
         mock_default, mock_creds = mock_google_auth
         with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}, clear=False):
             # Remove GOOGLE_APPLICATION_CREDENTIALS if set
-            os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
             model = VertexLanguageModel(model_name="gemini-2.0-flash")
             mock_default.assert_called_once()
             assert model._credentials is mock_creds
@@ -944,7 +943,6 @@ class TestCredentials:
     def test_gcloud_fallback_when_no_google_auth_installed(self):
         """Test that gcloud CLI fallback works when google-auth is not installed."""
         with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}, clear=False):
-            os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
 
             # Mock _load_credentials to simulate google-auth not being installed
             with patch.object(
@@ -962,7 +960,6 @@ class TestCredentials:
         mock_creds.token = "creds-token"
 
         with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}, clear=False):
-            os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
             model = VertexLanguageModel(model_name="gemini-2.0-flash")
             with patch("google.auth.transport.requests.Request"):
                 token = model._get_access_token()
@@ -975,7 +972,6 @@ class TestCredentials:
         mock_creds.token = "refreshed-token"
 
         with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}, clear=False):
-            os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
             model = VertexLanguageModel(model_name="gemini-2.0-flash")
             with patch("google.auth.transport.requests.Request") as mock_request:
                 token = model._get_access_token()
@@ -985,7 +981,6 @@ class TestCredentials:
     def test_gcloud_cli_fallback_for_token(self):
         """Test gcloud CLI fallback when _credentials is None."""
         with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}, clear=False):
-            os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
             with patch("google.auth.default", side_effect=Exception("no ADC")):
                 model = VertexLanguageModel(model_name="gemini-2.0-flash")
                 assert model._credentials is None
@@ -1038,7 +1033,6 @@ class TestLangChainIntegration:
         """Test that to_langchain creates ChatGoogleGenerativeAI."""
         _, mock_creds = mock_google_auth
         with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}, clear=False):
-            os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
             model = VertexLanguageModel(model_name="gemini-2.0-flash")
 
             mock_lc_class = MagicMock()
@@ -1066,7 +1060,6 @@ class TestLangChainIntegration:
     def test_to_langchain_caches_model(self, mock_google_auth):
         """Test that to_langchain caches the LangChain model instance."""
         with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}, clear=False):
-            os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
             model = VertexLanguageModel(model_name="gemini-2.0-flash")
 
             mock_lc_class = MagicMock()
@@ -1082,7 +1075,6 @@ class TestLangChainIntegration:
     def test_to_langchain_without_credentials(self):
         """Test that to_langchain omits credentials when None."""
         with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}, clear=False):
-            os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
             with patch("google.auth.default", side_effect=Exception("no ADC")):
                 model = VertexLanguageModel(model_name="gemini-2.0-flash")
                 assert model._credentials is None
@@ -1098,7 +1090,6 @@ class TestLangChainIntegration:
     def test_to_langchain_import_error(self, mock_google_auth):
         """Test that to_langchain raises ImportError when langchain_google_genai is missing."""
         with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}, clear=False):
-            os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
             model = VertexLanguageModel(model_name="gemini-2.0-flash")
 
             with patch.dict("sys.modules", {"langchain_google_genai": None}):
@@ -1108,7 +1099,6 @@ class TestLangChainIntegration:
     def test_to_langchain_json_mode_sets_response_mime_type(self, mock_google_auth):
         """Test that JSON mode is passed to LangChain Gemini params."""
         with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}, clear=False):
-            os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
             model = VertexLanguageModel(model_name="gemini-2.0-flash")
             model.structured = {"type": "json"}
 
@@ -1124,7 +1114,6 @@ class TestLangChainIntegration:
     def test_to_langchain_json_schema_sets_response_schema(self, mock_google_auth):
         """Test that schema mode is passed to LangChain Gemini params."""
         with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}, clear=False):
-            os.environ.pop("GOOGLE_APPLICATION_CREDENTIALS", None)
             model = VertexLanguageModel(model_name="gemini-2.0-flash")
             model.structured = {"type": "json_schema", "schema": VertexCapitalResponse}
 

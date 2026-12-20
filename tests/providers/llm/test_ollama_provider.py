@@ -314,6 +314,30 @@ def test_ollama_json_schema_structured_output_payload_and_parsed_result():
     assert isinstance(response.structured, OllamaCapitalResponse)
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+async def test_ollama_json_schema_with_thinking(
+    ollama_model, mock_ollama_response, use_async
+):
+    ollama_model.structured = {"type": "json_schema", "schema": OllamaCapitalResponse}
+    content = '{"capital":"Paris"}'
+    mock_ollama_response["message"].update(content=content, thinking="draft")
+    response = Mock(status_code=200)
+    response.json.return_value = mock_ollama_response
+    messages = [{"role": "user", "content": "Capital?"}]
+
+    if use_async:
+        ollama_model.async_client.post.return_value = response
+        result = await ollama_model.achat_complete(messages)
+    else:
+        ollama_model.client.post.return_value = response
+        result = ollama_model.chat_complete(messages)
+
+    assert result.structured == OllamaCapitalResponse(capital="Paris")
+    assert result.choices[0].message.thinking == "draft"
+    assert result.choices[0].message.content == f"<think>draft</think>\n\n{content}"
+
+
 def test_ollama_json_schema_streaming_not_supported():
     model = OllamaLanguageModel(
         model_name="gemma2",

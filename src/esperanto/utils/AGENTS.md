@@ -23,7 +23,7 @@ Utility modules providing cross-cutting functionality for all providers.
 Example inheritance:
 
 ```python
-class LanguageModel(TimeoutMixin, SSLMixin, ABC):
+class LanguageModel(HttpConnectionMixin, ABC):
     pass
 ```
 
@@ -65,13 +65,7 @@ Providers must:
 
 **Usage in Providers:**
 
-```python
-def _create_http_clients(self):
-    import httpx
-    timeout = self._get_timeout()  # From TimeoutMixin
-    self.client = httpx.Client(timeout=timeout)
-    self.async_client = httpx.AsyncClient(timeout=timeout)
-```
+The httpx clients get this setting through `HttpConnectionMixin._create_http_clients()` (`connect.py`), so a provider only calls `self._create_http_clients()` once its API key and base URL are set (usually at the end of `__post_init__`; the Google and Vertex embedding providers call it from `__init__` and keep initializing afterwards). Call `_get_timeout()` directly only to pass the setting to another client, as the `to_langchain()` conversions do.
 
 **Validation:**
 
@@ -100,13 +94,7 @@ Provides SSL verification configuration (ssl.py:12).
 
 **Usage in Providers:**
 
-```python
-def _create_http_clients(self):
-    import httpx
-    verify = self._get_ssl_verify()  # From SSLMixin
-    self.client = httpx.Client(verify=verify)
-    self.async_client = httpx.AsyncClient(verify=verify)
-```
+The httpx clients get this setting through `HttpConnectionMixin._create_http_clients()` (`connect.py`), so a provider only calls `self._create_http_clients()` once its API key and base URL are set (usually at the end of `__post_init__`; the Google and Vertex embedding providers call it from `__init__` and keep initializing afterwards). Call `_get_ssl_verify()` directly only to pass the setting to another client, as the `to_langchain()` conversions do.
 
 **Return Types:**
 
@@ -162,7 +150,7 @@ Thread-safe cache for provider model lists (model_cache.py:32).
 **Purpose:**
 
 - Reduce unnecessary API calls to model listing endpoints
-- Cache model lists per provider with configurable TTL
+- Snapshot model lists on write and return a fresh list on each hit. Keep the configurable TTL and use the hashed credential in discovery keys.
 - Thread-safe for concurrent access
 
 **Usage:**
@@ -207,23 +195,15 @@ Uses `threading.Lock()` for all operations:
 
 ### Mixin Usage in Base Classes
 
-All provider base classes inherit both mixins:
+All provider base classes inherit `HttpConnectionMixin`, which combines both mixins and defines `_create_http_clients()`:
 
 ```python
-from esperanto.utils.ssl import SSLMixin
-from esperanto.utils.timeout import TimeoutMixin
+from esperanto.utils.connect import HttpConnectionMixin
 
 @dataclass
-class LanguageModel(TimeoutMixin, SSLMixin, ABC):
+class LanguageModel(HttpConnectionMixin, ABC):
     def _get_provider_type(self) -> str:
         return "language"
-
-    def _create_http_clients(self):
-        import httpx
-        timeout = self._get_timeout()
-        verify = self._get_ssl_verify()
-        self.client = httpx.Client(timeout=timeout, verify=verify)
-        self.async_client = httpx.AsyncClient(timeout=timeout, verify=verify)
 ```
 
 ### Model Discovery Integration

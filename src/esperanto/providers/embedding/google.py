@@ -70,19 +70,6 @@ class GoogleEmbeddingModel(EmbeddingModel):
                 error_message = f"HTTP {response.status_code}: {response.text}"
             raise RuntimeError(f"Google API error: {error_message}")
 
-    def _get_api_kwargs(self) -> Dict[str, Any]:
-        """Get kwargs for API calls, filtering out provider-specific args."""
-        # Start with a copy of the config
-        kwargs = self._config.copy()
-        # Remove provider-specific kwargs that Google doesn't expect
-        kwargs.pop("model_name", None)
-        kwargs.pop("api_key", None)
-        
-        # Serialize enums to string values for JSON serialization
-        kwargs = self._serialize_config_for_api(kwargs)
-        
-        return kwargs
-
     def _get_model_path(self) -> str:
         """Get the full model path."""
         model_name = self.get_model_name()

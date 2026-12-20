@@ -1,0 +1,66 @@
+name: Bug Report
+description: Report a reproducible bug in Esperanto.
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For ideas or questions, use [Discussions](https://github.com/lfnovo/esperanto/discussions).
+        If the problem occurs while installing or starting Esperanto, use the Installation Issue form.
+  - type: markdown
+    attributes:
+      value: |
+        Remove API keys, credentials, and private data before sharing logs, snippets, or URLs.
+        To report a vulnerability, [submit a private security report](https://github.com/lfnovo/esperanto/security/advisories/new).
+  - type: input
+    id: package-version
+    attributes:
+      label: Esperanto version
+      placeholder: Version from pip show esperanto or the commit SHA
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Python version and operating system
+      placeholder: Python 3.12.8 on macOS 15 arm64
+    validations:
+      required: true
+  - type: input
+    id: operation
+    attributes:
+      label: Esperanto operation
+      description: "Example: chat, embeddings, reranking, speech-to-text, or text-to-speech."
+    validations:
+      required: true
+  - type: input
+    id: component
+    attributes:
+      label: Model provider and model
+      description: "Example: OpenAI with gpt-4.1-mini, or Ollama with a local model."
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include a minimal script, command, or public example that reproduces the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: expected-and-actual
+    attributes:
+      label: Expected and actual behavior
+      description: Describe what you expected and what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or traceback
+      render: text
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to help fix this issue.

@@ -25,11 +25,12 @@ All provider types follow a consistent pattern:
 
 ```
 TimeoutMixin, SSLMixin
-    └── BaseModel (e.g., LanguageModel, EmbeddingModel)
-        └── ProviderImplementation (e.g., OpenAILanguageModel)
+    └── HttpConnectionMixin (utils/connect.py)
+        └── BaseModel (e.g., LanguageModel, EmbeddingModel)
+            └── ProviderImplementation (e.g., OpenAILanguageModel)
 ```
 
-All provider base classes inherit from:
+All provider base classes inherit from `HttpConnectionMixin`, which combines:
 
 - `TimeoutMixin`: Provides configurable HTTP timeouts
 - `SSLMixin`: Provides configurable SSL verification
@@ -53,7 +54,7 @@ All providers use httpx for HTTP requests:
 - `self.client`: Synchronous httpx.Client
 - `self.async_client`: Async httpx.AsyncClient
 - Both configured with timeout and SSL settings from mixins
-- Created via `_create_http_clients()` method (inherited from base class)
+- Created via `_create_http_clients()`, defined in `HttpConnectionMixin` (`utils/connect.py`)
 
 ### Model Discovery
 
@@ -126,7 +127,7 @@ If adding an entirely new provider type (not just a new provider for existing ty
 
 1. Create new directory under `src/esperanto/providers/{type}/`
 2. Create `base.py` with abstract base class
-3. Implement base class inheriting from `TimeoutMixin`, `SSLMixin`
+3. Implement base class inheriting from `HttpConnectionMixin` (`utils/connect.py`), which brings `TimeoutMixin`, `SSLMixin` and `_create_http_clients()`
 4. Define required abstract methods
 5. Create `__init__.py` exporting base class
 6. Add provider implementations

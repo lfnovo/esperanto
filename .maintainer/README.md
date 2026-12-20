@@ -33,6 +33,17 @@ someone will implement them, with verified bugs and explicit maintainer requests
 as exceptions. Close answered threads and threads whose graduated work has landed.
 Public responses use English and the sources listed in discussions.public_anchors.
 
+Where a design choice goes depends on its state:
+
+1. Already decided but not written down: a decision file in `decisions/`, added
+   in a PR. No issue or discussion.
+2. An open question nobody is going to implement yet: a discussion in Ideas.
+3. Someone will implement it but the design is not settled: an issue labeled
+   `needs-design`, graduated from its discussion when that moment comes.
+
+`needs-design` measures how ready an issue is for implementation; it is not a
+place to hold a conversation.
+
 Agent instructions live in `AGENTS.md`, at the root and in each documented
 module. Each corresponding `CLAUDE.md` contains only `@AGENTS.md`, importing the
 same instructions without duplication. The root instructions point to this profile.

@@ -96,6 +96,7 @@ Providers inherit functionality via mixins:
 
 - `TimeoutMixin`: Configurable HTTP timeouts
 - `SSLMixin`: Configurable SSL verification
+- `HttpConnectionMixin`: Combines both and creates the httpx clients (`_create_http_clients()`)
 - Base class (e.g., `LanguageModel`): Provider-specific interface
 - Provider implementation: Actual API integration
 
@@ -108,7 +109,7 @@ When building a provider:
 3. **Implement all abstract methods**: Don't skip required methods
 4. **Register in factory**: Add to `factory._provider_modules["{type}"]`
 5. **Add optional import**: In `src/esperanto/__init__.py` with try/except
-6. **Write tests**: Use `uv run pytest -v` to verify
+6. **Write tests**: Use `make test` to verify
 
 **Critical pattern** - `__post_init__()`:
 
@@ -130,7 +131,7 @@ def __post_init__(self):
 6. Add to `factory._provider_modules["{type}"]["{provider}"]`
 7. Add optional import to `src/esperanto/__init__.py`
 8. Write tests in `tests/providers/{type}/test_{provider}.py`
-9. Run tests: `uv run pytest -v`
+9. Run tests: `make test`
 10. Add docs in `docs/providers/{provider}.md`
 
 ## Integration Points
@@ -190,6 +191,7 @@ See [docs/features/tool-calling.md](docs/features/tool-calling.md) for full docu
 
 All providers use utility mixins:
 
+- `HttpConnectionMixin._create_http_clients()` to build the httpx clients with the configured timeout and SSL settings
 - `TimeoutMixin._get_timeout()` for HTTP timeout configuration
 - `SSLMixin._get_ssl_verify()` for SSL verification settings
 - `ModelCache` for caching model lists (via model_discovery)
@@ -214,7 +216,7 @@ All providers use utility mixins:
 
 ### Testing
 
-- **Test after writing**: `uv run pytest -v` to verify functionality
+- **Test after writing**: `make test` to verify functionality
 - **Check all providers**: Changes to base classes affect all providers
 - **Integration tests**: Test provider switching (same code, different provider)
 
@@ -234,14 +236,14 @@ All providers use utility mixins:
 
 1. **Before implementing**: Read relevant base class + 2-3 provider examples
 2. **During implementation**: Follow patterns exactly, check tests frequently
-3. **After implementation**: Run full test suite, update docs
+3. **After implementation**: Run the default offline suite and update docs
 4. **Before committing**: Ensure tests pass, check consistency with sibling providers
 
 ## Common Commands
 
-- **Run all tests**: `uv run pytest -v`
-- **Run specific test**: `uv run pytest tests/providers/llm/test_openai.py -v`
-- **Run integration tests**: `uv run pytest tests/integration/ -v`
+- **Run the default offline suite**: `make test`
+- **Run specific test**: `uv run pytest tests/providers/llm/test_openai_provider.py -v`
+- **Release tests** call live APIs with provider credentials and can incur charges. Exclude them from automated validation.
 - **Validate package artifacts**: `make package-check`
 - **Check types**: `uv run mypy src/esperanto`
 - **Fix lint issues**: `uv run ruff check . --fix`
@@ -255,10 +257,17 @@ If you are an automated coding agent (harny, Claude Code in headless mode, etc.)
 The single command to confirm a change is acceptable:
 
 ```bash
-uv sync --all-extras && uv run pytest tests/providers tests/unit tests/common_types tests/test_deprecation_warnings.py -q --no-cov
+uv sync --locked --all-extras && make test
 ```
 
-This runs ~895 tests (mocked, no real API calls) in roughly 70 seconds. Pass = exit 0. The same scope is gated in CI via `.github/workflows/test.yml`.
+This runs all tests outside `tests/integration` except `release` and `hf_model`,
+including root-level tests. The pytest summary reports the current count and
+runtime. To reproduce [CI coverage](CONTRIBUTING.md#ci-scope), run
+`make test PYTEST_ARGS="--cov=esperanto --cov-report=term-missing --cov-fail-under=79"`.
+
+Only `127.0.0.1` and Unix sockets are allowed. Use `monkeypatch` for environment
+changes. Tests that require Hugging Face weights use `@pytest.mark.hf_model`
+and run separately with `uv run pytest tests/providers -m hf_model`.
 
 For a stricter local check that mirrors CI, also run:
 

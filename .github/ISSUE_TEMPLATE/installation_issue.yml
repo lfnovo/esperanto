@@ -1,0 +1,43 @@
+name: Installation Issue
+description: Report a problem installing or starting Esperanto.
+title: "[Install]: "
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove API keys, credentials, and private data before sharing logs, snippets, or URLs.
+        To report a vulnerability, [submit a private security report](https://github.com/lfnovo/esperanto/security/advisories/new).
+  - type: input
+    id: package-version
+    attributes:
+      label: Esperanto version or install target
+      placeholder: Requested version, latest from PyPI, or Git commit
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Python version and operating system
+      placeholder: Python 3.12.8 on macOS 15 arm64
+    validations:
+      required: true
+  - type: textarea
+    id: installation-command
+    attributes:
+      label: Installation or startup command
+      description: Include the package manager, version constraints, and any extras you requested.
+    validations:
+      required: true
+  - type: textarea
+    id: failure
+    attributes:
+      label: What failed?
+      description: Include the error output and the step at which it occurred.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Additional setup details
+      description: Include any optional dependencies or configuration relevant to the failure.
