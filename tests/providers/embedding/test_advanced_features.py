@@ -2,13 +2,21 @@
 
 from unittest.mock import AsyncMock, Mock, patch
 
-import numpy as np
 import pytest
 
 from esperanto.common_types.task_type import EmbeddingTaskType
 from esperanto.factory import AIFactory
 from esperanto.providers.embedding.jina import JinaEmbeddingModel
 from esperanto.providers.embedding.openai import OpenAIEmbeddingModel
+
+
+@pytest.fixture(autouse=True)
+def require_model_dependencies(request):
+    """Keep non-Transformers cases in this mixed module runnable without extras."""
+    if request.node.get_closest_marker("hf_model"):
+        pytest.importorskip("torch")
+        pytest.importorskip("transformers")
+        pytest.importorskip("sentence_transformers")
 
 
 class TestFeatureDetection:
@@ -234,6 +242,7 @@ class TestGracefulDegradation:
         )
         
         # Create test embeddings
+        np = pytest.importorskip("numpy")
         test_embeddings = np.random.randn(3, 384).astype(np.float32)
         
         # Should use truncation fallback instead of PCA
@@ -381,6 +390,7 @@ class TestEdgeCases:
         )
         
         # Create test embeddings
+        np = pytest.importorskip("numpy")
         test_embeddings = np.random.randn(2, 384).astype(np.float32)
         
         # Should handle gracefully

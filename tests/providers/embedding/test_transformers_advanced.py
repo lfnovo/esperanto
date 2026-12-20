@@ -2,11 +2,14 @@
 
 from unittest.mock import patch
 
-import numpy as np
 import pytest
 
 from esperanto.common_types.task_type import EmbeddingTaskType
 from esperanto.factory import AIFactory
+
+pytest.importorskip("torch")
+pytest.importorskip("transformers")
+np = pytest.importorskip("numpy")
 
 
 @pytest.fixture

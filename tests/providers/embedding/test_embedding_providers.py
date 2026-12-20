@@ -264,6 +264,7 @@ def vertex_embedding_model(mock_vertex_client):
 # Test base embedding model configuration
 class TestEmbeddingModel(EmbeddingModel):
     """Test implementation of EmbeddingModel."""
+    __test__ = False
 
     def _get_models(self):
         """Get available models (internal method)."""

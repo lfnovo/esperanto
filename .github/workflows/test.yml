@@ -1,6 +1,14 @@
 name: Test
 
 on:
+  workflow_call:
+    inputs:
+      offline_only:
+        description: Exclude the job that downloads Hugging Face models
+        required: true
+        type: boolean
+  push:
+    branches: [main]
   pull_request:
     branches: [ main, 'feat/*' ]
 
@@ -12,49 +20,58 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
       fail-fast: false
 
     steps:
-    - uses: actions/checkout@v5
-      with:
-        persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check the full PR diff
+        id: scope
+        run: python3 scripts/ci_scope.py >> "$GITHUB_OUTPUT"
 
-    - name: Install uv
-      uses: astral-sh/setup-uv@v6
-      with:
-        python-version: ${{ matrix.python-version }}
+      - name: Install uv
+        if: steps.scope.outputs.docs_only != 'true'
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python-version }}
 
-    - name: Load cached venv
-      uses: actions/cache@v4
-      with:
-        path: .venv
-        key: venv-${{ runner.os }}-${{ matrix.python-version }}-${{ hashFiles('pyproject.toml') }}
+      - name: Install locked dependencies
+        if: steps.scope.outputs.docs_only != 'true'
+        run: uv sync --locked --all-extras
 
-    # Always run the sync — a cache hit only warms .venv; skipping the install on
-    # a hit lets a partial/poisoned cache (e.g. missing numpy/torch) persist
-    # forever. `uv sync` is fast and idempotent against a warm cache.
-    - name: Create venv and install dependencies
-      run: |
-        uv sync --all-extras && uv pip install mxbai-rerank
-
-    - name: Run tests
-      run: uv run pytest -v tests/providers tests/unit tests/common_types tests/test_deprecation_warnings.py
+      - name: Run offline suite
+        if: steps.scope.outputs.docs_only != 'true'
+        run: make test
+        env:
+          PYTEST_ARGS: --cov=esperanto --cov-report=term-missing --cov-fail-under=79
 
   hf-models:
+    # Publishing (tag or manual) requires only the offline matrix, never Hub downloads.
+    if: inputs.offline_only != true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Check the full PR diff
+        id: scope
+        run: python3 scripts/ci_scope.py >> "$GITHUB_OUTPUT"
       - uses: astral-sh/setup-uv@v6
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           python-version: "3.12"
       - uses: actions/cache@v4
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           path: ~/.cache/huggingface/hub
           key: hf-${{ runner.os }}-${{ hashFiles('tests/providers/embedding/test_*transformers*.py', 'tests/providers/embedding/test_advanced_features.py') }}
           restore-keys: |
             hf-${{ runner.os }}-
-      - run: uv sync --all-extras
-      - run: uv run pytest tests/providers -m hf_model --no-cov
+      - run: uv sync --locked --all-extras
+        if: steps.scope.outputs.docs_only != 'true'
+      - run: uv run --locked pytest tests/providers -m hf_model
+        if: steps.scope.outputs.docs_only != 'true'

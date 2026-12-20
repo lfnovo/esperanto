@@ -50,7 +50,7 @@ Open an issue with:
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
 3. Make your changes
-4. Run the tests (`uv run pytest -v`)
+4. Run the default offline suite with `make test`
 5. Commit your changes using [conventional commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, etc.) — pre-commit hooks run `ruff check` and `mypy` automatically on commit
 6. Push and open a Pull Request
 
@@ -107,12 +107,14 @@ pre-commit run --all-files
 
 The hooks run `ruff check` and `mypy src/esperanto` — the same commands enforced in `.github/workflows/lint.yml`. They delegate to `uv run` so they use the exact versions from `pyproject.toml`.
 
-4. Run tests:
+4. Run the offline suite
 ```bash
-uv run pytest -v
+uv sync --locked --all-extras
+make test
 ```
 
-The default suite excludes `release` and `hf_model`. It permits IPv4 loopback
+The default offline suite excludes `tests/integration` and tests marked
+`release` or `hf_model`. It permits connections to `127.0.0.1`
 and Unix sockets, clears provider settings and disables Google credential
 discovery. Use `monkeypatch.setenv` for test credentials. Keep credential
 checks and network probes out of collection. In integration tests use
@@ -137,6 +139,28 @@ The project's ruff configuration is in `pyproject.toml` and enforces:
 - Line length of 88 characters
 - Standard Python style rules (E, F)
 - Import sorting (I)
+
+## CI scope
+
+The offline job runs `make test` on Python 3.10–3.13 and adds coverage reporting
+through `PYTEST_ARGS`. Reproduce the coverage gate locally with
+`make test PYTEST_ARGS="--cov=esperanto --cov-report=term-missing --cov-fail-under=79"`.
+Publishing waits for this matrix on the same commit.
+
+On pull requests, [the scope check](scripts/ci_scope.py) compares the merge
+base with the PR head. It examines both sides of renames and includes deleted
+paths. Required jobs still report their status, but skip dependency installation,
+Python tests and lint when **every** changed file is one of the following.
+
+- Markdown at the repository root or under `docs/`, `decisions/` or `.maintainer/`
+- `AGENTS.md` or `CLAUDE.md` instructions at any depth
+- `.maintainer/profile.toml`
+
+Fixtures, executable examples, dependencies, build or workflow changes,
+unknown paths, mixed PRs and unavailable diffs run the full checks.
+Pushes to `main`, tags and manual publication always run the offline suite.
+Only PRs and pushes to `main` run the separate Hugging Face job. Neither tag
+nor manual publication depends on downloading model weights.
 
 ## Release Tests
 
@@ -314,7 +338,7 @@ Most new provider requests are OpenAI-compatible endpoints. These are handled by
 2. Add tests in `tests/providers/llm/test_profiles.py`
 3. Add docs in `docs/providers/{provider}.md`
 4. Update provider matrices in `README.md`, `docs/providers/README.md`, `docs/configuration.md`
-5. Run the full test suite: `uv run pytest -v`
+5. Run the default offline suite with `make test`
 
 ### Adding a First-class Provider (unique API)
 
@@ -333,7 +357,7 @@ If approved, follow this checklist:
 - [ ] Add optional import in `src/esperanto/__init__.py` with try/except
 - [ ] Write tests in `tests/providers/{type}/test_{provider}.py`
 - [ ] Add docs in `docs/providers/{provider}.md`
-- [ ] Run the full test suite: `uv run pytest -v`
+- [ ] Run the default offline suite with `make test`
 
 ## Adding a New Feature
 

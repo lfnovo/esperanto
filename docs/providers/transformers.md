@@ -26,19 +26,11 @@ Install Esperanto with transformers extras:
 pip install "esperanto[transformers]"
 ```
 
-This installs:
-- `transformers>=4.40.0` - Core Hugging Face library
-- `torch>=2.2.2` - PyTorch framework
-- `sentence-transformers>=2.2.0` - Enhanced embedding features
-- `scikit-learn>=1.3.0` - PCA dimension reduction
-- `numpy>=1.21.0` - Numerical operations
+The Transformers extra includes `mxbai-rerank` for Mixedbread v2 alongside
+PyTorch, Transformers, Sentence Transformers, scikit-learn and NumPy.
+See [pyproject.toml](../../pyproject.toml) for supported versions.
 
 ### Optional Dependencies
-
-**For Mixedbread v2 Reranking:**
-```bash
-pip install mxbai-rerank
-```
 
 **For GPU Support:**
 ```bash
@@ -404,11 +396,6 @@ results = reranker.rerank(query, documents)
 
 **Example - Mixedbread v2 (Latest Performance):**
 
-```bash
-# First install the dependency
-pip install mxbai-rerank
-```
-
 ```python
 # Use latest high-performance models
 reranker = AIFactory.create_reranker(
@@ -677,7 +664,7 @@ Models loading slowly
 ```
 ImportError: No module named 'mxbai_rerank'
 ```
-**Solution:** Install dependency: `pip install mxbai-rerank`
+Install the Transformers extra with `pip install "esperanto[transformers]"`.
 
 ### Best Practices
 

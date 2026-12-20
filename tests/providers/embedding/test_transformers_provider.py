@@ -10,7 +10,14 @@ from esperanto.factory import AIFactory
 
 
 @pytest.fixture
-def model():
+def transformers_dependencies():
+    pytest.importorskip("torch")
+    pytest.importorskip("transformers")
+    pytest.importorskip("numpy")
+
+
+@pytest.fixture
+def model(transformers_dependencies):
     """Create a test model instance."""
     return AIFactory.create_embedding(
         provider="transformers",
@@ -96,7 +103,7 @@ def test_model_list():
 
 
 @pytest.mark.hf_model
-def test_quantization():
+def test_quantization(transformers_dependencies):
     """Test model initialization with quantization."""
     pytest.importorskip("bitsandbytes")
 
@@ -128,7 +135,9 @@ def _mock_metadata_version(name: str) -> str:
         ("8bit", False, True),
     ],
 )
-def test_quantization_uses_bits_and_bytes_config(quantize, expected_4bit, expected_8bit):
+def test_quantization_uses_bits_and_bytes_config(
+    transformers_dependencies, quantize, expected_4bit, expected_8bit
+):
     """Test that quantization passes a BitsAndBytesConfig with the correct flags to from_pretrained."""
     from transformers import BitsAndBytesConfig
 

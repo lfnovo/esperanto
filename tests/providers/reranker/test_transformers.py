@@ -3,10 +3,18 @@
 from unittest.mock import Mock, patch
 
 import pytest
-import torch
 
 from esperanto.common_types.reranker import RerankResponse
 from esperanto.providers.reranker.transformers import TransformersRerankerModel
+
+
+@pytest.fixture(autouse=True)
+def offline_device(monkeypatch):
+    """Mocked loaders should work even when hardware detection is unavailable."""
+    from esperanto.providers.reranker import transformers
+
+    if transformers.torch is None:
+        monkeypatch.setattr(TransformersRerankerModel, "_detect_device", lambda self: "cpu")
 
 
 class TestTransformersRerankerStrategyDetection:
@@ -98,9 +106,10 @@ class TestTransformersRerankerStrategyDetection:
                 strategy = reranker._get_model_strategy(model_name)
                 assert strategy == "mixedbread_v2", f"Failed for {model_name}"
 
-    @patch("esperanto.providers.reranker.transformers.AutoConfig.from_pretrained", side_effect=OSError)
+    @patch("esperanto.providers.reranker.transformers.AutoConfig")
     def test_strategy_detection_unsupported_model(self, mock_config):
         """Test that unsupported models raise appropriate error."""
+        mock_config.from_pretrained.side_effect = OSError
         with patch('esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE', True):
             reranker = object.__new__(TransformersRerankerModel)
             
@@ -120,7 +129,6 @@ class TestTransformersRerankerCausalLMStrategy:
         # Mock torch components
         mock_torch.cuda.is_available.return_value = False
         mock_torch.backends.mps.is_available.return_value = False
-        mock_torch.float32 = torch.float32
         
         # Mock tokenizer
         mock_tokenizer = Mock()
@@ -278,6 +286,7 @@ class TestTransformersRerankerSequenceClassificationStrategy:
         """Test reranking functionality for sequence classification strategy."""
         # Mock model and tokenizer
         mock_model = Mock()
+        torch = pytest.importorskip("torch")
         mock_model.compute_score.return_value = torch.tensor([0.8, 0.3, 0.6])
         mock_tokenizer = Mock()
         mock_model_class.from_pretrained.return_value = mock_model
@@ -323,10 +332,8 @@ class TestTransformersRerankerMixedbreadV2Strategy:
     @patch('esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE', True)
     def test_mixedbread_v2_not_available(self):
         """Test error when mxbai-rerank library is not available."""
-        with patch('esperanto.providers.reranker.transformers.TransformersRerankerModel._load_mixedbread_v2_model') as mock_load:
-            mock_load.side_effect = ImportError("mxbai-rerank library required")
-            
-            with pytest.raises(ImportError, match="mxbai-rerank library required"):
+        with patch("esperanto.providers.reranker.transformers.MXBAI_AVAILABLE", False):
+            with pytest.raises(ImportError, match=r"esperanto\[transformers\]"):
                 TransformersRerankerModel(model_name="mixedbread-ai/mxbai-rerank-base-v2")
 
     @patch('esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE', True)
