@@ -338,11 +338,6 @@ asyncio.run(main())
 
 See [Resource Management](../advanced/connection-resource-management.md) for more details.
 
-For both `Choice` and `StreamChoice`, a null `finish_reason` stays Python
-`None`. Check `choice.finish_reason is not None` before interpreting a stop
-reason. Intermediate chunks can carry text or tool arguments while the
-reason is still absent.
-
 ### Handling Reasoning Traces
 
 ```python
