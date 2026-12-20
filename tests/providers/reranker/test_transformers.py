@@ -503,10 +503,29 @@ class TestTransformersRerankerUniversalFunctionality:
                 
                 # Test that the causal_lm strategy handles errors gracefully
                 # by directly calling the strategy method that has error handling
-                scores = reranker._rerank_causal_lm("test query", ["doc1", "doc2"])
+                with pytest.warns(DeprecationWarning, match="3.0.*RuntimeError"):
+                    scores = reranker._rerank_causal_lm("test query", ["doc1", "doc2"])
                 
                 # Should return zero scores when processing fails
                 assert scores == [0.0, 0.0]
+
+
+@pytest.mark.parametrize("strategy", ["sentence_transformers", "sequence_classification", "causal_lm", "mixedbread_v2"])
+@pytest.mark.parametrize("use_async", [False, True])
+async def test_scoring_failure_warns_before_3_0(strategy, use_async):
+    with patch.object(TransformersRerankerModel, "__post_init__"):
+        model = TransformersRerankerModel(model_name="local/test")
+    model._config = {"model_name": "local/test"}
+    model.strategy = strategy
+    model.model = Mock()
+    model.model.rank.side_effect = RuntimeError("failed")
+    model.model.compute_score.side_effect = RuntimeError("failed")
+    model._process_inputs = Mock(side_effect=RuntimeError("failed"))
+    args = ("query", ["first", "second"])
+    with pytest.warns(DeprecationWarning, match=f"{strategy}.*3.0.*RuntimeError") as caught:
+        response = await model.arerank(*args) if use_async else model.rerank(*args)
+    assert len(caught) == 1
+    assert [item.relevance_score for item in response.results] == [0.5, 0.5]
 
 
 class TestTransformersRerankerInputValidation:

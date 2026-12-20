@@ -60,6 +60,9 @@ The following APIs are targeted for removal in 3.0. See the
 - Pass `api_key` and `base_url` to `create_text_to_speech` through `config`.
 - Replace `OpenAICompatibleProfile(default_model=...)` with `default_models`.
 - Replace `DeepSeekLanguageModel` and `XAILanguageModel` with `AIFactory.create_language`.
+- Transformers rerankers warn when a scoring exception triggers the equal-score
+  fallback. In 3.0, catch `RuntimeError` from `rerank` or `arerank` to handle
+  failures. See the [migration example](docs/migrating-to-3.0.md#transformers-reranker-failures). (#376)
 
 **Pending separately.** The proposed 3.0 change to the default for score
 normalization in Cohere, Jina and Voyage depends on the 2.x opt-in and warning

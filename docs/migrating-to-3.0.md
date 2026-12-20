@@ -54,6 +54,26 @@ for call in message.tool_calls or []:
     print(call.id, call.function.name, call.function.arguments)
 ```
 
+## Transformers reranker failures
+
+In 2.x, a local scorer exception produces equal scores and a `DeprecationWarning`.
+Starting with 3.0, `rerank` and `arerank` will raise `RuntimeError` on scoring
+failure. Decide whether to propagate that error or keep the original retrieval
+order. An application that accepts unranked results can prepare now.
+
+```python
+try:
+    ranking = reranker.rerank(query, documents)
+except RuntimeError:
+    ordered = list(documents)
+else:
+    ordered = [documents[item.index] for item in ranking.results]
+```
+
+For async callers, use `ranking = await reranker.arerank(query, documents)`
+inside the same `try` block. Equal scores can also be valid ties. Do not use
+them to detect failures.
+
 ## Changes still under consideration
 
 These proposals have separate rollout steps. Wait for the corresponding

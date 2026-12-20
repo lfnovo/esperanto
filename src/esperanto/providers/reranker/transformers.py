@@ -1,8 +1,10 @@
 """Universal transformers reranker provider with 4-strategy architecture."""
 
 import asyncio
+import logging
 import os
 import re
+import warnings
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Dict, List, Optional
@@ -288,6 +290,17 @@ class TransformersRerankerModel(RerankerModel):
         except Exception as e:
             raise RuntimeError(f"Failed to load Mixedbread v2 model {self.get_model_name()}: {str(e)}")
 
+    def _deprecated_fallback(self, documents: List[str]) -> List[float]:
+        logging.getLogger(__name__).warning("Transformers scoring failed with %s, returning equal scores", self.strategy)
+        warnings.warn(
+            f"Transformers reranking failed with {self.strategy}. Returning equal scores "
+            "is deprecated. In Esperanto 3.0, catch RuntimeError from rerank or arerank "
+            "to handle scoring failures.",
+            DeprecationWarning,
+            stacklevel=5,
+        )
+        return [0.0] * len(documents)
+
     def _score_all_pairs(self, query: str, documents: List[str]) -> List[float]:
         """Universal scoring method that dispatches to appropriate strategy."""
         if self.strategy == "sentence_transformers":
@@ -314,10 +327,8 @@ class TransformersRerankerModel(RerankerModel):
             
             return ordered_scores
             
-        except Exception as e:
-            import logging
-            logging.warning(f"CrossEncoder reranker error: {str(e)}")
-            return [0.0] * len(documents)
+        except Exception:
+            return self._deprecated_fallback(documents)
 
     def _rerank_sequence_classification(self, query: str, documents: List[str]) -> List[float]:
         """Rerank using AutoModelForSequenceClassification."""
@@ -330,10 +341,8 @@ class TransformersRerankerModel(RerankerModel):
             
             return scores.tolist() if hasattr(scores, 'tolist') else list(scores)
             
-        except Exception as e:
-            import logging
-            logging.warning(f"Sequence classification reranker error: {str(e)}")
-            return [0.0] * len(documents)
+        except Exception:
+            return self._deprecated_fallback(documents)
 
     def _rerank_causal_lm(self, query: str, documents: List[str]) -> List[float]:
         """Rerank using AutoModelForCausalLM (Qwen style)."""
@@ -351,10 +360,8 @@ class TransformersRerankerModel(RerankerModel):
             
             return scores
             
-        except Exception as e:
-            import logging
-            logging.warning(f"Causal LM reranker error: {str(e)}")
-            return [0.0] * len(documents)
+        except Exception:
+            return self._deprecated_fallback(documents)
 
     def _rerank_mixedbread_v2(self, query: str, documents: List[str]) -> List[float]:
         """Rerank using mxbai-rerank library."""
@@ -373,15 +380,12 @@ class TransformersRerankerModel(RerankerModel):
                     scores[original_index] = score
                 else:
                     # Handle missing or invalid corpus_id
-                    import logging
-                    logging.warning(f"Invalid or missing corpus_id for result {i}: {original_index}")
+                    logging.getLogger(__name__).warning(f"Invalid or missing corpus_id for result {i}: {original_index}")
             
             return scores
             
-        except Exception as e:
-            import logging
-            logging.warning(f"Mixedbread v2 reranker error: {str(e)}")
-            return [0.0] * len(documents)
+        except Exception:
+            return self._deprecated_fallback(documents)
 
     def _format_instruction(self, instruction: Optional[str], query: str, doc: str) -> str:
         """Format the instruction for Qwen reranker."""
