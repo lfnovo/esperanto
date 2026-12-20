@@ -11,18 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 adapt belong under **Changed** with a **Breaking** label in a major release,
 after a minor release with migration guidance.
 
-## [3.0.0] - Planned
-
-Release only after a 2.x minor has shipped the scoring fallback warning and
-migration guide from [#432](https://github.com/lfnovo/esperanto/pull/432).
-
-### Changed
-
-- **Breaking** Transformers rerankers raise `RuntimeError` for failed scoring or
-  malformed rankings. Catch it around `rerank` or `arerank` to fall back to the
-  original document order if needed. Generic sequence classifiers now use
-  CrossEncoder and Mixedbread v2 results use their document indices. (#376)
-
 ## [Unreleased]
 
 ### Changed
@@ -55,6 +43,13 @@ migration guide from [#432](https://github.com/lfnovo/esperanto/pull/432).
 
 ### Fixed
 
+- **Transformers reranking (#376).** A failed scorer could return fabricated
+  scores of `0.5`. This data correctness fix ships in 2.x because callers
+  cannot distinguish a failed ranking from a genuine tie. Scoring failures
+  and malformed rankings now raise `RuntimeError`. Catch it around `rerank`
+  or `arerank` if you want to keep the original retrieval order on failure.
+  Generic sequence classifiers use CrossEncoder, and Mixedbread v2 scores
+  are matched to the original document indices.
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
@@ -936,7 +931,6 @@ See the [3.0 migration guide](docs/migrating-to-3.0.md#model-discovery) for the 
 
 **For older versions, see Git history.**
 
-[3.0.0]: https://github.com/lfnovo/esperanto/compare/v2.28.0...fix/376-reranker-errors
 [Unreleased]: https://github.com/lfnovo/esperanto/compare/v2.28.0...HEAD
 [2.28.0]: https://github.com/lfnovo/esperanto/compare/v2.27.0...v2.28.0
 [2.27.0]: https://github.com/lfnovo/esperanto/compare/v2.26.0...v2.27.0
