@@ -1,0 +1,25 @@
+docs/providers/anthropic.md
+  s_8c2db4b4ab7181::t_dcff4b3cad919c 78-80
+src/esperanto/providers/llm/AGENTS.md
+  s_8c2db4b4ab7181::t_0aeceddc723514 11
+src/esperanto/providers/llm/gemini_format.py
+  s_8c2db4b4ab7181::t_34c9045c41ddb6 41,110-114
+tests/providers/llm/test_gemini_format.py
+  s_8c2db4b4ab7181::t_4a938029838e3e 236-257
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8efa267d8d28a4b07363c6b02030dc0a389a386b",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
