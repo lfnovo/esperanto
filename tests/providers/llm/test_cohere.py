@@ -197,6 +197,8 @@ class TestCohereLanguageModel:
             ({"type": "function", "function": None}, "function name"),
             ({"type": "function", "function": {"name": ""}}, "function name"),
             ({"type": "function"}, "function name"),
+            ({}, "function name"),
+            ({"unexpected": True}, "function name"),
             ({"name": "get_weather"}, "function name"),
             ({"type": "tool", "name": "unknown_tool"}, "function name"),
         ],

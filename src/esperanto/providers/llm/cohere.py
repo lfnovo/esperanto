@@ -256,11 +256,7 @@ class CohereLanguageModel(LanguageModel):
         if stream:
             payload["stream"] = True
 
-        if isinstance(tool_choice, dict) and (
-            tool_choice.get("type") == "function"
-            or "function" in tool_choice
-            or "name" in tool_choice
-        ):
+        if isinstance(tool_choice, dict):
             function = tool_choice.get("function")
             name = function.get("name") if isinstance(function, dict) else None
             if not isinstance(name, str) or not name.strip():

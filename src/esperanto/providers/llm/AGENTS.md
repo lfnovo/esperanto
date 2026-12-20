@@ -111,6 +111,10 @@ Per-provider request shape (schema mode):
 - Ollama: `format=<schema dict>`
 - Cohere: `response_format={"type": "json_object", "schema": ...}`
 
+Cohere named choices require `function.name` and send only matching tools
+with `REQUIRED`. Anthropic `none` disables tools even when parallel calls are
+disabled. A parallel restriction alone uses `auto`.
+
 Anthropic forced tool choice: models matching `_NO_FORCED_TOOL_CHOICE_PREFIXES`
 (Opus 5.5, Sonnet 5.5, Fable 5.1, Mythos 5.1) reject `tool_choice` "any"/"tool"
 with a 400; `_convert_tool_choice_to_anthropic()` sends "auto" instead and warns.
