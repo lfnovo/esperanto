@@ -39,7 +39,7 @@ All providers inherit from `EmbeddingModel` (base.py:16) and must:
 
 3. **Handle Advanced Features**:
    - Task-aware embeddings via `self.task_type` (EmbeddingTaskType enum)
-   - Late chunking via `self.late_chunking` boolean
+   - Late chunking via `self.late_chunking` boolean. Transformers records actual chunk counts per input before batching. Never infer the mapping from text length.
    - Output dimensions via `self.output_dimensions`
    - Truncation control via `self.truncate_at_max_length`
 

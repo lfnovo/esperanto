@@ -447,6 +447,20 @@ model = AIFactory.create_embedding(
 
 ### Semantic Late Chunking
 
+With `late_chunking=True`, Esperanto returns the mean of each input's own
+chunk vectors, in input order. A missing chunk or a mismatch between the
+number of chunks and vectors raises `RuntimeError`.
+
+**Checking existing indexes.** Check ingestion settings for collections built
+with the Transformers provider and late chunking enabled. Earlier versions
+estimated chunk counts from text length. A multi-text call that split any
+input could mix vectors between documents or return zeros, especially for
+long passages without sentence boundaries. Zero vectors are a warning sign,
+but mixed vectors can look valid. Re-embed affected calls from the original
+texts using the same model and settings, and replace the indexed vectors by
+document ID. If you cannot reconstruct call boundaries, rebuild the affected
+collection. Calls with late chunking disabled are unaffected.
+
 Intelligently segment long texts that exceed model context:
 
 ```python
