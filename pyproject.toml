@@ -48,8 +48,10 @@ package-dir = {"esperanto" = "src/esperanto"}
 asyncio_mode = "auto"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
-addopts = "-v --cov=esperanto --cov-report=term-missing -m 'not release'"
+addopts = "-v --cov=esperanto --cov-report=term-missing -m 'not release and not hf_model' --allow-hosts=127.0.0.1 --allow-unix-socket"
 markers = [
+    "hf_model: downloads and runs Hugging Face model weights",
+    "release_skipif(condition, reason): check prerequisites after loading release credentials",
     "release: real-API tests run before each release (costs money, requires keys)",
 ]
 
@@ -80,6 +82,7 @@ dev = [
     "pytest-mock>=3.14.0",
     "pytest-asyncio>=0.25.3",
     "pytest-cov>=6.0.0",
+    "pytest-socket>=0.7.0",
     "responses>=0.25.6",
     "python-dotenv>=1.0.1",
     "types-requests>=2.32.0.20241016",

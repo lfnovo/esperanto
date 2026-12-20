@@ -98,7 +98,8 @@ class TestTransformersRerankerStrategyDetection:
                 strategy = reranker._get_model_strategy(model_name)
                 assert strategy == "mixedbread_v2", f"Failed for {model_name}"
 
-    def test_strategy_detection_unsupported_model(self):
+    @patch("esperanto.providers.reranker.transformers.AutoConfig.from_pretrained", side_effect=OSError)
+    def test_strategy_detection_unsupported_model(self, mock_config):
         """Test that unsupported models raise appropriate error."""
         with patch('esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE', True):
             reranker = object.__new__(TransformersRerankerModel)

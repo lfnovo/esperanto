@@ -347,50 +347,42 @@ class TestHTTPClientTimeoutIntegration:
         assert model.client.timeout.read == 60.0
         assert model.async_client.timeout.read == 60.0
 
-    def test_environment_variable_timeout_http_clients(self):
+    def test_environment_variable_timeout_http_clients(self, monkeypatch):
         """Test that HTTP clients use environment variable timeouts."""
         # Set environment variable
-        os.environ["ESPERANTO_LLM_TIMEOUT"] = "90.0"
+        monkeypatch.setenv("ESPERANTO_LLM_TIMEOUT", "90.0")
 
-        try:
-            class TestLanguageModel(LanguageModel):
-                def __init__(self, **kwargs):
-                    self.model_name = kwargs.get("model_name", "test")
-                    self.api_key = "test-key"
-                    self.base_url = "https://api.test.com"
-                    self._config = {}
-                    super().__post_init__()
-                    self._create_http_clients()
+        class TestLanguageModel(LanguageModel):
+            def __init__(self, **kwargs):
+                self.model_name = kwargs.get("model_name", "test")
+                self.api_key = "test-key"
+                self.base_url = "https://api.test.com"
+                self._config = {}
+                super().__post_init__()
+                self._create_http_clients()
 
-                def chat_complete(self, messages, **kwargs):
-                    pass
+            def chat_complete(self, messages, **kwargs):
+                pass
 
-                async def achat_complete(self, messages, **kwargs):
-                    pass
+            async def achat_complete(self, messages, **kwargs):
+                pass
 
-                def _get_default_model(self):
-                    return "test-model"
+            def _get_default_model(self):
+                return "test-model"
 
-                
-                def provider(self):
-                    return "test"
+            def provider(self):
+                return "test"
 
-                
-                def _get_models(self):
-                    return []
+            def _get_models(self):
+                return []
 
-                def to_langchain(self):
-                    pass
+            def to_langchain(self):
+                pass
 
-            model = TestLanguageModel()
-
-            # Check that HTTP clients use environment variable timeout
-            assert model.client.timeout.read == 90.0
-            assert model.async_client.timeout.read == 90.0
-
-        finally:
-            # Clean up environment variable
-            os.environ.pop("ESPERANTO_LLM_TIMEOUT", None)
+        model = TestLanguageModel()
+        # Check that HTTP clients use environment variable timeout
+        assert model.client.timeout.read == 90.0
+        assert model.async_client.timeout.read == 90.0
 
 
 class TestRealProviderTimeoutIntegration:
