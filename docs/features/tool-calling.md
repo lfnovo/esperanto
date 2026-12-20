@@ -337,7 +337,7 @@ while True:
 
 ## Validation
 
-Esperanto can validate tool call arguments against the JSON schema:
+Enable `validate_tool_calls` to check arguments against the JSON schema. A mismatch raises `ToolCallValidationError`, a subclass of `EsperantoError`.
 
 ```python
 from esperanto.common_types import ToolCallValidationError

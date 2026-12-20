@@ -315,8 +315,8 @@ texts = ["Hello, world!", "Another document", "More text"]
 response = embedder.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
 ```
 
 **Example - Task-Optimized Embeddings:**
@@ -352,7 +352,7 @@ async def embed_documents():
     texts = ["Document 1", "Document 2", "Document 3"]
     response = await embedder.aembed(texts)
 
-    return [item.embedding for item in response.data]
+    return response
 
 # Run async
 # embeddings = await embed_documents()

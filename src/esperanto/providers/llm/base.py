@@ -5,13 +5,12 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, AsyncGenerator, Dict, Generator, List, Optional, Union
 
-from esperanto.common_types import (
-    ChatCompletion,
-    ChatCompletionChunk,
-    Model,
-    Tool,
+from esperanto.common_types import ChatCompletion, ChatCompletionChunk, Model, Tool
+from esperanto.utils.connect import (
+    HttpConnectionMixin,
+    _DefaultConfig,
+    _warn_private_config,
 )
-from esperanto.utils.connect import HttpConnectionMixin
 
 
 @dataclass
@@ -32,14 +31,14 @@ class LanguageModel(HttpConnectionMixin, ABC):
     tools: Optional[List[Tool]] = None
     tool_choice: Optional[Union[str, Dict[str, Any]]] = None
     parallel_tool_calls: Optional[bool] = None
-    _config: Dict[str, Any] = field(default_factory=dict, repr=False)
+    _config: Dict[str, Any] = field(default_factory=_DefaultConfig, repr=False)
 
     @property
     def models(self) -> List[Model]:
         """List all available models for this provider.
 
         .. deprecated:: 2.8.0
-            The `.models` property is deprecated and will be removed in version 3.0.
+            The `.models` property is deprecated and will be removed in 3.0.
             Use `AIFactory.get_provider_models(provider_name)` instead for static
             model discovery without creating provider instances.
 
@@ -47,7 +46,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
             List[Model]: List of available models
         """
         warnings.warn(
-            f"The `.models` property is deprecated and will be removed in version 3.0. "
+            f"The `.models` property is deprecated and will be removed in 3.0. "
             f"Use AIFactory.get_provider_models('{self.provider}') instead for static "
             f"model discovery without creating provider instances.",
             DeprecationWarning,
@@ -69,6 +68,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
 
     def __post_init__(self):
         """Initialize configuration after dataclass initialization."""
+        _warn_private_config(self)
         # Initialize config with default values
         self._config = {
             "model_name": self.model_name,
@@ -85,11 +85,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
         # Update with any provided config
         if hasattr(self, "config") and self.config:
             self._config.update(self.config)
-
-            # Update instance attributes from config
-            for key, value in self._config.items():
-                if hasattr(self, key):
-                    setattr(self, key, value)
+            self._apply_config_attributes(self._config)
 
     def _clean_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
         """Remove None values from config dictionary."""
