@@ -83,6 +83,10 @@ after a minor release with migration guidance.
 
 ### Deprecated
 
+- Cohere, Jina and Voyage rerankers warn when `normalize_scores` is omitted.
+  Set `config={"normalize_scores": False}` to use provider scores, the 3.0
+  default, or `config={"normalize_scores": True}` to keep per-call scaling. (#377)
+
 Field deprecation warnings require Pydantic 2.7 or later.
 The following APIs are targeted for removal in 3.0. See the
 [migration guide](docs/migrating-to-3.0.md) for replacements and prerequisites.
