@@ -936,6 +936,7 @@ See the [3.0 migration guide](docs/migrating-to-3.0.md#model-discovery) for the 
 
 **For older versions, see Git history.**
 
+[3.0.0]: https://github.com/lfnovo/esperanto/compare/v2.28.0...fix/376-reranker-errors
 [Unreleased]: https://github.com/lfnovo/esperanto/compare/v2.28.0...HEAD
 [2.28.0]: https://github.com/lfnovo/esperanto/compare/v2.27.0...v2.28.0
 [2.27.0]: https://github.com/lfnovo/esperanto/compare/v2.26.0...v2.27.0
