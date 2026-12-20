@@ -50,7 +50,7 @@ Open an issue with:
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
 3. Make your changes
-4. Run the tests (`make test`)
+4. Run the default offline suite with `make test`
 5. Commit your changes using [conventional commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, etc.) — pre-commit hooks run `ruff check` and `mypy` automatically on commit
 6. Push and open a Pull Request
 
@@ -113,7 +113,8 @@ uv sync --locked --all-extras
 make test
 ```
 
-The default suite excludes `release` and `hf_model`. It permits IPv4 loopback
+The default offline suite excludes `tests/integration` and tests marked
+`release` or `hf_model`. It permits connections to `127.0.0.1`
 and Unix sockets, clears provider settings and disables Google credential
 discovery. Use `monkeypatch.setenv` for test credentials. Keep credential
 checks and network probes out of collection. In integration tests use
@@ -337,7 +338,7 @@ Most new provider requests are OpenAI-compatible endpoints. These are handled by
 2. Add tests in `tests/providers/llm/test_profiles.py`
 3. Add docs in `docs/providers/{provider}.md`
 4. Update provider matrices in `README.md`, `docs/providers/README.md`, `docs/configuration.md`
-5. Run the full test suite: `make test`
+5. Run the default offline suite with `make test`
 
 ### Adding a First-class Provider (unique API)
 
@@ -356,7 +357,7 @@ If approved, follow this checklist:
 - [ ] Add optional import in `src/esperanto/__init__.py` with try/except
 - [ ] Write tests in `tests/providers/{type}/test_{provider}.py`
 - [ ] Add docs in `docs/providers/{provider}.md`
-- [ ] Run the full test suite: `make test`
+- [ ] Run the default offline suite with `make test`
 
 ## Adding a New Feature
 

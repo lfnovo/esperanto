@@ -236,14 +236,14 @@ All providers use utility mixins:
 
 1. **Before implementing**: Read relevant base class + 2-3 provider examples
 2. **During implementation**: Follow patterns exactly, check tests frequently
-3. **After implementation**: Run full test suite, update docs
+3. **After implementation**: Run the default offline suite and update docs
 4. **Before committing**: Ensure tests pass, check consistency with sibling providers
 
 ## Common Commands
 
-- **Run all tests**: `make test`
-- **Run specific test**: `uv run pytest tests/providers/llm/test_openai.py -v`
-- **Run integration tests**: `uv run pytest tests/integration/ -v`
+- **Run the default offline suite**: `make test`
+- **Run specific test**: `uv run pytest tests/providers/llm/test_openai_provider.py -v`
+- **Release tests** require maintainer authorization as described below.
 - **Validate package artifacts**: `make package-check`
 - **Check types**: `uv run mypy src/esperanto`
 - **Fix lint issues**: `uv run ruff check . --fix`
@@ -261,10 +261,9 @@ uv sync --locked --all-extras && make test
 ```
 
 This runs all tests outside `tests/integration` except `release` and `hf_model`,
-including root-level tests. Use the [coverage command](CONTRIBUTING.md#ci-scope)
-to reproduce CI. The pytest summary reports the current count and runtime.
-For reference, the #388 coverage run on Python 3.10 selected about 2,200 tests
-and took about 37 seconds.
+including root-level tests. The pytest summary reports the current count and
+runtime. To reproduce [CI coverage](CONTRIBUTING.md#ci-scope), run
+`make test PYTEST_ARGS="--cov=esperanto --cov-report=term-missing --cov-fail-under=79"`.
 
 Only `127.0.0.1` and Unix sockets are allowed. Use `monkeypatch` for environment
 changes. Tests that require Hugging Face weights use `@pytest.mark.hf_model`

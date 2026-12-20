@@ -9,6 +9,8 @@ on:
 jobs:
   tests:
     uses: ./.github/workflows/test.yml
+    with:
+      offline_only: true
 
   publish:
     needs: tests
