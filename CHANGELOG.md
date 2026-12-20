@@ -35,6 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
+- `Choice` and `StreamChoice` now preserve a null `finish_reason` as `None`.
+  This prevents callers from mistaking the string `"None"` for an early
+  end to a stream. (#371)
 
 ## [2.28.0] - 2026-10-03
 

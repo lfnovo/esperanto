@@ -334,6 +334,8 @@ def test_chat_complete_streaming(openai_model):
 
     # Verify we got chunks
     assert len(chunks) == 3  # 3 chunks before [DONE]
+    assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
+    assert chunks[-1].choices[0].finish_reason == "stop"
     
     # Check first chunk
     first_chunk = chunks[0]
@@ -361,6 +363,8 @@ async def test_achat_complete_streaming(openai_model):
 
     # Verify we got chunks
     assert len(chunks) == 3  # 3 chunks before [DONE]
+    assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
+    assert chunks[-1].choices[0].finish_reason == "stop"
     
     # Check first chunk
     first_chunk = chunks[0]

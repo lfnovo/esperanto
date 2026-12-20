@@ -167,8 +167,10 @@ def test_ollama_chat_complete_streaming():
     stream = model.chat_complete(messages, stream=True)
     chunks = list(stream)
     
-    assert len(chunks) > 0
+    assert len(chunks) == 3
     assert chunks[0].choices[0].delta.content == "Test"
+    assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
+    assert chunks[-1].choices[0].finish_reason == "stop"
 
 
 @pytest.mark.asyncio
@@ -244,8 +246,10 @@ async def test_ollama_achat_complete_streaming():
     async for chunk in stream:
         chunks.append(chunk)
 
-    assert len(chunks) > 0
+    assert len(chunks) == 3
     assert chunks[0].choices[0].delta.content == "Test"
+    assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
+    assert chunks[-1].choices[0].finish_reason == "stop"
 
 
 def test_ollama_to_langchain(ollama_model):
