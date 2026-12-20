@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_8c2db4b4ab7181::t_61608bce4217fc 60-61
+docs/advanced/model-discovery.md
+  s_8c2db4b4ab7181::t_bf0a046108c95f 575-580
+src/esperanto/model_discovery.py
+  s_8c2db4b4ab7181::t_44a56ec0db43c9 1048-1050
+src/esperanto/utils/AGENTS.md
+  s_8c2db4b4ab7181::t_5ff37da7b8be4f 153
+src/esperanto/utils/model_cache.py
+  s_8c2db4b4ab7181::t_07582e01fdbfc4 20,64
+tests/test_model_discovery.py
+  s_8c2db4b4ab7181::t_b1a4b59e003c01 6,261-264,1028,1030,1032-1034,1036,1038-1040,1042-1043,1045,1047-1112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bb55a22fb24bf760005bfa651ef425e2c8f80802",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
