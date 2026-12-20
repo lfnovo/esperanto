@@ -1036,9 +1036,11 @@ class TestModelCacheIntegration:
         monkeypatch.setattr("esperanto.model_discovery._model_cache", ModelCache())
 
     @pytest.fixture
-    def discover(self, provider):
-        credential = secrets.token_hex(16)
+    def credential(self):
+        return secrets.token_hex(16)
 
+    @pytest.fixture
+    def discover(self, provider, credential):
         def lookup(key=credential, endpoint="https://example.invalid/v1", kind="language"):
             return AIFactory.get_provider_models(provider, api_key=key, base_url=endpoint, model_type=kind)
 
@@ -1053,7 +1055,7 @@ class TestModelCacheIntegration:
             ]
             yield request
 
-    def test_cache_identity(self, discover, get):
+    def test_cache_identity(self, discover, get, credential):
         from esperanto.model_discovery import _model_cache as cache
 
         key = secrets.token_hex(16)
@@ -1063,7 +1065,7 @@ class TestModelCacheIntegration:
         assert get.call_count == 2
         assert discover(endpoint="https://other.invalid/v1")[0].id == "gpt-2"
         assert get.call_count == 3
-        assert all(key not in token for token in cache._cache)
+        assert all(credential not in token and key not in token for token in cache._cache)
 
     def test_native_model_type_filter(self, provider, get):
         lookup = get_openai_models if provider == "openai" else get_openai_compatible_models
