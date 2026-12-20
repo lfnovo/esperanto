@@ -84,8 +84,10 @@ after a minor release with migration guidance.
 ### Deprecated
 
 - Cohere, Jina and Voyage rerankers warn when `normalize_scores` is omitted.
-  Set `config={"normalize_scores": False}` to use provider scores, the 3.0
-  default, or `config={"normalize_scores": True}` to keep per-call scaling. (#377)
+  Set `config={"normalize_scores": True}` to keep the current per-call
+  scaling or `config={"normalize_scores": False}` to use provider scores.
+  The default stays unchanged in 2.x. The switch to provider scores is
+  planned for 3.0. (#377)
 
 Field deprecation warnings require Pydantic 2.7 or later.
 The following APIs are targeted for removal in 3.0. See the
@@ -101,10 +103,6 @@ The following APIs are targeted for removal in 3.0. See the
 - Pass `api_key` and `base_url` to `create_text_to_speech` through `config`.
 - Replace `OpenAICompatibleProfile(default_model=...)` with `default_models`.
 - Replace `DeepSeekLanguageModel` and `XAILanguageModel` with `AIFactory.create_language`.
-
-**Pending separately.** The proposed 3.0 change to the default for score
-normalization in Cohere, Jina and Voyage depends on the 2.x opt-in and warning
-in #377. No score behaviour changes in this release.
 
 ## [2.28.0] - 2026-10-03
 

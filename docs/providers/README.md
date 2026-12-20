@@ -288,7 +288,7 @@ from esperanto.factory import AIFactory
 # Best-in-class for each capability
 llm = AIFactory.create_language("anthropic", "claude-sonnet-5")
 embedder = AIFactory.create_embedding("jina", "jina-embeddings-v3")
-reranker = AIFactory.create_reranker("voyage", "rerank-2")
+reranker = AIFactory.create_reranker("voyage", "rerank-2", config={"normalize_scores": True})
 speaker = AIFactory.create_text_to_speech("elevenlabs", "eleven_multilingual_v2")
 ```
 
