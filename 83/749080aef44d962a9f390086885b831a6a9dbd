@@ -1,0 +1,28 @@
+AGENTS.md
+  s_8c2db4b4ab7181::t_f270e2067db1d9 264-266
+  s_8c2db4b4ab7181::t_c9f79580c758d2 239,244-246
+.github/workflows/test.yml
+  s_8c2db4b4ab7181::t_c9f79580c758d2 5-9,53
+ARCHITECTURE.md
+  s_8c2db4b4ab7181::t_c9f79580c758d2 255,258
+CONTRIBUTING.md
+  s_8c2db4b4ab7181::t_c9f79580c758d2 53,116-117,341,360
+.github/workflows/publish.yml
+  s_8c2db4b4ab7181::t_c9f79580c758d2 12-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "83749080aef44d962a9f390086885b831a6a9dbd",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
