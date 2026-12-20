@@ -369,8 +369,8 @@ texts = ["Hello, world!", "Local embeddings are great"]
 response = embedder.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
 ```
 
 **Example - Large Batch Processing:**

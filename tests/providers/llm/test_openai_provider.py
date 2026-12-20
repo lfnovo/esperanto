@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 from pydantic import BaseModel
 
+from esperanto import EsperantoError
 from esperanto.common_types import (
     FunctionCall,
     StructuredOutputValidationError,
@@ -1188,8 +1189,9 @@ class TestToolCallValidation:
 
         messages = [{"role": "user", "content": "What's the weather?"}]
 
-        with pytest.raises(ToolCallValidationError):
+        with pytest.raises(EsperantoError) as exc:
             model.chat_complete(messages, tools=sample_tools, validate_tool_calls=True)
+        assert isinstance(exc.value, ToolCallValidationError)
 
 
 class TestToolResultMessages:

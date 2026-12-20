@@ -1045,7 +1045,9 @@ def get_openai_compatible_models(
         )
 
     # Check cache
-    cache_key = _create_cache_key("openai-compatible", base_url=base_url, model_type=model_type)
+    cache_key = _create_cache_key(
+        "openai-compatible", api_key=api_key or None, base_url=base_url, model_type=model_type
+    )
     cached_models = _model_cache.get(cache_key)
     if cached_models is not None:
         return cached_models

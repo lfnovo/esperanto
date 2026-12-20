@@ -4,22 +4,35 @@ on:
   pull_request:
     branches: [ main, 'feat/*' ]
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check the full PR diff
+        id: scope
+        run: python3 scripts/ci_scope.py >> "$GITHUB_OUTPUT"
 
       - name: Install uv
+        if: steps.scope.outputs.docs_only != 'true'
         uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: uv sync --all-extras
+        if: steps.scope.outputs.docs_only != 'true'
+        run: uv sync --locked --all-extras
 
       - name: Run ruff
-        run: uv run ruff check .
+        if: steps.scope.outputs.docs_only != 'true'
+        run: uv run --locked ruff check .
 
       - name: Run mypy
-        run: uv run mypy src/esperanto
+        if: steps.scope.outputs.docs_only != 'true'
+        run: uv run --locked mypy src/esperanto

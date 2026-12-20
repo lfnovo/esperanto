@@ -7,7 +7,8 @@ import httpx
 from esperanto.common_types import Model
 from esperanto.providers.llm.profiles import OpenAICompatibleProfile
 from esperanto.providers.profile_mixin import ProfileAwareMixin
-from esperanto.utils import validate_and_decode_embedding
+from esperanto.utils.connect import _DefaultConfig
+from esperanto.utils.embedding import decode_embedding_batch
 from esperanto.utils.logging import logger
 
 from .base import EmbeddingModel
@@ -55,9 +56,9 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
                 - timeout: Request timeout in seconds (default: 120)
             **kwargs: Additional configuration options
         """
-        # Merge config and kwargs
-        config = config or {}
-        config.update(kwargs)
+        # Pass the deprecated constructor argument to the base without serializing it.
+        legacy_config = kwargs.pop("_config", _DefaultConfig())
+        config = {**(config or {}), **kwargs}
 
         # Resolve provider profile (None when not profile-driven) and configuration
         # via the shared precedence chain (ProfileAwareMixin).
@@ -111,6 +112,7 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
             api_key=self.api_key,
             base_url=self.base_url,
             config=self.config,
+            _config=legacy_config,
         )
 
         # Initialize HTTP clients with configurable timeout
@@ -226,10 +228,9 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
                 self._handle_error(response)
 
                 # Parse response
-                response_data = response.json()
-                for idx, data in enumerate(response_data["data"], start=len(results)):
-                    raw = data.get("embedding")
-                    results.append(validate_and_decode_embedding(idx, raw))
+                results.extend(
+                    decode_embedding_batch(response.json(), len(batch), offset=len(results))
+                )
             return results
 
         except Exception as e:
@@ -269,10 +270,9 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
                 self._handle_error(response)
 
                 # Parse response
-                response_data = response.json()
-                for idx, data in enumerate(response_data["data"], start=len(results)):
-                    raw = data.get("embedding")
-                    results.append(validate_and_decode_embedding(idx, raw))
+                results.extend(
+                    decode_embedding_batch(response.json(), len(batch), offset=len(results))
+                )
             return results
 
         except Exception as e:

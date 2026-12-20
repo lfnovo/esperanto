@@ -17,7 +17,7 @@ class CachedResult:
             data: The cached data
             ttl: Time-to-live in seconds
         """
-        self.data = data
+        self.data = tuple(data)  # Snapshot the cold result. Model instances are frozen.
         self.expires_at = time.time() + ttl
 
     def is_expired(self) -> bool:
@@ -61,7 +61,7 @@ class ModelCache:
                 del self._cache[cache_key]
                 return None
 
-            return cached_result.data
+            return list(cached_result.data)
 
     def set(self, cache_key: str, data: List[Model], ttl: float = 3600.0) -> None:
         """Store models in cache with TTL.

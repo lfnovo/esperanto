@@ -26,8 +26,8 @@ TEST_TEXT = "Hello, Esperanto."
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENAI_API_KEY"),
     reason="OPENAI_API_KEY not configured",
 )
 class TestOpenAITTS:
@@ -58,8 +58,8 @@ class TestOpenAITTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("ELEVENLABS_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("ELEVENLABS_API_KEY"),
     reason="ELEVENLABS_API_KEY not configured",
 )
 class TestElevenLabsTTS:
@@ -92,8 +92,8 @@ class TestElevenLabsTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
     reason="GOOGLE_API_KEY or GEMINI_API_KEY not configured",
 )
 class TestGoogleTTS:
@@ -130,8 +130,8 @@ class TestGoogleTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (
+@pytest.mark.release_skipif(
+    lambda: not (
         os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
         and (os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT"))
     ),
@@ -165,8 +165,8 @@ class TestVertexTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (
+@pytest.mark.release_skipif(
+    lambda: not (
         (os.getenv("AZURE_OPENAI_API_KEY_TTS") or os.getenv("AZURE_OPENAI_API_KEY"))
         and (os.getenv("AZURE_OPENAI_ENDPOINT_TTS") or os.getenv("AZURE_OPENAI_ENDPOINT"))
         and (os.getenv("AZURE_OPENAI_API_VERSION_TTS") or os.getenv("AZURE_OPENAI_API_VERSION"))
@@ -216,8 +216,8 @@ class TestAzureTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("XAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("XAI_API_KEY"),
     reason="XAI_API_KEY not configured",
 )
 class TestXAITTS:
@@ -248,8 +248,8 @@ class TestXAITTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("MINIMAX_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("MINIMAX_API_KEY"),
     reason="MINIMAX_API_KEY not configured",
 )
 class TestMiniMaxTTS:
@@ -288,8 +288,8 @@ class TestMiniMaxTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("MISTRAL_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("MISTRAL_API_KEY"),
     reason="MISTRAL_API_KEY not configured",
 )
 class TestMistralTTS:
@@ -322,8 +322,8 @@ class TestMistralTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("DEEPGRAM_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("DEEPGRAM_API_KEY"),
     reason="DEEPGRAM_API_KEY not configured",
 )
 class TestDeepgramTTS:
@@ -354,8 +354,8 @@ class TestDeepgramTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENROUTER_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENROUTER_API_KEY"),
     reason="OPENROUTER_API_KEY not configured",
 )
 class TestOpenRouterTTS:
@@ -391,8 +391,8 @@ class TestOpenRouterTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("OPENAI_COMPATIBLE_BASE_URL_TTS") or os.getenv("OPENAI_COMPATIBLE_BASE_URL")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("OPENAI_COMPATIBLE_BASE_URL_TTS") or os.getenv("OPENAI_COMPATIBLE_BASE_URL")),
     reason="OpenAI-compatible TTS requires OPENAI_COMPATIBLE_BASE_URL_TTS or OPENAI_COMPATIBLE_BASE_URL",
 )
 class TestOpenAICompatibleTTS:

@@ -8,6 +8,7 @@ from esperanto.common_types import (
     EsperantoError,
     FunctionCall,
     ProviderCapabilityError,
+    StructuredOutputValidationError,
     Tool,
     ToolCall,
     ToolCallValidationError,
@@ -180,7 +181,6 @@ __all__ = [
     "ToolFunction",
     "ToolCall",
     "FunctionCall",
-    "ToolCallValidationError",
     "validate_tool_call",
     "validate_tool_calls",
     "find_tool_by_name",
@@ -188,6 +188,8 @@ __all__ = [
     "EmptyCompletionError",
     "EsperantoError",
     "ProviderCapabilityError",
+    "StructuredOutputValidationError",
+    "ToolCallValidationError",
     # Profiles
     "OpenAICompatibleProfile",
     # Provider classes

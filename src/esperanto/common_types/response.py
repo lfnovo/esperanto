@@ -101,7 +101,8 @@ class Message(BaseModel):
     )
     function_call: Optional[Dict[str, Any]] = Field(
         default=None,
-        description="Deprecated: Use tool_calls instead. Will be removed in v3.0.",
+        deprecated="Message.function_call will be removed in 3.0. Use tool_calls instead.",
+        description="Legacy function call. Use tool_calls instead.",
     )
     tool_calls: Optional[List[ToolCall]] = Field(
         default=None, description="Tool calls if the message contains tool invocations"

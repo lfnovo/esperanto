@@ -131,7 +131,7 @@ def test_embed(voyage_model):
 @pytest.mark.asyncio
 async def test_aembed(voyage_model):
     """Test async embedding creation."""
-    texts = ["Hello"]
+    texts = ["Hello", "World"]
     embeddings = await voyage_model.aembed(texts)
 
     assert len(embeddings) == 2
@@ -146,7 +146,7 @@ async def test_aembed(voyage_model):
     
     # Check request payload
     json_payload = call_args[1]["json"]
-    assert json_payload["input"] == ["Hello"]
+    assert json_payload["input"] == texts
     assert json_payload["model"] == "voyage-3-large"
 
 

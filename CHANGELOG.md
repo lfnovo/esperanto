@@ -5,7 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+**Versioning.** We announce deprecations in a minor release with a
+`DeprecationWarning` naming the replacement. Removals belong under
+**Removed** in a major release. Behaviour changes that require callers to
+adapt belong under **Changed** with a **Breaking** label in a major release,
+after a minor release with migration guidance.
+
 ## [Unreleased]
+
+### Changed
+
+- Catching `EsperantoError` now covers both `ToolCallValidationError` and
+  `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
 
 ### Added
 
@@ -32,12 +43,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Transformers reranking (#376).** A failed scorer could return fabricated
+  scores of `0.5`. This data correctness fix ships in 2.x because callers
+  cannot distinguish a failed ranking from a genuine tie. Scoring failures
+  and malformed rankings now raise `RuntimeError`. Catch it around `rerank`
+  or `arerank` if you want to keep the original retrieval order on failure.
+  Generic sequence classifiers use CrossEncoder, and Mixedbread v2 scores
+  are matched to the original document indices.
+- Transformers embeddings now average only the chunks belonging to each input.
+  [Re-embed affected collections](docs/providers/transformers.md#semantic-late-chunking)
+  built with `late_chunking=True` and multiple texts per call. (#380)
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
 - `Choice` and `StreamChoice` now preserve a null `finish_reason` as `None`.
   This prevents callers from mistaking the string `"None"` for an early
   end to a stream. (#371)
+- OpenAI, OpenAI-compatible, Azure, Jina, Mistral, OpenRouter and Voyage now
+  restore embedding order from response indices and reject batches with
+  invalid indices or a different number of vectors than inputs. (#406)
+- Embedding providers keep HTTP client settings and Azure endpoint options
+  out of request bodies. (#373)
+- Config keys no longer invoke properties or overwrite provider methods or
+  private state. (#375)
+- OpenAI-compatible discovery isolates catalogs by credential. Editing a returned
+  model list no longer changes subsequent discovery results. (#407)
+
+### Deprecated
+
+Field deprecation warnings require Pydantic 2.7 or later.
+The following APIs are targeted for removal in 3.0. See the
+[migration guide](docs/migrating-to-3.0.md) for replacements and prerequisites.
+
+- `LanguageModel`, `EmbeddingModel` and `RerankerModel` warn when passed the
+  ignored private constructor argument `_config=`. Use `config={"timeout": 30}`
+  to pass options before `_config=` is removed in 3.0. (#375)
+- Use `create_language`, `create_speech_to_text` and `create_text_to_speech`
+  in place of `AIFactory.create_llm`, `create_stt` and `create_tts`.
+- Reading `Message.function_call` now warns. Use `Message.tool_calls`.
+- Replace provider `.models` with `AIFactory.get_provider_models` where supported.
+- Pass `api_key` and `base_url` to `create_text_to_speech` through `config`.
+- Replace `OpenAICompatibleProfile(default_model=...)` with `default_models`.
+- Replace `DeepSeekLanguageModel` and `XAILanguageModel` with `AIFactory.create_language`.
+
+**Pending separately.** The proposed 3.0 change to the default for score
+normalization in Cohere, Jina and Voyage depends on the 2.x opt-in and warning
+in #377. No score behaviour changes in this release.
 
 ## [2.28.0] - 2026-10-03
 
@@ -793,7 +844,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Ollama Embeddings API** - Updated to use newer `/api/embed` endpoint for compatibility with recent Ollama versions (#37)
 
-## [2.9.1] - 2025-11-27
+## [2.9.1] - 2025-11-11
 
 ### Added
 
@@ -881,199 +932,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Emits `DeprecationWarning` with migration guidance
   - Use `AIFactory.get_provider_models()` instead
 
-### Migration Guide - Static Model Discovery
-
-#### Why This Change?
-
-The new static discovery approach provides several benefits:
-1. **No Instance Creation Required** - List models without creating provider instances
-2. **Performance** - Cached results (1 hour TTL) reduce unnecessary API calls
-3. **Consistency** - Unified interface across all providers
-4. **Flexibility** - Pass configuration parameters as needed
-
-#### Quick Migration Examples
-
-**Before (Deprecated):**
-```python
-# ❌ Creating instance just to list models
-model = AIFactory.create_language("openai", "gpt-4", config={"api_key": "..."})
-available_models = model.models  # Deprecated
-```
-
-**After (Recommended):**
-```python
-# ✅ Static discovery without creating instances
-available_models = AIFactory.get_provider_models("openai", api_key="...")
-```
-
-#### Detailed Migration Examples
-
-**Basic Model Discovery:**
-```python
-# Before
-model = AIFactory.create_language(
-    "openai",
-    "gpt-4",
-    config={"api_key": "sk-..."}
-)
-models = model.models
-
-# After
-models = AIFactory.get_provider_models("openai", api_key="sk-...")
-```
-
-**Listing Embedding Models:**
-```python
-# Before
-embedder = AIFactory.create_embedding(
-    "openai",
-    "text-embedding-3-small",
-    config={"api_key": "sk-..."}
-)
-embedding_models = embedder.models
-
-# After
-embedding_models = AIFactory.get_provider_models(
-    "openai",
-    api_key="sk-...",
-    model_type="embedding"
-)
-```
-
-**Provider-Specific Classes:**
-```python
-# Before
-from esperanto.providers.llm.anthropic import AnthropicLanguageModel
-
-model = AnthropicLanguageModel(api_key="sk-ant-...")
-claude_models = model.models
-
-# After
-from esperanto import AIFactory
-
-claude_models = AIFactory.get_provider_models("anthropic")
-```
-
-**Type Filtering (OpenAI):**
-```python
-# Before
-model = OpenAILanguageModel(api_key="sk-...")
-all_models = model.models
-language_models = [m for m in all_models if m.id.startswith("gpt")]
-
-# After
-language_models = AIFactory.get_provider_models(
-    "openai",
-    api_key="sk-...",
-    model_type="language"  # or 'embedding', 'speech_to_text', 'text_to_speech'
-)
-```
-
-#### Timeline
-
-- **Version 2.8.0** (Current) - `.models` property deprecated, warnings emitted
-- **Version 3.0.0** (Future) - `.models` property will be removed
-
-#### Suppressing Warnings (Temporary)
-
-If you need time to migrate but want to suppress warnings temporarily:
-
-```python
-import warnings
-
-# Suppress only Esperanto deprecation warnings
-warnings.filterwarnings('ignore', category=DeprecationWarning, module='esperanto')
-```
-
-**Note**: Suppressing warnings is not a long-term solution. Plan to migrate your code before version 3.0.0.
-
-#### Provider-Specific Notes
-
-**OpenAI:**
-- Supports `model_type` parameter for filtering
-- Requires API key (or `OPENAI_API_KEY` environment variable)
-- Results are cached for 1 hour
-
-**Anthropic:**
-- Returns hardcoded list of Claude models
-- No API key required for discovery
-- Includes context window information
-
-**Google/Gemini:**
-- Fetches models via API
-- Requires API key (or `GOOGLE_API_KEY`/`GEMINI_API_KEY` environment variable)
-- Results are cached for 1 hour
-
-**OpenAI-Compatible:**
-- Fetches models from any OpenAI-compatible endpoint
-- Requires `base_url` parameter (e.g., `http://localhost:1234/v1` for LM Studio)
-- Optional `api_key` if the endpoint requires authentication
-- Supports type filtering
-- Results are cached for 1 hour
-- Example:
-  ```python
-  models = AIFactory.get_provider_models(
-      "openai-compatible",
-      base_url="http://localhost:1234/v1"
-  )
-  ```
-
-**Ollama:**
-- Lists locally available models
-- Requires Ollama to be running locally
-- Default base URL: `http://localhost:11434`
-
-**Transformers:**
-- Currently returns empty list (local models are not auto-discovered)
-- You need to specify model names explicitly when creating instances
-
-**Azure:**
-- Returns empty list (Azure uses deployments, not discoverable models)
-- You need to specify your deployment names explicitly
-
-#### API Reference
-
-**New Method:**
-```python
-AIFactory.get_provider_models(
-    provider: str,                    # Provider name (e.g., "openai", "anthropic")
-    model_type: Optional[str] = None, # Filter by type (OpenAI only)
-    **config                          # Provider-specific configuration (api_key, base_url, etc.)
-) -> List[Model]
-```
-
-**Model Object:**
-```python
-@dataclass(frozen=True)
-class Model:
-    id: str                           # Model identifier (e.g., "gpt-4")
-    owned_by: str                     # Owner organization (e.g., "openai")
-    context_window: Optional[int]     # Max context size in tokens
-    type: Optional[str] = None        # Model type (optional)
-```
-
-#### Migration Checklist
-
-- [ ] Replace all uses of `.models` with `AIFactory.get_provider_models()`
-- [ ] Update API key passing from instance creation to discovery method
-- [ ] Add `model_type` parameter where needed (OpenAI)
-- [ ] Test that model discovery works with your provider configuration
-- [ ] Remove any manual filtering code (use `model_type` instead)
-- [ ] Update documentation/comments in your codebase
-- [ ] Verify no deprecation warnings are emitted
-
-#### Code Search Tips
-
-To find all uses of the deprecated API in your codebase:
-
-```bash
-# Search for .models property access
-grep -r "\.models" --include="*.py" .
-
-# Search for specific providers
-grep -r "LanguageModel.*\.models" --include="*.py" .
-grep -r "EmbeddingModel.*\.models" --include="*.py" .
-```
+See the [3.0 migration guide](docs/migrating-to-3.0.md#model-discovery) for the replacement.
 
 ### Internal Changes
 
@@ -1089,3 +948,38 @@ grep -r "EmbeddingModel.*\.models" --include="*.py" .
 ---
 
 **For older versions, see Git history.**
+
+[Unreleased]: https://github.com/lfnovo/esperanto/compare/v2.28.0...HEAD
+[2.28.0]: https://github.com/lfnovo/esperanto/compare/v2.27.0...v2.28.0
+[2.27.0]: https://github.com/lfnovo/esperanto/compare/v2.26.0...v2.27.0
+[2.26.0]: https://github.com/lfnovo/esperanto/compare/v2.25.1...v2.26.0
+[2.25.1]: https://github.com/lfnovo/esperanto/compare/v2.25.0...v2.25.1
+[2.25.0]: https://github.com/lfnovo/esperanto/compare/v2.24.0...v2.25.0
+[2.24.0]: https://github.com/lfnovo/esperanto/compare/v2.23.0...v2.24.0
+[2.23.0]: https://github.com/lfnovo/esperanto/compare/v2.22.0...v2.23.0
+[2.22.0]: https://github.com/lfnovo/esperanto/compare/v2.21.0...v2.22.0
+[2.21.0]: https://github.com/lfnovo/esperanto/compare/v2.20.1...v2.21.0
+[2.20.1]: https://github.com/lfnovo/esperanto/compare/v2.20.0...v2.20.1
+[2.20.0]: https://github.com/lfnovo/esperanto/compare/v2.19.7...v2.20.0
+[2.19.7]: https://github.com/lfnovo/esperanto/compare/v2.19.6...v2.19.7
+[2.19.6]: https://github.com/lfnovo/esperanto/compare/v2.19.5...v2.19.6
+[2.19.5]: https://github.com/lfnovo/esperanto/compare/v2.19.4...v2.19.5
+[2.19.4]: https://github.com/lfnovo/esperanto/compare/v2.19.3...v2.19.4
+[2.19.2]: https://github.com/lfnovo/esperanto/compare/v2.19.1...v2.19.2
+[2.19.1]: https://github.com/lfnovo/esperanto/compare/v2.19.0...v2.19.1
+[2.19.0]: https://github.com/lfnovo/esperanto/compare/v2.18.0...v2.19.0
+[2.17.2]: https://github.com/lfnovo/esperanto/compare/v2.17.1...v2.17.2
+[2.17.1]: https://github.com/lfnovo/esperanto/compare/v2.17.0...v2.17.1
+[2.17.0]: https://github.com/lfnovo/esperanto/compare/v2.16.0...v2.17.0
+[2.16.0]: https://github.com/lfnovo/esperanto/compare/v2.15.0...v2.16.0
+[2.15.0]: https://github.com/lfnovo/esperanto/compare/v2.14.0...v2.15.0
+[2.14.1]: https://github.com/lfnovo/esperanto/compare/v2.14.0...1b0efca7615b118067abfc9eaa3b556cf636497a
+[2.14.0]: https://github.com/lfnovo/esperanto/compare/v2.13.0...v2.14.0
+[2.13.0]: https://github.com/lfnovo/esperanto/compare/v2.12.1...v2.13.0
+[2.12.1]: https://github.com/lfnovo/esperanto/compare/v2.12.0...v2.12.1
+[2.12.0]: https://github.com/lfnovo/esperanto/compare/v2.11.0...v2.12.0
+[2.11.0]: https://github.com/lfnovo/esperanto/compare/v2.10.0...v2.11.0
+[2.10.0]: https://github.com/lfnovo/esperanto/compare/v2.9.2...v2.10.0
+[2.9.2]: https://github.com/lfnovo/esperanto/compare/v2.9.1...v2.9.2
+[2.9.1]: https://github.com/lfnovo/esperanto/compare/v2.9.0...v2.9.1
+[2.8.0]: https://github.com/lfnovo/esperanto/compare/v2.7.1...v2.8.0
