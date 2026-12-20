@@ -1,0 +1,25 @@
+src/esperanto/providers/llm/gemini_format.py
+  s_8c2db4b4ab7181::t_26957e064477ff 1-423
+src/esperanto/providers/llm/google.py
+  s_8c2db4b4ab7181::t_696b621a3c6791 26,36,39-42,259,263,387,391
+src/esperanto/providers/llm/vertex.py
+  s_8c2db4b4ab7181::t_8de81e5ddd96b4 26,35,42-45,204,208,333,337
+tests/providers/llm/test_gemini_format.py
+  s_8c2db4b4ab7181::t_c2c763dad0b1fb 1-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d18f63a3f5b80a57ca495df359beafe1c510a997",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
