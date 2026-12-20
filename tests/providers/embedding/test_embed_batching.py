@@ -398,16 +398,18 @@ def test_non_vector_values_are_rejected(raw):
 
 
 @pytest.mark.parametrize("method", ["embed", "aembed"])
-async def test_cohere_validation_uses_global_index(method):
+@pytest.mark.parametrize("position", [3, 4])
+async def test_cohere_validation_uses_global_index(method, position):
     def response(batch):
         data = _cohere_response(batch)
-        if "t3" in batch:
-            data["embeddings"]["float"][1] = [None]
+        target = f"t{position}"
+        if target in batch:
+            data["embeddings"]["float"][batch.index(target)] = [None]
         return data
 
     model = _make_model(CohereEmbeddingModel, response, config={"embed_batch_size": 2})
-    texts = ["t0", "t1", "t2", "t3"]
-    with pytest.raises(RuntimeError, match="index 3"):
+    texts = ["t0", "t1", "t2", "t3", "t4"]
+    with pytest.raises(RuntimeError, match=f"index {position}"):
         if method == "embed":
             model.embed(texts)
         else:

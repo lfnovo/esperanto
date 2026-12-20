@@ -144,8 +144,10 @@ For OpenAI-style `data` rows, extend results with
 `decode_embedding_batch(response.json(), len(batch), offset=len(results))`
 from `esperanto.utils.embedding`. It checks the row count, restores input order
 from batch-local indices when present and reports global vector error positions.
-For other formats, start enumeration at `len(results)` when calling
-`validate_and_decode_embedding(idx, ...)`.
+For Cohere's `embeddings.float` arrays, pass `offset=len(results)` to
+`_parse_response` in both paths. Start enumeration at this offset when
+calling `validate_and_decode_embedding` so errors refer to the original
+input position even in a short final batch.
 
 ## Integration
 
