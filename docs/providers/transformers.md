@@ -277,7 +277,13 @@ print(f"Generated {len(response.data)} multilingual embeddings")
 
 **Universal Model Support - 4 Strategies:**
 
-The Transformers reranker **automatically detects** the correct strategy for any model:
+The reranker selects a strategy by model name, then by checkpoint architecture.
+Generic sequence classifiers use CrossEncoder. Jina rerankers require a
+`compute_score` method. Only enable `trust_remote_code=True` for code you trust.
+
+If scoring fails or the ranking is incomplete, `rerank` and `arerank` raise
+`RuntimeError` with the model and strategy. The original exception is available
+as `__cause__`. Valid ties still receive equal scores.
 
 | Strategy | Models | Use Case |
 |----------|--------|----------|

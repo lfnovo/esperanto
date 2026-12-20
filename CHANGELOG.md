@@ -43,6 +43,7 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Transformers rerankers now surface scoring failures and malformed rankings. Generic sequence classifiers use CrossEncoder, and Mixedbread v2 results use their document indices. (#376)
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
