@@ -1,0 +1,307 @@
+.env.example
+  s_8c2db4b4ab7181::t_039933f0086fa8 95-100
+.github/CODEOWNERS
+  s_8c2db4b4ab7181::t_e49e586b17b235 1
+.github/ISSUE_TEMPLATE/bug_report.yml
+  s_8c2db4b4ab7181::t_e77eb0cf86b6ba 1-66
+.github/ISSUE_TEMPLATE/config.yml
+  s_8c2db4b4ab7181::t_4f0b76e992e3c7 1-11
+.github/ISSUE_TEMPLATE/installation_issue.yml
+  s_8c2db4b4ab7181::t_ac9420bbc5d419 1-43
+.github/workflows/lint.yml
+  s_8c2db4b4ab7181::t_8891883f0b29ae 7-9,15-20,23,29-30,33-34,37-38
+.github/workflows/publish.yml
+  s_8c2db4b4ab7181::t_9692388f2f8e83 10-14,16
+.github/workflows/test.yml
+  s_8c2db4b4ab7181::t_ca7a9cbd8c350d 4-11,15-17,23,27-77
+.maintainer/README.md
+  s_8c2db4b4ab7181::t_b0dbe16cd60faa 36-46
+AGENTS.md
+  s_8c2db4b4ab7181::t_c256b04c436969 99,112,134,194,219,239,244-246,260,263-270
+ARCHITECTURE.md
+  s_8c2db4b4ab7181::t_cdbce718b598a2 255,258
+CHANGELOG.md
+  s_8c2db4b4ab7181::t_96617c0a322c9c 8-13,24-96,852,940,956-990
+CONTRIBUTING.md
+  s_8c2db4b4ab7181::t_eaefc834be5410 53,110,112-113,116-128,143-164,202,341,360
+Makefile
+  s_8c2db4b4ab7181::t_7bfd570d585f10 14
+README.md
+  s_8c2db4b4ab7181::t_e297af689de712 34,51,54,69-70,121,169,189-192,376-378
+decisions/D-001-provider-parity.md
+  s_8c2db4b4ab7181::t_6ebebbc8261d80 1-21
+decisions/D-002-graceful-degradation.md
+  s_8c2db4b4ab7181::t_013c087728699c 1-20
+decisions/D-003-model-quirks-vs-unsupported.md
+  s_8c2db4b4ab7181::t_437e8988445c50 1-23
+decisions/D-004-hot-swap-first-defaults.md
+  s_8c2db4b4ab7181::t_0fb6f25972cd56 1-22
+decisions/D-005-no-default-beats-wrong-default.md
+  s_8c2db4b4ab7181::t_889d6c3039de8b 1-22
+decisions/D-006-demand-driven-abstraction.md
+  s_8c2db4b4ab7181::t_ccd7dddbd220d4 1-19
+decisions/D-007-provider-tiers.md
+  s_8c2db4b4ab7181::t_dd87e262b85ebb 1-20
+decisions/D-008-prefer-openai-compatible.md
+  s_8c2db4b4ab7181::t_f1ff1f7a7a888e 1-22
+decisions/D-009-provider-notability-bar.md
+  s_8c2db4b4ab7181::t_47f4eb5a58ec53 1-27
+decisions/D-010-per-item-metadata.md
+  s_8c2db4b4ab7181::t_27e7ef3abe6e0d 1-20
+decisions/D-011-unsupported-fields-stay-none.md
+  s_8c2db4b4ab7181::t_923fdb3bcd2d14 1-28
+decisions/D-012-opt-in-capability-declaration.md
+  s_8c2db4b4ab7181::t_570343fba083d6 1-20
+decisions/D-013-configuration-priority.md
+  s_8c2db4b4ab7181::t_5cc9b62731af5e 1-16
+decisions/D-014-common-response-types.md
+  s_8c2db4b4ab7181::t_3ed5d750f3081e 1-14
+decisions/D-015-call-provider-apis-directly.md
+  s_8c2db4b4ab7181::t_49f9e9d02728ca 1-17
+decisions/D-016-own-the-interface.md
+  s_8c2db4b4ab7181::t_f5595d375e7e83 1-17
+decisions/D-017-test-across-providers.md
+  s_8c2db4b4ab7181::t_6c30463fc006fb 1-17
+decisions/D-020-non-goals.md
+  s_8c2db4b4ab7181::t_8376c7bf3bf52e 1-26
+decisions/D-021-adapters-carry-configuration.md
+  s_8c2db4b4ab7181::t_e28affebd056aa 1-20
+decisions/D-022-sync-and-async.md
+  s_8c2db4b4ab7181::t_f8af6eb68e4d94 1-18
+decisions/D-023-deprecate-before-removing.md
+  s_8c2db4b4ab7181::t_fc59162d6fbc10 1-17
+decisions/D-024-shared-behaviour-in-base-class.md
+  s_8c2db4b4ab7181::t_c6246909dc38d0 1-18
+decisions/README.md
+  s_8c2db4b4ab7181::t_ae9818dfda9059 1-77
+docs/README.md
+  s_8c2db4b4ab7181::t_cc5d273d4c21a8 7-8,31,38,94
+docs/advanced/model-discovery.md
+  s_8c2db4b4ab7181::t_7e50712f2d7811 575-580,684
+docs/capabilities/embedding.md
+  s_8c2db4b4ab7181::t_9381c7dc28dd74 50,58,96,99-100,103-108,152,185-193,205,223,272,294-295,315-316
+docs/capabilities/llm.md
+  s_8c2db4b4ab7181::t_ecbaa0dcf4d27f 211-212
+docs/configuration.md
+  s_8c2db4b4ab7181::t_de4df27fd2c266 47-56,153-184,270-275
+docs/features/tool-calling.md
+  s_8c2db4b4ab7181::t_a9aa12213e2fc6 360
+docs/migrating-to-3.0.md
+  s_8c2db4b4ab7181::t_f4076f01377a72 1-77
+docs/providers/README.md
+  s_8c2db4b4ab7181::t_4c3be3f0bf8b90 29,49,125,343
+docs/providers/azure.md
+  s_8c2db4b4ab7181::t_4b188bd0b88f7e 77-134,321-322,616-626
+docs/providers/edenai.md
+  s_8c2db4b4ab7181::t_768ac4c86856c5 1-196
+docs/providers/google.md
+  s_8c2db4b4ab7181::t_4077e992cb412d 270-271
+docs/providers/jina.md
+  s_8c2db4b4ab7181::t_1c070e81f3bc2e 119-120,251
+docs/providers/minimax.md
+  s_8c2db4b4ab7181::t_348e36c4323e04 5,19,71-74
+docs/providers/mistral.md
+  s_8c2db4b4ab7181::t_031c3897d8cb4c 269-271,280,294
+docs/providers/ollama.md
+  s_8c2db4b4ab7181::t_42bce4a555e6c6 318-319,355
+docs/providers/openai-compatible.md
+  s_8c2db4b4ab7181::t_d0b425ed36f709 372-373
+docs/providers/openai.md
+  s_8c2db4b4ab7181::t_8e77376d488a24 106,128-140,234-236,274
+docs/providers/transformers.md
+  s_8c2db4b4ab7181::t_25b22644967823 29-31,154-156,273,280-286,364-366,391-392,450-463,690
+docs/providers/vertex.md
+  s_8c2db4b4ab7181::t_76b1a2ec372033 247-248,265,279
+docs/providers/voyage.md
+  s_8c2db4b4ab7181::t_077a537c2c0fc7 115-116,208
+docs/providers/zai.md
+  s_8c2db4b4ab7181::t_652d2bae2f0c5b 63-65
+features.json
+  s_8c2db4b4ab7181::t_aa4d5f0e294db6 1-283
+pyproject.toml
+  s_8c2db4b4ab7181::t_84b786530f71fc 17,30-31,52-59,61-62,93
+scripts/ci_scope.py
+  s_8c2db4b4ab7181::t_05780819abe0b3 1-47
+scripts/package_check.py
+  s_8c2db4b4ab7181::t_efb78eb4e04f3f 141-142,238
+src/esperanto/__init__.py
+  s_8c2db4b4ab7181::t_b88705ae5e3b83 11,191-192
+src/esperanto/common_types/exceptions.py
+  s_8c2db4b4ab7181::t_1f491a7bc5c930 53,68
+src/esperanto/common_types/response.py
+  s_8c2db4b4ab7181::t_21d13b006f3c5e 104-105
+src/esperanto/factory.py
+  s_8c2db4b4ab7181::t_90316e6ca25a03 265,464,473,513,538,562
+src/esperanto/model_discovery.py
+  s_8c2db4b4ab7181::t_44bd228d9cc52b 709-818,1048-1050,1121-1123,1133-1137,1167-1168,1359
+src/esperanto/providers/AGENTS.md
+  s_8c2db4b4ab7181::t_40b60b1c0b6506 28-30,33,57,130
+src/esperanto/providers/embedding/AGENTS.md
+  s_8c2db4b4ab7181::t_20264331cf047f 42,85,143-150,157,171
+src/esperanto/providers/embedding/azure.py
+  s_8c2db4b4ab7181::t_f79481109121d7 9,17-19,73,76-78,91-95,97-102,104-108,157-159,198-200
+src/esperanto/providers/embedding/base.py
+  s_8c2db4b4ab7181::t_d9bff9e01f76f4 12-16,29-31,38,42,51,282-283,351,359
+src/esperanto/providers/embedding/cohere.py
+  s_8c2db4b4ab7181::t_1dc26f929e1c1b 104,122,125-127,132
+src/esperanto/providers/embedding/jina.py
+  s_8c2db4b4ab7181::t_e1735cd92c17ae 10,168-170,208-210
+src/esperanto/providers/embedding/mistral.py
+  s_8c2db4b4ab7181::t_dffe5d585448b3 8,74-76,102-104
+src/esperanto/providers/embedding/openai.py
+  s_8c2db4b4ab7181::t_c7ca9708dfa075 8,92-94,128-130
+src/esperanto/providers/embedding/openai_compatible.py
+  s_8c2db4b4ab7181::t_e32dc3787b321c 10-11,59-61,115,231-233,273-275
+src/esperanto/providers/embedding/openrouter.py
+  s_8c2db4b4ab7181::t_7f7878f94dc250 9,97,132
+src/esperanto/providers/embedding/transformers.py
+  s_8c2db4b4ab7181::t_4a5c5b40640444 503,534-539,546-548,550-555,557-565,568,570-575,578-582,584-585
+src/esperanto/providers/embedding/voyage.py
+  s_8c2db4b4ab7181::t_16fd8a0aa7595b 9,91-93,127-129
+src/esperanto/providers/llm/AGENTS.md
+  s_8c2db4b4ab7181::t_45430fc36b50a5 8-9,22-23,29,75,98-99,139,153,250-257
+src/esperanto/providers/llm/azure.py
+  s_8c2db4b4ab7181::t_3e784e959f2e68 92,95-97,112-116,118-123,125-129
+src/esperanto/providers/llm/base.py
+  s_8c2db4b4ab7181::t_8419666713433b 9-13,34,41,49,71,88
+src/esperanto/providers/llm/deepseek.py
+  s_8c2db4b4ab7181::t_eaf5efec3748b9 26
+src/esperanto/providers/llm/openai.py
+  s_8c2db4b4ab7181::t_2586a7c3e82bb1 316-320,322-324,392-393,513-514,635-642
+src/esperanto/providers/llm/openai_compatible.py
+  s_8c2db4b4ab7181::t_a648aeb80ba4dd 454,613,762,771-778
+src/esperanto/providers/llm/profiles.py
+  s_8c2db4b4ab7181::t_ff4414b17ee29e 99-100,211-225
+src/esperanto/providers/llm/structured_output.py
+  s_8c2db4b4ab7181::t_947d2d2243add2 20-22,373-374,381
+src/esperanto/providers/llm/xai.py
+  s_8c2db4b4ab7181::t_29afb6bd4500fc 24
+src/esperanto/providers/reranker/AGENTS.md
+  s_8c2db4b4ab7181::t_a6186e6b927132 103
+src/esperanto/providers/reranker/base.py
+  s_8c2db4b4ab7181::t_614a1f096c6e1f 10-14,25,29,38,55,63
+src/esperanto/providers/reranker/transformers.py
+  s_8c2db4b4ab7181::t_ac0545fa873984 4,9-10,48,139,168-169,209,215,223-232,242,295,316-341,343-348,351-355,358-366,431-443
+src/esperanto/providers/stt/AGENTS.md
+  s_8c2db4b4ab7181::t_6fc9e3febd1347 182,252-256
+src/esperanto/providers/stt/azure.py
+  s_8c2db4b4ab7181::t_d9313c5083b98f 66,69-71,83-87,89-94,96-100
+src/esperanto/providers/stt/base.py
+  s_8c2db4b4ab7181::t_36b8ed1712751c 170,240,248
+src/esperanto/providers/tts/AGENTS.md
+  s_8c2db4b4ab7181::t_820c01180f64fa 12,148,210-219
+src/esperanto/providers/tts/azure.py
+  s_8c2db4b4ab7181::t_b696f1357530c4 84,87-89,102-106,108-113,115-119
+src/esperanto/providers/tts/base.py
+  s_8c2db4b4ab7181::t_6590399c5198f9 62,115,124
+src/esperanto/utils/AGENTS.md
+  s_8c2db4b4ab7181::t_ac92f45792720f 26,68,97,153,198,201,204
+src/esperanto/utils/connect.py
+  s_8c2db4b4ab7181::t_05bf72c7099874 3-5,7-8,15-43,65-80
+src/esperanto/utils/embedding.py
+  s_8c2db4b4ab7181::t_4c1baa9783a84b 18-54
+src/esperanto/utils/model_cache.py
+  s_8c2db4b4ab7181::t_e4026bdc0a8039 20,64
+tests/conftest.py
+  s_8c2db4b4ab7181::t_da6e2610fd327f 1-2,252-267,272,275-306
+tests/integration/conftest.py
+  s_8c2db4b4ab7181::t_2a892c8ef5ae60 6-32
+tests/integration/test_chat_completion_real.py
+  s_8c2db4b4ab7181::t_950768e6e5b5dd 58-59,106-107,154-155,207-208,260-261,368-369,416-417,472-473,520-521,568-569,616-617,664-665,712-713,760-761,813-814,861-862,901-980
+tests/integration/test_embedding_real.py
+  s_8c2db4b4ab7181::t_52c31e83a523b8 130-131,163-164,212-213,254-255,309-310,351-352,391-392,433-434,468-469,508-509,541-542
+tests/integration/test_reranker_real.py
+  s_8c2db4b4ab7181::t_1c7bf56c696bbf 44-45,76-77,108-109
+tests/integration/test_structured_output_release.py
+  s_8c2db4b4ab7181::t_a6021d6c649ad8 48-49,60-61,72-73,85-86,99-100,111-112,156-157,171-172,188-189,226-227
+tests/integration/test_stt_real.py
+  s_8c2db4b4ab7181::t_a77705cfc2cb1a 48-49,120-121,150-151,188-189,229-230,262-263,292-293,333-334,372-373
+tests/integration/test_tool_calling_real.py
+  s_8c2db4b4ab7181::t_2d683cc126d699 110-111,205-206,297-298,389-390,481-482,568-569,655-656,830-831,933-934,1029-1030
+tests/integration/test_tts_real.py
+  s_8c2db4b4ab7181::t_11073d6380ff66 29-30,61-62,95-96,133-134,168-169,219-220,251-252,291-292,325-326,357-358,394-395
+tests/providers/embedding/test_advanced_features.py
+  s_8c2db4b4ab7181::t_73d48ffdd24c1e 13-21,92,167,186,209,232,245,255,294,313,335,361,380,393,403,421,443,463
+tests/providers/embedding/test_azure_embedding_provider.py
+  s_8c2db4b4ab7181::t_d9ed2fa1a748cb 141,174-176
+tests/providers/embedding/test_azure_v1_mode.py
+  s_8c2db4b4ab7181::t_545dbb171d1af8 1-172
+tests/providers/embedding/test_embed_batching.py
+  s_8c2db4b4ab7181::t_3da5562d0b0749 19,300,303-313,316-349,351-352,354-424
+tests/providers/embedding/test_embedding_providers.py
+  s_8c2db4b4ab7181::t_71ffdd837bd3f2 26-30,272,370,395
+tests/providers/embedding/test_openai_compatible.py
+  s_8c2db4b4ab7181::t_b3b8320acbc059 298
+tests/providers/embedding/test_openrouter_provider.py
+  s_8c2db4b4ab7181::t_dea6af69da4b2d 152
+tests/providers/embedding/test_transformers_advanced.py
+  s_8c2db4b4ab7181::t_1f0b75be3c476f 10-13,44-46,62,69,82,96,108,127,137,160,169,186,200,214,228,243,253,265,284,311,331,348,354,369,392,402
+tests/providers/embedding/test_transformers_chunk_mapping.py
+  s_8c2db4b4ab7181::t_6bc79520031c63 1-92
+tests/providers/embedding/test_transformers_provider.py
+  s_8c2db4b4ab7181::t_9184165d90041f 13-20,32,42,56,69,92,105-106,138-140
+tests/providers/embedding/test_voyage_provider.py
+  s_8c2db4b4ab7181::t_10ca7d11bf4c44 134,149
+tests/providers/llm/test_azure_provider.py
+  s_8c2db4b4ab7181::t_87de4b5e7d65af 123
+tests/providers/llm/test_azure_v1_mode.py
+  s_8c2db4b4ab7181::t_f421521d6baacb 1-255
+tests/providers/llm/test_base_model.py
+  s_8c2db4b4ab7181::t_4ac81c03a60dfe 21
+tests/providers/llm/test_ollama_provider.py
+  s_8c2db4b4ab7181::t_f0ff9ddf2fa931 317-340
+tests/providers/llm/test_openai_gpt6.py
+  s_8c2db4b4ab7181::t_5bdf715ba66462 1-227
+tests/providers/llm/test_openai_provider.py
+  s_8c2db4b4ab7181::t_8906def881968b 8,1188,1190
+tests/providers/llm/test_perplexity_provider.py
+  s_8c2db4b4ab7181::t_ef34b50b7f787a 46,49,78,377,379,396,516
+tests/providers/llm/test_profiles.py
+  s_8c2db4b4ab7181::t_0e25028723f19a 63,135-150,193,266-267,412-463
+tests/providers/reranker/test_transformers.py
+  s_8c2db4b4ab7181::t_c82f3b64fe49bd 3-4,13-21,111-112,114,223,291,337-338,347-351,481-594
+tests/providers/stt/test_azure_v1_mode.py
+  s_8c2db4b4ab7181::t_1030e65a264f00 1-167
+tests/providers/test_config_boundaries.py
+  s_8c2db4b4ab7181::t_9c279029e7918b 1-201
+tests/providers/test_vertex_auth.py
+  s_8c2db4b4ab7181::t_3a1a4b84478937 99-107
+tests/providers/tts/test_azure.py
+  s_8c2db4b4ab7181::t_4ef49d9a227638 1-169
+tests/providers/tts/test_deepgram.py
+  s_8c2db4b4ab7181::t_67090cd831ab4c 45,171-172
+tests/providers/tts/test_elevenlabs.py
+  s_8c2db4b4ab7181::t_3ee323c9819e1d 35,38,74
+tests/test_deprecation_warnings.py
+  s_8c2db4b4ab7181::t_c0b03b41192c74 2,4-6,8,12-13,16-17,23-100,138,211-212,250-251,286-287,326-327
+tests/test_model_discovery.py
+  s_8c2db4b4ab7181::t_6ea58a46e40654 6,20,261-264,474-733,838-842,850-853,1028,1030,1032-1034,1036,1038-1040,1042-1045,1047,1049-1114
+tests/test_timeout_integration.py
+  s_8c2db4b4ab7181::t_484142e72d8736 349,352,354-360,362-363,365-366,368-369,371-372,374-375,377-378,380-383
+tests/unit/test_ci_scope.py
+  s_8c2db4b4ab7181::t_e19ff0f449ae0b 1-89
+tests/unit/test_mypy_reexport.py
+  s_8c2db4b4ab7181::t_a05ab9562730ba 20
+tests/unit/test_provider_env.py
+  s_8c2db4b4ab7181::t_f5b910e3b457ff 1-68
+tests/unit/test_structured_output.py
+  s_8c2db4b4ab7181::t_0e7117770a136b 14,223-233,244,294-295,297-298,300-307
+uv.lock
+  s_8c2db4b4ab7181::t_25c199904d52e7 169-177,720,757,772,774,804,1959-1977,2881-2892
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b839f670325f1498caefead4de68709a1297eaa5",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
