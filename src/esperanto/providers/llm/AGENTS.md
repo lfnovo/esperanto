@@ -123,9 +123,8 @@ Anthropic `stop_reason` maps to OpenAI `finish_reason` vocabulary
 `refusal`→`content_filter`).
 Ollama (native path) derives `finish_reason` from `done_reason`: tool calls →
 `tool_calls`, else `length` → `length`, else `stop`. When streaming, only the
-final chunk (`done: true`) carries a `finish_reason`, and it is `tool_calls`
-only if that same chunk holds the tool calls; Ollama usually sends them in an
-earlier chunk, so the final chunk then reports `stop`.
+final chunk (`done: true`) carries a `finish_reason`. Track tool calls across
+the whole stream, including deltas before the final chunk.
 
 The parsed object is exposed at `response.structured` (a property mirroring
 `content`, reading `choices[0].message.structured`). Schema mode is non-streaming
