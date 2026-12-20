@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_8c2db4b4ab7181::t_df5fe9107c6c6d 53
+src/esperanto/providers/reranker/transformers.py
+  s_8c2db4b4ab7181::t_795d12b68b2a5c 10,63-66,297,304,334,348,367,391,453-460,485,491-492,511-512,514-515,517-519
+tests/providers/reranker/test_transformers.py
+  s_8c2db4b4ab7181::t_9333a5de5327b2 414-422,481,489,495-497,502-508
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dce28dfe91bd8abe9a745fafc0ff01d5b431c425",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
