@@ -176,7 +176,10 @@ Esperanto provides unified tool calling across all providers. The base class def
 - `parallel_tool_calls: Optional[bool]` - Allow multiple tool calls per response
 
 Cohere named choices require `function.name` and send only matching tools
-with `REQUIRED`. Anthropic `none` disables tools even when parallel calls are
+with `REQUIRED`. A missing, empty, or unknown `function.name` raises `ValueError`
+before sending a request.
+
+Anthropic `none` disables tools even when parallel calls are
 disabled. A parallel restriction alone uses `auto`.
 
 Anthropic forced tool choice: models matching `_NO_FORCED_TOOL_CHOICE_PREFIXES`
