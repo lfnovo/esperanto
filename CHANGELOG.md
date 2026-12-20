@@ -11,7 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 adapt belong under **Changed** with a **Breaking** label in a major release,
 after a minor release with migration guidance.
 
-## [Unreleased]
+## [3.0.0] - Planned
+
+Release only after a 2.x minor has shipped the scoring fallback warning and
+migration guide from [#432](https://github.com/lfnovo/esperanto/pull/432).
 
 ### Changed
 
@@ -19,6 +22,11 @@ after a minor release with migration guidance.
   malformed rankings. Catch it around `rerank` or `arerank` to fall back to the
   original document order if needed. Generic sequence classifiers now use
   CrossEncoder and Mixedbread v2 results use their document indices. (#376)
+
+## [Unreleased]
+
+### Changed
+
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
 
