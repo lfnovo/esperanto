@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_8c2db4b4ab7181::t_da2e92904df733 62-63
+src/esperanto/providers/llm/AGENTS.md
+  s_8c2db4b4ab7181::t_922e3b70c921d1 114-117
+src/esperanto/providers/llm/cohere.py
+  s_8c2db4b4ab7181::t_7ebbd588cbd883 259
+tests/providers/llm/test_cohere.py
+  s_8c2db4b4ab7181::t_ea1a5f0aabcc97 200-201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c07a8598286ec8458f4d743a9037e03e2049d9f9",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
