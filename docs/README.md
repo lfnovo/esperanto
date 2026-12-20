@@ -4,6 +4,8 @@ Welcome to the Esperanto documentation! Esperanto provides a unified interface f
 
 ## 🚀 Quick Links
 
+[Prepare for Esperanto 3.0](migrating-to-3.0.md)
+
 - **[Quick Start Guide](./quickstart.md)** - Get started in 5 minutes
 - **[Provider Comparison](./providers/README.md)** - Choose the right provider
 - **[Configuration Guide](./configuration.md)** - Environment setup

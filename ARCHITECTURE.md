@@ -252,10 +252,10 @@ With 40+ provider implementations across 5 provider types, manual testing is imp
 - **Every feature must be tested across all providers that support it.** A feature that works for OpenAI but breaks on Anthropic is a bug, not a partial implementation.
 - **Test the interface, not the internals.** Tests should verify that `chat_complete()` returns the right `ChatCompletion` regardless of provider — not test provider-specific parsing logic in isolation.
 
-Run the full test suite before submitting:
+Run the default offline suite before submitting. See [CI scope](CONTRIBUTING.md#ci-scope) for coverage and optional checks.
 
 ```bash
-uv run pytest -v
+make test
 ```
 
 ## Key Design Decisions

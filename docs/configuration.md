@@ -44,6 +44,16 @@ model = AIFactory.create_language(
 
 ## Provider Configuration
 
+Use `config=` for provider options. Public instance fields such as `temperature`
+can be set this way. Keys matching methods, properties or private attributes
+do not replace those members. The language, embedding and reranker bases
+ignore `_config=` and warn about its removal in 3.0.
+
+Embedding requests keep client options such as `timeout`, `verify_ssl`,
+`ssl_ca_bundle` and `embed_batch_size` out of the JSON body. Azure also keeps
+`azure_endpoint` and `api_version` in the URL configuration. Other options may
+be forwarded to the provider, so only include supported request parameters.
+
 ### Cloud API Providers
 
 #### OpenAI

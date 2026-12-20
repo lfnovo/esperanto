@@ -231,9 +231,9 @@ texts = ["Hello, world!", "Another text"]
 response = embedder.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
-    print(f"First 5 values: {embedding_obj.embedding[:5]}")
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
+    print(f"First 5 values: {vector[:5]}")
 ```
 
 **Example - Task-Optimized Embeddings:**
@@ -271,7 +271,7 @@ model = AIFactory.create_embedding(
 )
 
 embeddings = model.embed(["text"])
-print(f"Dimensions: {len(embeddings.data[0].embedding)}")  # 512
+print(f"Dimensions: {len(embeddings[0])}")  # 512
 ```
 
 ### Speech-to-Text

@@ -6,7 +6,7 @@ from typing import ClassVar, Dict, List
 import httpx
 
 from esperanto.providers.embedding.base import EmbeddingModel, Model
-from esperanto.utils import validate_and_decode_embedding
+from esperanto.utils.embedding import decode_embedding_batch
 
 
 class AzureEmbeddingModel(EmbeddingModel):
@@ -14,6 +14,9 @@ class AzureEmbeddingModel(EmbeddingModel):
 
     # Azure OpenAI accepts up to 2048 inputs per embeddings request.
     MAX_BATCH_SIZE: ClassVar[int] = 2048
+    CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = EmbeddingModel.CLIENT_CONFIG_KEYS | frozenset(
+        {"azure_endpoint", "api_version"}
+    )
 
     def __init__(self, **kwargs):
         """Initialize Azure embedding provider.
@@ -151,10 +154,9 @@ class AzureEmbeddingModel(EmbeddingModel):
             self._handle_error(response)
 
             # Parse response
-            response_data = response.json()
-            for idx, data in enumerate(response_data["data"], start=len(results)):
-                raw = data.get("embedding")
-                results.append(validate_and_decode_embedding(idx, raw))
+            results.extend(
+                decode_embedding_batch(response.json(), len(batch), offset=len(results))
+            )
         return results
 
     async def aembed(self, texts: List[str], **kwargs) -> List[List[float]]:
@@ -193,10 +195,9 @@ class AzureEmbeddingModel(EmbeddingModel):
             self._handle_error(response)
 
             # Parse response
-            response_data = response.json()
-            for idx, data in enumerate(response_data["data"], start=len(results)):
-                raw = data.get("embedding")
-                results.append(validate_and_decode_embedding(idx, raw))
+            results.extend(
+                decode_embedding_batch(response.json(), len(batch), offset=len(results))
+            )
         return results
 
     def _get_default_model(self) -> str:

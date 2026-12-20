@@ -1,0 +1,92 @@
+"""Offline tests for mapping local embedding batches back to their inputs."""
+
+from unittest.mock import patch
+
+import pytest
+
+from esperanto.providers.embedding.base import EmbeddingModel
+
+torch = pytest.importorskip("torch")
+pytest.importorskip("transformers")
+transformers = pytest.importorskip("esperanto.providers.embedding.transformers")
+
+
+@pytest.fixture
+def model(monkeypatch):
+    cls = transformers.TransformersEmbeddingModel
+    with (
+        patch.object(cls, "_initialize_model"),
+        patch.object(cls, "_initialize_chunker"),
+    ):
+        instance = cls(
+            model_name="local/test", device="cpu", config={"late_chunking": True}
+        )
+    instance._max_chunk_tokens = 10
+    instance.tokenizer = lambda batch, **kwargs: {
+        "values": torch.tensor([VECTORS[t] for t in batch])
+    }
+    instance.model = lambda values: values
+    monkeypatch.setattr(instance, "_pool_embeddings", lambda output, mask: output)
+    return instance
+
+
+TEXTS = ["a" * 100, "b" * 80, "c" * 40]
+VECTORS = {
+    "first": [3.0, 0.0, 0.0],
+    "second": [0.0, 3.0, 0.0],
+    "third": [0.0, 0.0, 3.0],
+    TEXTS[0]: [4.0, 0.0, 0.0],
+    TEXTS[1]: [0.0, 5.0, 0.0],
+    TEXTS[2]: [0.0, 0.0, 6.0],
+}
+
+
+@pytest.mark.parametrize("mode", ["semantic", "base", "disabled"])
+@pytest.mark.parametrize("use_async", [False, True])
+async def test_preserves_mapping_across_batches(model, monkeypatch, mode, use_async):
+    def split(text):
+        return ["first", "second", "third"] if text == TEXTS[0] else [text]
+
+    model.late_chunking = mode != "disabled"
+    monkeypatch.setattr(transformers, "ADVANCED_FEATURES_AVAILABLE", mode == "semantic")
+    monkeypatch.setattr(model, "_semantic_chunk_text", split)
+    monkeypatch.setattr(
+        EmbeddingModel,
+        "_apply_late_chunking",
+        lambda self, texts, max_chunk_size: [
+            part for text in texts for part in split(text)
+        ],
+    )
+    embed = model.aembed if use_async else model.embed
+    result = embed(TEXTS, batch_size=2)
+    if use_async:
+        result = await result
+    expected = [VECTORS[text] for text in TEXTS]
+    if model.late_chunking:
+        expected[0] = [1.0, 1.0, 1.0]
+    assert result == expected
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+async def test_rejects_partial_batch_even_when_no_text_splits(
+    model, monkeypatch, use_async
+):
+    monkeypatch.setattr(model, "_apply_late_chunking", lambda texts: texts)
+    model.model = lambda values: values[:-1]
+    with pytest.raises(RuntimeError, match="expected 2"):
+        if use_async:
+            await model.aembed(TEXTS, batch_size=2)
+        else:
+            model.embed(TEXTS, batch_size=2)
+
+
+def test_rejects_empty_chunk_group(model, monkeypatch):
+    monkeypatch.setattr(model, "_apply_late_chunking", lambda texts: [])
+    with pytest.raises(RuntimeError, match="index 0"):
+        model.embed(TEXTS)
+
+
+@pytest.mark.parametrize("count", [1, 3])
+def test_rejects_inconsistent_chunk_totals(model, count):
+    with pytest.raises(RuntimeError, match="Invalid chunk mapping"):
+        model._aggregate_chunked_embeddings([[1.0], [2.0]], [count])
