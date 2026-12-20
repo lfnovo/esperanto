@@ -403,6 +403,7 @@ def test_chat_complete_streaming():
     assert len(chunks) == 3
     assert chunks[0].choices[0].delta.content == "Hello"
     assert chunks[1].choices[0].delta.content == " there"
+    assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
     # end_turn is mapped to "stop" for consistency with OpenAI format
     assert chunks[2].choices[0].finish_reason == "stop"
 
@@ -445,6 +446,7 @@ async def test_achat_complete_streaming():
     assert len(chunks) == 3
     assert chunks[0].choices[0].delta.content == "Hello"
     assert chunks[1].choices[0].delta.content == " there"
+    assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
     # end_turn is mapped to "stop" for consistency with OpenAI format
     assert chunks[2].choices[0].finish_reason == "stop"
 

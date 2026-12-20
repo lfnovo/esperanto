@@ -238,7 +238,7 @@ class Choice(BaseModel):
         if "message" in data:
             if not isinstance(data["message"], Message):
                 data["message"] = Message(**to_dict(data["message"]))
-        if "finish_reason" in data:
+        if data.get("finish_reason") is not None:
             try:
                 data["finish_reason"] = str(data["finish_reason"])
             except Exception:
@@ -271,7 +271,7 @@ class StreamChoice(BaseModel):
         if "delta" in data:
             if not isinstance(data["delta"], DeltaMessage):
                 data["delta"] = DeltaMessage(**to_dict(data["delta"]))
-        if "finish_reason" in data:
+        if data.get("finish_reason") is not None:
             try:
                 data["finish_reason"] = str(data["finish_reason"])
             except Exception:

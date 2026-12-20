@@ -196,6 +196,8 @@ class TestCohereLanguageModel:
             c.choices[0].delta.content or "" for c in chunks
         )
         assert text == "Hello world"
+        assert len(chunks) == 3
+        assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
         assert chunks[-1].choices[0].finish_reason == "stop"
 
     def test_tool_message_formatting(self):
@@ -233,6 +235,9 @@ class TestCohereLanguageModel:
         chunks = [c async for c in gen]
         text = "".join(c.choices[0].delta.content or "" for c in chunks)
         assert text == "Hello world"
+        assert len(chunks) == 3
+        assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
+        assert chunks[-1].choices[0].finish_reason == "stop"
 
 
 class CityInfo(BaseModel):

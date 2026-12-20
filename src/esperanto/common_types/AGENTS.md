@@ -103,6 +103,7 @@ All counts must be >= 0 (enforced by Pydantic).
 
 - **Non-streaming**: `ChatCompletion` with `choices` list containing full `Message`
 - **Streaming**: `ChatCompletionChunk` with `choices` containing `DeltaMessage` (partial content)
+- **Finish reason**: `Choice` and `StreamChoice` preserve missing or null `finish_reason` as `None` and stringify non-null values. Providers map their own stop reasons.
 
 Providers yield chunks for streaming:
 

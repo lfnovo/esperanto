@@ -138,6 +138,11 @@ chunk = next(model.chat_complete(messages, stream=True))
 chunk.choices[0].delta.content                # Incremental content
 ```
 
+For both `Choice` and `StreamChoice`, a null `finish_reason` stays Python
+`None`. Check `choice.finish_reason is not None` before interpreting a stop
+reason. Intermediate chunks can carry text or tool arguments while the
+reason is still absent.
+
 ### Handling Reasoning Traces
 
 Some models (like Qwen3, DeepSeek R1) include chain-of-thought reasoning in `<think>` tags. The `Message` class provides convenient properties to parse these:
