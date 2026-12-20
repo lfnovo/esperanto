@@ -8,6 +8,7 @@ from esperanto.common_types import Model
 from esperanto.providers.llm.profiles import OpenAICompatibleProfile
 from esperanto.providers.profile_mixin import ProfileAwareMixin
 from esperanto.utils import validate_and_decode_embedding
+from esperanto.utils.connect import _DefaultConfig
 from esperanto.utils.logging import logger
 
 from .base import EmbeddingModel
@@ -56,7 +57,7 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
             **kwargs: Additional configuration options
         """
         # Pass the deprecated constructor argument to the base without serializing it.
-        legacy = {"_config": kwargs.pop("_config")} if "_config" in kwargs else {}
+        legacy_config = kwargs.pop("_config", _DefaultConfig())
         config = {**(config or {}), **kwargs}
 
         # Resolve provider profile (None when not profile-driven) and configuration
@@ -111,7 +112,7 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
             api_key=self.api_key,
             base_url=self.base_url,
             config=self.config,
-            **legacy,
+            _config=legacy_config,
         )
 
         # Initialize HTTP clients with configurable timeout

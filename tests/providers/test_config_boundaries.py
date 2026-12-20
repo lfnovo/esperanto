@@ -1,6 +1,7 @@
 """Regression coverage for config assignment and embedding request boundaries."""
 
 import json
+import sys
 import warnings
 from unittest.mock import patch
 
@@ -71,6 +72,7 @@ def test_private_config_warns_and_remains_ignored(cls, legacy):
         patch.object(HttpConnectionMixin, "_create_http_clients"),
         pytest.warns(DeprecationWarning, match="_config=.*3.0.*Use config=") as caught,
     ):
+        caller_line = sys._getframe().f_lineno + 1
         model = cls(
             model_name="test",
             api_key="test",
@@ -80,6 +82,7 @@ def test_private_config_warns_and_remains_ignored(cls, legacy):
         )
     assert len(caught) == 1
     assert caught[0].filename == __file__
+    assert caught[0].lineno == caller_line
     assert "_config" not in model._config
     if cls is OpenAICompatibleEmbeddingModel:
         assert model.timeout == 30

@@ -19,6 +19,29 @@ class _DefaultConfig(dict[str, Any]):
     """Distinguish an omitted _config from an explicit empty dict during 2.x."""
 
 
+def _warn_private_config(instance: object) -> None:
+    """Warn at the user call site, skipping provider and dataclass constructors."""
+    state = vars(instance)
+    if "_config" not in state or isinstance(state["_config"], _DefaultConfig):
+        return
+
+    frame = sys._getframe(1)
+    stacklevel = 2
+    while frame.f_back is not None:
+        module = frame.f_globals.get("__name__", "")
+        generated_init = frame.f_code.co_filename == "<string>" and frame.f_code.co_name == "__init__"
+        if not (module.startswith("esperanto.") or generated_init):
+            break
+        frame = frame.f_back
+        stacklevel += 1
+    warnings.warn(
+        "The ignored _config= argument is deprecated and will be removed in 3.0. "
+        "Use config= to pass provider options.",
+        DeprecationWarning,
+        stacklevel=stacklevel,
+    )
+
+
 class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):
     """Mixin providing HTTP connection functionality.
 
@@ -40,21 +63,6 @@ class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):
     async_client: httpx.AsyncClient
 
     CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = frozenset({"timeout", "verify_ssl", "ssl_ca_bundle"})
-
-    def _warn_private_config(self) -> None:
-        if "_config" in vars(self) and not isinstance(vars(self)["_config"], _DefaultConfig):
-            # Provider overrides and generated dataclass constructors vary in depth.
-            frame = sys._getframe(1)
-            stacklevel = 2
-            while frame.f_back is not None and frame.f_globals.get("__name__", "").startswith("esperanto."):
-                frame = frame.f_back
-                stacklevel += 1
-            warnings.warn(
-                "The ignored _config= argument is deprecated and will be removed in 3.0. "
-                "Use config= to pass provider options.",
-                DeprecationWarning,
-                stacklevel=stacklevel,
-            )
 
     def _apply_config_attributes(self, config: Mapping[str, Any]) -> None:
         """Apply public instance data only. Other options remain available in _config."""
