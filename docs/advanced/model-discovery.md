@@ -35,18 +35,6 @@ models = AIFactory.get_provider_models("openai", api_key="your-api-key")
 - Consistent across all providers
 - Results are cached for performance
 
-### Instance-Based Discovery (Deprecated)
-
-The older approach used the `.models` property on provider instances:
-
-```python
-# ❌ Deprecated - Will be removed in version 3.0
-model = AIFactory.create_language("openai", "gpt-4o-mini", config={"api_key": "your-api-key"})
-models = model.models
-```
-
-**Note:** The `.models` property on provider instances is deprecated and will be removed in version 3.0. Please migrate to the static `get_provider_models()` method.
-
 ## Benefits of Static Discovery
 
 ### 1. No Instance Creation Required
@@ -56,10 +44,6 @@ Query models without setting up providers:
 ```python
 # No need to create a model instance first
 models = AIFactory.get_provider_models("openai", api_key="your-api-key")
-
-# vs the old way (deprecated)
-model_instance = AIFactory.create_language("openai", "gpt-4o-mini", config={"api_key": "your-api-key"})
-models = model_instance.models  # Deprecated
 ```
 
 ### 2. Cached Results
@@ -673,10 +657,6 @@ models = get_models_with_retry("openai", api_key="your-key", max_retries=3)
 ```python
 # ✅ Good - Use static method
 models = AIFactory.get_provider_models("openai", api_key="your-key")
-
-# ❌ Bad - Using deprecated instance property
-instance = AIFactory.create_language("openai", "gpt-4")
-models = instance.models  # Deprecated
 ```
 
 ### 2. Handle Errors Gracefully
@@ -727,20 +707,7 @@ def get_models(provider):
 
 ## Migration Guide
 
-If you're using the deprecated `.models` property:
-
-### Before (Deprecated)
-
-```python
-model = AIFactory.create_language("openai", "gpt-4o-mini", config={"api_key": "your-key"})
-available_models = model.models
-```
-
-### After (Current)
-
-```python
-available_models = AIFactory.get_provider_models("openai", api_key="your-key")
-```
+See [migrating to 3.0](../migrating-to-3.0.md#model-discovery) for discovery coverage and migration steps.
 
 ## See Also
 

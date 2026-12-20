@@ -66,6 +66,8 @@ Whether you're building a quick prototype or a production application serving mi
 
 ## 📚 Documentation
 
+[Prepare for Esperanto 3.0](docs/migrating-to-3.0.md)
+
 - **[Quick Start Guide](https://github.com/lfnovo/esperanto/blob/main/docs/quickstart.md)** - Get started in 5 minutes
 - **[Documentation Index](https://github.com/lfnovo/esperanto/blob/main/docs/README.md)** - Complete documentation hub
 - **[Provider Comparison](https://github.com/lfnovo/esperanto/blob/main/docs/providers/README.md)** - Choose the right provider
