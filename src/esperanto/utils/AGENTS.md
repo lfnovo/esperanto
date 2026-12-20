@@ -150,7 +150,7 @@ Thread-safe cache for provider model lists (model_cache.py:32).
 **Purpose:**
 
 - Reduce unnecessary API calls to model listing endpoints
-- Cache model lists per provider with configurable TTL
+- Snapshot model lists on write and return a fresh list on each hit. Keep the configurable TTL and use the hashed credential in discovery keys.
 - Thread-safe for concurrent access
 
 **Usage:**
