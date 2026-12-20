@@ -237,9 +237,15 @@ class GoogleLanguageModel(LanguageModel):
 
                 # Add functionCall parts for each tool call
                 for tc in msg["tool_calls"]:
-                    func_info = tc.get("function", {})
-                    func_name = func_info.get("name", "")
-                    func_args = func_info.get("arguments", "{}")
+                    # Handle both dict and ToolCall objects
+                    if isinstance(tc, dict):
+                        func_info = tc.get("function", {})
+                        func_name = func_info.get("name", "")
+                        func_args = func_info.get("arguments", "{}")
+                    else:
+                        # ToolCall object
+                        func_name = tc.function.name
+                        func_args = tc.function.arguments
 
                     # Parse arguments JSON to dict (Google expects dict, not JSON string)
                     try:

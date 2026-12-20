@@ -174,6 +174,8 @@ Implement `_convert_messages()` or similar to transform Esperanto's standard for
 
 ### Tool/Function Calling
 
+Use `_normalize_tool_calls` before serializing assistant history. Accept dictionaries, Esperanto ToolCall objects and SDK objects without mutating the original messages or replaying streaming indices.
+
 Esperanto provides unified tool calling across all providers. The base class defines tool-related parameters:
 
 - `tools: Optional[List[Tool]]` - List of tools the model can call

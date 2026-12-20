@@ -193,7 +193,7 @@ class OllamaLanguageModel(LanguageModel):
             List of messages in Ollama format.
         """
         converted = []
-        for msg in messages:
+        for msg in self._normalize_tool_calls(messages):
             role = msg.get("role")
 
             if role == "assistant" and msg.get("tool_calls"):
@@ -315,7 +315,6 @@ class OllamaLanguageModel(LanguageModel):
 
         if not messages:
             raise ValueError("Messages cannot be empty")
-        messages = self._normalize_tool_calls(messages)
 
         # Validate message format - allow missing content for tool messages
         for message in messages:
@@ -442,7 +441,6 @@ class OllamaLanguageModel(LanguageModel):
 
         if not messages:
             raise ValueError("Messages cannot be empty")
-        messages = self._normalize_tool_calls(messages)
 
         # Resolve per-call overrides
         effective_max_tokens = self._resolve_max_tokens(max_tokens)
