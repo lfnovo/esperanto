@@ -326,10 +326,8 @@ class TestTransformersRerankerMixedbreadV2Strategy:
     @patch('esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE', True)
     def test_mixedbread_v2_not_available(self):
         """Test error when mxbai-rerank library is not available."""
-        with patch('esperanto.providers.reranker.transformers.TransformersRerankerModel._load_mixedbread_v2_model') as mock_load:
-            mock_load.side_effect = ImportError("mxbai-rerank library required")
-            
-            with pytest.raises(ImportError, match="mxbai-rerank library required"):
+        with patch("esperanto.providers.reranker.transformers.MXBAI_AVAILABLE", False):
+            with pytest.raises(ImportError, match=r"esperanto\[transformers\]"):
                 TransformersRerankerModel(model_name="mixedbread-ai/mxbai-rerank-base-v2")
 
     @patch('esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE', True)

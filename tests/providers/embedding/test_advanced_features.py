@@ -10,6 +10,15 @@ from esperanto.providers.embedding.jina import JinaEmbeddingModel
 from esperanto.providers.embedding.openai import OpenAIEmbeddingModel
 
 
+@pytest.fixture(autouse=True)
+def require_model_dependencies(request):
+    """Keep non-Transformers cases in this mixed module runnable without extras."""
+    if request.node.get_closest_marker("hf_model"):
+        pytest.importorskip("torch")
+        pytest.importorskip("transformers")
+        pytest.importorskip("sentence_transformers")
+
+
 class TestFeatureDetection:
     """Test feature detection and filtering functionality."""
     

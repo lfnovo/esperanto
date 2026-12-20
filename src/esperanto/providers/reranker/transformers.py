@@ -43,7 +43,7 @@ except ImportError:
 
 # Optional mxbai-rerank import
 try:
-    from mxbai_rerank import MxbaiRerankV2  # type: ignore[import-not-found]
+    from mxbai_rerank import MxbaiRerankV2  # type: ignore[import]
     MXBAI_AVAILABLE = True
 except ImportError:
     MxbaiRerankV2 = None  # type: ignore[assignment,misc]
@@ -280,7 +280,7 @@ class TransformersRerankerModel(RerankerModel):
         if not MXBAI_AVAILABLE:
             raise ImportError(
                 "mxbai-rerank library required for Mixedbread v2 models. "
-                "Install with: pip install mxbai-rerank"
+                'Install with pip install "esperanto[transformers]"'
             )
         
         try:

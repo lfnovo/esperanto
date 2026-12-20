@@ -118,6 +118,7 @@ This installs:
 - `sentence-transformers` - CrossEncoder support
 - `scikit-learn` - Advanced embedding features
 - `numpy` - Numerical computations
+- `mxbai-rerank` - Mixedbread v2 reranking
 
 **LangChain Integration**
 

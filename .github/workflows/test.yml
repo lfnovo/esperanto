@@ -19,22 +19,29 @@ jobs:
       fail-fast: false
 
     steps:
-    - uses: actions/checkout@v5
-      with:
-        persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check the full PR diff
+        id: scope
+        run: python3 scripts/ci_scope.py >> "$GITHUB_OUTPUT"
 
-    - name: Install uv
-      uses: astral-sh/setup-uv@v6
-      with:
-        python-version: ${{ matrix.python-version }}
+      - name: Install uv
+        if: steps.scope.outputs.docs_only != 'true'
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python-version }}
 
-    - name: Install locked dependencies
-      run: uv sync --locked --all-extras
+      - name: Install locked dependencies
+        if: steps.scope.outputs.docs_only != 'true'
+        run: uv sync --locked --all-extras
 
-    - name: Run offline suite
-      run: make test
-      env:
-        PYTEST_ARGS: --cov=esperanto --cov-report=term-missing --cov-fail-under=79
+      - name: Run offline suite
+        if: steps.scope.outputs.docs_only != 'true'
+        run: make test
+        env:
+          PYTEST_ARGS: --cov=esperanto --cov-report=term-missing --cov-fail-under=79
 
   hf-models:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
@@ -43,14 +50,22 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Check the full PR diff
+        id: scope
+        run: python3 scripts/ci_scope.py >> "$GITHUB_OUTPUT"
       - uses: astral-sh/setup-uv@v6
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           python-version: "3.12"
       - uses: actions/cache@v4
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           path: ~/.cache/huggingface/hub
           key: hf-${{ runner.os }}-${{ hashFiles('tests/providers/embedding/test_*transformers*.py', 'tests/providers/embedding/test_advanced_features.py') }}
           restore-keys: |
             hf-${{ runner.os }}-
       - run: uv sync --locked --all-extras
+        if: steps.scope.outputs.docs_only != 'true'
       - run: uv run --locked pytest tests/providers -m hf_model
+        if: steps.scope.outputs.docs_only != 'true'

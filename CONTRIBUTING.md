@@ -107,9 +107,10 @@ pre-commit run --all-files
 
 The hooks run `ruff check` and `mypy src/esperanto` — the same commands enforced in `.github/workflows/lint.yml`. They delegate to `uv run` so they use the exact versions from `pyproject.toml`.
 
-4. Run tests:
+4. Run the offline suite
 ```bash
-uv run pytest -v
+uv sync --locked --all-extras
+make test
 ```
 
 The default suite excludes `release` and `hf_model`. It permits IPv4 loopback
@@ -137,6 +138,27 @@ The project's ruff configuration is in `pyproject.toml` and enforces:
 - Line length of 88 characters
 - Standard Python style rules (E, F)
 - Import sorting (I)
+
+## CI scope
+
+The offline job runs `make test` on Python 3.10–3.13 and adds coverage reporting
+through `PYTEST_ARGS`. Reproduce the coverage gate locally with
+`make test PYTEST_ARGS="--cov=esperanto --cov-report=term-missing --cov-fail-under=79"`.
+Publishing waits for this matrix on the same commit.
+
+On pull requests, [the scope check](scripts/ci_scope.py) compares the merge
+base with the PR head. It examines both sides of renames and includes deleted
+paths. Required jobs still report their status, but skip dependency installation,
+Python tests and lint when **every** changed file is one of the following.
+
+- Markdown at the repository root or under `docs/`, `decisions/` or `.maintainer/`
+- `AGENTS.md` or `CLAUDE.md` instructions
+- `.maintainer/profile.toml`
+
+Fixtures, executable examples, dependencies, build or workflow changes,
+unknown paths, mixed PRs and unavailable diffs run the full checks.
+Documentation checks are independent of this filter. Pushes to `main`,
+tags and manual publication always run the offline suite.
 
 ## Release Tests
 
