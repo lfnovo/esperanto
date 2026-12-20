@@ -269,7 +269,7 @@ class AnthropicLanguageModel(LanguageModel):
         system_message = None
         formatted_messages: List[Dict[str, Any]] = []
 
-        for msg in messages:
+        for msg in self._normalize_tool_calls(messages):
             role = msg.get("role", "")
 
             if role == "system":
@@ -296,17 +296,10 @@ class AnthropicLanguageModel(LanguageModel):
 
                 # Add tool_use blocks for each tool call
                 for tc in msg["tool_calls"]:
-                    # Handle both dict and ToolCall objects
-                    if isinstance(tc, dict):
-                        tc_id = tc.get("id", "")
-                        func_info = tc.get("function", {})
-                        func_name = func_info.get("name", "")
-                        func_args = func_info.get("arguments", "{}")
-                    else:
-                        # ToolCall object
-                        tc_id = tc.id
-                        func_name = tc.function.name
-                        func_args = tc.function.arguments
+                    tc_id = tc.get("id", "")
+                    func_info = tc.get("function", {})
+                    func_name = func_info.get("name", "")
+                    func_args = func_info.get("arguments", "{}")
 
                     # Parse arguments JSON to dict (Anthropic expects dict, not JSON string)
                     try:

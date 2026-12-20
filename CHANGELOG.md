@@ -56,6 +56,8 @@ after a minor release with migration guidance.
 - Transformers embeddings now average only the chunks belonging to each input.
   [Re-embed affected collections](docs/providers/transformers.md#semantic-late-chunking)
   built with `late_chunking=True` and multiple texts per call. (#380)
+- Assistant history accepts returned `ToolCall` objects directly across LLM
+  providers and omits stream-only indices when replaying calls. (#396)
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)

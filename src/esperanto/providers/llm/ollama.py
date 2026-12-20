@@ -193,7 +193,7 @@ class OllamaLanguageModel(LanguageModel):
             List of messages in Ollama format.
         """
         converted = []
-        for msg in messages:
+        for msg in self._normalize_tool_calls(messages):
             role = msg.get("role")
 
             if role == "assistant" and msg.get("tool_calls"):

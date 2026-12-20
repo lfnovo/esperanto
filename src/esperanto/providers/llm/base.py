@@ -13,6 +13,22 @@ from esperanto.utils.connect import (
 )
 
 
+def _request_tool_call(tc: Any) -> Dict[str, Any]:
+    if isinstance(tc, dict):
+        return {key: value for key, value in tc.items() if key != "index"}
+    try:
+        return {
+            "id": getattr(tc, "id", ""),
+            "type": getattr(tc, "type", "function"),
+            "function": {
+                "name": tc.function.name,
+                "arguments": tc.function.arguments,
+            },
+        }
+    except AttributeError as exc:
+        raise TypeError("Expected a tool call with function.name and function.arguments") from exc
+
+
 @dataclass
 class LanguageModel(HttpConnectionMixin, ABC):
     """Base class for all language models."""
@@ -187,6 +203,19 @@ class LanguageModel(HttpConnectionMixin, ABC):
         if top_p is not None:
             return top_p
         return self.top_p
+
+    @staticmethod
+    def _normalize_tool_calls(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Replay response objects as request dicts without changing caller history."""
+        normalized = []
+        for message in messages:
+            item = message.copy()
+            if item.get("role") == "assistant" and item.get("tool_calls"):
+                # SDK calls also expose attributes. Only replay request fields,
+                # never the index used to assemble streaming deltas.
+                item["tool_calls"] = [_request_tool_call(tc) for tc in item["tool_calls"]]
+            normalized.append(item)
+        return normalized
 
     def _warn_if_validate_with_streaming(
         self,

@@ -247,17 +247,7 @@ if assistant_message.tool_calls:
     # Add assistant's message (with tool_calls) to history
     messages.append({
         "role": "assistant",
-        "tool_calls": [
-            {
-                "id": tc.id,
-                "type": tc.type,
-                "function": {
-                    "name": tc.function.name,
-                    "arguments": tc.function.arguments
-                }
-            }
-            for tc in assistant_message.tool_calls
-        ]
+        "tool_calls": assistant_message.tool_calls,
     })
 
     # Execute each tool and add results
@@ -330,17 +320,7 @@ while True:
     # Add assistant message with tool calls
     messages.append({
         "role": "assistant",
-        "tool_calls": [
-            {
-                "id": tc.id,
-                "type": tc.type,
-                "function": {
-                    "name": tc.function.name,
-                    "arguments": tc.function.arguments
-                }
-            }
-            for tc in message.tool_calls
-        ]
+        "tool_calls": message.tool_calls,
     })
 
     # Execute tools and add results

@@ -365,6 +365,7 @@ class OpenAILanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
         model_name = self.get_model_name()
@@ -486,6 +487,7 @@ class OpenAILanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
         model_name = self.get_model_name()

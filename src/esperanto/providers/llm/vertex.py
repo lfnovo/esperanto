@@ -457,6 +457,7 @@ class VertexLanguageModel(VertexAuthMixin, LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         effective_max_tokens = self._resolve_max_tokens(max_tokens)
         effective_temperature = self._resolve_temperature(temperature)
@@ -663,6 +664,7 @@ class VertexLanguageModel(VertexAuthMixin, LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         effective_max_tokens = self._resolve_max_tokens(max_tokens)
         effective_temperature = self._resolve_temperature(temperature)
