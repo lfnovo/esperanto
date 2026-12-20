@@ -1,6 +1,7 @@
 """Connection utilities for Esperanto providers."""
 
 import logging
+import sys
 import warnings
 from abc import ABC
 from inspect import getattr_static
@@ -42,11 +43,17 @@ class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):
 
     def _warn_private_config(self) -> None:
         if "_config" in vars(self) and not isinstance(vars(self)["_config"], _DefaultConfig):
+            # Provider overrides and generated dataclass constructors vary in depth.
+            frame = sys._getframe(1)
+            stacklevel = 2
+            while frame.f_back is not None and frame.f_globals.get("__name__", "").startswith("esperanto."):
+                frame = frame.f_back
+                stacklevel += 1
             warnings.warn(
                 "The ignored _config= argument is deprecated and will be removed in 3.0. "
                 "Use config= to pass provider options.",
                 DeprecationWarning,
-                stacklevel=3,
+                stacklevel=stacklevel,
             )
 
     def _apply_config_attributes(self, config: Mapping[str, Any]) -> None:

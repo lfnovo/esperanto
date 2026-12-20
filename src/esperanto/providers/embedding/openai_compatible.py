@@ -55,9 +55,9 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
                 - timeout: Request timeout in seconds (default: 120)
             **kwargs: Additional configuration options
         """
-        # Merge config and kwargs
-        config = config or {}
-        config.update(kwargs)
+        # Pass the deprecated constructor argument to the base without serializing it.
+        legacy = {"_config": kwargs.pop("_config")} if "_config" in kwargs else {}
+        config = {**(config or {}), **kwargs}
 
         # Resolve provider profile (None when not profile-driven) and configuration
         # via the shared precedence chain (ProfileAwareMixin).
@@ -111,6 +111,7 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
             api_key=self.api_key,
             base_url=self.base_url,
             config=self.config,
+            **legacy,
         )
 
         # Initialize HTTP clients with configurable timeout

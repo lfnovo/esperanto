@@ -9,6 +9,9 @@ import pytest
 
 from esperanto import AIFactory
 from esperanto.providers.embedding.openai import OpenAIEmbeddingModel
+from esperanto.providers.embedding.openai_compatible import (
+    OpenAICompatibleEmbeddingModel,
+)
 from esperanto.providers.llm.openai import OpenAILanguageModel
 from esperanto.providers.reranker.jina import JinaRerankerModel
 from esperanto.providers.stt.openai import OpenAISpeechToTextModel
@@ -54,16 +57,34 @@ def test_config_does_not_invoke_or_shadow_members(cls, method, provider):
 
 
 @pytest.mark.parametrize(
-    "cls", [OpenAILanguageModel, OpenAIEmbeddingModel, JinaRerankerModel]
+    "cls",
+    [
+        OpenAILanguageModel,
+        OpenAIEmbeddingModel,
+        OpenAICompatibleEmbeddingModel,
+        JinaRerankerModel,
+    ],
 )
 @pytest.mark.parametrize("legacy", [{}, {"timeout": 5}])
 def test_private_config_warns_and_remains_ignored(cls, legacy):
     with (
         patch.object(HttpConnectionMixin, "_create_http_clients"),
-        pytest.warns(DeprecationWarning, match="_config=.*3.0.*Use config="),
+        pytest.warns(DeprecationWarning, match="_config=.*3.0.*Use config=") as caught,
     ):
-        model = cls(model_name="test", api_key="test", _config=legacy, config={"timeout": 30})
-    assert model._config["timeout"] == 30
+        model = cls(
+            model_name="test",
+            api_key="test",
+            base_url="https://example.invalid",
+            _config=legacy,
+            config={"timeout": 30},
+        )
+    assert len(caught) == 1
+    assert caught[0].filename == __file__
+    assert "_config" not in model._config
+    if cls is OpenAICompatibleEmbeddingModel:
+        assert model.timeout == 30
+    else:
+        assert model._config["timeout"] == 30
 
 
 def test_config_skips_shadowed_descriptors_and_class_constants():
