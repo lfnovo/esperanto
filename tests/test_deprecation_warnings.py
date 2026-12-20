@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Tests for deprecation warnings for the 3.0 migration."""
 
+import os
+import subprocess
+import sys
 import warnings
 from unittest.mock import patch
 
@@ -15,6 +18,26 @@ from esperanto.providers.llm.xai import XAILanguageModel
 from esperanto.providers.reranker.base import RerankerModel
 from esperanto.providers.stt.base import SpeechToTextModel
 from esperanto.providers.tts.base import TextToSpeechModel
+
+
+def test_private_config_warning_visible_to_scripts(tmp_path):
+    """Default filters show DeprecationWarning only when attributed to __main__."""
+    script = tmp_path / "construct.py"
+    script.write_text(
+        "from esperanto.providers.llm.openai import OpenAILanguageModel\n"
+        "from esperanto.providers.embedding.openai_compatible import OpenAICompatibleEmbeddingModel\n"
+        "OpenAILanguageModel(model_name='test', api_key='test', _config={})\n"
+        "OpenAICompatibleEmbeddingModel(model_name='test', base_url='https://example.invalid', "
+        "api_key='test', _config={})\n",
+        encoding="utf-8",
+    )
+    env = os.environ.copy()
+    env.pop("PYTHONWARNINGS", None)
+    result = subprocess.run(
+        [sys.executable, str(script)], capture_output=True, text=True, check=True, env=env, timeout=60
+    )
+    for line in (3, 4):
+        assert f"construct.py:{line}: DeprecationWarning: The ignored _config=" in result.stderr
 
 
 @pytest.mark.parametrize(
