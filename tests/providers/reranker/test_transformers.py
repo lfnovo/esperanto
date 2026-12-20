@@ -220,7 +220,7 @@ class TestTransformersRerankerSentenceTransformersStrategy:
         
         assert reranker.strategy == "sentence_transformers"
         assert reranker.model == mock_model
-        mock_cross_encoder.assert_called_once_with("cross-encoder/ms-marco-MiniLM-L-6-v2")
+        mock_cross_encoder.assert_called_once_with("cross-encoder/ms-marco-MiniLM-L-6-v2", device=reranker.device)
 
     @patch('esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE', True)
     @patch('esperanto.providers.reranker.transformers.SENTENCE_TRANSFORMERS_AVAILABLE', False)
@@ -570,7 +570,7 @@ def test_generic_sequence_classifier_uses_cross_encoder():
         ]
         model = TransformersRerankerModel(model_name="local/bert", device="cpu")
         result = model.rerank("q", ["a", "b"])
-    encoder.assert_called_once_with("local/bert")
+    encoder.assert_called_once_with("local/bert", device="cpu")
     assert [(r.index, r.relevance_score) for r in result.results] == [
         (1, 1.0),
         (0, 0.0),

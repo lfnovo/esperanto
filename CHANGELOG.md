@@ -15,6 +15,10 @@ after a minor release with migration guidance.
 
 ### Changed
 
+- **Breaking** Transformers rerankers raise `RuntimeError` for failed scoring or
+  malformed rankings. Catch it around `rerank` or `arerank` to fall back to the
+  original document order if needed. Generic sequence classifiers now use
+  CrossEncoder and Mixedbread v2 results use their document indices. (#376)
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
 
@@ -43,7 +47,6 @@ after a minor release with migration guidance.
 
 ### Fixed
 
-- Transformers rerankers now surface scoring failures and malformed rankings. Generic sequence classifiers use CrossEncoder, and Mixedbread v2 results use their document indices. (#376)
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)

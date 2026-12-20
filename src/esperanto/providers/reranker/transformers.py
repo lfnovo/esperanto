@@ -136,7 +136,7 @@ class TransformersRerankerModel(RerankerModel):
 
     def _detect_device(self) -> str:
         """Auto-detect the best available device."""
-        if self.device:
+        if self.device and self.device != "auto":
             return self.device
             
         if torch.cuda.is_available():
@@ -206,7 +206,7 @@ class TransformersRerankerModel(RerankerModel):
             )
         
         try:
-            self.model = CrossEncoder(self.get_model_name())
+            self.model = CrossEncoder(self.get_model_name(), device=self.device)
         except Exception as e:
             raise RuntimeError(f"Failed to load CrossEncoder model {self.get_model_name()}: {str(e)}")
 
