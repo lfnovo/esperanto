@@ -250,3 +250,10 @@ system-to-user rewrite. In `to_langchain()`, keep explicit `None` sampling
 values after `_clean_config()` so LangChain cannot fill sampling defaults.
 The native default-850 omission and LangChain's configured-limit behavior remain
 distinct. Offline regression coverage lives in `tests/providers/llm/test_openai_gpt6.py`.
+
+Azure uses the same GPT-6 name boundaries on `deployment_name`, ignoring case.
+Keep explicit `None` sampling values after cleaning LangChain kwargs for GPT-6
+and preserve `temperature=1` for older reasoning deployments. For GPT-6,
+LangChain prioritizes explicit `max_completion_tokens` over `max_tokens`,
+then falls back to the non-default instance limit. See
+`tests/providers/llm/test_azure_gpt6.py`.

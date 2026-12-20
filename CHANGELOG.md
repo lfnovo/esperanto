@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
+- Azure deployments named `gpt-6`, `gpt-6-*`, or `gpt-6.*` now omit sampling
+  parameters and use `max_completion_tokens` for explicit token limits. (#411)
 
 ## [2.28.0] - 2026-10-03
 

@@ -202,6 +202,14 @@ Same models as OpenAI, deployed through Azure:
 - **GPT-4 series** - gpt-4, gpt-4-turbo, gpt-4o
 - **GPT-3.5 series** - gpt-3.5-turbo
 
+For GPT-6, use a deployment name such as `gpt-6`, `gpt-6-luna`, or `gpt-6.1`.
+Esperanto checks the deployment name case-insensitively, so a custom name like
+`prod-chat` won't trigger GPT-6 handling. Native and LangChain requests omit
+`temperature` and `top_p`. Native calls omit the inherited 850-token limit but
+send an explicit per-call `max_tokens` as `max_completion_tokens`, even for 850.
+In `to_langchain()`, either token limit overrides the instance setting. If you
+pass both, `max_completion_tokens` takes precedence over `max_tokens`.
+
 **Configuration:**
 
 ```python
