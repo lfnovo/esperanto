@@ -251,7 +251,7 @@ class AnthropicLanguageModel(LanguageModel):
 
     def _prepare_messages(
         self, messages: List[Dict[str, Any]]
-    ) -> tuple[Optional[str], List[Dict[str, Any]]]:
+    ) -> tuple[Optional[Union[str, List[Dict[str, Any]]]], List[Dict[str, Any]]]:
         """Handle Anthropic-specific message preparation.
 
         Converts messages to Anthropic format, including handling:
@@ -265,14 +265,15 @@ class AnthropicLanguageModel(LanguageModel):
         Returns:
             Tuple of (system_message, formatted_messages) for Anthropic API.
         """
-        system_message = None
+        instructions = []
         formatted_messages: List[Dict[str, Any]] = []
 
         for msg in self._normalize_tool_calls(messages):
             role = msg.get("role", "")
 
             if role == "system":
-                system_message = msg.get("content")
+                if msg.get("content") is not None:
+                    instructions.append(msg["content"])
 
             elif role == "tool":
                 # Convert tool result to Anthropic's tool_result format
@@ -322,7 +323,19 @@ class AnthropicLanguageModel(LanguageModel):
                     "content": msg.get("content", ""),
                 })
 
-        return system_message, formatted_messages
+        if not instructions:
+            return None, formatted_messages
+        if all(isinstance(item, str) for item in instructions):
+            return "\n\n".join(instructions), formatted_messages
+
+        # Keep native Anthropic content blocks (including cache controls) intact.
+        blocks = []
+        for item in instructions:
+            if isinstance(item, list):
+                blocks.extend(item)
+            else:
+                blocks.append({"type": "text", "text": item})
+        return blocks, formatted_messages
 
     def _normalize_response(self, response_data: Dict[str, Any]) -> ChatCompletion:
         """Normalize Anthropic response to our format.

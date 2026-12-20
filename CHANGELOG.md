@@ -43,6 +43,11 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Google and Vertex share Gemini mapping, omit unset sampling options, reject
+  unsupported roles and match tool results by call ID. Safety stops report
+  `content_filter`. Blocked prompts raise `RuntimeError` with the reason.
+  Both providers and Anthropic preserve all system instructions. (#383, #384)
+
 - **Transformers reranking (#376).** A failed scorer could return fabricated
   scores of `0.5`. This data correctness fix ships in 2.x because callers
   cannot distinguish a failed ranking from a genuine tie. Scoring failures
