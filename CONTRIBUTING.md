@@ -50,7 +50,7 @@ Open an issue with:
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
 3. Make your changes
-4. Run the tests (`uv run pytest -v`)
+4. Run the tests (`make test`)
 5. Commit your changes using [conventional commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, etc.) — pre-commit hooks run `ruff check` and `mypy` automatically on commit
 6. Push and open a Pull Request
 
@@ -152,13 +152,14 @@ paths. Required jobs still report their status, but skip dependency installation
 Python tests and lint when **every** changed file is one of the following.
 
 - Markdown at the repository root or under `docs/`, `decisions/` or `.maintainer/`
-- `AGENTS.md` or `CLAUDE.md` instructions
+- `AGENTS.md` or `CLAUDE.md` instructions at any depth
 - `.maintainer/profile.toml`
 
 Fixtures, executable examples, dependencies, build or workflow changes,
 unknown paths, mixed PRs and unavailable diffs run the full checks.
-Documentation checks are independent of this filter. Pushes to `main`,
-tags and manual publication always run the offline suite.
+Pushes to `main`, tags and manual publication always run the offline suite.
+Only PRs and pushes to `main` run the separate Hugging Face job. Neither tag
+nor manual publication depends on downloading model weights.
 
 ## Release Tests
 
@@ -336,7 +337,7 @@ Most new provider requests are OpenAI-compatible endpoints. These are handled by
 2. Add tests in `tests/providers/llm/test_profiles.py`
 3. Add docs in `docs/providers/{provider}.md`
 4. Update provider matrices in `README.md`, `docs/providers/README.md`, `docs/configuration.md`
-5. Run the full test suite: `uv run pytest -v`
+5. Run the full test suite: `make test`
 
 ### Adding a First-class Provider (unique API)
 
@@ -355,7 +356,7 @@ If approved, follow this checklist:
 - [ ] Add optional import in `src/esperanto/__init__.py` with try/except
 - [ ] Write tests in `tests/providers/{type}/test_{provider}.py`
 - [ ] Add docs in `docs/providers/{provider}.md`
-- [ ] Run the full test suite: `uv run pytest -v`
+- [ ] Run the full test suite: `make test`
 
 ## Adding a New Feature
 

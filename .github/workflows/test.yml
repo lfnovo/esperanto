@@ -44,7 +44,8 @@ jobs:
           PYTEST_ARGS: --cov=esperanto --cov-report=term-missing --cov-fail-under=79
 
   hf-models:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    # Publishing (tag or manual) requires only the offline matrix, never Hub downloads.
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
