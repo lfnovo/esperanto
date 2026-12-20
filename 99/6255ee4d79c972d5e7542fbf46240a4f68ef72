@@ -1,0 +1,79 @@
+CHANGELOG.md
+  s_8c2db4b4ab7181::t_5fe915243b40c4 46-52,59-62,70-72
+README.md
+  s_8c2db4b4ab7181::t_61948d11dd6a16 376-378
+docs/capabilities/embedding.md
+  s_8c2db4b4ab7181::t_a0b2e9eb3b2a4a 50,58,215,264,286-287,307-308
+docs/configuration.md
+  s_8c2db4b4ab7181::t_c696566c950de1 47-56
+docs/migrating-to-3.0.md
+  s_8c2db4b4ab7181::t_5791aed1d4c9d8 9
+docs/providers/azure.md
+  s_8c2db4b4ab7181::t_8f1e9af1771c44 321-322
+docs/providers/google.md
+  s_8c2db4b4ab7181::t_3cf2e60fd367ae 270-271
+docs/providers/jina.md
+  s_8c2db4b4ab7181::t_02ff0638d04f66 119-120,251
+docs/providers/mistral.md
+  s_8c2db4b4ab7181::t_bef61bc01fa014 269-271,280,294
+docs/providers/ollama.md
+  s_8c2db4b4ab7181::t_e54688faaab00c 318-319,355
+docs/providers/openai-compatible.md
+  s_8c2db4b4ab7181::t_3b4d112a1fe55c 372-373
+docs/providers/openai.md
+  s_8c2db4b4ab7181::t_17e165365377f6 234-236,274
+docs/providers/transformers.md
+  s_8c2db4b4ab7181::t_9959ebe363a857 154-156,273,280-286,364-366,391-392
+docs/providers/vertex.md
+  s_8c2db4b4ab7181::t_c117f8a05509e4 247-248,265,279
+docs/providers/voyage.md
+  s_8c2db4b4ab7181::t_6abab1b5cc28a8 115-116,208
+src/esperanto/providers/embedding/AGENTS.md
+  s_8c2db4b4ab7181::t_798b2f26e7a5ee 85
+src/esperanto/providers/embedding/azure.py
+  s_8c2db4b4ab7181::t_e03c531707ac34 17-19
+src/esperanto/providers/embedding/base.py
+  s_8c2db4b4ab7181::t_b573954c5710d7 12-16,29-31,38,42,51,282-283
+src/esperanto/providers/embedding/cohere.py
+  s_8c2db4b4ab7181::t_d4125635327b0c 104,122,125-127,132
+src/esperanto/providers/embedding/openai_compatible.py
+  s_8c2db4b4ab7181::t_7f2d8814bb2f07 10,59-61,115
+src/esperanto/providers/llm/base.py
+  s_8c2db4b4ab7181::t_24a3051c2a545a 9-13,34,71,88
+src/esperanto/providers/reranker/base.py
+  s_8c2db4b4ab7181::t_8a0842991f33c8 10-14,25,29,38
+src/esperanto/providers/reranker/transformers.py
+  s_8c2db4b4ab7181::t_d73aa852401917 4,9-10,139,168-169,209,215,223-232,242,316-341,343-348,351-355,358-366,431-443
+src/esperanto/providers/stt/base.py
+  s_8c2db4b4ab7181::t_f2f225e62378af 170
+src/esperanto/providers/tts/base.py
+  s_8c2db4b4ab7181::t_327281f41f5055 62
+src/esperanto/utils/connect.py
+  s_8c2db4b4ab7181::t_a3b04584794af6 3-5,7-8,15-43,65-80
+src/esperanto/utils/embedding.py
+  s_8c2db4b4ab7181::t_f5a4ceab47f34f 46-48,50
+tests/providers/embedding/test_embed_batching.py
+  s_8c2db4b4ab7181::t_6cfea021588f6c 392-416
+tests/providers/reranker/test_transformers.py
+  s_8c2db4b4ab7181::t_11dc4ced4fdab0 3-4,223,347-351,481-594
+tests/providers/test_config_boundaries.py
+  s_8c2db4b4ab7181::t_e88a2714c54366 1-201
+tests/test_deprecation_warnings.py
+  s_8c2db4b4ab7181::t_9048b5a2833644 4-6,23-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "996255ee4d79c972d5e7542fbf46240a4f68ef72",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
