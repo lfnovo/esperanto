@@ -1,0 +1,29 @@
+.github/workflows/test.yml
+  s_8c2db4b4ab7181::t_19d301af908e20 47-48
+CONTRIBUTING.md
+  s_8c2db4b4ab7181::t_19d301af908e20 53,155,160-162,340,359
+tests/providers/embedding/test_transformers_provider.py
+  s_8c2db4b4ab7181::t_19d301af908e20 12-16,20,106,138-140
+  s_8c2db4b4ab7181::t_8dbf81b7c91a2d 11
+tests/providers/reranker/test_transformers.py
+  s_8c2db4b4ab7181::t_19d301af908e20 11-17,109,112,289
+  s_8c2db4b4ab7181::t_13486748b9e242 10
+AGENTS.md
+  s_8c2db4b4ab7181::t_19d301af908e20 112,134,219,244,264-271
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "57d57de26a691232f2e42db38b2c3a7f1c989da1",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
