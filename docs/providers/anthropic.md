@@ -75,8 +75,9 @@ print(response.choices[0].message.content)
 
 ### Language Models (LLM)
 
-Esperanto joins system messages in order with a blank line between text
-instructions. Native system content blocks retain their metadata.
+When all system messages contain text strings, Esperanto joins them in order
+with a blank line between messages. If any message uses native content blocks,
+Esperanto preserves the block order and metadata and converts strings to text blocks.
 
 **Available Models:**
 

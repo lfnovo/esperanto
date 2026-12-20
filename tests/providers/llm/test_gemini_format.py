@@ -233,3 +233,25 @@ async def test_google_stream_remembers_earlier_function_call(use_async):
     assert first.choices[0].delta.tool_calls[0].function.name == "weather"
     assert last.choices[0].finish_reason == "tool_calls"
     assert not last.choices[0].delta.tool_calls
+
+
+@pytest.mark.parametrize("value", [42, ["a"], False, None, "yes", {"ok": True}])
+def test_function_response_is_an_object(model, value):
+    messages, _ = model._format_messages(
+        [{"role": "tool", "tool_call_id": "weather", "content": json.dumps(value)}]
+    )
+    result = messages[0]["parts"][0]["functionResponse"]["response"]
+    assert result == (value if isinstance(value, dict) else {"result": value})
+
+
+@pytest.mark.parametrize(
+    "reason, expected",
+    [("SAFETY", "content_filter"), ("MAX_TOKENS", "length"), ("STOP", "tool_calls")],
+)
+def test_terminal_reason_with_tool_calls(model, reason, expected):
+    parts = [{"functionCall": {"name": "weather", "args": {}}}]
+    data = {"candidates": [{"finishReason": reason, "content": {"parts": parts}}]}
+    assert model._normalize_response(data).choices[0].finish_reason == expected
+    assert model._normalize_chunk(data).choices[0].finish_reason == expected
+    terminal = {"candidates": [{"finishReason": reason}]}
+    assert model._normalize_chunk(terminal, seen_tools=True).choices[0].finish_reason == expected

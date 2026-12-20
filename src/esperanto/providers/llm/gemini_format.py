@@ -38,7 +38,7 @@ _FINISH_REASONS = {
 
 
 def _finish_reason(reason: str, has_calls: bool) -> str:
-    if has_calls:
+    if has_calls and reason.upper() == "STOP":
         return "tool_calls"
     return _FINISH_REASONS.get(reason.upper(), reason.lower())
 
@@ -107,9 +107,11 @@ class GeminiFormatMixin(LanguageModel):
                 tool_call_id = msg.get("tool_call_id", "")
                 # Try to parse content as JSON, otherwise use as string
                 try:
-                    response_content = json.loads(content) if content else {}
-                except (json.JSONDecodeError, TypeError):
-                    response_content = {"result": content}
+                    response_content = json.loads(content) if isinstance(content, str) else content
+                except json.JSONDecodeError:
+                    response_content = content
+                if not isinstance(response_content, dict):
+                    response_content = {"result": response_content}
 
                 formatted.append(
                     {

@@ -8,7 +8,7 @@ Language model (LLM) provider implementations for chat completion APIs.
 - **`openai.py`**: OpenAI models (including reasoning models)
 - **`anthropic.py`**: Anthropic Claude models (native Messages API)
 - **`google.py`**: Google Gemini models
-- **`gemini_format.py`**: Shared Google and Vertex message mapping, tool conversion, generation settings, SSE parsing and normalization. Keep auth and transport in each provider. Test shared changes in `test_gemini_format.py`.
+- **`gemini_format.py`**: Shared Google and Vertex message mapping, tool conversion, generation settings and normalization. Only Google uses the SSE parsers. Vertex emits one chunk from the complete response. Keep auth and transport in each provider. Test shared changes in `test_gemini_format.py`.
 - **`azure.py`**: Azure OpenAI Service integration
 - **`ollama.py`**: Local Ollama models
 - **`groq.py`**: Groq inference API
