@@ -1,8 +1,10 @@
 """Tests for Ollama LLM provider."""
 
+import json
 import os
 from unittest.mock import AsyncMock, Mock, patch
 
+import httpx
 import pytest
 from pydantic import BaseModel
 
@@ -438,15 +440,24 @@ def test_ollama_chat_complete_with_system_message():
     assert completion.choices[0].message.content == "Test response"
 
 
-def test_ollama_chat_complete_with_invalid_messages():
-    """Test chat completion with invalid messages."""
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.parametrize("messages, error", [
+    ([], "Messages cannot be empty"),
+    ([{"content": "test"}], "Missing role"),
+    ([{"role": "invalid", "content": "test"}], "Invalid role"),
+    ([{"role": "user"}], "Missing content"),
+])
+async def test_ollama_chat_complete_with_invalid_messages(messages, error, use_async):
     model = OllamaLanguageModel()
-    with pytest.raises(ValueError, match="Messages cannot be empty"):
-        model.chat_complete([])
-    with pytest.raises(ValueError, match="Invalid role"):
-        model.chat_complete([{"role": "invalid", "content": "test"}])
-    with pytest.raises(ValueError, match="Missing content"):
-        model.chat_complete([{"role": "user"}])
+    model.client = Mock()
+    model.async_client = AsyncMock()
+    with pytest.raises(ValueError, match=error):
+        if use_async:
+            await model.achat_complete(messages)
+        else:
+            model.chat_complete(messages)
+    model.client.post.assert_not_called()
+    model.async_client.post.assert_not_called()
 
 
 def test_ollama_model_parameters():
@@ -745,6 +756,87 @@ class TestParameterOverrides:
         await model.achat_complete(messages, max_tokens=500)
         json_payload = mock_async_client.post.call_args[1]["json"]
         assert json_payload["options"]["num_predict"] == 500
+
+
+class TestOllamaFinishReason:
+    """finish_reason is derived from Ollama's done_reason."""
+
+    MESSAGES = [{"role": "user", "content": "Hello"}]
+
+    @staticmethod
+    def _body(content="Test", done_reason=None, tool_calls=None):
+        message = {"role": "assistant", "content": content}
+        if tool_calls:
+            message["tool_calls"] = tool_calls
+        body = {"model": "gemma2", "message": message, "done": True}
+        if done_reason is not None:
+            body["done_reason"] = done_reason
+        return body
+
+    def _model(self, body):
+        model = OllamaLanguageModel(model_name="gemma2")
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = body
+        model.client = Mock()
+        model.client.post.return_value = response
+        return model
+
+    def test_length_with_empty_content(self):
+        model = self._model(self._body(content="", done_reason="length"))
+        result = model.chat_complete(self.MESSAGES)
+        assert result.choices[0].finish_reason == "length"
+
+    def test_stop(self):
+        model = self._model(self._body(done_reason="stop"))
+        result = model.chat_complete(self.MESSAGES)
+        assert result.choices[0].finish_reason == "stop"
+
+    def test_missing_done_reason_defaults_to_stop(self):
+        model = self._model(self._body())
+        result = model.chat_complete(self.MESSAGES)
+        assert result.choices[0].finish_reason == "stop"
+
+    def test_tool_calls_take_precedence_over_length(self):
+        tool_calls = [
+            {"function": {"name": "get_weather", "arguments": {"city": "Paris"}}}
+        ]
+        model = self._model(self._body(done_reason="length", tool_calls=tool_calls))
+        result = model.chat_complete(self.MESSAGES)
+        assert result.choices[0].finish_reason == "tool_calls"
+
+    @pytest.mark.parametrize("use_async", [False, True])
+    @pytest.mark.parametrize("with_tool", [False, True])
+    async def test_final_reason_includes_earlier_tool_calls(self, use_async, with_tool):
+        tools = [{"function": {"name": "get_weather", "arguments": {}}}] if with_tool else None
+        first = self._body(tool_calls=tools)
+        first["done"] = False
+        last = self._body(content="", done_reason="length")
+        lines = "\n".join(json.dumps(item) for item in (first, last))
+        model = self._model(last)
+        model.client.post.return_value = httpx.Response(200, text=lines)
+        model.async_client = AsyncMock()
+        model.async_client.post.return_value = httpx.Response(200, text=lines)
+        if use_async:
+            stream = await model.achat_complete(self.MESSAGES, stream=True)
+            chunks = [chunk async for chunk in stream]
+        else:
+            chunks = list(model.chat_complete(self.MESSAGES, stream=True))
+        assert len(chunks) == 2
+        assert chunks[-1].choices[0].finish_reason == ("tool_calls" if with_tool else "length")
+        assert chunks[-1].choices[0].delta.tool_calls is None
+
+    @pytest.mark.asyncio
+    async def test_async_length(self):
+        model = OllamaLanguageModel(model_name="gemma2")
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = self._body(content="", done_reason="length")
+        model.async_client = AsyncMock()
+        model.async_client.post.return_value = response
+
+        result = await model.achat_complete(self.MESSAGES)
+        assert result.choices[0].finish_reason == "length"
 
 
 class TestToolCallValidation:

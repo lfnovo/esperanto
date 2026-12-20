@@ -50,6 +50,9 @@ after a minor release with migration guidance.
   or `arerank` if you want to keep the original retrieval order on failure.
   Generic sequence classifiers use CrossEncoder, and Mixedbread v2 scores
   are matched to the original document indices.
+- Ollama now reports `length` for truncated responses that previously defaulted
+  to `stop` without tool calls. A tool call anywhere in the stream takes
+  precedence. Async requests now validate messages like sync requests. (#381)
 - Transformers embeddings now average only the chunks belonging to each input.
   [Re-embed affected collections](docs/providers/transformers.md#semantic-late-chunking)
   built with `late_chunking=True` and multiple texts per call. (#380)

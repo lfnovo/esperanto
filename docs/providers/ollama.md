@@ -202,6 +202,10 @@ response = model.chat_complete(messages)
 print(response.choices[0].message.content)
 ```
 
+Ollama reports `finish_reason="length"` when the token limit truncates a
+response. Tool calls take precedence, even if the tool delta arrived before
+the final chunk. Otherwise the native provider reports `"stop"` on completion.
+
 **Example - Streaming:**
 
 ```python
