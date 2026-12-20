@@ -82,7 +82,7 @@ When passing config to APIs:
 
 - Use `_serialize_config_for_api()` to convert enums to strings (base.py:218)
 - Use `_filter_unsupported_params()` to remove features the provider doesn't support (base.py:238)
-- Use `_get_api_kwargs()` for clean kwargs dict (base.py:263)
+- Use `_get_api_kwargs()` to exclude client settings. Extend `EmbeddingModel.CLIENT_CONFIG_KEYS` with any provider-specific local options, as Azure does.
 
 ### HTTP Client Pattern
 
