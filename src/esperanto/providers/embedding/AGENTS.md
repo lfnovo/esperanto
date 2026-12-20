@@ -140,9 +140,12 @@ Google 250 and Vertex 25 (native `:batchEmbedContents` / multi-instance
 `:predict`; Vertex is conservative because `:predict` also caps at 20k tokens),
 Ollama 0 (passthrough). `transformers` keeps its own internal batching.
 
-When enumerating a batch's response for `validate_and_decode_embedding(idx, ...)`,
-start at `len(results)` so error messages report the original input index, not a
-batch-relative one.
+For OpenAI-style `data` rows, extend results with
+`decode_embedding_batch(response.json(), len(batch), offset=len(results))`
+from `esperanto.utils.embedding`. It checks the row count, restores input order
+from batch-local indices when present and reports global vector error positions.
+For other formats, start enumeration at `len(results)` when calling
+`validate_and_decode_embedding(idx, ...)`.
 
 ## Integration
 

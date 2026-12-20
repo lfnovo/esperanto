@@ -15,3 +15,37 @@ def validate_and_decode_embedding(idx: int, raw: Any) -> List[float]:
             "Consider filtering very short inputs before embedding."
         )
     return [float(v) for v in raw]
+
+
+def decode_embedding_batch(
+    response_data: Any, expected_count: int, *, offset: int = 0
+) -> List[List[float]]:
+    """Decode OpenAI-style data rows in input order, with batch-local indices."""
+    error = f"Invalid embedding response for batch starting at index {offset}"
+    rows = response_data.get("data") if isinstance(response_data, dict) else None
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise RuntimeError(f"{error}: expected a list of data rows")
+    if len(rows) != expected_count:
+        raise RuntimeError(f"{error}: expected {expected_count} rows, got {len(rows)}")
+
+    if any("index" in row for row in rows):
+        by_index = {}
+        for row in rows:
+            index = row.get("index")
+            if not isinstance(index, int) or isinstance(index, bool):
+                raise RuntimeError(f"{error}: every row must have an integer index")
+            if not 0 <= index < expected_count:
+                raise RuntimeError(f"{error}: index outside the batch")
+            if index in by_index:
+                raise RuntimeError(f"{error}: duplicate index")
+            by_index[index] = row
+        rows = [by_index[i] for i in range(expected_count)]
+
+    vectors = []
+    for pos, row in enumerate(rows, start=offset):
+        try:
+            vectors.append(validate_and_decode_embedding(pos, row.get("embedding")))
+        except (TypeError, ValueError, OverflowError):
+            # Float conversion errors can include the raw value.
+            raise RuntimeError(f"Invalid embedding at index {pos}") from None
+    return vectors

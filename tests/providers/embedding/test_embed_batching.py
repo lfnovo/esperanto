@@ -16,6 +16,7 @@ from esperanto.providers.embedding.azure import AzureEmbeddingModel
 from esperanto.providers.embedding.base import EmbeddingModel
 from esperanto.providers.embedding.cohere import CohereEmbeddingModel
 from esperanto.providers.embedding.google import GoogleEmbeddingModel
+from esperanto.providers.embedding.jina import JinaEmbeddingModel
 from esperanto.providers.embedding.mistral import MistralEmbeddingModel
 from esperanto.providers.embedding.ollama import OllamaEmbeddingModel
 from esperanto.providers.embedding.openai import OpenAIEmbeddingModel
@@ -296,24 +297,104 @@ def test_embed_batch_size_not_leaked_into_payload(provider):
         assert "embed_batch_size" not in call.kwargs["json"]
 
 
-# --- regression: batch offset preserves the original input index -------------
+# --- providers with OpenAI-style data rows ----------------------------------
 
 
-def test_error_index_is_global_across_batches():
-    """An invalid embedding in a later batch reports its original input index."""
-    model = _make_model(OpenAIEmbeddingModel, _data_response, config={"embed_batch_size": 2})
+@pytest.fixture(params=[
+    OpenAIEmbeddingModel,
+    OpenAICompatibleEmbeddingModel,
+    AzureEmbeddingModel,
+    JinaEmbeddingModel,
+    MistralEmbeddingModel,
+    OpenRouterEmbeddingModel,
+    VoyageEmbeddingModel,
+])
+def data_provider(request):
+    return request.param
 
-    seen = []
 
-    def spy(idx, raw):
-        seen.append(idx)
-        return [float(idx)]
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method", ["embed", "aembed"])
+@pytest.mark.parametrize(
+    "case, error",
+    [
+        ("reversed", None),
+        ("unindexed", None),
+        ("short", "expected 2.*got 1"),
+        ("invalid_vector", "index 3"),
+    ],
+)
+async def test_data_batches(data_provider, method, case, error):
+    def response(batch):
+        # Jina wraps each input in a text object.
+        texts = [t["text"] if isinstance(t, dict) else t for t in batch]
+        data = _data_response(texts)
+        if case == "unindexed":
+            return data
+        rows = data["data"]
+        for index, row in enumerate(rows):
+            row["index"] = index
+        rows.reverse()
+        if texts == ["t2", "t3"]:
+            if case == "short":
+                rows.pop()
+            elif case == "invalid_vector":
+                rows[0]["embedding"] = [None]
+        return data
 
-    with patch("esperanto.providers.embedding.openai.validate_and_decode_embedding", spy):
-        model.embed([f"t{i}" for i in range(5)])
+    model = _make_model(
+        data_provider, response, config={"embed_batch_size": 2},
+        base_url="https://example.invalid/openai/v1",
+    )
+    client = model.client if method == "embed" else model.async_client
 
-    # Global indices, not per-batch (which would be [0, 1, 0, 1, 0]).
-    assert seen == [0, 1, 2, 3, 4]
+    async def run(texts):
+        return model.embed(texts) if method == "embed" else await model.aembed(texts)
+
+    assert await run([]) == []
+    assert client.post.call_count == 0
+    texts = [f"t{i}" for i in range(5)]
+    if error:
+        with pytest.raises(RuntimeError, match=error):
+            await run(texts)
+        assert client.post.call_count == 2
+    else:
+        assert await run(texts) == [[0.0], [1.0], [2.0], [3.0], [4.0]]
+        assert [len(batch) for batch in _sent_batches(client)] == [2, 2, 1]
+
+
+@pytest.mark.parametrize(
+    "indices",
+    [
+        [{}, {}, {}],
+        [{}],
+        [{}, {"index": 1}],
+        [{"index": 0}, {"index": 0}],
+        *[[{"index": 0}, {"index": i}] for i in (-1, 2, True, 1.0, "1", None)],
+    ],
+)
+def test_invalid_data_count_or_indices(indices):
+    rows = [{"embedding": [123.456], **fields} for fields in indices]
+    model = _make_model(OpenAIEmbeddingModel, lambda batch: {"data": rows})
+    with pytest.raises(RuntimeError, match="embedding response") as exc:
+        model.embed(["first", "second"])
+    assert "first" not in str(exc.value)
+    assert "123.456" not in str(exc.value)
+
+
+@pytest.mark.parametrize("response", [None, {}, {"data": {}}, {"data": [None]}])
+def test_invalid_data_shape(response):
+    model = _make_model(OpenAIEmbeddingModel, lambda batch: response)
+    with pytest.raises(RuntimeError, match="embedding response"):
+        model.embed(["first"])
+
+
+def test_invalid_vector_value_is_not_exposed():
+    response = {"data": [{"embedding": ["private-value"]}]}
+    model = _make_model(OpenAIEmbeddingModel, lambda batch: response)
+    with pytest.raises(RuntimeError, match="index 0") as exc:
+        model.embed(["first"])
+    assert "private-value" not in str(exc.value)
 
 
 # --- Azure: distinct payload/construction path -------------------------------

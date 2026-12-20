@@ -46,6 +46,9 @@ after a minor release with migration guidance.
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
+- OpenAI, OpenAI-compatible, Azure, Jina, Mistral, OpenRouter and Voyage now
+  restore embedding order from response indices and reject batches with
+  invalid indices or a different number of vectors than inputs. (#406)
 
 ### Deprecated
 

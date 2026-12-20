@@ -95,22 +95,18 @@ text = "Single text to embed"
 
 ## Response Structure
 
-All embedding providers return standardized `EmbeddingResponse` objects:
+Both `embed()` and `aembed()` return a list of vectors (`List[List[float]]`).
 
 ```python
-response = embedder.embed(texts)
-
-# Access embeddings
-response.data[0].embedding    # Vector for first text (list of floats)
-response.data[0].index         # Index of the text (0)
-
-# Metadata
-response.model                 # Model name used
-response.usage.total_tokens    # Total tokens processed
-
-# Get all vectors
-vectors = [item.embedding for item in response.data]
+vectors = embedder.embed(["First text", "Second text"])
+first_vector = vectors[0]
 ```
+
+OpenAI, OpenAI-compatible, Azure, Jina, Mistral, OpenRouter and Voyage must
+return one row per input in each batch. Esperanto uses the rows' zero-based
+`index` fields to restore input order. If all rows omit `index`, it keeps
+the response order. A wrong row count or missing, duplicate, non-integer or
+out-of-range indices in an indexed batch raise `RuntimeError`.
 
 ## Task-Aware Embeddings
 
