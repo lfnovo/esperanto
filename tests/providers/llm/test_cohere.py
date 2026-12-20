@@ -163,6 +163,74 @@ class TestCohereLanguageModel:
         assert cohere_tools[0]["function"]["name"] == "get_weather"
         assert "parameters" in cohere_tools[0]["function"]
 
+    @pytest.mark.parametrize("async_call", [False, True])
+    @pytest.mark.parametrize(
+        "choice,expected,names",
+        [
+            ({"type": "function", "function": {"name": "get_weather"}}, "REQUIRED", ["get_weather"]),
+            ("required", "REQUIRED", ["get_time", "get_weather"]),
+            ("none", "NONE", ["get_time", "get_weather"]),
+        ],
+    )
+    async def test_tool_choice_payload(self, async_call, choice, expected, names):
+        model = _make_model()
+        clock = Tool(function=ToolFunction(name="get_time", description="Get time", parameters={"type": "object"}))
+        tools = [clock, _weather_tool()]
+        messages = [{"role": "user", "content": "Weather in Tokyo?"}]
+        if async_call:
+            await model.achat_complete(messages, tools=tools, tool_choice=choice)
+            client = model.async_client
+        else:
+            model.chat_complete(messages, tools=tools, tool_choice=choice)
+            client = model.client
+
+        payload = client.post.call_args.kwargs["json"]
+        assert payload["tool_choice"] == expected
+        assert [tool["function"]["name"] for tool in payload["tools"]] == names
+        assert [tool.function.name for tool in tools] == ["get_time", "get_weather"]
+
+    @pytest.mark.parametrize("async_call", [False, True])
+    @pytest.mark.parametrize(
+        "choice,error",
+        [
+            ({"type": "function", "function": {"name": "unknown_tool"}}, "unknown_tool"),
+            ({"type": "function", "function": None}, "function name"),
+            ({"type": "function", "function": {"name": ""}}, "function name"),
+            ({"type": "function"}, "function name"),
+            ({}, "function name"),
+            ({"unexpected": True}, "function name"),
+            ({"name": "get_weather"}, "function name"),
+            ({"type": "tool", "name": "unknown_tool"}, "function name"),
+        ],
+    )
+    async def test_invalid_named_tool_choice(self, async_call, choice, error):
+        model = _make_model()
+        messages = [{"role": "user", "content": "Hi"}]
+        with pytest.raises(ValueError, match=error):
+            if async_call:
+                await model.achat_complete(messages, tools=[_weather_tool()], tool_choice=choice)
+            else:
+                model.chat_complete(messages, tools=[_weather_tool()], tool_choice=choice)
+        model.client.post.assert_not_called()
+        model.async_client.post.assert_not_called()
+
+    def test_named_tool_keeps_matching_definitions_in_order(self):
+        model = _make_model()
+        first = _weather_tool()
+        clock = Tool(function=ToolFunction(name="get_time", description="Get time"))
+        last = Tool(function=ToolFunction(name="get_weather", description="Get forecast"))
+        model.chat_complete(
+            [{"role": "user", "content": "Weather in Tokyo?"}],
+            tools=[first, clock, last],
+            tool_choice={"type": "function", "function": {"name": "get_weather"}},
+        )
+
+        sent = model.client.post.call_args.kwargs["json"]["tools"]
+        assert [tool["function"]["description"] for tool in sent] == [
+            first.function.description,
+            last.function.description,
+        ]
+
     def test_tool_choice_conversion(self):
         model = _make_model()
         assert model._convert_tool_choice_to_cohere("auto") is None
