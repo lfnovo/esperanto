@@ -119,8 +119,8 @@ class CohereLanguageModel(LanguageModel):
         """Convert tool_choice to Cohere format.
 
         Cohere v2 only supports ``REQUIRED`` and ``NONE`` (uppercase). "auto" maps
-        to omitting the field (Cohere's default behavior). Specific-tool forcing is
-        not supported, so we fall back to ``REQUIRED``.
+        to omitting the field (Cohere's default behavior). For a named choice the request builder
+        sends only that tool, so ``REQUIRED`` forces the requested function.
         """
         if tool_choice is None or tool_choice == "auto":
             return None
@@ -128,7 +128,6 @@ class CohereLanguageModel(LanguageModel):
             return "REQUIRED"
         if tool_choice == "none":
             return "NONE"
-        # Specific tool dict — Cohere can't force a named tool; require any tool.
         if isinstance(tool_choice, dict):
             return "REQUIRED"
         return str(tool_choice).upper()
@@ -144,7 +143,7 @@ class CohereLanguageModel(LanguageModel):
         """
         formatted: List[Dict[str, Any]] = []
 
-        for msg in messages:
+        for msg in self._normalize_tool_calls(messages):
             role = msg.get("role", "")
 
             if role == "tool":
@@ -157,15 +156,10 @@ class CohereLanguageModel(LanguageModel):
             elif role == "assistant" and msg.get("tool_calls"):
                 tool_calls: List[Dict[str, Any]] = []
                 for tc in msg["tool_calls"]:
-                    if isinstance(tc, dict):
-                        tc_id = tc.get("id", "")
-                        func_info = tc.get("function", {})
-                        func_name = func_info.get("name", "")
-                        func_args = func_info.get("arguments", "{}")
-                    else:
-                        tc_id = tc.id
-                        func_name = tc.function.name
-                        func_args = tc.function.arguments
+                    tc_id = tc.get("id", "")
+                    func_info = tc.get("function", {})
+                    func_name = func_info.get("name", "")
+                    func_args = func_info.get("arguments", "{}")
 
                     # Cohere expects arguments as a JSON string (same as Esperanto).
                     if not isinstance(func_args, str):
@@ -256,6 +250,15 @@ class CohereLanguageModel(LanguageModel):
 
         if stream:
             payload["stream"] = True
+
+        if isinstance(tool_choice, dict):
+            function = tool_choice.get("function")
+            name = function.get("name") if isinstance(function, dict) else None
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("tool_choice requires a non-empty function name at function.name")
+            tools = [tool for tool in tools or [] if tool.function.name == name]
+            if not tools:
+                raise ValueError(f"Unknown tool in tool_choice: {name}")
 
         if tools:
             payload["tools"] = self._convert_tools_to_cohere(tools)

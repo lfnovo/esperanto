@@ -500,7 +500,7 @@ class TransformersEmbeddingModel(EmbeddingModel):
             raise ValueError("Texts cannot be empty")
 
         # Apply advanced preprocessing pipeline
-        processed_texts = self._preprocess_texts(texts)
+        processed_texts, counts = self._preprocess_texts(texts)
 
         results = []
         for i in range(0, len(processed_texts), batch_size):
@@ -531,91 +531,58 @@ class TransformersEmbeddingModel(EmbeddingModel):
             # Convert to numpy for post-processing
             embeddings_np = embeddings.cpu().numpy()
 
+            if len(embeddings_np) != len(batch_texts):
+                raise RuntimeError(
+                    f"Invalid embedding batch at chunk {i}: expected {len(batch_texts)} "
+                    f"vectors, got {len(embeddings_np)}"
+                )
+
             # Apply dimension control if configured
             embeddings_np = self._apply_dimension_control(embeddings_np)
 
             # Convert to list of floats
             results.extend([embedding.tolist() for embedding in embeddings_np])
 
-        # Handle aggregation if late chunking was applied
-        if self.late_chunking and len(processed_texts) != len(texts):
-            results = self._aggregate_chunked_embeddings(results, texts, processed_texts)
+        if counts is None:
+            return results
+        return self._aggregate_chunked_embeddings(results, counts)
 
-        return results
+    def _preprocess_texts(self, texts: List[str]) -> tuple[List[str], Optional[List[int]]]:
+        """Keep the actual chunk counts for this request, before batching."""
+        cleaned = [self._clean_text(text) for text in texts]
+        optimized = self._apply_task_optimization(cleaned)
+        if not self.late_chunking:
+            return optimized, None
 
-    def _preprocess_texts(self, texts: List[str]) -> List[str]:
-        """Apply the complete preprocessing pipeline with advanced features.
-        
-        Args:
-            texts: Original input texts.
-            
-        Returns:
-            Preprocessed texts ready for embedding.
-        """
-        # Step 1: Clean texts
-        cleaned_texts = [self._clean_text(text) for text in texts]
-        
-        # Step 2: Apply task optimization
-        optimized_texts = self._apply_task_optimization(cleaned_texts)
-        
-        # Step 3: Apply late chunking
-        chunked_texts = self._apply_late_chunking(optimized_texts)
-        
-        return chunked_texts
+        chunks = []
+        counts = []
+        for index, text in enumerate(optimized):
+            parts = self._apply_late_chunking([text])
+            if not parts:
+                raise RuntimeError(f"No chunks produced for input at index {index}")
+            counts.append(len(parts))
+            chunks.extend(parts)
+        return chunks, counts
 
     def _aggregate_chunked_embeddings(
-        self, 
-        embeddings: List[List[float]], 
-        original_texts: List[str], 
-        processed_texts: List[str]
+        self, embeddings: List[List[float]], counts: List[int]
     ) -> List[List[float]]:
-        """Aggregate embeddings from chunked texts back to original text count.
-        
-        When late chunking splits texts into multiple chunks, this method
-        aggregates the chunk embeddings back to one embedding per original text.
-        
-        Args:
-            embeddings: All chunk embeddings.
-            original_texts: Original input texts.
-            processed_texts: Processed/chunked texts.
-            
-        Returns:
-            Aggregated embeddings, one per original text.
-        """
-        if len(embeddings) == len(original_texts):
-            return embeddings  # No chunking occurred
+        """Pool each text's contiguous slice, including slices spanning batches."""
+        expected = sum(counts)
+        if expected != len(embeddings) or any(count < 1 for count in counts):
+            raise RuntimeError(
+                f"Invalid chunk mapping: expected {expected} vectors, got {len(embeddings)}"
+            )
 
-        # Simple aggregation: mean pooling of chunks per text
-        # More sophisticated approaches could use weighted averaging
         aggregated = []
-        chunk_idx = 0
-        
-        for original_text in original_texts:
-            # Find chunks that belong to this original text
-            len(original_text)
-            
-            # Estimate how many chunks this text produced
-            # This is a simplification - in practice we'd track this explicitly
-            estimated_chunks = max(1, (len(original_text) // 4) // self._max_chunk_tokens + 1)
-            
-            # Collect embeddings for this text's chunks
-            text_embeddings = []
-            chunks_for_text = min(estimated_chunks, len(embeddings) - chunk_idx)
-            
-            for _ in range(chunks_for_text):
-                if chunk_idx < len(embeddings):
-                    text_embeddings.append(embeddings[chunk_idx])
-                    chunk_idx += 1
-            
-            if text_embeddings:
-                # Mean pooling of chunk embeddings
-                mean_embedding = np.mean(text_embeddings, axis=0).tolist()
-                aggregated.append(mean_embedding)
+        start = 0
+        for count in counts:
+            end = start + count
+            if count == 1:
+                aggregated.append(embeddings[start])
             else:
-                # Fallback: create zero embedding
-                embedding_dim = len(embeddings[0]) if embeddings else 768
-                aggregated.append([0.0] * embedding_dim)
-        
+                aggregated.append(np.mean(embeddings[start:end], axis=0).tolist())
+            start = end
         return aggregated
 
     async def aembed(self, texts: List[str], **kwargs) -> List[List[float]]:

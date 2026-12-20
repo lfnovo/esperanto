@@ -101,7 +101,7 @@ class CohereEmbeddingModel(EmbeddingModel):
             )
             self._handle_error(response)
 
-            results.extend(self._parse_response(response.json()))
+            results.extend(self._parse_response(response.json(), offset=len(results)))
         return results
 
     async def aembed(self, texts: List[str], **kwargs) -> List[List[float]]:
@@ -119,15 +119,17 @@ class CohereEmbeddingModel(EmbeddingModel):
             )
             self._handle_error(response)
 
-            results.extend(self._parse_response(response.json()))
+            results.extend(self._parse_response(response.json(), offset=len(results)))
         return results
 
-    def _parse_response(self, response_data: Dict[str, Any]) -> List[List[float]]:
+    def _parse_response(
+        self, response_data: Dict[str, Any], *, offset: int = 0
+    ) -> List[List[float]]:
         """Extract float embeddings from a Cohere embed response."""
         float_embeddings = response_data.get("embeddings", {}).get("float", [])
         return [
             validate_and_decode_embedding(idx, raw)
-            for idx, raw in enumerate(float_embeddings)
+            for idx, raw in enumerate(float_embeddings, start=offset)
         ]
 
     def _get_default_model(self) -> str:

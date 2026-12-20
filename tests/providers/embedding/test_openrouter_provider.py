@@ -149,7 +149,7 @@ def test_embed(openrouter_model):
 @pytest.mark.asyncio
 async def test_aembed(openrouter_model):
     """Test async embedding creation."""
-    texts = ["Hello"]
+    texts = ["Hello", "World"]
     embeddings = await openrouter_model.aembed(texts)
 
     assert len(embeddings) == 2

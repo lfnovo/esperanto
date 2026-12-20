@@ -102,6 +102,16 @@ tts = VertexTextToSpeech(
 
 ### Language Models (LLM)
 
+Gemini accepts `system`, `user`, `assistant` and `tool` roles. Other roles
+raise `ValueError`. Multiple system instructions are joined in order with a
+blank line. Keep the assistant tool calls in history and pass their IDs as
+`tool_call_id` so Esperanto can match each result to the correct function.
+
+A safety stop returns `finish_reason="content_filter"`, including a final
+chunk without text. If Gemini blocks the prompt before generating a candidate,
+the call raises `RuntimeError` with the block reason. For streams, handle this
+error while iterating.
+
 **Available Models:**
 - **gemini-2.5-flash** - Latest, fast and capable model
 - **gemini-1.5-pro** - Most capable Gemini 1.5 model
@@ -244,8 +254,8 @@ texts = ["Cloud computing is scalable", "Enterprise AI solutions"]
 response = model.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
 ```
 
 **Example - Multilingual Embeddings:**
@@ -262,7 +272,7 @@ texts = [
 ]
 
 response = model.embed(texts)
-print(f"Generated {len(response.data)} multilingual embeddings")
+print(f"Generated {len(response)} multilingual embeddings")
 ```
 
 **Example - Batch Processing:**
@@ -276,7 +286,7 @@ documents = [f"Document {i} content..." for i in range(1000)]
 
 # Process in batches (Vertex handles batching automatically)
 response = model.embed(documents)
-print(f"Processed {len(response.data)} document embeddings")
+print(f"Processed {len(response)} document embeddings")
 ```
 
 ### Text-to-Speech

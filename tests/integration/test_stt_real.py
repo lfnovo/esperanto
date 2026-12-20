@@ -45,8 +45,8 @@ def _assert_transcribed(text: str) -> None:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENAI_API_KEY"),
     reason="OPENAI_API_KEY not configured",
 )
 class TestOpenAISTT:
@@ -117,8 +117,8 @@ class TestOpenAISTT:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("GROQ_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("GROQ_API_KEY"),
     reason="GROQ_API_KEY not configured",
 )
 class TestGroqSTT:
@@ -147,8 +147,8 @@ class TestGroqSTT:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
     reason="GOOGLE_API_KEY or GEMINI_API_KEY not configured",
 )
 class TestGoogleSTT:
@@ -185,8 +185,8 @@ class TestGoogleSTT:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (
+@pytest.mark.release_skipif(
+    lambda: not (
         (os.getenv("AZURE_OPENAI_API_KEY_STT") or os.getenv("AZURE_OPENAI_API_KEY"))
         and (os.getenv("AZURE_OPENAI_ENDPOINT_STT") or os.getenv("AZURE_OPENAI_ENDPOINT"))
         and (os.getenv("AZURE_OPENAI_API_VERSION_STT") or os.getenv("AZURE_OPENAI_API_VERSION"))
@@ -226,8 +226,8 @@ class TestAzureSTT:
         result = asyncio.run(_run())
         _assert_transcribed(result.text)
 
-    @pytest.mark.skipif(
-        not os.getenv("AZURE_OPENAI_DEPLOYMENT_STT_TRANSCRIBE"),
+    @pytest.mark.release_skipif(
+        lambda: not os.getenv("AZURE_OPENAI_DEPLOYMENT_STT_TRANSCRIBE"),
         reason="Set AZURE_OPENAI_DEPLOYMENT_STT_TRANSCRIBE to a gpt-4o-*-transcribe deployment to cover #263",
     )
     def test_sync_transcribe_non_whisper_deployment(self):
@@ -259,8 +259,8 @@ class TestAzureSTT:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("MISTRAL_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("MISTRAL_API_KEY"),
     reason="MISTRAL_API_KEY not configured",
 )
 class TestMistralSTT:
@@ -289,8 +289,8 @@ class TestMistralSTT:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("ELEVENLABS_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("ELEVENLABS_API_KEY"),
     reason="ELEVENLABS_API_KEY not configured",
 )
 class TestElevenLabsSTT:
@@ -330,8 +330,8 @@ class TestElevenLabsSTT:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("OPENAI_COMPATIBLE_BASE_URL_STT") or os.getenv("OPENAI_COMPATIBLE_BASE_URL")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("OPENAI_COMPATIBLE_BASE_URL_STT") or os.getenv("OPENAI_COMPATIBLE_BASE_URL")),
     reason="OpenAI-compatible STT requires OPENAI_COMPATIBLE_BASE_URL_STT or OPENAI_COMPATIBLE_BASE_URL",
 )
 class TestOpenAICompatibleSTT:
@@ -369,8 +369,8 @@ class TestOpenAICompatibleSTT:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENROUTER_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENROUTER_API_KEY"),
     reason="OPENROUTER_API_KEY not configured",
 )
 class TestOpenRouterSTT:

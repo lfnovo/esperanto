@@ -403,6 +403,7 @@ class AzureLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
         resolved_structured = resolve_structured_output(
             self.structured,
             allow_string_json_alias=True,
@@ -529,6 +530,7 @@ class AzureLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
         resolved_structured = resolve_structured_output(
             self.structured,
             allow_string_json_alias=True,

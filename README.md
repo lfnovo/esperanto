@@ -66,6 +66,8 @@ Whether you're building a quick prototype or a production application serving mi
 
 ## 📚 Documentation
 
+[Prepare for Esperanto 3.0](docs/migrating-to-3.0.md)
+
 - **[Quick Start Guide](https://github.com/lfnovo/esperanto/blob/main/docs/quickstart.md)** - Get started in 5 minutes
 - **[Documentation Index](https://github.com/lfnovo/esperanto/blob/main/docs/README.md)** - Complete documentation hub
 - **[Provider Comparison](https://github.com/lfnovo/esperanto/blob/main/docs/providers/README.md)** - Choose the right provider
@@ -116,6 +118,7 @@ This installs:
 - `sentence-transformers` - CrossEncoder support
 - `scikit-learn` - Advanced embedding features
 - `numpy` - Numerical computations
+- `mxbai-rerank` - Mixedbread v2 reranking
 
 **LangChain Integration**
 
@@ -370,12 +373,9 @@ from esperanto.factory import AIFactory
 model = AIFactory.create_embedding("openai", "text-embedding-3-small")
 texts = ["Hello, world!", "Another text"]
 
-# All embedding responses follow this structure
-response = model.embed(texts)
-print(response.data[0].embedding)     # Vector for first text
-print(response.data[0].index)         # Index of the text (0)
-print(response.model)                 # The model used
-print(response.usage.total_tokens)    # Token usage information
+# Each vector corresponds to the input at the same position.
+vectors = model.embed(texts)
+print(vectors[0])  # Vector for the first text
 ```
 
 ### Reranking Responses
