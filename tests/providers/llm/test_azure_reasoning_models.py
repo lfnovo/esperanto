@@ -1,8 +1,10 @@
 """Tests for Azure reasoning model support."""
 
+import asyncio
 from unittest.mock import patch
 
 import pytest
+from langchain_core.messages import HumanMessage
 
 from esperanto.providers.llm.azure import AzureLanguageModel
 
@@ -121,10 +123,9 @@ class TestAzureReasoningModels:
             # Verify the call was made with correct kwargs
             call_kwargs = mock_azure_chat.call_args[1]
 
-            # Should use max_completion_tokens in model_kwargs for reasoning models
-            assert "model_kwargs" in call_kwargs
-            assert "max_completion_tokens" in call_kwargs["model_kwargs"]
-            assert call_kwargs["model_kwargs"]["max_completion_tokens"] == 1000
+            # LangChain expects max_completion_tokens as a first-class argument.
+            assert call_kwargs["max_completion_tokens"] == 1000
+            assert "max_completion_tokens" not in call_kwargs.get("model_kwargs", {})
             assert "max_tokens" not in call_kwargs
 
             # Should set specific values for reasoning models
@@ -153,8 +154,8 @@ class TestAzureReasoningModels:
             call_kwargs = mock_azure_chat.call_args[1]
 
             # Should not include max_completion_tokens when using default value
-            if "model_kwargs" in call_kwargs:
-                assert "max_completion_tokens" not in call_kwargs["model_kwargs"]
+            assert "max_completion_tokens" not in call_kwargs
+            assert "max_completion_tokens" not in call_kwargs.get("model_kwargs", {})
             assert "max_tokens" not in call_kwargs
 
             # Should set specific values for reasoning models
@@ -222,3 +223,40 @@ class TestPerCallMaxTokens850:
             kwargs = model._get_api_kwargs()
             assert "max_completion_tokens" not in kwargs
             assert "max_tokens" not in kwargs
+
+@pytest.mark.filterwarnings("error::UserWarning")
+@pytest.mark.parametrize(
+    "deployment, instance, overrides, limit",
+    [
+        ("o1", 850, {}, None),
+        ("o3-mini", 512, {}, 512),
+        ("o3-mini", 512, {"max_tokens": 300}, 300),
+        ("o4-mini", 512, {"max_tokens": 850}, 850),
+        ("o4-mini", 512, {"max_completion_tokens": 400}, 400),
+        ("gpt-5", 512, {"max_tokens": 300, "max_completion_tokens": 400}, 400),
+    ],
+)
+def test_langchain_legacy_reasoning_request_payload(
+    azure_config, deployment, instance, overrides, limit
+):
+    model = AzureLanguageModel(
+        model_name=deployment, max_tokens=instance, temperature=0.4, top_p=0.8, **azure_config
+    )
+    try:
+        chat = model.to_langchain(**overrides)
+    finally:
+        model.close()
+        asyncio.run(model.aclose())
+    try:
+        payload = chat._get_request_payload([HumanMessage(content="Offline check")])
+    finally:
+        chat.http_client.close()
+        asyncio.run(chat.http_async_client.aclose())
+
+    assert payload["temperature"] == 1
+    assert "top_p" not in payload
+    assert "max_tokens" not in payload
+    if limit is None:
+        assert "max_completion_tokens" not in payload
+    else:
+        assert payload["max_completion_tokens"] == limit
