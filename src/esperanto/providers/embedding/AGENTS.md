@@ -131,7 +131,10 @@ The base class owns the policy:
 
 - OpenAI-compatible embedding profiles can declare `max_embed_batch_size` to
   replace the adapter ceiling; when omitted, the ceiling remains 2048.
-- `_get_embed_batch_size()` resolves the effective size — `MAX_BATCH_SIZE` by
+- `_max_embed_batch_size()` returns the ceiling — `MAX_BATCH_SIZE` unless a
+  subclass overrides it (the OpenAI-compatible adapter returns the profile's
+  value when set).
+- `_get_embed_batch_size()` resolves the effective size — that ceiling by
   default, overridable via `config={"embed_batch_size": N}` (clamped to
   the effective ceiling with a `logging.debug`; `N <= 0` raises `ValueError`).
 - `_iter_embed_batches(texts)` yields ordered slices; **empty input yields
