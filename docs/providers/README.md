@@ -233,16 +233,18 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 
 | Provider | Task Types | Late Chunking | Output Dimensions | Max Input |
 |----------|-----------|---------------|-------------------|-----------|
-| [OpenAI](./openai.md) | Emulated | ❌ | Some models | 8K tokens |
-| [Google](./google.md) | Native (8 types) | ❌ | ❌ | 3K tokens |
+| [OpenAI](./openai.md) | ❌ | ❌ | Some models | 8K tokens |
+| [Google](./google.md) | Native (8 types) | ❌ | Some models | 3K tokens |
 | [Jina](./jina.md) | Native | Native | ✅ (64-1024) | 8K tokens |
-| [Voyage](./voyage.md) | ❌ | ❌ | ❌ | 4K-32K tokens |
-| [Azure](./azure.md) | Emulated | ❌ | Some models | 8K tokens |
-| [Mistral](./mistral.md) | ❌ | ❌ | ❌ | 8K tokens |
-| [Transformers](./transformers.md) | Emulated | Emulated | ❌ | Model-dependent |
-| [Ollama](./ollama.md) | ❌ | ❌ | ❌ | Model-dependent |
-| [Vertex AI](./vertex.md) | ❌ | ❌ | ❌ | 3K tokens |
-| [OpenAI-Compatible](./openai-compatible.md) | ❌ | ❌ | ❌ | Endpoint-dependent |
+| [Voyage](./voyage.md) | Native (query, document) | ❌ | Some models | 4K-32K tokens |
+| [Cohere](./cohere.md) | Native (4 types) | ❌ | Some models | 128K tokens |
+| [Azure](./azure.md) | ❌ | ❌ | Some models | 8K tokens |
+| [Mistral](./mistral.md) | ❌ | ❌ | Some models | 8K tokens |
+| [Transformers](./transformers.md) | Emulated | Emulated | Emulated | Model-dependent |
+| [Ollama](./ollama.md) | ❌ | ❌ | Some models | Model-dependent |
+| [Vertex AI](./vertex.md) | Native (8 types) | ❌ | Some models | 3K tokens |
+| [OpenRouter](./openrouter.md) | ❌ | ❌ | Some models | Model-dependent |
+| [OpenAI-Compatible](./openai-compatible.md) | ❌ | ❌ | Endpoint-dependent | Endpoint-dependent |
 
 ## Getting Started
 

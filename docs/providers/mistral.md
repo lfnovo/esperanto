@@ -239,6 +239,8 @@ print(response.choices[0].message.content)
 **Available Models:**
 - **mistral-embed** - High-quality embeddings (1024 dimensions)
 
+For models with a configurable vector size, set `output_dimensions` in `config`. It is sent as `output_dimension`.
+
 **Configuration:**
 
 ```python

@@ -43,6 +43,14 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- **Embedding `task_type` and `output_dimensions` (#385).** Several providers
+  silently dropped these settings although their APIs support them.
+  `output_dimensions` now reaches OpenAI, Azure, OpenRouter, OpenAI-compatible,
+  Ollama, Voyage, Mistral, Google and Vertex. `task_type` now reaches Voyage,
+  Cohere and Vertex. If you already set `output_dimensions` for one of these
+  providers, new vectors will have that size, so re-embed stored vectors or
+  remove the setting. An unknown `task_type`, or an unknown Cohere
+  `input_type`, now raises `ValueError`.
 - Google and Vertex share Gemini mapping, omit unset sampling options, reject
   unsupported roles and match tool results by call ID. Safety stops report
   `content_filter`. Blocked prompts raise `RuntimeError` with the reason.

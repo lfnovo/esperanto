@@ -123,6 +123,21 @@ query_vector = query_embedder.embed(["my search query"])
 vectors = embedder.embed(["classify me"], input_type="classification")
 ```
 
+You can also set the universal `task_type`, which Esperanto maps to an `input_type`. An explicit `input_type` takes precedence. `output_dimensions` is sent as `output_dimension`:
+
+```python
+from esperanto.common_types.task_type import EmbeddingTaskType
+
+query_embedder = AIFactory.create_embedding(
+    "cohere",
+    "embed-v4.0",
+    config={
+        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # input_type="search_query"
+        "output_dimensions": 512,
+    },
+)
+```
+
 Valid `input_type` values: `search_document`, `search_query`, `classification`, `clustering`, `image`.
 
 ## Reranking
