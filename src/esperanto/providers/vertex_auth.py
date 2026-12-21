@@ -16,11 +16,16 @@ Credential resolution priority:
 3. The ``gcloud`` CLI (last-resort fallback in ``_get_access_token``).
 """
 
+import logging
+import os
 import subprocess
+import threading
 import time
 from typing import Any, Optional
 
 _SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
+_TOKEN_LOCK_INIT = threading.Lock()
+logger = logging.getLogger(__name__)
 
 
 class VertexAuthMixin:
@@ -30,6 +35,18 @@ class VertexAuthMixin:
     _credentials: Optional[Any] = None
     _access_token: Optional[str] = None
     _token_expiry: float = 0.0
+    _adc_error: Optional[Exception] = None
+
+    def _get_token_lock(self) -> threading.Lock:
+        """Return the per-instance lock used to serialize token refreshes."""
+        lock = getattr(self, "_token_lock", None)
+        if lock is None:
+            with _TOKEN_LOCK_INIT:
+                lock = getattr(self, "_token_lock", None)
+                if lock is None:
+                    lock = threading.Lock()
+                    self._token_lock = lock
+        return lock
 
     def _load_credentials(self) -> None:
         """Resolve service-account / ADC credentials into ``self._credentials``.
@@ -37,7 +54,9 @@ class VertexAuthMixin:
         Sets ``self._credentials`` to a google-auth Credentials object, or
         ``None`` to signal the ``gcloud`` CLI fallback in ``_get_access_token``.
         """
+        self._get_token_lock()
         self._credentials = None
+        self._adc_error = None
         config = getattr(self, "_config", None) or {}
         # A key file the caller explicitly declared — treat it as a
         # service-account key. GOOGLE_APPLICATION_CREDENTIALS is deliberately NOT
@@ -68,50 +87,74 @@ class VertexAuthMixin:
             # workload/workforce identity federation, metadata server, ...).
             # Best-effort; fall back to the gcloud CLI if unavailable.
             try:
-                import google.auth
+                try:
+                    import google.auth
+                except ModuleNotFoundError as e:
+                    if e.name in {"google", "google.auth"}:
+                        self._credentials = None
+                        return
+                    raise
 
                 self._credentials, _ = google.auth.default(scopes=_SCOPES)
-            except ImportError:
-                self._credentials = None
-            except Exception:
+            except Exception as e:
+                self._adc_error = e
+                if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
+                    raise RuntimeError(
+                        "Failed to load Application Default Credentials from "
+                        f"GOOGLE_APPLICATION_CREDENTIALS: {e}"
+                    ) from e
+                logger.warning(
+                    "Application Default Credentials unavailable; trying gcloud CLI: %s",
+                    e,
+                )
                 self._credentials = None
 
     def _get_access_token(self) -> str:
         """Get an OAuth 2.0 access token for Google Cloud APIs."""
-        # Prefer resolved google-auth credentials (service account or ADC).
-        creds = getattr(self, "_credentials", None)
-        if creds is not None:
+        with self._get_token_lock():
+            # Prefer resolved google-auth credentials (service account or ADC).
+            creds = getattr(self, "_credentials", None)
+            if creds is not None:
+                try:
+                    from google.auth.transport.requests import Request
+
+                    if not creds.valid:
+                        creds.refresh(Request())
+                    return creds.token
+                except Exception as e:
+                    raise RuntimeError(
+                        f"Failed to refresh Vertex credentials: {e}"
+                    ) from e
+
+            current_time = time.time()
+
+            # Cached gcloud token still valid (5-minute buffer)?
+            cached = self._access_token
+            if cached and current_time < (self._token_expiry - 300):
+                return cached
+
             try:
-                from google.auth.transport.requests import Request
-
-                if not creds.valid:
-                    creds.refresh(Request())
-                return creds.token
-            except Exception as e:
-                raise RuntimeError(f"Failed to refresh Vertex credentials: {e}")
-
-        current_time = time.time()
-
-        # Cached gcloud token still valid (5-minute buffer)?
-        cached = self._access_token
-        if cached and current_time < (self._token_expiry - 300):
-            return cached
-
-        try:
-            # Last-resort fallback: the gcloud CLI.
-            result = subprocess.run(
-                ["gcloud", "auth", "application-default", "print-access-token"],
-                capture_output=True,
-                text=True,
-                check=True,
-            )
-            self._access_token = result.stdout.strip()
-            self._token_expiry = current_time + 3600  # tokens last ~1 hour
-            return self._access_token
-        except (subprocess.CalledProcessError, FileNotFoundError) as e:
-            raise RuntimeError(
-                "Failed to get a Vertex AI access token. Provide a service account "
-                "key via credentials_file / credentials_path or "
-                "GOOGLE_APPLICATION_CREDENTIALS, install google-auth for ADC, or "
-                f"authenticate with 'gcloud auth application-default login': {e}"
-            )
+                # Last-resort fallback: the gcloud CLI.
+                result = subprocess.run(
+                    ["gcloud", "auth", "application-default", "print-access-token"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                self._access_token = result.stdout.strip()
+                self._token_expiry = current_time + 3600  # tokens last ~1 hour
+                return self._access_token
+            except (subprocess.CalledProcessError, FileNotFoundError) as e:
+                adc_detail = (
+                    f" ADC error: {self._adc_error}." if self._adc_error else ""
+                )
+                error = RuntimeError(
+                    "Failed to get a Vertex AI access token. Provide a service account "
+                    "key via credentials_file / credentials_path or "
+                    "GOOGLE_APPLICATION_CREDENTIALS, install google-auth for ADC, or "
+                    f"authenticate with 'gcloud auth application-default login': {e}."
+                    f"{adc_detail}"
+                )
+                if self._adc_error is not None:
+                    raise error from self._adc_error
+                raise error from e
