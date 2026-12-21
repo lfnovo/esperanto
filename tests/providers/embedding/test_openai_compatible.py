@@ -295,7 +295,7 @@ def test_error_handling():
 
 def test_embed_with_additional_kwargs(embedding_model):
     """Test embedding generation with additional parameters."""
-    texts = ["Hello world"]
+    texts = ["Hello world", "Second text"]
     embedding_model.embed(texts, user="test-user", encoding_format="float")
 
     # Check that additional kwargs are passed through

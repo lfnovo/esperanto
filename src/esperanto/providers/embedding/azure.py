@@ -6,7 +6,7 @@ from typing import ClassVar, Dict, List
 import httpx
 
 from esperanto.providers.embedding.base import EmbeddingModel, Model
-from esperanto.utils import validate_and_decode_embedding
+from esperanto.utils.embedding import decode_embedding_batch
 
 
 class AzureEmbeddingModel(EmbeddingModel):
@@ -14,6 +14,9 @@ class AzureEmbeddingModel(EmbeddingModel):
 
     # Azure OpenAI accepts up to 2048 inputs per embeddings request.
     MAX_BATCH_SIZE: ClassVar[int] = 2048
+    CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = EmbeddingModel.CLIENT_CONFIG_KEYS | frozenset(
+        {"azure_endpoint", "api_version"}
+    )
 
     def __init__(self, **kwargs):
         """Initialize Azure embedding provider.
@@ -67,10 +70,12 @@ class AzureEmbeddingModel(EmbeddingModel):
                 "Azure OpenAI endpoint not found. Set AZURE_OPENAI_ENDPOINT_EMBEDDING "
                 "or AZURE_OPENAI_ENDPOINT environment variable, or provide in config."
             )
-        if not self.api_version:
+        if not self.api_version and not self._is_v1_endpoint:
             raise ValueError(
                 "Azure OpenAI API version not found. Set AZURE_OPENAI_API_VERSION_EMBEDDING "
-                "or AZURE_OPENAI_API_VERSION environment variable, or provide in config."
+                "or AZURE_OPENAI_API_VERSION environment variable, or provide in config. "
+                "Alternatively, point the endpoint at the v1 API (ending in "
+                "'/openai/v1'), which does not require an API version."
             )
 
         # Initialize HTTP clients with configurable timeout
@@ -83,11 +88,24 @@ class AzureEmbeddingModel(EmbeddingModel):
             "Content-Type": "application/json",
         }
 
+    @property
+    def _is_v1_endpoint(self) -> bool:
+        """Whether the endpoint targets Azure's v1 GA API (``.../openai/v1``)."""
+        return (self.azure_endpoint or "").rstrip("/").endswith("/openai/v1")
+
     def _build_url(self) -> str:
-        """Build Azure OpenAI URL with deployment name."""
-        # Remove trailing slash from endpoint
+        """Build the Azure OpenAI embeddings URL.
+
+        Classic: {endpoint}/openai/deployments/{deployment}/embeddings?api-version={version}
+        v1 (endpoint ends in /openai/v1): {endpoint}/embeddings, with the deployment
+        sent as ``model`` in the request and ``api-version`` only when configured.
+        """
         endpoint = self.azure_endpoint.rstrip('/')
-        # Azure URL pattern: {endpoint}/openai/deployments/{deployment}/embeddings?api-version={version}
+        if self._is_v1_endpoint:
+            url = f"{endpoint}/embeddings"
+            if self.api_version:
+                url += f"?api-version={self.api_version}"
+            return url
         return f"{endpoint}/openai/deployments/{self.deployment_name}/embeddings?api-version={self.api_version}"
 
     def _handle_error(self, response: httpx.Response) -> None:
@@ -136,10 +154,9 @@ class AzureEmbeddingModel(EmbeddingModel):
             self._handle_error(response)
 
             # Parse response
-            response_data = response.json()
-            for idx, data in enumerate(response_data["data"], start=len(results)):
-                raw = data.get("embedding")
-                results.append(validate_and_decode_embedding(idx, raw))
+            results.extend(
+                decode_embedding_batch(response.json(), len(batch), offset=len(results))
+            )
         return results
 
     async def aembed(self, texts: List[str], **kwargs) -> List[List[float]]:
@@ -178,10 +195,9 @@ class AzureEmbeddingModel(EmbeddingModel):
             self._handle_error(response)
 
             # Parse response
-            response_data = response.json()
-            for idx, data in enumerate(response_data["data"], start=len(results)):
-                raw = data.get("embedding")
-                results.append(validate_and_decode_embedding(idx, raw))
+            results.extend(
+                decode_embedding_batch(response.json(), len(batch), offset=len(results))
+            )
         return results
 
     def _get_default_model(self) -> str:

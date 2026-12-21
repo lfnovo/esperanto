@@ -6,7 +6,27 @@ from dataclasses import dataclass, field
 from typing import Any, AsyncGenerator, Dict, Generator, List, Optional, Union
 
 from esperanto.common_types import ChatCompletion, ChatCompletionChunk, Model, Tool
-from esperanto.utils.connect import HttpConnectionMixin
+from esperanto.utils.connect import (
+    HttpConnectionMixin,
+    _DefaultConfig,
+    _warn_private_config,
+)
+
+
+def _request_tool_call(tc: Any) -> Dict[str, Any]:
+    if isinstance(tc, dict):
+        return {key: value for key, value in tc.items() if key != "index"}
+    try:
+        return {
+            "id": getattr(tc, "id", ""),
+            "type": getattr(tc, "type", "function"),
+            "function": {
+                "name": tc.function.name,
+                "arguments": tc.function.arguments,
+            },
+        }
+    except AttributeError as exc:
+        raise TypeError("Expected a tool call with function.name and function.arguments") from exc
 
 
 @dataclass
@@ -27,14 +47,14 @@ class LanguageModel(HttpConnectionMixin, ABC):
     tools: Optional[List[Tool]] = None
     tool_choice: Optional[Union[str, Dict[str, Any]]] = None
     parallel_tool_calls: Optional[bool] = None
-    _config: Dict[str, Any] = field(default_factory=dict, repr=False)
+    _config: Dict[str, Any] = field(default_factory=_DefaultConfig, repr=False)
 
     @property
     def models(self) -> List[Model]:
         """List all available models for this provider.
 
         .. deprecated:: 2.8.0
-            The `.models` property is deprecated and will be removed in version 3.0.
+            The `.models` property is deprecated and will be removed in 3.0.
             Use `AIFactory.get_provider_models(provider_name)` instead for static
             model discovery without creating provider instances.
 
@@ -42,7 +62,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
             List[Model]: List of available models
         """
         warnings.warn(
-            f"The `.models` property is deprecated and will be removed in version 3.0. "
+            f"The `.models` property is deprecated and will be removed in 3.0. "
             f"Use AIFactory.get_provider_models('{self.provider}') instead for static "
             f"model discovery without creating provider instances.",
             DeprecationWarning,
@@ -64,6 +84,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
 
     def __post_init__(self):
         """Initialize configuration after dataclass initialization."""
+        _warn_private_config(self)
         # Initialize config with default values
         self._config = {
             "model_name": self.model_name,
@@ -80,11 +101,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
         # Update with any provided config
         if hasattr(self, "config") and self.config:
             self._config.update(self.config)
-
-            # Update instance attributes from config
-            for key, value in self._config.items():
-                if hasattr(self, key):
-                    setattr(self, key, value)
+            self._apply_config_attributes(self._config)
 
     def _clean_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
         """Remove None values from config dictionary."""
@@ -186,6 +203,19 @@ class LanguageModel(HttpConnectionMixin, ABC):
         if top_p is not None:
             return top_p
         return self.top_p
+
+    @staticmethod
+    def _normalize_tool_calls(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Replay response objects as request dicts without changing caller history."""
+        normalized = []
+        for message in messages:
+            item = message.copy()
+            if item.get("role") == "assistant" and item.get("tool_calls"):
+                # SDK calls also expose attributes. Only replay request fields,
+                # never the index used to assemble streaming deltas.
+                item["tool_calls"] = [_request_tool_call(tc) for tc in item["tool_calls"]]
+            normalized.append(item)
+        return normalized
 
     def _warn_if_validate_with_streaming(
         self,

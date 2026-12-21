@@ -5,9 +5,10 @@ Language model (LLM) provider implementations for chat completion APIs.
 ## Files
 
 - **`base.py`**: Abstract base class `LanguageModel` defining the interface all providers must implement
-- **`openai.py`**: OpenAI GPT models (GPT-4, GPT-3.5, etc.)
-- **`anthropic.py`**: Anthropic Claude models (Claude 3.7 Sonnet, etc.)
+- **`openai.py`**: OpenAI models (including reasoning models)
+- **`anthropic.py`**: Anthropic Claude models (native Messages API)
 - **`google.py`**: Google Gemini models
+- **`gemini_format.py`**: Shared Google and Vertex message mapping, tool conversion, generation settings and normalization. Only Google uses the SSE parsers. Vertex emits one chunk from the complete response. Keep auth and transport in each provider. Test shared changes in `test_gemini_format.py`.
 - **`azure.py`**: Azure OpenAI Service integration
 - **`ollama.py`**: Local Ollama models
 - **`groq.py`**: Groq inference API
@@ -19,12 +20,14 @@ Language model (LLM) provider implementations for chat completion APIs.
 - **`vertex.py`**: Google Vertex AI
 - **`cohere.py`**: Cohere models (native v2 chat API, documents/citations passthrough)
 - **`openai_compatible.py`**: Generic OpenAI-compatible API provider (for custom endpoints)
+- **`profiles.py`**: `OpenAICompatibleProfile` — config-driven virtual providers built on the OpenAI-compatible provider
+- **`structured_output.py`**: Shared structured-output machinery (see Structured Output below)
 
 ## Patterns
 
 ### Base Class Contract
 
-All providers inherit from `LanguageModel` (base.py:14) and must:
+All providers inherit from `LanguageModel` (`base.py`) and must:
 
 1. **Implement abstract methods**:
    - `chat_complete()`: Synchronous chat completion
@@ -70,7 +73,7 @@ def __post_init__(self):
     self._create_http_clients()  # Creates self.client and self.async_client
 ```
 
-The `_create_http_clients()` method from base class handles timeout and SSL configuration via mixins.
+`_create_http_clients()` (from `HttpConnectionMixin`, `utils/connect.py`) handles timeout and SSL configuration.
 
 ### Streaming Implementation
 
@@ -93,7 +96,8 @@ supported. Shared machinery lives in `structured_output.py`:
   (skip parsing when the model returned tool calls; the choice is kept unchanged), the empty-content check
   (any structured mode: empty/whitespace content raises `EmptyCompletionError`
   with the choice's `finish_reason`), and schema-mode per-choice parsing; it sets
-  `message.structured` on each choice.
+  `message.structured` on each choice. Both checks skip leading `<think>...</think>`
+  blocks without changing `message.content` or values inside the JSON.
 - `parse_structured_output_content()` validates content (Pydantic `model_validate`
   or `jsonschema` for dict schemas), raising `StructuredOutputValidationError`.
 - `is_json_schema_unsupported_error()` detects "endpoint can't do json_schema"
@@ -108,16 +112,15 @@ Per-provider request shape (schema mode):
 - Ollama: `format=<schema dict>`
 - Cohere: `response_format={"type": "json_object", "schema": ...}`
 
-Anthropic forced tool choice: models matching `_NO_FORCED_TOOL_CHOICE_PREFIXES`
-(Opus 5.5, Sonnet 5.5, Fable 5.1, Mythos 5.1) reject `tool_choice` "any"/"tool"
-with a 400; `_convert_tool_choice_to_anthropic()` sends "auto" instead and warns.
-Add new model ids there when Anthropic ships more models with this restriction.
-
 Anthropic has no enforceable JSON mode: `{"type": "json"}` sends no constraint
 (prompt-guided only) and emits a `UserWarning`; only `json_schema` is enforced.
 Anthropic `stop_reason` maps to OpenAI `finish_reason` vocabulary
 (`end_turn`→`stop`, `tool_use`→`tool_calls`, `max_tokens`→`length`,
 `refusal`→`content_filter`).
+Ollama (native path) derives `finish_reason` from `done_reason`: tool calls →
+`tool_calls`, else `length` → `length`, else `stop`. When streaming, only the
+final chunk (`done: true`) carries a `finish_reason`. Track tool calls across
+the whole stream, including deltas before the final chunk.
 
 The parsed object is exposed at `response.structured` (a property mirroring
 `content`, reading `choices[0].message.structured`). Schema mode is non-streaming
@@ -128,7 +131,7 @@ in v1 (`stream=True` raises `ValueError`).
 - Imported by `factory.py` via `AIFactory._provider_modules["language"]`
 - Registered with provider name (e.g., "openai", "anthropic")
 - Uses types from `esperanto.common_types`
-- Inherits mixins from `esperanto.utils.timeout` and `esperanto.utils.ssl`
+- Inherits `HttpConnectionMixin` from `esperanto.utils.connect` (which combines `TimeoutMixin` and `SSLMixin`)
 
 ## Gotchas
 
@@ -142,6 +145,7 @@ in v1 (`stream=True` raises `ValueError`).
 - **Base URL normalization**: Strip trailing slashes from base_url to avoid double-slash issues
 - **Environment variable naming**: Follow pattern `{PROVIDER}_API_KEY` (all caps)
 - **Deprecation warnings**: Use `_get_models()` internally (not `.models` property which is deprecated)
+- **Azure API modes**: `azure.py` infers Azure's v1 GA API when `azure_endpoint` ends in `/openai/v1` (no config flag). v1 URL is `{endpoint}/chat/completions`, versionless unless `api_version` is set (then `?api-version=` is appended); `api_version` is only required in classic mode (`{endpoint}/openai/deployments/{deployment}/chat/completions?api-version=...`). The deployment is always sent as `model` in the body. `to_langchain()` is not adapted for v1 endpoints. See `docs/providers/azure.md`
 
 ## When Adding a New Provider
 
@@ -170,11 +174,25 @@ Implement `_convert_messages()` or similar to transform Esperanto's standard for
 
 ### Tool/Function Calling
 
+Use `_normalize_tool_calls` before serializing assistant history. Accept dictionaries, Esperanto ToolCall objects and SDK objects without mutating the original messages or replaying streaming indices.
+
 Esperanto provides unified tool calling across all providers. The base class defines tool-related parameters:
 
 - `tools: Optional[List[Tool]]` - List of tools the model can call
 - `tool_choice: Optional[Union[str, Dict[str, Any]]]` - Controls tool usage ("auto", "required", "none", or specific tool)
 - `parallel_tool_calls: Optional[bool]` - Allow multiple tool calls per response
+
+Cohere named choices require `function.name` and send only matching tools
+with `REQUIRED`. A missing, empty, or unknown `function.name` raises `ValueError`
+before sending a request.
+
+Anthropic `none` disables tools even when parallel calls are
+disabled. A parallel restriction alone uses `auto`.
+
+Anthropic forced tool choice: models matching `_NO_FORCED_TOOL_CHOICE_PREFIXES`
+(Opus 5.5, Sonnet 5.5, Fable 5.1, Mythos 5.1) reject `tool_choice` "any"/"tool"
+with a 400; `_convert_tool_choice_to_anthropic()` sends "auto" instead and warns.
+Add new model ids there when Anthropic ships more models with this restriction.
 
 **Provider implementations must:**
 
@@ -238,3 +256,11 @@ Some providers (OpenAI o1, DeepSeek R1) have reasoning models with special const
 - Reasoning traces in responses
 
 Handle these models separately or with conditional logic based on model name.
+
+OpenAI and OpenAI-compatible providers recognize `gpt-6`, `gpt-6-*`, and
+`gpt-6.*` as reasoning models. They omit sampling parameters, convert the token
+limit field, and preserve GPT-6 message roles instead of applying the legacy
+system-to-user rewrite. In `to_langchain()`, keep explicit `None` sampling
+values after `_clean_config()` so LangChain cannot fill sampling defaults.
+The native default-850 omission and LangChain's configured-limit behavior remain
+distinct. Offline regression coverage lives in `tests/providers/llm/test_openai_gpt6.py`.

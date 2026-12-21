@@ -263,7 +263,7 @@ class AIFactory:
         discovery_func = PROVIDER_MODELS_REGISTRY[provider]
 
         # Providers with multi-modality discovery use model_type for filtering.
-        if provider in {"openai", "minimax"} and model_type is not None:
+        if provider in {"openai", "minimax", "edenai"} and model_type is not None:
             config["model_type"] = model_type
 
         # Call the discovery function with config
@@ -464,7 +464,7 @@ class AIFactory:
 
         if api_key is not None:
             warnings.warn(
-                "Passing api_key directly to create_text_to_speech() is deprecated. "
+                "Passing api_key directly to create_text_to_speech() is deprecated and will be removed in 3.0. "
                 'Use config={"api_key": "..."} instead.',
                 DeprecationWarning,
                 stacklevel=2,
@@ -473,7 +473,7 @@ class AIFactory:
 
         if base_url is not None:
             warnings.warn(
-                "Passing base_url directly to create_text_to_speech() is deprecated. "
+                "Passing base_url directly to create_text_to_speech() is deprecated and will be removed in 3.0. "
                 'Use config={"base_url": "..."} instead.',
                 DeprecationWarning,
                 stacklevel=2,
@@ -524,7 +524,7 @@ class AIFactory:
             Speech-to-text model instance
         """
         warnings.warn(
-            "create_stt() is deprecated and will be removed in a future version. "
+            "create_stt() is deprecated and will be removed in 3.0. "
             "Use create_speech_to_text() instead.",
             DeprecationWarning,
             stacklevel=2,
@@ -549,7 +549,7 @@ class AIFactory:
             Text-to-speech model instance
         """
         warnings.warn(
-            "create_tts() is deprecated and will be removed in a future version. "
+            "create_tts() is deprecated and will be removed in 3.0. "
             "Use create_text_to_speech() instead.",
             DeprecationWarning,
             stacklevel=2,
@@ -573,7 +573,7 @@ class AIFactory:
             Language model instance
         """
         warnings.warn(
-            "create_llm() is deprecated and will be removed in a future version. "
+            "create_llm() is deprecated and will be removed in 3.0. "
             "Use create_language() instead.",
             DeprecationWarning,
             stacklevel=2,

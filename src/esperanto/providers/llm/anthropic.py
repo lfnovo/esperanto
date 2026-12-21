@@ -183,9 +183,7 @@ class AnthropicLanguageModel(LanguageModel):
         elif tool_choice == "required":
             result["type"] = "any"
         elif tool_choice == "none":
-            # Anthropic doesn't have a direct "none" equivalent
-            # Return None to not send tool_choice (tools will still be sent)
-            return None
+            return {"type": "none"}
         elif isinstance(tool_choice, dict):
             # Handle specific tool: {"type": "function", "function": {"name": "..."}}
             func_info = tool_choice.get("function", {})
@@ -221,6 +219,7 @@ class AnthropicLanguageModel(LanguageModel):
 
         # Handle parallel tool calls - Anthropic uses disable_parallel_tool_use
         if parallel_tool_calls is False:
+            result.setdefault("type", "auto")
             result["disable_parallel_tool_use"] = True
 
         return result if result else None
@@ -252,7 +251,7 @@ class AnthropicLanguageModel(LanguageModel):
 
     def _prepare_messages(
         self, messages: List[Dict[str, Any]]
-    ) -> tuple[Optional[str], List[Dict[str, Any]]]:
+    ) -> tuple[Optional[Union[str, List[Dict[str, Any]]]], List[Dict[str, Any]]]:
         """Handle Anthropic-specific message preparation.
 
         Converts messages to Anthropic format, including handling:
@@ -266,14 +265,15 @@ class AnthropicLanguageModel(LanguageModel):
         Returns:
             Tuple of (system_message, formatted_messages) for Anthropic API.
         """
-        system_message = None
+        instructions = []
         formatted_messages: List[Dict[str, Any]] = []
 
-        for msg in messages:
+        for msg in self._normalize_tool_calls(messages):
             role = msg.get("role", "")
 
             if role == "system":
-                system_message = msg.get("content")
+                if msg.get("content") is not None:
+                    instructions.append(msg["content"])
 
             elif role == "tool":
                 # Convert tool result to Anthropic's tool_result format
@@ -296,17 +296,10 @@ class AnthropicLanguageModel(LanguageModel):
 
                 # Add tool_use blocks for each tool call
                 for tc in msg["tool_calls"]:
-                    # Handle both dict and ToolCall objects
-                    if isinstance(tc, dict):
-                        tc_id = tc.get("id", "")
-                        func_info = tc.get("function", {})
-                        func_name = func_info.get("name", "")
-                        func_args = func_info.get("arguments", "{}")
-                    else:
-                        # ToolCall object
-                        tc_id = tc.id
-                        func_name = tc.function.name
-                        func_args = tc.function.arguments
+                    tc_id = tc.get("id", "")
+                    func_info = tc.get("function", {})
+                    func_name = func_info.get("name", "")
+                    func_args = func_info.get("arguments", "{}")
 
                     # Parse arguments JSON to dict (Anthropic expects dict, not JSON string)
                     try:
@@ -330,7 +323,19 @@ class AnthropicLanguageModel(LanguageModel):
                     "content": msg.get("content", ""),
                 })
 
-        return system_message, formatted_messages
+        if not instructions:
+            return None, formatted_messages
+        if all(isinstance(item, str) for item in instructions):
+            return "\n\n".join(instructions), formatted_messages
+
+        # Keep native Anthropic content blocks (including cache controls) intact.
+        blocks = []
+        for item in instructions:
+            if isinstance(item, list):
+                blocks.extend(item)
+            else:
+                blocks.append({"type": "text", "text": item})
+        return blocks, formatted_messages
 
     def _normalize_response(self, response_data: Dict[str, Any]) -> ChatCompletion:
         """Normalize Anthropic response to our format.

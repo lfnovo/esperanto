@@ -96,8 +96,8 @@ class OpenAICompatibleProfile:
         models = dict(self.default_models)
         if self.default_model is not None:
             warnings.warn(
-                "OpenAICompatibleProfile(default_model=...) is deprecated; "
-                'use default_models={"language": ...} instead.',
+                "OpenAICompatibleProfile(default_model=...) is deprecated and will be removed in 3.0. "
+                'Use default_models={"language": ...} instead.',
                 DeprecationWarning,
                 stacklevel=3,
             )
@@ -207,6 +207,21 @@ BUILTIN_PROFILES: Dict[str, OpenAICompatibleProfile] = {
         requires_api_key=False,
         owned_by="oMLX",
         display_name="oMLX",
+    ),
+    "edenai": OpenAICompatibleProfile(
+        name="edenai",
+        base_url="https://api.edenai.run/v3",
+        api_key_env="EDENAI_API_KEY",
+        base_url_env="EDENAI_BASE_URL",
+        capabilities={"language", "embedding"},
+        # Both defaults resolve on the EU endpoint as well as the default one,
+        # so EDENAI_BASE_URL alone never invalidates them.
+        default_models={
+            "language": "gpt-5.5",
+            "embedding": "mistral-embed",
+        },
+        owned_by="Eden AI",
+        display_name="Eden AI",
     ),
 }
 

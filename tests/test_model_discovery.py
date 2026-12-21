@@ -3,6 +3,7 @@
 
 import hashlib
 import os
+import secrets
 from unittest.mock import MagicMock, patch
 
 import httpx
@@ -16,6 +17,7 @@ from esperanto.model_discovery import (
     _model_cache,
     get_anthropic_models,
     get_cohere_models,
+    get_edenai_models,
     get_google_models,
     get_minimax_models,
     get_openai_compatible_models,
@@ -256,8 +258,10 @@ class TestAnthropicDiscovery:
         models1 = get_anthropic_models()
         models2 = get_anthropic_models()
 
-        # Should return same objects (from cache)
-        assert models1 is models2
+        # Reuse frozen models, but never share the caller's mutable list.
+        assert models1 == models2
+        assert models1 is not models2
+        assert models1[0] is models2[0]
 
 
 class TestGoogleDiscovery:
@@ -467,6 +471,266 @@ class TestOpenAICompatibleDiscovery:
         assert call_args.args[0] == "http://localhost:1234/v1/models"
 
 
+class TestEdenAIDiscovery:
+    """Test Eden AI model discovery."""
+
+    @pytest.fixture(autouse=True)
+    def isolate_edenai_env(self):
+        """Keep EDENAI_* out of the tests that assert the default base URL.
+
+        A developer with EDENAI_BASE_URL set to the EU endpoint would otherwise
+        see the default-URL assertions fail. Tests that exercise an override
+        set the variable themselves inside a patch.dict block.
+        """
+        _model_cache.clear()
+        with patch.dict(
+            os.environ,
+            {k: v for k, v in os.environ.items() if not k.startswith("EDENAI_")},
+            clear=True,
+        ):
+            yield
+        _model_cache.clear()
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_get_edenai_models_success(self, mock_get):
+        """Test successful Eden AI model discovery."""
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "object": "list",
+            "data": [
+                {
+                    "id": "gpt-5.5",
+                    "owned_by": "openai",
+                    "context_length": 400000,
+                },
+                {
+                    "id": "mistral-large-latest",
+                    "owned_by": "mistral",
+                    "context_length": 131072,
+                },
+            ],
+        }
+        mock_get.return_value = mock_response
+
+        models = get_edenai_models(api_key="test-key", model_type="language")
+
+        assert len(models) == 2
+        assert all(isinstance(m, Model) for m in models)
+        assert models[0].id == "gpt-5.5"
+        assert models[0].owned_by == "openai"
+        assert models[0].context_window == 400000
+        assert models[0].type == "language"
+        assert mock_get.call_args.args[0] == "https://api.edenai.run/v3/models"
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_get_edenai_models_queries_both_listings(self, mock_get):
+        """Language and embedding models live on two separate endpoints.
+
+        text-embedding-3-small is absent from /v3/models and present on
+        /v3/embeddings/models, so a single call to the former cannot discover
+        the advertised default embedding model.
+        """
+        language_response = MagicMock()
+        language_response.status_code = 200
+        language_response.json.return_value = {
+            "data": [
+                {
+                    "id": "gpt-5.5",
+                    "owned_by": "openai",
+                    "context_length": 400000,
+                }
+            ]
+        }
+        embedding_response = MagicMock()
+        embedding_response.status_code = 200
+        embedding_response.json.return_value = {
+            "data": [
+                {
+                    "id": "text-embedding-3-small",
+                    "owned_by": "openai",
+                }
+            ]
+        }
+        mock_get.side_effect = [language_response, embedding_response]
+
+        models = get_edenai_models(api_key="test-key")
+
+        assert [call.args[0] for call in mock_get.call_args_list] == [
+            "https://api.edenai.run/v3/models",
+            "https://api.edenai.run/v3/embeddings/models",
+        ]
+        assert {m.id: m.type for m in models} == {
+            "gpt-5.5": "language",
+            "text-embedding-3-small": "embedding",
+        }
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_get_edenai_models_embedding_only(self, mock_get):
+        """model_type='embedding' hits the embeddings listing and nothing else."""
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "data": [{"id": "text-embedding-3-small", "owned_by": "openai"}]
+        }
+        mock_get.return_value = mock_response
+
+        models = get_edenai_models(api_key="test-key", model_type="embedding")
+
+        assert mock_get.call_count == 1
+        assert (
+            mock_get.call_args.args[0]
+            == "https://api.edenai.run/v3/embeddings/models"
+        )
+        assert models[0].type == "embedding"
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_get_edenai_models_without_api_key(self, mock_get):
+        """The Eden AI model listings are public, so no key is required."""
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"data": []}
+        mock_get.return_value = mock_response
+
+        models = get_edenai_models()
+
+        assert models == []
+        assert "Authorization" not in mock_get.call_args.kwargs["headers"]
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_get_edenai_models_eu_base_url_param(self, mock_get):
+        """Test that explicit base_url can target the EU endpoint."""
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"data": []}
+        mock_get.return_value = mock_response
+
+        get_edenai_models(
+            api_key="test-key",
+            base_url="https://api.eu.edenai.run/v3",
+        )
+
+        assert [call.args[0] for call in mock_get.call_args_list] == [
+            "https://api.eu.edenai.run/v3/models",
+            "https://api.eu.edenai.run/v3/embeddings/models",
+        ]
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_get_edenai_models_eu_base_url_env(self, mock_get):
+        """EDENAI_BASE_URL switches both listings to the EU endpoint."""
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"data": []}
+        mock_get.return_value = mock_response
+
+        with patch.dict(
+            os.environ, {"EDENAI_BASE_URL": "https://api.eu.edenai.run/v3"}
+        ):
+            get_edenai_models(api_key="test-key")
+
+        assert [call.args[0] for call in mock_get.call_args_list] == [
+            "https://api.eu.edenai.run/v3/models",
+            "https://api.eu.edenai.run/v3/embeddings/models",
+        ]
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_get_edenai_models_strips_trailing_slash(self, mock_get):
+        """Test that trailing slash is stripped from base_url."""
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"data": []}
+        mock_get.return_value = mock_response
+
+        get_edenai_models(
+            api_key="test-key",
+            base_url="https://api.edenai.run/v3/",
+            model_type="language",
+        )
+
+        assert mock_get.call_args.args[0] == "https://api.edenai.run/v3/models"
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_get_edenai_models_missing_context_length(self, mock_get):
+        """A model without context_length yields context_window None."""
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "data": [{"id": "ionos/openai/gpt-oss-120b", "owned_by": "ionos"}]
+        }
+        mock_get.return_value = mock_response
+
+        models = get_edenai_models(api_key="test-key", model_type="language")
+
+        assert len(models) == 1
+        assert models[0].context_window is None
+        assert models[0].owned_by == "ionos"
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_factory_filters_edenai_by_model_type(self, mock_get):
+        """AIFactory.get_provider_models forwards model_type to Eden AI."""
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "data": [{"id": "text-embedding-3-small", "owned_by": "openai"}]
+        }
+        mock_get.return_value = mock_response
+
+        models = AIFactory.get_provider_models("edenai", model_type="embedding")
+
+        assert mock_get.call_count == 1
+        assert (
+            mock_get.call_args.args[0]
+            == "https://api.edenai.run/v3/embeddings/models"
+        )
+        assert [m.type for m in models] == ["embedding"]
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_factory_filters_edenai_by_model_type_on_eu_endpoint(self, mock_get):
+        """The same filtering holds when the EU base URL is supplied."""
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "data": [{"id": "mistral-embed", "owned_by": "mistral"}]
+        }
+        mock_get.return_value = mock_response
+
+        models = AIFactory.get_provider_models(
+            "edenai",
+            model_type="embedding",
+            base_url="https://api.eu.edenai.run/v3",
+        )
+
+        assert (
+            mock_get.call_args.args[0]
+            == "https://api.eu.edenai.run/v3/embeddings/models"
+        )
+        assert [m.id for m in models] == ["mistral-embed"]
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_empty_model_type_does_not_poison_the_unfiltered_cache(self, mock_get):
+        """An empty model_type matches no listing, and must not be cached as None.
+
+        Both values are falsy, so coercing one into the other would make the
+        empty call store its empty result under the key the unfiltered call
+        reads, and every later unfiltered call would return nothing.
+        """
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"data": [{"id": "gpt-5.5"}]}
+        mock_get.return_value = mock_response
+
+        assert get_edenai_models(api_key="test-key", model_type="") == []
+        assert mock_get.call_count == 0
+
+        models = get_edenai_models(api_key="test-key")
+
+        assert [call.args[0] for call in mock_get.call_args_list] == [
+            "https://api.edenai.run/v3/models",
+            "https://api.edenai.run/v3/embeddings/models",
+        ]
+        assert [m.type for m in models] == ["language", "embedding"]
+
+
 class TestSiliconFlowDiscovery:
     """Test SiliconFlow model discovery."""
 
@@ -571,6 +835,11 @@ class TestMiniMaxDiscovery:
     @patch("esperanto.model_discovery.get_openai_compatible_models")
     def test_get_minimax_models_enriches_context_and_adds_tts(self, mock_discovery):
         mock_discovery.return_value = [
+            Model(id="MiniMax-M4", owned_by="minimax"),
+            Model(id="MiniMax-M4-Highspeed", owned_by="minimax"),
+            # IDs are matched case-insensitively.
+            Model(id="minimax-m4-highspeed", owned_by="minimax"),
+            Model(id="MiniMax-M3.1-Flash", owned_by="minimax"),
             Model(id="MiniMax-M3", owned_by="minimax"),
             Model(id="MiniMax-M2.7", owned_by="minimax"),
         ]
@@ -578,6 +847,10 @@ class TestMiniMaxDiscovery:
         models = get_minimax_models(api_key="test-key")
 
         by_id = {model.id: model for model in models}
+        assert by_id["MiniMax-M4"].context_window == 1_000_000
+        assert by_id["MiniMax-M4-Highspeed"].context_window == 1_000_000
+        assert by_id["minimax-m4-highspeed"].context_window == 1_000_000
+        assert by_id["MiniMax-M3.1-Flash"].context_window == 1_000_000
         assert by_id["MiniMax-M3"].context_window == 1_000_000
         assert by_id["MiniMax-M3"].type == "language"
         assert by_id["MiniMax-M2.7"].context_window == 204_800
@@ -752,37 +1025,93 @@ class TestAIFactoryIntegration:
             assert mock_func.call_count == 2
 
 
+@pytest.mark.parametrize("provider", ["openai", "openai-compatible"])
 class TestModelCacheIntegration:
-    """Test ModelCache integration in discovery."""
+    """Exercise the public discovery API with an isolated cache and fake catalogs."""
 
-    def test_cache_expiration(self):
-        """Test that cache entries expire after TTL."""
-        _model_cache.clear()
+    @pytest.fixture(autouse=True)
+    def isolate_cache(self, monkeypatch):
+        from esperanto.utils.model_cache import ModelCache
 
-        # This is a bit tricky to test without waiting an hour
-        # We'll just verify the cache can be cleared
-        get_anthropic_models()
-        assert len(_model_cache._cache) > 0
+        monkeypatch.setattr("esperanto.model_discovery._model_cache", ModelCache())
 
-        _model_cache.clear()
-        assert len(_model_cache._cache) == 0
+    @pytest.fixture
+    def credential(self):
+        return secrets.token_hex(16)
 
-    def test_different_configs_different_cache(self):
-        """Test that different configs create different cache entries."""
-        _model_cache.clear()
+    @pytest.fixture
+    def discover(self, provider, credential):
+        def lookup(key=credential, endpoint="https://example.invalid/v1", kind="language"):
+            return AIFactory.get_provider_models(provider, api_key=key, base_url=endpoint, model_type=kind)
 
-        with patch("esperanto.model_discovery.httpx.get") as mock_get:
-            mock_response = MagicMock()
-            mock_response.status_code = 200
-            mock_response.json.return_value = {"data": []}
-            mock_get.return_value = mock_response
+        return lookup
 
-            # Two different API keys should create different cache entries
-            get_openai_models(api_key="key1", model_type="language")
-            get_openai_models(api_key="key2", model_type="language")
+    @pytest.fixture
+    def get(self):
+        with patch("esperanto.model_discovery.httpx.get") as request:
+            request.side_effect = [
+                httpx.Response(200, json={"data": [{"id": f"gpt-{i}"}, {"id": "gpt-z"}, {"id": "text-embedding-test"}]})
+                for i in range(4)
+            ]
+            yield request
 
-            # Should make two HTTP requests (different cache keys)
-            assert mock_get.call_count == 2
+    def test_cache_identity(self, discover, get, credential):
+        from esperanto.model_discovery import _model_cache as cache
+
+        key = secrets.token_hex(16)
+        assert discover()[0].id == "gpt-0"
+        assert discover(key)[0].id == "gpt-1"
+        assert discover()[0].id == "gpt-0"
+        assert get.call_count == 2
+        assert discover(endpoint="https://other.invalid/v1")[0].id == "gpt-2"
+        assert get.call_count == 3
+        assert all(credential not in token and key not in token for token in cache._cache)
+
+    def test_native_model_type_filter(self, provider, get):
+        lookup = get_openai_models if provider == "openai" else get_openai_compatible_models
+        config = {"api_key": secrets.token_hex(16), "base_url": "https://example.invalid/v1"}
+        assert lookup(**config, model_type="language")[0].id == "gpt-0"
+        assert lookup(**config, model_type="embedding")[0].id == "text-embedding-test"
+        assert lookup(**config, model_type="language")[0].id == "gpt-0"
+        assert get.call_count == 2
+
+    def test_anonymous_catalog(self, provider, discover, get, monkeypatch):
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+        assert discover()[0].id == "gpt-0"
+        if provider == "openai":
+            with pytest.raises(ValueError, match="API key"):
+                discover(None)
+            assert get.call_count == 1
+        else:
+            assert discover(None)[0].id == "gpt-1"
+            assert "Authorization" not in get.call_args.kwargs["headers"]
+            assert discover("")[0].id == "gpt-1"
+            assert discover()[0].id == "gpt-0"
+            assert get.call_count == 2
+
+    def test_cache_isolates_cold_and_warm_results(self, discover, get):
+        cold = discover()
+        expected = cold.copy()
+        cold.clear()
+        warm = discover()
+        assert warm == expected
+        warm.append(expected[0])
+        reordered = discover()
+        assert reordered == expected
+        reordered.sort(key=lambda model: model.id, reverse=True)
+        assert reordered != expected
+        assert discover() == expected
+        assert get.call_count == 1
+
+    def test_cache_expiration(self, discover, get):
+        with patch("esperanto.utils.model_cache.time") as clock:
+            clock.time.return_value = 100
+            assert discover()[0].id == "gpt-0"
+            clock.time.return_value = 3699
+            assert discover()[0].id == "gpt-0"
+            clock.time.return_value = 3701
+            assert discover()[0].id == "gpt-1"
+            assert get.call_count == 2
 
 
 class TestErrorHandling:

@@ -14,7 +14,7 @@ urls.homepage = "https://github.com/lfnovo/esperanto"
 urls.documentation = "https://github.com/lfnovo/esperanto#readme"
 
 dependencies = [
-    "pydantic>=2.0.0",
+    "pydantic>=2.7",
     "httpx>=0.28.0",
 ]
 
@@ -27,7 +27,8 @@ transformers = [
     "scikit-learn>=1.7.2,<2.0.0",
     "numpy>=2.2.6,<3.0.0",
     "einops>=0.8.1",
-    "accelerate>=1.12.0,<2.0.0"
+    "accelerate>=1.12.0,<2.0.0",
+    "mxbai-rerank>=0.1.6",
 ]
 validation = [
     "jsonschema>=4.0.0,<5.0.0",
@@ -52,8 +53,17 @@ package-dir = {"esperanto" = "src/esperanto"}
 asyncio_mode = "auto"
 testpaths = ["tests"]
 python_files = ["test_*.py"]
-addopts = "-v --cov=esperanto --cov-report=term-missing -m 'not release'"
+addopts = "--strict-markers -m 'not release and not hf_model' --allow-hosts=127.0.0.1 --allow-unix-socket"
+filterwarnings = [
+    # Tests still exercise these 2.x compatibility paths.
+    'ignore:The `\.models` property is deprecated:DeprecationWarning',
+    'ignore:OpenAICompatibleProfile\(default_model=.*is deprecated:DeprecationWarning',
+    'ignore:create_stt\(\) is deprecated:DeprecationWarning',
+    'ignore:SSL verification is disabled\.:UserWarning',
+]
 markers = [
+    "hf_model: downloads and runs Hugging Face model weights",
+    "release_skipif(condition, reason): check prerequisites after loading release credentials",
     "release: real-API tests run before each release (costs money, requires keys)",
 ]
 
@@ -84,6 +94,7 @@ dev = [
     "pytest-mock>=3.14.0",
     "pytest-asyncio>=0.25.3",
     "pytest-cov>=6.0.0",
+    "pytest-socket>=0.7.0",
     "responses>=0.25.6",
     "python-dotenv>=1.0.1",
     "types-requests>=2.32.0.20241016",

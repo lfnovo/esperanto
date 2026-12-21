@@ -444,6 +444,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             have tool_calls populated.
         """
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
         should_stream = stream if stream is not None else self.streaming
         is_reasoning_model = self._is_reasoning_model()
 
@@ -451,7 +452,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         resolved_tool_choice = self._resolve_tool_choice(tool_choice)
         resolved_parallel = self._resolve_parallel_tool_calls(parallel_tool_calls)
 
-        if is_reasoning_model:
+        if is_reasoning_model and not self._is_gpt6_model():
             messages = self._transform_messages_for_o1([{**msg} for msg in messages])
 
         merged_extra_body = {**self._instance_extra_body, **(extra_body or {})}
@@ -603,6 +604,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             have tool_calls populated.
         """
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
         should_stream = stream if stream is not None else self.streaming
         is_reasoning_model = self._is_reasoning_model()
 
@@ -610,7 +612,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         resolved_tool_choice = self._resolve_tool_choice(tool_choice)
         resolved_parallel = self._resolve_parallel_tool_calls(parallel_tool_calls)
 
-        if is_reasoning_model:
+        if is_reasoning_model and not self._is_gpt6_model():
             messages = self._transform_messages_for_o1([{**msg} for msg in messages])
 
         merged_extra_body = {**self._instance_extra_body, **(extra_body or {})}
@@ -759,7 +761,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             # httpx types might be mocked in tests, skip passing clients
             pass
 
-        # Handle reasoning models (o1, o3, o4)
+        # Handle reasoning models.
         is_reasoning_model = self._is_reasoning_model()
         if is_reasoning_model:
             # Replace max_tokens with max_completion_tokens
@@ -768,4 +770,11 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             langchain_kwargs["temperature"] = 1
             langchain_kwargs["top_p"] = None
 
-        return ChatOpenAI(**self._clean_config(langchain_kwargs))
+        langchain_kwargs = self._clean_config(langchain_kwargs)
+        if self._is_gpt6_model():
+            # Omit sampling instead of the legacy temperature=1. Keep explicit
+            # None after cleaning so LangChain cannot fill sampling defaults.
+            langchain_kwargs["temperature"] = None
+            langchain_kwargs["top_p"] = None
+
+        return ChatOpenAI(**langchain_kwargs)

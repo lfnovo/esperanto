@@ -112,8 +112,8 @@ texts = ["Hello, world!", "Another text"]
 response = model.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
 ```
 
 **Example - General Purpose Search:**
@@ -205,7 +205,7 @@ documents = [f"Document {i} content..." for i in range(1000)]
 
 # Process in batches (Voyage handles batching)
 response = model.embed(documents)
-print(f"Processed {len(response.data)} embeddings")
+print(f"Processed {len(response)} embeddings")
 ```
 
 **Example - Async Embeddings:**

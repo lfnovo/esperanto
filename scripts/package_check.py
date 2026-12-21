@@ -138,6 +138,8 @@ if origin == checkout or checkout in origin.parents:
     raise RuntimeError(f"import resolved inside checkout: {origin}")
 if importlib.metadata.version("esperanto") != os.environ["ESPERANTO_EXPECTED_VERSION"]:
     raise RuntimeError("installed metadata version does not match candidate")
+if importlib.util.find_spec("mxbai_rerank") is not None:
+    raise RuntimeError("bare wheel unexpectedly installed mxbai-rerank")
 if importlib.util.find_spec("transformers") is not None:
     raise RuntimeError("bare wheel unexpectedly installed the transformers extra")
 if importlib.util.find_spec("jsonschema") is not None:
@@ -237,6 +239,7 @@ def main() -> int:
                 "numpy",
                 "einops",
                 "accelerate",
+                "mxbai-rerank",
             ],
             clean_room,
         )

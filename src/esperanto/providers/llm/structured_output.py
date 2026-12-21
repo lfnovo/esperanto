@@ -17,6 +17,9 @@ from esperanto.common_types.response import ChatCompletion
 
 logger = logging.getLogger(__name__)
 
+# Tags inside JSON strings are data, so only skip leading thinking blocks.
+_LEADING_THINK_BLOCKS = re.compile(r"^(?:\s*<think>.*?</think>)+", re.DOTALL)
+
 
 @dataclass(frozen=True)
 class ResolvedStructuredOutput:
@@ -367,14 +370,15 @@ def apply_structured_output(
         if message.tool_calls:
             new_choices.append(choice)
             continue
-        if not (message.content or "").strip():
+        content = _LEADING_THINK_BLOCKS.sub("", message.content or "")
+        if not content.strip():
             raise EmptyCompletionError(
                 model=result.model, finish_reason=choice.finish_reason
             )
         if not resolved.is_schema_mode:
             new_choices.append(choice)
             continue
-        parsed = parse_structured_output_content(message.content, resolved)
+        parsed = parse_structured_output_content(content, resolved)
         new_message = message.model_copy(update={"structured": parsed})
         new_choices.append(choice.model_copy(update={"message": new_message}))
         changed = True

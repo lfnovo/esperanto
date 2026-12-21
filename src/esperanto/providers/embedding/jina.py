@@ -7,7 +7,7 @@ import httpx
 
 from esperanto.common_types import Model
 from esperanto.common_types.task_type import EmbeddingTaskType
-from esperanto.utils import validate_and_decode_embedding
+from esperanto.utils.embedding import decode_embedding_batch
 
 from .base import EmbeddingModel
 
@@ -165,12 +165,9 @@ class JinaEmbeddingModel(EmbeddingModel):
                 if response.status_code != 200:
                     self._handle_error(response)
 
-                response_data = response.json()
-
-                # Extract embeddings from response
-                for idx, item in enumerate(response_data.get("data", []), start=len(results)):
-                    embedding = item.get("embedding")
-                    results.append(validate_and_decode_embedding(idx, embedding))
+                results.extend(
+                    decode_embedding_batch(response.json(), len(batch), offset=len(results))
+                )
 
             except httpx.TimeoutException:
                 raise RuntimeError("Request to Jina API timed out")
@@ -208,12 +205,9 @@ class JinaEmbeddingModel(EmbeddingModel):
                 if response.status_code != 200:
                     self._handle_error(response)
 
-                response_data = response.json()
-
-                # Extract embeddings from response
-                for idx, item in enumerate(response_data.get("data", []), start=len(results)):
-                    embedding = item.get("embedding")
-                    results.append(validate_and_decode_embedding(idx, embedding))
+                results.extend(
+                    decode_embedding_batch(response.json(), len(batch), offset=len(results))
+                )
 
             except httpx.TimeoutException:
                 raise RuntimeError("Request to Jina API timed out")

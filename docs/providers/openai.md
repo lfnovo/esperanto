@@ -103,6 +103,7 @@ tts = OpenAITextToSpeech(
 - **o1-preview** - Advanced reasoning model (o1 series)
 - **o1-mini** - Lighter o1 model
 - **o3-mini** - Latest o3 series model
+- **GPT-6 family** (e.g. `gpt-6-luna`) - Uses the GPT-6 request parameter handling described below.
 
 **Configuration:**
 
@@ -123,6 +124,19 @@ model = AIFactory.create_language(
     }
 )
 ```
+
+**GPT-6 request parameters:**
+
+For GPT-6 model names (`gpt-6`, `gpt-6-*`, and `gpt-6.*`), Esperanto omits
+`temperature` and `top_p` and maps `max_tokens` to `max_completion_tokens`.
+This applies to native calls and `to_langchain()`, including the
+OpenAI-compatible provider. GPT-6 messages retain their original roles.
+
+Native calls omit the inherited default token limit of 850, as with the other
+reasoning models. A per-call `max_tokens=850` remains explicit and is preserved;
+other configured limits are preserved as well. The LangChain adapter keeps its
+existing configured token limit, including the default of 850. Set `max_tokens`
+to the limit you want when using `to_langchain()`.
 
 **Example - Basic Chat:**
 
@@ -217,9 +231,9 @@ texts = ["Hello, world!", "Another text"]
 response = embedder.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
-    print(f"First 5 values: {embedding_obj.embedding[:5]}")
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
+    print(f"First 5 values: {vector[:5]}")
 ```
 
 **Example - Task-Optimized Embeddings:**
@@ -257,7 +271,7 @@ model = AIFactory.create_embedding(
 )
 
 embeddings = model.embed(["text"])
-print(f"Dimensions: {len(embeddings.data[0].embedding)}")  # 512
+print(f"Dimensions: {len(embeddings[0])}")  # 512
 ```
 
 ### Speech-to-Text

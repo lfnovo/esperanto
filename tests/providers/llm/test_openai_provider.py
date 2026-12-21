@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 from pydantic import BaseModel
 
+from esperanto import EsperantoError
 from esperanto.common_types import (
     FunctionCall,
     StructuredOutputValidationError,
@@ -334,6 +335,8 @@ def test_chat_complete_streaming(openai_model):
 
     # Verify we got chunks
     assert len(chunks) == 3  # 3 chunks before [DONE]
+    assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
+    assert chunks[-1].choices[0].finish_reason == "stop"
     
     # Check first chunk
     first_chunk = chunks[0]
@@ -361,6 +364,8 @@ async def test_achat_complete_streaming(openai_model):
 
     # Verify we got chunks
     assert len(chunks) == 3  # 3 chunks before [DONE]
+    assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
+    assert chunks[-1].choices[0].finish_reason == "stop"
     
     # Check first chunk
     first_chunk = chunks[0]
@@ -1184,8 +1189,9 @@ class TestToolCallValidation:
 
         messages = [{"role": "user", "content": "What's the weather?"}]
 
-        with pytest.raises(ToolCallValidationError):
+        with pytest.raises(EsperantoError) as exc:
             model.chat_complete(messages, tools=sample_tools, validate_tool_calls=True)
+        assert isinstance(exc.value, ToolCallValidationError)
 
 
 class TestToolResultMessages:

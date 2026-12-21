@@ -31,8 +31,7 @@ Whether you're building a quick prototype or a production application serving mi
 
 - **Unified Interface**: Work with multiple LLM providers using a consistent API
 - **Provider Support**:
-  - OpenAI (GPT-4o, o1, o3, o4, Whisper, TTS)
-  - OpenAI Realtime (`openai-realtime`, text-to-speech through the Realtime API; needs the `realtime` extra)
+  - OpenAI (GPT-6 family, GPT-4o, o1, o3, o4, Whisper, TTS)
   - OpenAI-Compatible (LM Studio, Ollama, vLLM, custom endpoints)
   - Anthropic (Claude models)
   - OpenRouter (Access to multiple models)
@@ -49,9 +48,10 @@ Whether you're building a quick prototype or a production application serving mi
   - DeepSeek (deepseek-chat)
   - SiliconFlow (DeepSeek, Qwen, and other OpenAI-compatible models)
   - DashScope / Qwen (qwen-turbo, qwen-plus, qwen-max)
-  - MiniMax (MiniMax-M3 with 1M context, Text-to-Speech)
+  - MiniMax (MiniMax-M4 and MiniMax-M3 with 1M context, Text-to-Speech)
   - Z.ai (GLM models: glm-5.2, glm-4.5-flash)
   - PayPerQ / PPQ (pay-as-you-go gateway to hundreds of models)
+  - Eden AI (European gateway to many vendors, with a dedicated EU endpoint)
   - Voyage (Embeddings, Reranking)
   - Jina (Advanced embedding models with task optimization, Reranking)
   - Cohere (LLM, Embeddings, Reranking)
@@ -65,6 +65,8 @@ Whether you're building a quick prototype or a production application serving mi
 - **LangChain Integration**: Easy conversion to LangChain chat models
 
 ## 📚 Documentation
+
+[Prepare for Esperanto 3.0](docs/migrating-to-3.0.md)
 
 - **[Quick Start Guide](https://github.com/lfnovo/esperanto/blob/main/docs/quickstart.md)** - Get started in 5 minutes
 - **[Documentation Index](https://github.com/lfnovo/esperanto/blob/main/docs/README.md)** - Complete documentation hub
@@ -116,6 +118,7 @@ This installs:
 - `sentence-transformers` - CrossEncoder support
 - `scikit-learn` - Advanced embedding features
 - `numpy` - Numerical computations
+- `mxbai-rerank` - Mixedbread v2 reranking
 
 **OpenAI Realtime Text-to-Speech**
 
@@ -175,6 +178,7 @@ pip install "langchain-mistralai>=1.1.1,<2.0.0"
 | Z.ai         | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | OpenRouter   | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | PayPerQ (PPQ)| ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
+| Eden AI      | ✅          | ✅               | ❌                | ❌             | ❌             | ✅        |
 
 *⚠️ OpenAI-Compatible: JSON mode support depends on the specific endpoint implementation
 
@@ -194,11 +198,11 @@ providers = AIFactory.get_available_providers()
 print(providers)
 # Output:
 # {
-#     'language': ['anthropic', 'azure', 'cohere', 'dashscope', 'deepseek', 'google', 'groq', 'minimax', 'mistral', 'ollama', 'openai', 'openai-compatible', 'openrouter', 'perplexity', 'ppq', 'siliconflow', 'vertex', 'xai', 'zai'],
-#     'embedding': ['openai', 'openai-compatible', 'google', 'ollama', 'vertex', 'transformers', 'voyage', 'mistral', 'azure', 'jina', 'openrouter', 'cohere'],
+#     'language': ['anthropic', 'azure', 'cohere', 'dashscope', 'deepseek', 'edenai', 'google', 'groq', 'minimax', 'mistral', 'novita', 'ollama', 'omlx', 'openai', 'openai-compatible', 'openrouter', 'perplexity', 'ppq', 'siliconflow', 'vertex', 'xai', 'zai'],
+#     'embedding': ['azure', 'cohere', 'edenai', 'google', 'jina', 'mistral', 'ollama', 'omlx', 'openai', 'openai-compatible', 'openrouter', 'ppq', 'transformers', 'vertex', 'voyage'],
+#     'speech_to_text': ['azure', 'deepgram', 'elevenlabs', 'google', 'groq', 'mistral', 'openai', 'openai-compatible', 'openrouter', 'ppq'],
+#     'text_to_speech': ['azure', 'deepgram', 'elevenlabs', 'google', 'minimax', 'mistral', 'openai', 'openai-compatible', 'openrouter', 'ppq', 'vertex', 'xai'],
 #     'reranker': ['jina', 'voyage', 'transformers', 'cohere'],
-#     'speech_to_text': ['openai', 'groq', 'elevenlabs', 'openai-compatible', 'azure', 'google', 'mistral', 'deepgram'],
-#     'text_to_speech': ['openai', 'openai-realtime', 'elevenlabs', 'google', 'vertex', 'openai-compatible', 'azure', 'xai', 'mistral', 'deepgram', 'minimax']
 # }
 
 # Create model instances
@@ -381,12 +385,9 @@ from esperanto.factory import AIFactory
 model = AIFactory.create_embedding("openai", "text-embedding-3-small")
 texts = ["Hello, world!", "Another text"]
 
-# All embedding responses follow this structure
-response = model.embed(texts)
-print(response.data[0].embedding)     # Vector for first text
-print(response.data[0].index)         # Index of the text (0)
-print(response.model)                 # The model used
-print(response.usage.total_tokens)    # Token usage information
+# Each vector corresponds to the input at the same position.
+vectors = model.embed(texts)
+print(vectors[0])  # Vector for the first text
 ```
 
 ### Reranking Responses
