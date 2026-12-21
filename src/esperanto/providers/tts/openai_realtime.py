@@ -319,8 +319,10 @@ class OpenAIRealtimeSpeechMixin:
         pcm: bytes,
         response_format: str,
         output_file: Optional[Union[str, Path]],
+        audio: Optional[bytes] = None,
     ) -> AudioResponse:
-        audio = encode_pcm(pcm, response_format)
+        if audio is None:
+            audio = encode_pcm(pcm, response_format)
         if output_file:
             path = Path(output_file)
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -363,8 +365,10 @@ class OpenAIRealtimeSpeechMixin:
         response_format, options = self._realtime_prepare(text, voice, kwargs)
         try:
             pcm = await self._arun_realtime_session(text, voice, options)
+            # Encoding is CPU work; keep it off the event loop.
+            audio = await asyncio.to_thread(encode_pcm, pcm, response_format)
             return self._realtime_response(
-                text, voice, pcm, response_format, output_file
+                text, voice, pcm, response_format, output_file, audio
             )
         except Exception as e:
             raise RuntimeError(f"Failed to generate speech: {e}") from e

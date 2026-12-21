@@ -36,7 +36,9 @@ after a minor release with migration guidance.
   `OpenRouterTextToSpeechModel` and `OpenAICompatibleTextToSpeechModel` are no
   longer subclasses of `OpenAITextToSpeechModel`, so
   `isinstance(x, OpenAITextToSpeechModel)` is now false for them; their calls
-  behave as before. (#365)
+  behave as before. Code that uses that check to find services speaking
+  OpenAI's `/audio/speech` format can check `OpenAILegacyTextToSpeechModel`
+  instead. (#365)
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
 
