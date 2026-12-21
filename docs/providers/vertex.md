@@ -261,6 +261,7 @@ for i, vector in enumerate(response):
 **Example - Task Type and Dimensions:**
 
 ```python
+from esperanto.factory import AIFactory
 from esperanto.common_types.task_type import EmbeddingTaskType
 
 model = AIFactory.create_embedding(
