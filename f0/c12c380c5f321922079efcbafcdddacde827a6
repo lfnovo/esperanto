@@ -1,0 +1,19 @@
+src/esperanto/providers/embedding/AGENTS.md
+  s_11e86384bdb971::t_a070252e92a151 134-137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f0c12c380c5f321922079efcbafcdddacde827a6",
+  "prompts": {},
+  "sessions": {
+    "s_11e86384bdb971": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dd4d7b4f-5b6e-4183-84a7-4dd57cf0d887",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
