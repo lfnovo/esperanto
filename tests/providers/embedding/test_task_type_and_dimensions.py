@@ -163,12 +163,27 @@ async def test_explicit_input_type_wins(provider, explicit):
     assert body["input_type"] == explicit
 
 
-async def test_cohere_invalid_input_type():
-    with pytest.raises(ValueError, match="Invalid input_type 'query'.*search_query"):
-        create_model("cohere", {"input_type": "query"})
+@pytest.mark.parametrize("input_type", ["query", ""])
+async def test_cohere_invalid_input_type(input_type):
+    error = f"Invalid input_type '{input_type}'.*search_query"
 
-    with pytest.raises(ValueError, match="Invalid input_type 'query'.*search_query"):
-        create_model("cohere", {}).embed(["hello"], input_type="query")
+    with pytest.raises(ValueError, match=error):
+        create_model("cohere", {"input_type": input_type})
+
+    with pytest.raises(ValueError, match=error):
+        create_model("cohere", {}).embed(["hello"], input_type=input_type)
+
+
+async def test_zero_output_dimensions_is_not_dropped():
+    """The API decides whether the value is valid."""
+    config = {"output_dimensions": 0}
+
+    assert (await capture_body("openai", config))["dimensions"] == 0
+    assert (await capture_body("cohere", config))["output_dimension"] == 0
+    body = await capture_body("google", config)
+    assert body["requests"][0]["output_dimensionality"] == 0
+    body = await capture_body("vertex", config)
+    assert body["parameters"] == {"outputDimensionality": 0}
 
 
 async def test_native_dimensions_win():
@@ -186,6 +201,19 @@ def test_invalid_task_type(provider):
         create_model(provider, {"task_type": "retrieval.qurey"})
 
     assert "'retrieval.query'" in str(e.value)
+
+
+@pytest.mark.parametrize("task_type", ["", 5, ["retrieval.query"]])
+def test_task_type_that_is_not_a_task(task_type):
+    with pytest.raises(ValueError, match="Invalid task_type"):
+        create_model("openai", {"task_type": task_type})
+
+
+@pytest.mark.parametrize("task_type", ["retrieval_query", "question_answering"])
+def test_task_type_with_underscores(task_type):
+    model = create_model("openai", {"task_type": task_type})
+
+    assert isinstance(model.task_type, EmbeddingTaskType)
 
 
 @pytest.mark.parametrize(

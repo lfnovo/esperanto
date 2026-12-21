@@ -401,15 +401,14 @@ print(response.model)                        # The model used
 
 ### Task-Aware Embeddings 🎯
 
-Esperanto supports advanced task-aware embeddings that optimize vector representations for specific use cases. This works across **all embedding providers** through a universal interface:
+Esperanto supports advanced task-aware embeddings that optimize vector representations for specific use cases. Providers that support them share one interface:
 
 ```python
 from esperanto.factory import AIFactory
 from esperanto.common_types.task_type import EmbeddingTaskType
 
-# Task-optimized embeddings work with ANY provider
 model = AIFactory.create_embedding(
-    provider="jina",  # Also works with: "openai", "google", "transformers", etc.
+    provider="jina",  # Also works with: "google", "vertex", "voyage", "cohere", "transformers"
     model_name="jina-embeddings-v3",
     config={
         "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Optimize for search queries
@@ -436,9 +435,10 @@ embeddings = model.embed([query])
 **Provider Support:**
 - **Jina**: Native API support for all features
 - **Google**: Native task type translation to Gemini API
-- **OpenAI**: Task optimization via intelligent text prefixes
+- **Vertex**: Same native task types as Google
+- **Voyage**, **Cohere**: Native `input_type` for the task types they support
 - **Transformers**: Local emulation with task-specific processing
-- **Others**: Graceful degradation with consistent interface
+- **Others**: Accept `task_type` but do not use it
 
 The standardized response objects ensure consistency across different providers, making it easy to:
 - Switch between providers without changing your application code

@@ -221,7 +221,7 @@ model = AIFactory.create_embedding(
 
 ### Invalid or Unsupported Task Types
 
-An unknown `task_type` raises a `ValueError` that lists the valid values. A valid task type that Voyage cannot express is left out of the request. Cohere requires an `input_type`, so it uses `search_document` in that case. For both providers, an explicit `input_type` takes precedence over `task_type`.
+An unknown `task_type` raises a `ValueError` that lists the valid values. A valid task type that Jina or Voyage cannot express is left out of the request. Cohere requires an `input_type`, so it uses `search_document` in that case. For Voyage and Cohere, an explicit `input_type` takes precedence over `task_type`.
 
 ## Real-World RAG Pipeline
 

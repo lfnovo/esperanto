@@ -108,7 +108,7 @@ out-of-range indices in an indexed batch raise `RuntimeError`.
 
 ## Task-Aware Embeddings
 
-Esperanto supports task-specific optimization across all embedding providers. Providers either support this natively or emulate it through intelligent text processing.
+Esperanto supports task-specific optimization through one setting. Some providers support it natively, and Transformers emulates it. The others ignore it.
 
 ### Available Task Types
 
@@ -148,9 +148,9 @@ query_vector = embedder.embed(
 
 | Feature | Native Support | Emulated Support |
 |---------|---------------|------------------|
-| Task Types | Jina, Google | OpenAI, Transformers, Others |
+| Task Types | Jina, Google, Vertex, Voyage, Cohere | Transformers |
 | Late Chunking | Jina | Transformers |
-| Output Dimensions | Jina, OpenAI | - |
+| Output Dimensions | All API providers (the model must support it) | Transformers |
 
 → **See [Task-Aware Embeddings Guide](../advanced/task-aware-embeddings.md)** for detailed information.
 
@@ -168,7 +168,7 @@ embedder = AIFactory.create_embedding(
 )
 ```
 
-**Supported**: All providers send this setting. The model must support custom dimensions.
+**Supported**: API providers forward this setting, and the model must support custom dimensions. Transformers reduces or pads the vectors locally.
 
 ### Late Chunking
 

@@ -183,7 +183,7 @@ class GoogleEmbeddingModel(EmbeddingModel):
         }
         if gemini_task_type:
             request["task_type"] = gemini_task_type
-        if self.output_dimensions:
+        if self.output_dimensions is not None:
             request["output_dimensionality"] = self.output_dimensions
         return request
 

@@ -105,7 +105,7 @@ class CohereEmbeddingModel(EmbeddingModel):
             "embedding_types": ["float"],
         }
         # embed-v4+ supports output_dimension; pass through when configured.
-        if self.output_dimensions:
+        if self.output_dimensions is not None:
             payload["output_dimension"] = self.output_dimensions
         payload.update(kwargs)
         return payload

@@ -89,7 +89,7 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
                 instance["task_type"] = task_type
 
         payload: Dict[str, Any] = {"instances": instances}
-        if self.output_dimensions:
+        if self.output_dimensions is not None:
             payload["parameters"] = {"outputDimensionality": self.output_dimensions}
         return payload
 

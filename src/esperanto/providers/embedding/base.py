@@ -59,20 +59,23 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         self.output_dimensions = self._config.get("output_dimensions")
         self.truncate_at_max_length = self._config.get("truncate_at_max_length", True)
 
-        # Convert string task_type to enum if needed
-        if self.task_type and isinstance(self.task_type, str):
+        if self.task_type is not None:
+            self.task_type = self._parse_task_type(self.task_type)
+
+    @staticmethod
+    def _parse_task_type(task_type: Any) -> EmbeddingTaskType:
+        """Convert a configured task_type to the enum, or raise ``ValueError``."""
+        candidates = [task_type]
+        if isinstance(task_type, str):
+            # Accept underscores instead of dots for backward compatibility
+            candidates.append(task_type.replace("_", "."))
+        for candidate in candidates:
             try:
-                self.task_type = EmbeddingTaskType(self.task_type)
+                return EmbeddingTaskType(candidate)
             except ValueError:
-                # Try with underscore to dot conversion for backward compatibility
-                try:
-                    normalized_task = self.task_type.replace("_", ".")
-                    self.task_type = EmbeddingTaskType(normalized_task)
-                except ValueError:
-                    valid = ", ".join(repr(task.value) for task in EmbeddingTaskType)
-                    raise ValueError(
-                        f"Invalid task_type {self.task_type!r}. Valid values: {valid}"
-                    ) from None
+                continue
+        valid = ", ".join(repr(task.value) for task in EmbeddingTaskType)
+        raise ValueError(f"Invalid task_type {task_type!r}. Valid values: {valid}")
 
     @abstractmethod
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:

@@ -213,9 +213,9 @@ alone do not prove that the Esperanto adapter forwards those parameters.
 
 - Jina and Transformers declare `task_type`, `late_chunking`, `output_dimensions`
   and `truncate_at_max_length`.
-- Google declares `task_type`.
-- OpenAI and Azure do not declare `output_dimensions` support in their adapters;
-  do not infer support from the upstream API.
+- Google, Vertex, Voyage and Cohere declare `task_type` and `output_dimensions`.
+- OpenAI, Azure, OpenRouter, OpenAI-compatible, Ollama and Mistral declare
+  `output_dimensions`.
 
 For other providers, inspect their implementation directly rather than assuming
 native task support or prefix-based optimization. Providers can override the

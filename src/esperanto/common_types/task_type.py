@@ -6,7 +6,8 @@ from enum import Enum
 class EmbeddingTaskType(Enum):
     """Universal task types for embedding optimization.
     
-    Jina, Google, Vertex, Voyage and Cohere map these to their own API values.
+    Jina, Google, Vertex, Voyage and Cohere map the task types they support to
+    their own API values.
     Transformers emulates them with text prefixes. Other providers accept the
     setting but do not use it.
     """

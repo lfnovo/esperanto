@@ -116,6 +116,10 @@ for i, vector in enumerate(response):
     print(f"Text {i}: {len(vector)} dimensions")
 ```
 
+**Task Type and Dimensions:**
+
+`task_type` is sent as `input_type` for `RETRIEVAL_QUERY` and `RETRIEVAL_DOCUMENT`. Voyage has no equivalent for the other task types, so they are left out. An explicit `input_type` takes precedence. `output_dimensions` is sent as `output_dimension`, for models that support it.
+
 **Example - General Purpose Search:**
 
 ```python
