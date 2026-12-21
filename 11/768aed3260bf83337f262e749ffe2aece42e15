@@ -1,0 +1,37 @@
+docs/quickstart.md
+  s_4f6136b33ea8d7::t_6d971d8619f4db 141,317
+docs/providers/README.md
+  s_4f6136b33ea8d7::t_6d971d8619f4db 291
+docs/providers/voyage.md
+  s_4f6136b33ea8d7::t_6d971d8619f4db 53,72,244,260,284,312,335,352,408,428,479,572,592,610,628
+docs/providers/cohere.md
+  s_4f6136b33ea8d7::t_6d971d8619f4db 37,135
+CHANGELOG.md
+  s_4f6136b33ea8d7::t_de2b91d5ca2ae6 43-47
+docs/providers/jina.md
+  s_4f6136b33ea8d7::t_6d971d8619f4db 53,72,292,308,332,350,381,404,518,538,665,683
+docs/advanced/connection-resource-management.md
+  s_4f6136b33ea8d7::t_6d971d8619f4db 135
+docs/configuration.md
+  s_4f6136b33ea8d7::t_6d971d8619f4db 659
+tests/test_deprecation_warnings.py
+  s_4f6136b33ea8d7::t_045b75656e4337 91-114
+docs/capabilities/reranking.md
+  s_4f6136b33ea8d7::t_6d971d8619f4db 25,142,173,300
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "11768aed3260bf83337f262e749ffe2aece42e15",
+  "prompts": {},
+  "sessions": {
+    "s_4f6136b33ea8d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9261477f-8c38-41ef-8a13-bf9c792b0a6f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
