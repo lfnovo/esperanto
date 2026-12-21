@@ -293,7 +293,7 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         # Send output_dimensions under the provider's own field name. A field
         # already set by its native name in the config wins.
         output_dimensions = kwargs.pop("output_dimensions", None)
-        if output_dimensions:
+        if output_dimensions is not None:
             kwargs.setdefault(self.OUTPUT_DIMENSIONS_PARAM, output_dimensions)
 
         # Serialize enums to string values

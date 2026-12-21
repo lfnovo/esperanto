@@ -196,7 +196,7 @@ Different providers implement task-aware embeddings in different ways:
 
 ### Native Implementation
 
-Jina, Google, Vertex, Voyage and Cohere have native API support for task types. The task type is mapped to the value their API expects:
+Jina, Google, Vertex, Voyage and Cohere map the task types their APIs support to native API values:
 
 ```python
 # Jina native task support

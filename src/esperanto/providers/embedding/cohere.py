@@ -52,8 +52,10 @@ class CohereEmbeddingModel(EmbeddingModel):
         # input_type is required by Cohere. An explicit input_type wins over
         # task_type; without either, default to search_document.
         self.input_type = self._validate_input_type(
-            self._config.get("input_type")
-            or self.TASK_MAPPING.get(self.task_type, "search_document")
+            self._config.get(
+                "input_type",
+                self.TASK_MAPPING.get(self.task_type, "search_document"),
+            )
         )
 
         if "model_name" in kwargs:
