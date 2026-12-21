@@ -74,6 +74,9 @@ after a minor release with migration guidance.
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
+- ElevenLabs sync and async transcription now send `language` as `language_code`
+  and return the provider's language code unchanged, falling back to the hint
+  if the response omits the code. (#397)
 - `Choice` and `StreamChoice` now preserve a null `finish_reason` as `None`.
   This prevents callers from mistaking the string `"None"` for an early
   end to a stream. (#371)
