@@ -354,17 +354,15 @@ class TestErrorHandling:
     @pytest.mark.hf_model
     def test_invalid_task_type(self):
         """Test handling of invalid task types."""
-        model = AIFactory.create_embedding(
-            provider="transformers",
-            model_name="sentence-transformers/all-MiniLM-L6-v2",
-            config={
-                "device": "cpu",
-                "task_type": "invalid_task_type",
-            },
-        )
-        
-        # Should fall back to no task optimization
-        assert model.task_type is None
+        with pytest.raises(ValueError, match="Invalid task_type 'invalid_task_type'"):
+            AIFactory.create_embedding(
+                provider="transformers",
+                model_name="sentence-transformers/all-MiniLM-L6-v2",
+                config={
+                    "device": "cpu",
+                    "task_type": "invalid_task_type",
+                },
+            )
 
     @pytest.mark.hf_model
     def test_missing_optional_dependencies_warning(self):

@@ -168,7 +168,7 @@ embedder = AIFactory.create_embedding(
 )
 ```
 
-**Supported**: Jina, OpenAI (some models)
+**Supported**: All providers send this setting. The model must support custom dimensions.
 
 ### Late Chunking
 

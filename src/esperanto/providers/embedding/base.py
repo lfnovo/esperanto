@@ -26,6 +26,9 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
     # base class uses it to auto-batch large inputs so switching providers never
     # breaks otherwise-correct user code (ARCHITECTURE.md "Hot-Swap-First Defaults").
     MAX_BATCH_SIZE: ClassVar[int] = 0
+    # Name of the provider's request field for ``output_dimensions``. Used by
+    # ``_get_api_kwargs`` when "output_dimensions" is in SUPPORTED_FEATURES.
+    OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "output_dimensions"
     CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = HttpConnectionMixin.CLIENT_CONFIG_KEYS | frozenset(
         {"model_name", "api_key", "base_url", "organization", "embed_batch_size", "_profile_name", "_config"}
     )
@@ -66,8 +69,10 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
                     normalized_task = self.task_type.replace("_", ".")
                     self.task_type = EmbeddingTaskType(normalized_task)
                 except ValueError:
-                    # Invalid task type, use default behavior
-                    self.task_type = None
+                    valid = ", ".join(repr(task.value) for task in EmbeddingTaskType)
+                    raise ValueError(
+                        f"Invalid task_type {self.task_type!r}. Valid values: {valid}"
+                    ) from None
 
     @abstractmethod
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
@@ -284,6 +289,12 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
 
         # Filter out unsupported advanced features
         kwargs = self._filter_unsupported_params(kwargs)
+
+        # Send output_dimensions under the provider's own field name. A field
+        # already set by its native name in the config wins.
+        output_dimensions = kwargs.pop("output_dimensions", None)
+        if output_dimensions:
+            kwargs.setdefault(self.OUTPUT_DIMENSIONS_PARAM, output_dimensions)
 
         # Serialize enums to string values
         kwargs = self._serialize_config_for_api(kwargs)

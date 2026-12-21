@@ -38,6 +38,9 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
     # needs a smaller batch, and users can override via config="embed_batch_size".
     MAX_BATCH_SIZE: ClassVar[int] = 2048
 
+    SUPPORTED_FEATURES = ["output_dimensions"]
+    OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "dimensions"
+
     def __init__(
         self,
         model_name: Optional[str] = None,

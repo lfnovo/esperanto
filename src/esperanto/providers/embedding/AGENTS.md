@@ -47,9 +47,9 @@ All providers inherit from `EmbeddingModel` (base.py:16) and must:
 
 Providers handle `task_type` differently:
 
-- **Native support** (Jina, Voyage, Google): Pass task directly to API
-- **Prefix-based** (others): Use `_apply_task_optimization()` to add prefixes like "query: " or "passage: "
-- **No support**: Override `_apply_task_optimization()` to return texts unchanged
+- **Native support** (Jina, Google, Vertex, Voyage, Cohere): Map the task to the API value in the request builder. Voyage and Cohere send it as `input_type`, and an explicit `input_type` wins
+- **Prefix-based** (Transformers): Use `_apply_task_optimization()` to add prefixes like "query: " or "passage: "
+- **No support** (others): `task_type` is left out of the request
 
 Set `SUPPORTED_FEATURES` class attribute to list which features are supported:
 
@@ -57,6 +57,9 @@ Set `SUPPORTED_FEATURES` class attribute to list which features are supported:
 class JinaEmbeddingModel(EmbeddingModel):
     SUPPORTED_FEATURES = ["task_type", "late_chunking"]
 ```
+
+If the provider supports `output_dimensions` and uses `_get_api_kwargs()`, set
+`OUTPUT_DIMENSIONS_PARAM` to its request field name, such as `"dimensions"`.
 
 ### Task Type Conversion
 
@@ -159,11 +162,11 @@ input position even in a short final batch.
 ## Gotchas
 
 - **Task type extraction**: Base `__post_init__()` automatically extracts `task_type` from config and converts strings to enum
-- **Task type string conversion**: Config may have `"retrieval.query"` (with dot) or `"retrieval_query"` (underscore) - base class handles both
+- **Task type string conversion**: Config may have `"retrieval.query"` (with dot) or `"retrieval_query"` (underscore) - base class handles both. Any other value raises `ValueError`
 - **Feature filtering**: If a provider doesn't declare `SUPPORTED_FEATURES`, all advanced features are removed by `_filter_unsupported_params()`
 - **Text cleaning**: Only apply if provider doesn't handle it - avoid double-processing
 - **Empty texts**: Handle empty string lists gracefully (return empty list)
-- **Dimension validation**: If `output_dimensions` is set but provider doesn't support it, ignore or raise error
+- **Dimension validation**: `output_dimensions` is passed through. The API reports an error if the model does not support it
 - **API key optional**: Local providers (Transformers, local Ollama) don't need API keys
 - **Model loading**: Transformers provider needs to download models on first use - handle this gracefully
 - **Async implementation**: For local models (Transformers), don't spawn threads - use asyncio properly or run in executor

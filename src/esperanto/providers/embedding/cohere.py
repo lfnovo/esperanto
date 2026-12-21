@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Dict, List
 
 import httpx
 
+from esperanto.common_types.task_type import EmbeddingTaskType
 from esperanto.providers.embedding.base import EmbeddingModel, Model
 from esperanto.utils import validate_and_decode_embedding
 
@@ -26,6 +27,15 @@ class CohereEmbeddingModel(EmbeddingModel):
 
     MAX_BATCH_SIZE: ClassVar[int] = 96
 
+    SUPPORTED_FEATURES = ["task_type", "output_dimensions"]
+
+    TASK_MAPPING = {
+        EmbeddingTaskType.RETRIEVAL_QUERY: "search_query",
+        EmbeddingTaskType.RETRIEVAL_DOCUMENT: "search_document",
+        EmbeddingTaskType.CLASSIFICATION: "classification",
+        EmbeddingTaskType.CLUSTERING: "clustering",
+    }
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
@@ -39,8 +49,12 @@ class CohereEmbeddingModel(EmbeddingModel):
         # Set base URL (endpoints carry their own version segment)
         self.base_url = (self.base_url or "https://api.cohere.com").rstrip("/")
 
-        # input_type is required by Cohere; default to search_document.
-        self.input_type = self._config.get("input_type", "search_document")
+        # input_type is required by Cohere. An explicit input_type wins over
+        # task_type; without either, default to search_document.
+        self.input_type = self._validate_input_type(
+            self._config.get("input_type")
+            or self.TASK_MAPPING.get(self.task_type, "search_document")
+        )
 
         if "model_name" in kwargs:
             self._config["model_name"] = kwargs["model_name"]
@@ -67,9 +81,21 @@ class CohereEmbeddingModel(EmbeddingModel):
                 error_message = f"HTTP {response.status_code}: {response.text}"
             raise RuntimeError(f"Cohere API error: {error_message}")
 
+    @staticmethod
+    def _validate_input_type(input_type: str) -> str:
+        """Return ``input_type`` if Cohere accepts it, else raise ``ValueError``."""
+        if input_type not in _VALID_INPUT_TYPES:
+            raise ValueError(
+                f"Invalid input_type {input_type!r}. "
+                f"Valid values: {', '.join(_VALID_INPUT_TYPES)}"
+            )
+        return input_type
+
     def _build_payload(self, texts: List[str], **kwargs) -> Dict[str, Any]:
         """Build the request payload for a single batch of texts."""
-        input_type = kwargs.pop("input_type", self.input_type)
+        input_type = self._validate_input_type(
+            kwargs.pop("input_type", self.input_type)
+        )
         payload: Dict[str, Any] = {
             "model": self.get_model_name(),
             "texts": texts,

@@ -639,9 +639,9 @@ embedder = AIFactory.create_embedding(
         "embed_batch_size": 32, # Texts per request (clamped to the provider max)
 
         # Advanced (provider-specific)
-        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Jina, Google
+        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Jina, Google, Vertex, Voyage, Cohere, Transformers
         "late_chunking": True,  # Jina only
-        "output_dimensions": 512,  # Jina, OpenAI (some models)
+        "output_dimensions": 512,  # All providers (the model must support it)
 
         # Authentication
         "api_key": "...",

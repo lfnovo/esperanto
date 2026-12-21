@@ -205,13 +205,11 @@ response = model.chat_complete(messages)
 
 ```python
 from esperanto.factory import AIFactory
-from esperanto.common_types.task_type import EmbeddingTaskType
 
 model = AIFactory.create_embedding(
     "openai",
     "text-embedding-3-large",
     config={
-        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Task optimization via prefixes
         "output_dimensions": 1024,  # Reduce from default 3072
         "timeout": 60.0  # Request timeout in seconds
     }
@@ -236,29 +234,7 @@ for i, vector in enumerate(response):
     print(f"First 5 values: {vector[:5]}")
 ```
 
-**Example - Task-Optimized Embeddings:**
-
-```python
-from esperanto.common_types.task_type import EmbeddingTaskType
-
-# Optimize for search queries
-query_model = AIFactory.create_embedding(
-    "openai",
-    "text-embedding-3-large",
-    config={"task_type": EmbeddingTaskType.RETRIEVAL_QUERY}
-)
-
-# Optimize for document storage
-document_model = AIFactory.create_embedding(
-    "openai",
-    "text-embedding-3-large",
-    config={"task_type": EmbeddingTaskType.RETRIEVAL_DOCUMENT}
-)
-
-# Generate embeddings
-query_embedding = query_model.embed(["search query"])
-doc_embeddings = document_model.embed(["document 1", "document 2"])
-```
+The OpenAI API has no task type setting, so `task_type` has no effect here. See [Task-Aware Embeddings](../advanced/task-aware-embeddings.md) for providers that support it.
 
 **Example - Custom Dimensions:**
 
