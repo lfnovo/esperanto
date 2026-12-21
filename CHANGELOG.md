@@ -43,6 +43,10 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Anthropic: Claude Fable 5.2 (`claude-fable-5-2`) and Claude Mythos 5.2
+  (`claude-mythos-5-2`) reject forced tool choice like Fable 5.1 and Mythos 5.1.
+  `tool_choice="required"` or a specific tool now falls back to `"auto"` with a
+  `UserWarning` instead of failing with a 400. (#369)
 - Google and Vertex share Gemini mapping, omit unset sampling options, reject
   unsupported roles and match tool results by call ID. Safety stops report
   `content_filter`. Blocked prompts raise `RuntimeError` with the reason.
