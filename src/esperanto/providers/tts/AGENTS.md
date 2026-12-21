@@ -5,8 +5,8 @@ Text-to-speech (TTS) provider implementations for generating audio from text.
 ## Files
 
 - **`base.py`**: Abstract base class `TextToSpeechModel` defining the interface
-- **`openai.py`**: OpenAI `/audio/speech` API (voices: alloy, echo, fable, nova, onyx, shimmer). `OpenAILegacyTextToSpeechModel` holds the shared request code (also used by `openrouter.py` and `openai_compatible.py`, through `OpenAITextToSpeechModel` with the warning off); `OpenAITextToSpeechModel` (`openai`) adds the 2027-01-06 retirement `FutureWarning` on every call
-- **`openai_realtime.py`**: OpenAI Realtime API over WebSocket (`openai-realtime`), one session per call; needs the `realtime` extra (websockets, plus imageio-ffmpeg for MP3; falls back to `ffmpeg` on PATH)
+- **`openai.py`**: OpenAI TTS (`openai`). `OpenAILegacyTextToSpeechModel` holds the shared `/audio/speech` request code (voices: alloy, echo, fable, nova, onyx, shimmer), also inherited by `openrouter.py` and `openai_compatible.py`; `OpenAITextToSpeechModel` routes by model: names containing `realtime` go through `OpenAIRealtimeSpeechMixin`, every other model goes through `/audio/speech` with the 2027-01-06 retirement `FutureWarning`
+- **`openai_realtime.py`**: `OpenAIRealtimeSpeechMixin` and `is_realtime_model`, one Realtime WebSocket session per call; `websockets` is a base dependency, MP3 is encoded with `lameenc` from the optional `mp3` extra
 - **`elevenlabs.py`**: ElevenLabs TTS with multilingual support
 - **`google.py`**: Google Cloud Text-to-Speech (massive voice catalog)
 - **`vertex.py`**: Google Vertex AI TTS
@@ -200,9 +200,9 @@ return AudioResponse(
 
 ### OpenAI
 
-- OpenAI retires the `/audio/speech` models on 2027-01-06: the `openai` provider warns on every call; the factory requires a model for it, the direct constructor keeps `tts-1` (#365)
-- To reuse the request code without the warning, subclass `OpenAILegacyTextToSpeechModel`, or subclass `OpenAITextToSpeechModel` and set `_RETIREMENT_WARNING = False` (what `openrouter.py` and `openai_compatible.py` do, so `isinstance` checks keep working)
-- `openai-realtime`: no default model; no hard-coded voice list (`available_voices` is empty, the name goes to OpenAI, see #356); output mp3 (ffmpeg) / wav / pcm; `speed` (0.25-1.5) maps to `session.audio.output.speed`, `instructions` is appended to the verbatim-reading instructions; other kwargs raise `ValueError`
+- OpenAI retires the `/audio/speech` models on 2027-01-06: the `openai` provider warns on every `/audio/speech` call (not for Realtime models); the factory requires a model for it, the direct constructor keeps `tts-1` (#365)
+- To reuse the `/audio/speech` request code, subclass `OpenAILegacyTextToSpeechModel` (what `openrouter.py` and `openai_compatible.py` do); it has no retirement warning and no Realtime routing
+- Realtime models (`openai`): no hard-coded voice list (`available_voices` is empty, the name goes to OpenAI, see #356); output mp3 (`lameenc`, `mp3` extra) / wav / pcm; `speed` (0.25-1.5) maps to `session.audio.output.speed`, `instructions` is appended to the verbatim-reading instructions; other kwargs raise `ValueError`
 - Six preset voices: alloy, echo, fable, nova, onyx, shimmer
 - Two models: tts-1 (fast), tts-1-hd (high quality)
 - No SSML support (plain text only)

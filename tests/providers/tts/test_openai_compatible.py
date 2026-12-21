@@ -504,9 +504,9 @@ async def test_no_retirement_warning(tts_model):
         OpenAITextToSpeechModel,
     )
 
-    # Still a subclass of the `openai` class, so isinstance checks keep working.
-    assert isinstance(tts_model, OpenAITextToSpeechModel)
+    # Reuses the /audio/speech request code, not the `openai` provider (D-024).
     assert isinstance(tts_model, OpenAILegacyTextToSpeechModel)
+    assert not isinstance(tts_model, OpenAITextToSpeechModel)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         tts_model.generate_speech(text="Hello", voice="alloy")

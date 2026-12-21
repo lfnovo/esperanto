@@ -7,10 +7,10 @@ from typing import Dict, List, Optional, Union
 from esperanto.utils.logging import logger
 
 from .base import AudioResponse, Model, Voice
-from .openai import OpenAITextToSpeechModel
+from .openai import OpenAILegacyTextToSpeechModel
 
 
-class OpenRouterTextToSpeechModel(OpenAITextToSpeechModel):
+class OpenRouterTextToSpeechModel(OpenAILegacyTextToSpeechModel):
     """OpenRouter Text-to-Speech provider.
 
     OpenRouter exposes an OpenAI-compatible audio speech endpoint
@@ -25,9 +25,6 @@ class OpenRouterTextToSpeechModel(OpenAITextToSpeechModel):
     ``alloy``/``nova`` set. When selecting a different model, pass a voice that
     the model supports (see its page on https://openrouter.ai/models).
     """
-
-    # The /audio/speech retirement is OpenAI's; OpenRouter's endpoint is unaffected.
-    _RETIREMENT_WARNING = False
 
     DEFAULT_MODEL = "microsoft/mai-voice-2"
     DEFAULT_VOICE = "en-US-AvaNeural"

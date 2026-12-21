@@ -9,10 +9,10 @@ from esperanto.providers.profile_mixin import ProfileAwareMixin
 from esperanto.utils.logging import logger
 
 from .base import AudioResponse, Voice
-from .openai import RESPONSE_FORMAT_TO_CONTENT_TYPE, OpenAITextToSpeechModel
+from .openai import RESPONSE_FORMAT_TO_CONTENT_TYPE, OpenAILegacyTextToSpeechModel
 
 
-class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechModel):
+class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAILegacyTextToSpeechModel):
     """OpenAI-compatible Text-to-Speech provider implementation for custom endpoints.
 
     This provider extends OpenAI's TTS implementation to work with any OpenAI-compatible
@@ -20,9 +20,9 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
     by all endpoints.
 
     Note: Unlike STT and Embedding providers that inherit from base classes and manually
-    initialize HTTP clients, this TTS provider inherits from OpenAITextToSpeechModel (with its
-    retirement warning switched off) to reuse existing client initialization
-    and voice handling logic.
+    initialize HTTP clients, this TTS provider inherits from
+    OpenAILegacyTextToSpeechModel, the shared ``/audio/speech`` request code, to
+    reuse existing client initialization and voice handling logic.
 
     Example:
         >>> from esperanto import AIFactory
@@ -33,9 +33,6 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
         ... )
         >>> response = tts.generate_speech("Hello world", voice="default")
     """
-
-    # The /audio/speech retirement is OpenAI's; other endpoints are unaffected.
-    _RETIREMENT_WARNING = False
 
     def __init__(
         self,

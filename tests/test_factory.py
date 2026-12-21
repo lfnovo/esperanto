@@ -321,7 +321,7 @@ class TestOpenAITextToSpeechModelRequired:
                 AIFactory.create_text_to_speech(
                     "openai", model_name, config={"api_key": "sk-test"}
                 )
-            assert "openai-realtime" in str(exc.value)
+            assert "gpt-realtime-2.1-mini" in str(exc.value)
         mock_import.assert_not_called()
 
     @patch.object(AIFactory, "_import_provider_class")
@@ -342,10 +342,14 @@ class TestOpenAITextToSpeechModelRequired:
 
         mock_cls.assert_called_once_with(model_name=None)
 
-    def test_openai_realtime_registered(self):
-        cls = AIFactory._import_provider_class("text_to_speech", "openai-realtime")
-        assert cls.__name__ == "OpenAIRealtimeTextToSpeechModel"
-        assert "openai-realtime" in AIFactory.get_available_providers()["text_to_speech"]
+    def test_realtime_models_stay_under_openai(self):
+        """Realtime is how OpenAI serves a model, not a provider name (#365)."""
+        assert "openai-realtime" not in AIFactory.get_available_providers()["text_to_speech"]
+        tts = AIFactory.create_text_to_speech(
+            "openai", "gpt-realtime-2.1-mini", config={"api_key": "sk-test"}
+        )
+        assert type(tts).__name__ == "OpenAITextToSpeechModel"
+        assert tts.uses_realtime
 
 
 class TestOpenRouterAudioRegistration:

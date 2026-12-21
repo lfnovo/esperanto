@@ -120,17 +120,18 @@ This installs:
 - `numpy` - Numerical computations
 - `mxbai-rerank` - Mixedbread v2 reranking
 
-**OpenAI Realtime Text-to-Speech**
+**MP3 from OpenAI's Realtime models**
 
-The `openai-realtime` provider needs the realtime extra:
+OpenAI's Realtime text-to-speech models (for example `gpt-realtime-2.1-mini`,
+used through the `openai` provider) return raw audio. MP3, the default format,
+needs the mp3 extra; WAV and PCM work without it:
 
 ```bash
-pip install "esperanto[realtime]"
+pip install "esperanto[mp3]"
 ```
 
 This installs:
-- `websockets` - WebSocket client for the Realtime API
-- `imageio-ffmpeg` - A bundled `ffmpeg`, used for MP3 output
+- `lameenc` - A small MP3 encoder
 
 **LangChain Integration**
 

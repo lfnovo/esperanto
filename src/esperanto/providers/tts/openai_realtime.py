@@ -1,51 +1,49 @@
-"""OpenAI Realtime Text-to-Speech provider implementation.
+"""Speech through OpenAI's Realtime API, used by the ``openai`` TTS provider.
 
 OpenAI retires the models served by ``/v1/audio/speech`` on 2027-01-06 and
 recommends ``gpt-realtime-2.1-mini``, which is served by the Realtime API over a
-WebSocket. This provider turns one ``generate_speech`` call into one Realtime
-session: it opens the session, sends the text with an instruction to read it
-word for word, collects the audio and closes the session.
+WebSocket. ``OpenAITextToSpeechModel`` sends Realtime models (see
+``is_realtime_model``) through ``OpenAIRealtimeSpeechMixin``, which turns one
+``generate_speech`` call into one Realtime session: it opens the session, sends
+the text with an instruction to read it word for word, collects the audio and
+closes the session. Callers keep using the ``openai`` provider; which endpoint
+serves the model is an implementation detail.
 
-The WebSocket client and ``ffmpeg`` live in the optional ``realtime`` extra
-(``pip install "esperanto[realtime]"``). ``ffmpeg`` comes from the
-``imageio-ffmpeg`` package, which ships a binary for common platforms and falls
-back to an ``ffmpeg`` on ``PATH``; only MP3 output needs it.
+The WebSocket client (``websockets``) is part of the base install. MP3 output is
+encoded with ``lameenc``, from the optional ``mp3`` extra
+(``pip install "esperanto[mp3]"``); WAV and PCM need nothing extra.
 """
 
 import asyncio
 import base64
 import io
 import json
-import os
-import shutil
 import ssl
-import subprocess
 import time
 import wave
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 from urllib.parse import quote
 
-from .base import AudioResponse, Model, TextToSpeechModel, Voice
+from websockets.asyncio.client import connect as _async_connect
+from websockets.sync.client import connect as _sync_connect
+
+from .base import AudioResponse
 
 try:
-    from websockets.asyncio.client import connect as _async_connect
-    from websockets.sync.client import connect as _sync_connect
-except ImportError:  # the "realtime" extra is not installed
-    _async_connect = None  # type: ignore[assignment,misc]
-    _sync_connect = None  # type: ignore[assignment,misc]
-
-try:
-    import imageio_ffmpeg as _imageio_ffmpeg  # type: ignore[import-untyped]
-except ImportError:  # ffmpeg then has to be on PATH
-    _imageio_ffmpeg = None  # type: ignore[assignment]
+    import lameenc as _lameenc  # type: ignore[import-not-found,import-untyped,unused-ignore]
+except ImportError:  # the "mp3" extra is not installed
+    _lameenc = None
 
 # The Realtime API streams 16-bit little-endian mono PCM at 24 kHz.
 SAMPLE_RATE = 24000
 SAMPLE_WIDTH = 2
 CHANNELS = 1
 
-OUTPUT_FORMAT_TO_CONTENT_TYPE = {
+# Speech at 24 kHz mono; MPEG-2 Layer III allows up to 160 kbps at this rate.
+MP3_BITRATE_KBPS = 96
+
+REALTIME_OUTPUT_FORMATS = {
     "mp3": "audio/mp3",
     "wav": "audio/wav",
     "pcm": "audio/pcm",
@@ -65,144 +63,52 @@ VERBATIM_INSTRUCTIONS = (
     "before or after it."
 )
 
-MISSING_FFMPEG_MESSAGE = (
-    "MP3 output from the 'openai-realtime' provider needs ffmpeg. Install the "
-    'extra with: pip install "esperanto[realtime]", put ffmpeg on PATH, or '
-    "pass response_format='wav' or 'pcm'."
-)
-
-MISSING_EXTRA_MESSAGE = (
-    "The 'openai-realtime' provider needs the 'realtime' extra. "
-    'Install it with: pip install "esperanto[realtime]"'
+MISSING_MP3_EXTRA_MESSAGE = (
+    "MP3 output from OpenAI's Realtime models needs the 'mp3' extra. Install it "
+    'with: pip install "esperanto[mp3]", or pass response_format="wav" or '
+    '"pcm", which work with the base install.'
 )
 
 # Server messages carry base64 audio; leave room above websockets' 1 MiB default.
 MAX_MESSAGE_SIZE = 16 * 1024 * 1024
 
 
-class OpenAIRealtimeTextToSpeechModel(TextToSpeechModel):
-    """OpenAI text-to-speech through the Realtime API (``openai-realtime``).
+def is_realtime_model(model_name: Optional[str]) -> bool:
+    """Whether OpenAI serves this model through the Realtime API.
 
-    Example:
-        >>> from esperanto import AIFactory
-        >>> tts = AIFactory.create_text_to_speech(
-        ...     "openai-realtime", "gpt-realtime-2.1-mini"
-        ... )
-        >>> response = tts.generate_speech("Hello world", voice="alloy")
+    OpenAI's Realtime model names contain ``realtime`` (``gpt-realtime-2.1-mini``,
+    ``gpt-realtime``, ``gpt-4o-realtime-preview``).
+    """
+    return bool(model_name) and "realtime" in str(model_name).lower()
 
-    There is no default model: pass one explicitly. Supported output formats
-    (``response_format``): ``mp3`` (default, needs ``ffmpeg``), ``wav`` and
-    ``pcm`` (raw 16-bit mono at 24 kHz). ``speed`` (0.25 to 1.5) and
-    ``instructions`` (how the voice should sound) are mapped onto the Realtime
-    session. Esperanto keeps no list of Realtime voices: the voice name is sent
-    as given, and OpenAI's error is surfaced if it does not exist.
+
+class OpenAIRealtimeSpeechMixin:
+    """Generate speech through one OpenAI Realtime session per call.
+
+    Mixed into ``OpenAITextToSpeechModel``, which decides per model whether to
+    use it. It relies on the host class for ``api_key``, ``base_url``,
+    ``model_name``, ``_get_headers``, ``_get_timeout``, ``_get_ssl_verify`` and
+    ``validate_parameters``.
+
+    Supported output formats (``response_format``): ``mp3`` (default, needs the
+    ``mp3`` extra), ``wav`` and ``pcm`` (raw 16-bit mono at 24 kHz). ``speed``
+    (0.25 to 1.5) and ``instructions`` (how the voice should sound) are mapped
+    onto the Realtime session; any other ``/audio/speech`` parameter raises a
+    ``ValueError``. Esperanto keeps no list of Realtime voices: the voice name
+    is sent as given, and OpenAI's error is surfaced if it does not exist.
     """
 
-    DEFAULT_VOICE = "alloy"
     DEFAULT_BASE_URL = "https://api.openai.com/v1"
-    PROVIDER = "openai-realtime"
 
-    def __init__(
-        self,
-        model_name: Optional[str] = None,
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
-        **kwargs,
-    ):
-        """Initialize the OpenAI Realtime TTS provider.
-
-        Args:
-            model_name: Realtime model to use, for example
-                ``gpt-realtime-2.1-mini``. Required.
-            api_key: OpenAI API key. Falls back to ``OPENAI_API_KEY``.
-            base_url: API base URL (default: ``https://api.openai.com/v1``).
-                The WebSocket address is derived from it.
-            **kwargs: Additional configuration options (timeout, SSL).
-
-        Raises:
-            ImportError: If the ``realtime`` extra is not installed.
-            ValueError: If no model or no API key is given.
-        """
-        if _sync_connect is None or _async_connect is None:
-            raise ImportError(MISSING_EXTRA_MESSAGE)
-
-        super().__init__(
-            model_name=model_name,
-            api_key=api_key or os.getenv("OPENAI_API_KEY"),
-            base_url=base_url,
-            config=kwargs,
-        )
-
-        if not self.model_name:
-            self._get_default_model()
-        if not self.api_key:
-            raise ValueError(
-                "OpenAI API key not found. Set the OPENAI_API_KEY environment "
-                "variable or pass api_key."
-            )
-
-        self.base_url = (self.base_url or self.DEFAULT_BASE_URL).rstrip("/")
-        self._create_http_clients()
-
-    @property
-    def provider(self) -> str:
-        """Get the provider name."""
-        return self.PROVIDER
-
-    def _get_default_model(self) -> str:
-        """There is no default model for this provider (D-005)."""
-        raise ValueError(
-            "Provider 'openai-realtime' needs a model. Pass model_name "
-            "explicitly, for example 'gpt-realtime-2.1-mini'."
-        )
-
-    def _get_headers(self) -> Dict[str, str]:
-        """Get headers for OpenAI HTTP requests."""
-        headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json",
-        }
-        if getattr(self, "organization", None):
-            headers["OpenAI-Organization"] = self.organization  # type: ignore[attr-defined]
-        return headers
-
-    def _get_ws_headers(self) -> Dict[str, str]:
-        """Get headers for the Realtime WebSocket handshake."""
-        headers = self._get_headers()
-        headers.pop("Content-Type")
-        return headers
-
-    @property
-    def available_voices(self) -> Dict[str, Voice]:
-        """Esperanto keeps no list of Realtime voices, so this is empty.
-
-        OpenAI's voice list changes over time and differs from the
-        ``/audio/speech`` one; a hard-coded copy would go stale (see #356).
-        Pass a voice name from OpenAI's documentation; an unknown one surfaces
-        OpenAI's own error.
-        """
-        return {}
-
-    def _get_models(self) -> List[Model]:
-        """List the Realtime models available to this API key."""
-        response = self.client.get(f"{self.base_url}/models", headers=self._get_headers())
-        if response.status_code >= 400:
-            raise RuntimeError(f"OpenAI API error: HTTP {response.status_code}")
-        return [
-            Model(
-                id=model["id"],
-                owned_by=model.get("owned_by", "openai"),
-                context_window=None,
-            )
-            for model in response.json().get("data", [])
-            if "realtime" in model["id"]
-        ]
+    api_key: Optional[str]
+    base_url: Optional[str]
+    model_name: Optional[str]
 
     # ------------------------------------------------------------------
     # Request preparation
     # ------------------------------------------------------------------
 
-    def _prepare(
+    def _realtime_prepare(
         self, text: str, voice: str, kwargs: Dict[str, Any]
     ) -> Tuple[str, Dict[str, Any]]:
         """Validate a call before any network traffic.
@@ -210,7 +116,7 @@ class OpenAIRealtimeTextToSpeechModel(TextToSpeechModel):
         Returns the output format and the session options mapped from the
         ``/audio/speech`` parameters (``speed``, ``instructions``).
         """
-        self.validate_parameters(text, voice)
+        self.validate_parameters(text, voice)  # type: ignore[attr-defined]
         response_format = kwargs.pop("response_format", "mp3")
         options: Dict[str, Any] = {}
         speed = kwargs.pop("speed", None)
@@ -221,7 +127,7 @@ class OpenAIRealtimeTextToSpeechModel(TextToSpeechModel):
                 or not MIN_SPEED <= speed <= MAX_SPEED
             ):
                 raise ValueError(
-                    f"The 'openai-realtime' provider supports speed from {MIN_SPEED} "
+                    f"OpenAI's Realtime models support speed from {MIN_SPEED} "
                     f"to {MAX_SPEED}; got {speed!r}."
                 )
             options["speed"] = float(speed)
@@ -232,36 +138,42 @@ class OpenAIRealtimeTextToSpeechModel(TextToSpeechModel):
             options["instructions"] = instructions.strip()
         if kwargs:
             raise ValueError(
-                "The 'openai-realtime' provider does not support these "
-                f"parameters: {', '.join(sorted(kwargs))}."
+                f"OpenAI's Realtime models (here '{self.model_name}') do not "
+                f"support these parameters: {', '.join(sorted(kwargs))}."
             )
         if (
             not isinstance(response_format, str)
-            or response_format not in OUTPUT_FORMAT_TO_CONTENT_TYPE
+            or response_format not in REALTIME_OUTPUT_FORMATS
         ):
             raise ValueError(
-                f"Unsupported response_format '{response_format}' for "
-                "'openai-realtime'. Supported: "
-                f"{', '.join(OUTPUT_FORMAT_TO_CONTENT_TYPE)}."
+                f"Unsupported response_format '{response_format}' for OpenAI's "
+                f"Realtime models (here '{self.model_name}'). Supported: "
+                f"{', '.join(REALTIME_OUTPUT_FORMATS)}."
             )
-        if response_format == "mp3" and _find_ffmpeg() is None:
-            raise RuntimeError(MISSING_FFMPEG_MESSAGE)
+        if response_format == "mp3" and _lameenc is None:
+            raise RuntimeError(MISSING_MP3_EXTRA_MESSAGE)
         return response_format, options
 
     def _realtime_url(self) -> str:
         """WebSocket address of the Realtime API for this model."""
-        base = self.base_url or self.DEFAULT_BASE_URL
+        base = (self.base_url or self.DEFAULT_BASE_URL).rstrip("/")
         if base.startswith("https://"):
             base = "wss://" + base[len("https://"):]
         elif base.startswith("http://"):
             base = "ws://" + base[len("http://"):]
         return f"{base}/realtime?model={quote(self.model_name or '', safe='')}"
 
-    def _ws_ssl(self) -> Optional[ssl.SSLContext]:
+    def _realtime_ws_headers(self) -> Dict[str, str]:
+        """Headers for the Realtime WebSocket handshake."""
+        headers = dict(self._get_headers())  # type: ignore[attr-defined]
+        headers.pop("Content-Type", None)
+        return headers
+
+    def _realtime_ws_ssl(self) -> Optional[ssl.SSLContext]:
         """SSL context honouring the SSL configuration; None means the default."""
         if not self._realtime_url().startswith("wss://"):
             return None
-        verify = self._get_ssl_verify()
+        verify = self._get_ssl_verify()  # type: ignore[attr-defined]
         if verify is True:
             return None
         if verify is False:
@@ -271,19 +183,19 @@ class OpenAIRealtimeTextToSpeechModel(TextToSpeechModel):
             return context
         return ssl.create_default_context(cafile=verify)
 
-    def _connect_kwargs(self, timeout: float) -> Dict[str, Any]:
+    def _realtime_connect_kwargs(self, timeout: float) -> Dict[str, Any]:
         kwargs: Dict[str, Any] = {
-            "additional_headers": self._get_ws_headers(),
+            "additional_headers": self._realtime_ws_headers(),
             "open_timeout": timeout,
             "max_size": MAX_MESSAGE_SIZE,
         }
-        context = self._ws_ssl()
+        context = self._realtime_ws_ssl()
         if context is not None:
             kwargs["ssl"] = context
         return kwargs
 
     @staticmethod
-    def _session_messages(
+    def _realtime_session_messages(
         text: str, voice: str, options: Optional[Dict[str, Any]] = None
     ) -> List[str]:
         """Client events for one read-aloud request."""
@@ -323,7 +235,7 @@ class OpenAIRealtimeTextToSpeechModel(TextToSpeechModel):
         return [json.dumps(event) for event in events]
 
     @staticmethod
-    def _handle_event(raw: Union[str, bytes], chunks: List[bytes]) -> bool:
+    def _realtime_handle_event(raw: Union[str, bytes], chunks: List[bytes]) -> bool:
         """Process one server event. Return True once the response is done."""
         event = json.loads(raw)
         event_type = event.get("type")
@@ -350,16 +262,17 @@ class OpenAIRealtimeTextToSpeechModel(TextToSpeechModel):
     # Session
     # ------------------------------------------------------------------
 
-    def _run_session(
+    def _run_realtime_session(
         self, text: str, voice: str, options: Optional[Dict[str, Any]] = None
     ) -> bytes:
         """Run one Realtime session and return the PCM audio."""
-        assert _sync_connect is not None
-        timeout = self._get_timeout()
+        timeout = self._get_timeout()  # type: ignore[attr-defined]
         deadline = time.monotonic() + timeout
         chunks: List[bytes] = []
-        with _sync_connect(self._realtime_url(), **self._connect_kwargs(timeout)) as ws:
-            for message in self._session_messages(text, voice, options):
+        with _sync_connect(
+            self._realtime_url(), **self._realtime_connect_kwargs(timeout)
+        ) as ws:
+            for message in self._realtime_session_messages(text, voice, options):
                 ws.send(message)
             while True:
                 remaining = deadline - time.monotonic()
@@ -367,25 +280,24 @@ class OpenAIRealtimeTextToSpeechModel(TextToSpeechModel):
                     raise TimeoutError(
                         f"No complete response from OpenAI Realtime within {timeout}s"
                     )
-                if self._handle_event(ws.recv(timeout=remaining), chunks):
+                if self._realtime_handle_event(ws.recv(timeout=remaining), chunks):
                     break
-        return self._join_audio(chunks)
+        return _join_audio(chunks)
 
-    async def _arun_session(
+    async def _arun_realtime_session(
         self, text: str, voice: str, options: Optional[Dict[str, Any]] = None
     ) -> bytes:
-        """Async version of ``_run_session``."""
-        assert _async_connect is not None
-        timeout = self._get_timeout()
+        """Async version of ``_run_realtime_session``."""
+        timeout = self._get_timeout()  # type: ignore[attr-defined]
         chunks: List[bytes] = []
 
         async def run() -> None:
             async with _async_connect(
-                self._realtime_url(), **self._connect_kwargs(timeout)
+                self._realtime_url(), **self._realtime_connect_kwargs(timeout)
             ) as ws:
-                for message in self._session_messages(text, voice, options):
+                for message in self._realtime_session_messages(text, voice, options):
                     await ws.send(message)
-                while not self._handle_event(await ws.recv(), chunks):
+                while not self._realtime_handle_event(await ws.recv(), chunks):
                     pass
 
         try:
@@ -394,21 +306,82 @@ class OpenAIRealtimeTextToSpeechModel(TextToSpeechModel):
             raise TimeoutError(
                 f"No complete response from OpenAI Realtime within {timeout}s"
             ) from e
-        return self._join_audio(chunks)
-
-    @staticmethod
-    def _join_audio(chunks: List[bytes]) -> bytes:
-        audio = b"".join(chunks)
-        if not audio:
-            raise RuntimeError("OpenAI Realtime returned no audio")
-        return audio
+        return _join_audio(chunks)
 
     # ------------------------------------------------------------------
-    # Encoding
+    # Public entry points, called by OpenAITextToSpeechModel
     # ------------------------------------------------------------------
 
-    @staticmethod
-    def _to_wav(pcm: bytes) -> bytes:
+    def _realtime_response(
+        self,
+        text: str,
+        voice: str,
+        pcm: bytes,
+        response_format: str,
+        output_file: Optional[Union[str, Path]],
+    ) -> AudioResponse:
+        audio = encode_pcm(pcm, response_format)
+        if output_file:
+            path = Path(output_file)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(audio)
+        return AudioResponse(
+            audio_data=audio,
+            content_type=REALTIME_OUTPUT_FORMATS[response_format],
+            duration=len(pcm) / (SAMPLE_RATE * SAMPLE_WIDTH * CHANNELS),
+            model=self.model_name,
+            voice=voice,
+            provider=self.provider,  # type: ignore[attr-defined]
+            metadata={"text": text},
+        )
+
+    def _realtime_generate_speech(
+        self,
+        text: str,
+        voice: str,
+        output_file: Optional[Union[str, Path]] = None,
+        **kwargs: Any,
+    ) -> AudioResponse:
+        """Generate speech through one Realtime session."""
+        response_format, options = self._realtime_prepare(text, voice, kwargs)
+        try:
+            pcm = self._run_realtime_session(text, voice, options)
+            return self._realtime_response(
+                text, voice, pcm, response_format, output_file
+            )
+        except Exception as e:
+            raise RuntimeError(f"Failed to generate speech: {e}") from e
+
+    async def _realtime_agenerate_speech(
+        self,
+        text: str,
+        voice: str,
+        output_file: Optional[Union[str, Path]] = None,
+        **kwargs: Any,
+    ) -> AudioResponse:
+        """Async version of ``_realtime_generate_speech``."""
+        response_format, options = self._realtime_prepare(text, voice, kwargs)
+        try:
+            pcm = await self._arun_realtime_session(text, voice, options)
+            return self._realtime_response(
+                text, voice, pcm, response_format, output_file
+            )
+        except Exception as e:
+            raise RuntimeError(f"Failed to generate speech: {e}") from e
+
+
+def _join_audio(chunks: List[bytes]) -> bytes:
+    audio = b"".join(chunks)
+    if not audio:
+        raise RuntimeError("OpenAI Realtime returned no audio")
+    return audio
+
+
+def encode_pcm(pcm: bytes, response_format: str) -> bytes:
+    """Encode Realtime PCM (16-bit mono, 24 kHz) as pcm, wav or mp3."""
+    if response_format == "pcm":
+        return pcm
+    if response_format == "wav":
         buffer = io.BytesIO()
         with wave.open(buffer, "wb") as wav_file:
             wav_file.setnchannels(CHANNELS)
@@ -416,161 +389,11 @@ class OpenAIRealtimeTextToSpeechModel(TextToSpeechModel):
             wav_file.setframerate(SAMPLE_RATE)
             wav_file.writeframes(pcm)
         return buffer.getvalue()
-
-    @staticmethod
-    def _ffmpeg_command() -> List[str]:
-        ffmpeg = _find_ffmpeg()
-        if ffmpeg is None:
-            raise RuntimeError(MISSING_FFMPEG_MESSAGE)
-        return [
-            ffmpeg,
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-f",
-            "s16le",
-            "-ar",
-            str(SAMPLE_RATE),
-            "-ac",
-            str(CHANNELS),
-            "-i",
-            "pipe:0",
-            "-f",
-            "mp3",
-            "pipe:1",
-        ]
-
-    @staticmethod
-    def _check_ffmpeg(returncode: Optional[int], stdout: bytes, stderr: bytes) -> bytes:
-        if returncode != 0 or not stdout:
-            detail = stderr.decode(errors="replace").strip()[-500:]
-            raise RuntimeError(f"ffmpeg could not encode MP3: {detail or returncode}")
-        return stdout
-
-    def _encode(self, pcm: bytes, response_format: str) -> bytes:
-        if response_format == "pcm":
-            return pcm
-        if response_format == "wav":
-            return self._to_wav(pcm)
-        result = subprocess.run(
-            self._ffmpeg_command(),
-            input=pcm,
-            capture_output=True,
-            timeout=self._get_timeout(),
-            check=False,
-        )
-        return self._check_ffmpeg(result.returncode, result.stdout, result.stderr)
-
-    async def _aencode(self, pcm: bytes, response_format: str) -> bytes:
-        if response_format != "mp3":
-            return self._encode(pcm, response_format)
-        process = await asyncio.create_subprocess_exec(
-            *self._ffmpeg_command(),
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        try:
-            stdout, stderr = await asyncio.wait_for(
-                process.communicate(pcm), self._get_timeout()
-            )
-        except asyncio.TimeoutError:
-            process.kill()
-            raise
-        return self._check_ffmpeg(process.returncode, stdout, stderr)
-
-    # ------------------------------------------------------------------
-    # Public interface
-    # ------------------------------------------------------------------
-
-    def _build_response(
-        self,
-        text: str,
-        voice: str,
-        pcm: bytes,
-        audio: bytes,
-        response_format: str,
-        output_file: Optional[Union[str, Path]],
-    ) -> AudioResponse:
-        if output_file:
-            path = Path(output_file)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(audio)
-        return AudioResponse(
-            audio_data=audio,
-            content_type=OUTPUT_FORMAT_TO_CONTENT_TYPE[response_format],
-            duration=len(pcm) / (SAMPLE_RATE * SAMPLE_WIDTH * CHANNELS),
-            model=self.model_name,
-            voice=voice,
-            provider=self.PROVIDER,
-            metadata={"text": text},
-        )
-
-    def generate_speech(
-        self,
-        text: str,
-        voice: str = DEFAULT_VOICE,
-        output_file: Optional[Union[str, Path]] = None,
-        **kwargs,
-    ) -> AudioResponse:
-        """Generate speech from text through one Realtime session.
-
-        Args:
-            text: Text to read aloud.
-            voice: Realtime voice (default: "alloy").
-            output_file: Optional path to save the audio file.
-            **kwargs: ``response_format``: "mp3" (default), "wav" or "pcm";
-                ``speed``: 0.25 to 1.5; ``instructions``: how the voice should
-                sound (tone, accent, pace). Any other parameter raises
-                ``ValueError``.
-
-        Returns:
-            AudioResponse containing the audio data and metadata.
-
-        Raises:
-            ValueError: If the input or a parameter is not supported.
-            RuntimeError: If ffmpeg is missing for MP3, or generation fails
-                (including an unknown voice, reported by OpenAI).
-        """
-        response_format, options = self._prepare(text, voice, kwargs)
-        try:
-            pcm = self._run_session(text, voice, options)
-            audio = self._encode(pcm, response_format)
-            return self._build_response(
-                text, voice, pcm, audio, response_format, output_file
-            )
-        except Exception as e:
-            raise RuntimeError(f"Failed to generate speech: {e}") from e
-
-    async def agenerate_speech(
-        self,
-        text: str,
-        voice: str = DEFAULT_VOICE,
-        output_file: Optional[Union[str, Path]] = None,
-        **kwargs,
-    ) -> AudioResponse:
-        """Async version of ``generate_speech``."""
-        response_format, options = self._prepare(text, voice, kwargs)
-        try:
-            pcm = await self._arun_session(text, voice, options)
-            audio = await self._aencode(pcm, response_format)
-            return self._build_response(
-                text, voice, pcm, audio, response_format, output_file
-            )
-        except Exception as e:
-            raise RuntimeError(f"Failed to generate speech: {e}") from e
-
-
-def _find_ffmpeg() -> Optional[str]:
-    """Path of an ffmpeg executable, or None.
-
-    ``imageio-ffmpeg`` (part of the ``realtime`` extra) honours
-    ``IMAGEIO_FFMPEG_EXE``, then its bundled binary, then a system ffmpeg.
-    Without it, look for ffmpeg on ``PATH``.
-    """
-    if _imageio_ffmpeg is not None:
-        try:
-            return _imageio_ffmpeg.get_ffmpeg_exe()
-        except RuntimeError:
-            pass
-    return shutil.which("ffmpeg")
+    if _lameenc is None:
+        raise RuntimeError(MISSING_MP3_EXTRA_MESSAGE)
+    encoder = _lameenc.Encoder()
+    encoder.set_in_sample_rate(SAMPLE_RATE)
+    encoder.set_channels(CHANNELS)
+    encoder.set_bit_rate(MP3_BITRATE_KBPS)
+    encoder.set_quality(2)  # 2 = high quality, 7 = fastest
+    return bytes(encoder.encode(pcm)) + bytes(encoder.flush())

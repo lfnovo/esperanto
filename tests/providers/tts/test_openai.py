@@ -274,7 +274,7 @@ def _future_warnings(caught):
 
 @pytest.mark.parametrize("model_name", ["tts-1", "tts-1-hd", "gpt-4o-mini-tts"])
 def test_generate_speech_warns_about_retirement(mock_httpx_clients, model_name):
-    """Every call warns, whatever the model, and the model is sent as is."""
+    """Every /audio/speech call warns, and the model is sent as is."""
     model = OpenAITextToSpeechModel(api_key="test-key", model_name=model_name)
     model.client, model.async_client = mock_httpx_clients
 
@@ -284,7 +284,7 @@ def test_generate_speech_warns_about_retirement(mock_httpx_clients, model_name):
     messages = [str(w.message) for w in _future_warnings(caught)]
     assert len(messages) == 1
     assert "2027-01-06" in messages[0]
-    assert "openai-realtime" in messages[0]
+    assert "create_text_to_speech('openai', 'gpt-realtime-2.1-mini')" in messages[0]
     assert model.client.post.call_args[1]["json"]["model"] == model_name
 
 
@@ -304,7 +304,7 @@ def test_direct_constructor_keeps_tts1_with_warning(mock_httpx_clients):
     model = OpenAITextToSpeechModel(api_key="test-key")
     model.client, model.async_client = mock_httpx_clients
 
-    with pytest.warns(FutureWarning, match="openai-realtime"):
+    with pytest.warns(FutureWarning, match="gpt-realtime-2.1-mini"):
         response = model.generate_speech(text="Hello", voice="alloy")
 
     assert model.model_name == "tts-1"

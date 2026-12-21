@@ -144,10 +144,10 @@ if importlib.util.find_spec("transformers") is not None:
     raise RuntimeError("bare wheel unexpectedly installed the transformers extra")
 if importlib.util.find_spec("jsonschema") is not None:
     raise RuntimeError("bare wheel unexpectedly installed the validation extra")
-if importlib.util.find_spec("websockets") is not None:
-    raise RuntimeError("bare wheel unexpectedly installed the realtime extra")
-if importlib.util.find_spec("imageio_ffmpeg") is not None:
-    raise RuntimeError("bare wheel unexpectedly installed the realtime extra")
+if importlib.util.find_spec("lameenc") is not None:
+    raise RuntimeError("bare wheel unexpectedly installed the mp3 extra")
+if importlib.util.find_spec("websockets") is None:
+    raise RuntimeError("bare wheel is missing websockets, a base dependency")
 providers = AIFactory.get_available_providers()
 if not providers.get("language") or not providers.get("text_to_speech"):
     raise RuntimeError("credential-free factory discovery returned incomplete surfaces")
@@ -244,7 +244,7 @@ def main() -> int:
             clean_room,
         )
         check_extra(wheel, "validation", ["jsonschema"], clean_room)
-        check_extra(wheel, "realtime", ["websockets", "imageio-ffmpeg"], clean_room)
+        check_extra(wheel, "mp3", ["lameenc"], clean_room)
 
         result = {
             "package": PACKAGE,

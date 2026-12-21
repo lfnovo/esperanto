@@ -1,20 +1,22 @@
 """OpenAI Text-to-Speech provider implementation.
 
 ``OpenAILegacyTextToSpeechModel`` holds the request logic for OpenAI's
-``/audio/speech`` endpoint and is shared by every provider that speaks it
-(``openai``, ``openrouter``, ``openai-compatible``). ``OpenAITextToSpeechModel``
-is the ``openai`` provider itself, which also warns about OpenAI retiring that
-endpoint's models. ``openrouter`` and ``openai-compatible`` subclass it with the
-warning switched off.
+``/audio/speech`` endpoint and is shared by every service that speaks that
+request format (``openrouter``, ``openai-compatible`` and the ``openai``
+provider's non-Realtime models). ``OpenAITextToSpeechModel`` is the ``openai``
+provider itself: it sends Realtime models (``gpt-realtime-2.1-mini`` and others)
+through the Realtime API and every other model through ``/audio/speech``, with a
+warning that OpenAI retires those models on 2027-01-06.
 """
 import os
 import warnings
 from pathlib import Path
-from typing import ClassVar, Dict, List, Optional, Union
+from typing import Dict, List, Optional, Union
 
 import httpx
 
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
+from .openai_realtime import OpenAIRealtimeSpeechMixin, is_realtime_model
 
 RESPONSE_FORMAT_TO_CONTENT_TYPE = {
     "mp3": "audio/mp3",
@@ -28,18 +30,18 @@ RESPONSE_FORMAT_TO_CONTENT_TYPE = {
 
 OPENAI_TTS_RETIREMENT_WARNING = (
     "OpenAI retires the text-to-speech models served by /v1/audio/speech on "
-    "2027-01-06. Use the 'openai-realtime' provider instead, for example "
-    "AIFactory.create_text_to_speech('openai-realtime', 'gpt-realtime-2.1-mini')."
+    "2027-01-06. Use a Realtime model with the same 'openai' provider instead, "
+    "for example AIFactory.create_text_to_speech('openai', 'gpt-realtime-2.1-mini')."
 )
 
 
 class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
     """Shared implementation of OpenAI's ``/audio/speech`` endpoint.
 
-    The ``openai`` provider, ``OpenRouterTextToSpeechModel`` and
+    ``OpenAITextToSpeechModel`` (``openai``), ``OpenRouterTextToSpeechModel`` and
     ``OpenAICompatibleTextToSpeechModel`` inherit from this class. It emits no
-    retirement warning, so providers that only reuse the request format keep
-    behaving as they do today.
+    retirement warning: the retirement concerns OpenAI's own models, not the
+    other services that reuse the request format.
 
     Available voices: alloy, echo, fable, onyx, nova, shimmer
     """
@@ -176,8 +178,13 @@ class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
                 context_window=None,  # Audio models don't have context windows
             )
             for model in models_data["data"]
-            if model["id"].startswith("tts")
+            if self._lists_model(model["id"])
         ]
+
+    @staticmethod
+    def _lists_model(model_id: str) -> bool:
+        """Whether ``_get_models`` reports this model as a speech model."""
+        return model_id.startswith("tts")
 
     def generate_speech(
         self,
@@ -310,22 +317,45 @@ class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
             raise RuntimeError(f"Failed to generate speech: {str(e)}") from e
 
 
-class OpenAITextToSpeechModel(OpenAILegacyTextToSpeechModel):
-    """OpenAI Text-to-Speech provider (``openai``), served by ``/audio/speech``.
+class OpenAITextToSpeechModel(OpenAIRealtimeSpeechMixin, OpenAILegacyTextToSpeechModel):
+    """OpenAI Text-to-Speech provider (``openai``).
 
-    Every call emits a ``FutureWarning``: OpenAI retires the models served by
-    ``/audio/speech`` on 2027-01-06. Models passed by name are sent as they are,
-    and once OpenAI turns one off, OpenAI's own error is surfaced. Created
-    directly with no model, it keeps using ``tts-1``. For new code, use the
-    ``openai-realtime`` provider.
+    The model decides which OpenAI endpoint serves the call, so callers only
+    pick a model:
 
-    ``OpenRouterTextToSpeechModel`` and ``OpenAICompatibleTextToSpeechModel``
-    stay subclasses of this class, so existing ``isinstance`` checks keep
-    working, but they set ``_RETIREMENT_WARNING = False``: the retirement
-    concerns OpenAI's own endpoint, not theirs.
+    - Realtime models (names containing ``realtime``, for example
+      ``gpt-realtime-2.1-mini``) go through the Realtime API, one session per
+      call (see ``OpenAIRealtimeSpeechMixin``). Output formats: ``mp3`` (needs
+      the ``mp3`` extra), ``wav``, ``pcm``; ``speed`` 0.25 to 1.5;
+      ``instructions``. Esperanto keeps no list of their voices.
+    - Every other model (``tts-1``, ``tts-1-hd``, ``gpt-4o-mini-tts``) goes
+      through ``/audio/speech`` and emits a ``FutureWarning`` on every call:
+      OpenAI retires those models on 2027-01-06. Once OpenAI turns one off,
+      OpenAI's own error is surfaced.
+
+    Created directly with no model, it keeps using ``tts-1``; the factory
+    requires a model.
     """
 
-    _RETIREMENT_WARNING: ClassVar[bool] = True
+    @property
+    def uses_realtime(self) -> bool:
+        """Whether this model is served by OpenAI's Realtime API."""
+        return is_realtime_model(self.model_name)
+
+    @property
+    def available_voices(self) -> Dict[str, Voice]:
+        """Voices of the ``/audio/speech`` models; empty for Realtime models.
+
+        OpenAI's Realtime voice list changes over time and differs from the
+        ``/audio/speech`` one; a hard-coded copy would go stale (see #356).
+        """
+        if self.uses_realtime:
+            return {}
+        return super().available_voices
+
+    @staticmethod
+    def _lists_model(model_id: str) -> bool:
+        return model_id.startswith("tts") or is_realtime_model(model_id)
 
     def generate_speech(
         self,
@@ -334,9 +364,16 @@ class OpenAITextToSpeechModel(OpenAILegacyTextToSpeechModel):
         output_file: Optional[Union[str, Path]] = None,
         **kwargs
     ) -> AudioResponse:
-        """Generate speech, warning about the 2027-01-06 retirement first."""
-        if self._RETIREMENT_WARNING:
-            _warn_retirement()
+        """Generate speech with the endpoint that serves this model.
+
+        Realtime models accept ``response_format`` ("mp3", "wav", "pcm"),
+        ``speed`` (0.25 to 1.5) and ``instructions``; any other parameter
+        raises ``ValueError``. Other models warn about the 2027-01-06
+        retirement and accept the ``/audio/speech`` parameters.
+        """
+        if self.uses_realtime:
+            return self._realtime_generate_speech(text, voice, output_file, **kwargs)
+        _warn_retirement()
         return super().generate_speech(text, voice, output_file, **kwargs)
 
     async def agenerate_speech(
@@ -346,9 +383,12 @@ class OpenAITextToSpeechModel(OpenAILegacyTextToSpeechModel):
         output_file: Optional[Union[str, Path]] = None,
         **kwargs
     ) -> AudioResponse:
-        """Async generate speech, warning about the 2027-01-06 retirement first."""
-        if self._RETIREMENT_WARNING:
-            _warn_retirement()
+        """Async version of ``generate_speech``."""
+        if self.uses_realtime:
+            return await self._realtime_agenerate_speech(
+                text, voice, output_file, **kwargs
+            )
+        _warn_retirement()
         return await super().agenerate_speech(text, voice, output_file, **kwargs)
 
 

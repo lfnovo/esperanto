@@ -60,7 +60,6 @@ class AIFactory:
         },
         "text_to_speech": {
             "openai": "esperanto.providers.tts.openai:OpenAITextToSpeechModel",
-            "openai-realtime": "esperanto.providers.tts.openai_realtime:OpenAIRealtimeTextToSpeechModel",
             "elevenlabs": "esperanto.providers.tts.elevenlabs:ElevenLabsTextToSpeechModel",
             "google": "esperanto.providers.tts.google:GoogleTextToSpeechModel",
             "vertex": "esperanto.providers.tts.vertex:VertexTextToSpeechModel",
@@ -444,9 +443,11 @@ class AIFactory:
         """Create a text-to-speech model instance.
 
         Args:
-            provider: Provider name (openai, openai-realtime, elevenlabs, google)
-            model_name: Name of the model to use. Required for "openai" and
-                "openai-realtime".
+            provider: Provider name (openai, elevenlabs, google, ...)
+            model_name: Name of the model to use. Required for "openai",
+                where a Realtime model such as "gpt-realtime-2.1-mini" goes
+                through OpenAI's Realtime API and other models through
+                /audio/speech.
             config: Optional configuration dict for the model
             api_key: Deprecated. Use config={"api_key": "..."} instead.
             base_url: Deprecated. Use config={"base_url": "..."} instead.
@@ -493,13 +494,13 @@ class AIFactory:
 
         if normalized == "openai" and not model_name:
             # OpenAI retires every /audio/speech model on 2027-01-06, so the
-            # factory does not pick one: without a model, OpenAI would answer
-            # with a raw 400. The direct constructor keeps tts-1 (see #355).
+            # factory does not pick one (D-005). The direct constructor keeps
+            # tts-1 with its retirement warning (see #355).
             raise ValueError(
                 "Provider 'openai' needs a model for text-to-speech. Pass "
-                "model_name explicitly. OpenAI retires the /audio/speech models "
-                "on 2027-01-06; for new code use AIFactory.create_text_to_speech("
-                "'openai-realtime', 'gpt-realtime-2.1-mini')."
+                "model_name explicitly, for example 'gpt-realtime-2.1-mini'. "
+                "OpenAI retires the /audio/speech models (tts-1, tts-1-hd, "
+                "gpt-4o-mini-tts) on 2027-01-06."
             )
 
         return cls._create_instance(
