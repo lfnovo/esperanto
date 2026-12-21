@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 import warnings
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -56,10 +56,11 @@ def test_factory_alias(alias, replacement):
 
 @pytest.mark.parametrize("key", ["api_key", "base_url"])
 def test_direct_tts_options(key):
-    with patch.object(AIFactory, "_create_instance") as factory:
+    with patch.object(AIFactory, "_import_provider_class") as factory:
+        factory.return_value = MagicMock()
         with pytest.warns(DeprecationWarning, match=rf"3\.0.*config=.*{key}"):
             AIFactory.create_text_to_speech("openai", "tts-1", **{key: "value"})
-        assert factory.call_args.kwargs[key] == "value"
+        assert factory.return_value.call_args.kwargs["config"][key] == "value"
 
 
 def test_profile_default_model():

@@ -50,9 +50,8 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
             config: Additional configuration options
             **kwargs: Additional configuration options
         """
-        # Merge config and kwargs
-        config = config or {}
-        config.update(kwargs)
+        # Merge config and kwargs into a fresh dict (don't mutate caller's)
+        config = {**(config or {}), **kwargs}
 
         # Resolve provider profile (None when not profile-driven) and configuration
         # via the shared precedence chain (ProfileAwareMixin).

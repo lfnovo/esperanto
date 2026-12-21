@@ -11,8 +11,9 @@ hermetic: clients are created but no requests are issued.
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict
+from typing import Any, Callable, Dict, Tuple
 
+import certifi
 import pytest
 
 from esperanto.factory import AIFactory
@@ -525,10 +526,7 @@ def test_azure_stt_config_propagates_direct(monkeypatch):
     """Azure STT honors config dict on direct instantiation.
 
     The factory path is exercised separately in
-    ``test_azure_stt_config_propagates_factory_xfail`` because the factory
-    unpacks ``**config`` as kwargs, and ``AzureSpeechToTextModel`` does not
-    declare ``azure_endpoint`` as a dataclass field, so ``azure_endpoint``
-    cannot reach the constructor that way today.
+    ``test_azure_stt_config_propagates_factory``.
     """
     _scrub_provider_env(monkeypatch)
     from esperanto.providers.stt.azure import AzureSpeechToTextModel
@@ -546,21 +544,12 @@ def test_azure_stt_config_propagates_direct(monkeypatch):
     })
 
 
-@pytest.mark.xfail(
-    reason=(
-        "Tracking issue: AIFactory.create_speech_to_text unpacks **config as "
-        "kwargs, but AzureSpeechToTextModel does not declare azure_endpoint "
-        "as a dataclass field, so it cannot be supplied via the factory's "
-        "config dict. Other Azure providers (LLM/embedding/TTS) accept "
-        "config={'azure_endpoint': ...} fine. This xfail is intentionally "
-        "left as a regression marker for issue #91-class bugs."
-    ),
-    raises=TypeError,
-    strict=True,
-)
-def test_azure_stt_config_propagates_factory_xfail(monkeypatch):
+def test_azure_stt_config_propagates_factory(monkeypatch):
+    """Azure STT honors ``api_key``/``azure_endpoint``/``api_version`` from a
+    factory ``config`` dict (issue #372): the factory passes ``config=`` and
+    the constructor resolves ``api_key`` from the argument, then ``_config``,
+    then the environment."""
     _scrub_provider_env(monkeypatch)
-
     config = {
         "api_key": "config-azure-key",
         "azure_endpoint": "https://my-azure.example.com",
@@ -576,12 +565,31 @@ def test_azure_stt_config_propagates_factory_xfail(monkeypatch):
     })
 
 
+@pytest.mark.parametrize("env_key", [None, "env-azure-key"])
+def test_azure_stt_api_key_argument_wins_over_environment(monkeypatch, env_key):
+    """``api_key=`` used to be ignored in favour of ``AZURE_OPENAI_API_KEY``."""
+    _scrub_provider_env(monkeypatch)
+    from esperanto.providers.stt.azure import AzureSpeechToTextModel
+
+    if env_key:
+        monkeypatch.setenv("AZURE_OPENAI_API_KEY", env_key)
+    model = AzureSpeechToTextModel(
+        model_name="whisper",
+        api_key="argument-azure-key",
+        config={
+            "azure_endpoint": "https://my-azure.example.com",
+            "api_version": "2024-08-01-preview",
+        },
+    )
+    assert model.api_key == "argument-azure-key"
+
+
 # ---------------------------------------------------------------------------
 # Text-to-Speech providers
 #
-# TTS factory dispatch unpacks ``config`` as kwargs (see ``factory.py``), so
-# these tests indirectly verify that several providers' custom ``__init__``
-# implementations re-wrap kwargs back into ``config`` correctly.
+# TTS factory dispatch passes ``config`` as a single kwarg (see
+# ``factory.py``); these tests verify that providers' custom ``__init__``
+# implementations honor it.
 # ---------------------------------------------------------------------------
 
 
@@ -805,3 +813,226 @@ def test_deepseek_llm_profile_config_propagates(monkeypatch):
         "api_key": "config-deepseek-key",
         "base_url": "https://deepseek.example.com/v1",
     })
+
+
+# ---------------------------------------------------------------------------
+# Issue #372: factory passes ``config=`` (not ``**config``) for STT/TTS, and
+# every provider honors timeout / SSL settings / extra config keys.
+# ---------------------------------------------------------------------------
+
+# Providers that authenticate without an api_key (cloud credentials).
+_NO_API_KEY_PROVIDERS = {"vertex"}
+
+
+# One at a time: a CA bundle takes precedence over ``verify_ssl``.
+_SSL_OPTIONS = [("verify_ssl", False), ("ssl_ca_bundle", certifi.where())]
+
+
+def _config_for_372(provider: str, ssl_option: Tuple[str, Any]) -> Dict[str, Any]:
+    config: Dict[str, Any] = {
+        "api_key": "dummy-key",
+        "base_url": "https://example.test/v1",
+        "timeout": 42,
+        ssl_option[0]: ssl_option[1],
+        "response_format": "json",
+        "api_version": "2024-08-01-preview",
+    }
+    if provider == "vertex":
+        config["vertex_project"] = "my-project"
+    if provider == "azure":
+        # Azure STT resolves its endpoint from azure_endpoint, not base_url.
+        config["azure_endpoint"] = "https://azure.example.test"
+    return config
+
+
+def _assert_372_effects(model: Any, provider: str, ssl_option: Tuple[str, Any]) -> None:
+    if provider not in _NO_API_KEY_PROVIDERS:
+        assert model.api_key == "dummy-key", provider
+    assert model.client.timeout.read == 42, provider
+    assert model._get_ssl_verify() == ssl_option[1], provider
+    assert model._config["response_format"] == "json", provider
+
+
+@pytest.mark.parametrize("ssl_option", _SSL_OPTIONS, ids=lambda option: option[0])
+@pytest.mark.parametrize(
+    "provider", sorted(AIFactory._provider_modules["speech_to_text"])
+)
+def test_stt_config_takes_effect_via_factory(monkeypatch, provider, ssl_option):
+    _scrub_provider_env(monkeypatch)
+    model = AIFactory.create_speech_to_text(
+        provider, "test-model", config=_config_for_372(provider, ssl_option)
+    )
+    _assert_372_effects(model, provider, ssl_option)
+
+
+@pytest.mark.parametrize("ssl_option", _SSL_OPTIONS, ids=lambda option: option[0])
+@pytest.mark.parametrize(
+    "provider", sorted(AIFactory._provider_modules["speech_to_text"])
+)
+def test_stt_config_takes_effect_directly(monkeypatch, provider, ssl_option):
+    _scrub_provider_env(monkeypatch)
+    cls = AIFactory._import_provider_class("speech_to_text", provider)
+    model = cls(model_name="test-model", config=_config_for_372(provider, ssl_option))
+    _assert_372_effects(model, provider, ssl_option)
+
+
+@pytest.mark.parametrize("ssl_option", _SSL_OPTIONS, ids=lambda option: option[0])
+@pytest.mark.parametrize(
+    "provider", sorted(AIFactory._provider_modules["text_to_speech"])
+)
+def test_tts_config_takes_effect_via_factory(monkeypatch, provider, ssl_option):
+    _scrub_provider_env(monkeypatch)
+    model = AIFactory.create_text_to_speech(
+        provider, "test-model", config=_config_for_372(provider, ssl_option)
+    )
+    _assert_372_effects(model, provider, ssl_option)
+
+
+@pytest.mark.parametrize("ssl_option", _SSL_OPTIONS, ids=lambda option: option[0])
+@pytest.mark.parametrize(
+    "provider", sorted(AIFactory._provider_modules["text_to_speech"])
+)
+def test_tts_config_takes_effect_directly(monkeypatch, provider, ssl_option):
+    _scrub_provider_env(monkeypatch)
+    cls = AIFactory._import_provider_class("text_to_speech", provider)
+    kwargs: Dict[str, Any] = {"config": _config_for_372(provider, ssl_option)}
+    # XAITextToSpeechModel declares no model_name parameter.
+    if cls.__name__ != "XAITextToSpeechModel":
+        kwargs["model_name"] = "test-model"
+    model = cls(**kwargs)
+    _assert_372_effects(model, provider, ssl_option)
+
+
+def test_tts_factory_kwargs_still_work(monkeypatch):
+    """``create_text_to_speech(**kwargs)`` merges into ``config``."""
+    _scrub_provider_env(monkeypatch)
+    model = AIFactory.create_text_to_speech(
+        "openai", "tts-1", config={"api_key": "dummy-key"}, timeout=17
+    )
+    assert model.client.timeout.read == 17
+    assert model._config["timeout"] == 17
+
+
+@pytest.mark.parametrize(
+    ("provider", "winner"),
+    [
+        ("azure", "argument"),
+        ("deepgram", "argument"),
+        ("elevenlabs", "argument"),
+        ("openai", "argument"),
+        ("openrouter", "argument"),
+        ("xai", "argument"),
+        ("google", "config"),
+    ],
+)
+def test_tts_api_key_precedence_is_unchanged(monkeypatch, provider, winner):
+    """``api_key=`` against the same key in ``config=``, as before #372."""
+    _scrub_provider_env(monkeypatch)
+    monkeypatch.setenv("AZURE_OPENAI_API_VERSION", "2024-08-01-preview")
+    cls = AIFactory._import_provider_class("text_to_speech", provider)
+    model = cls(
+        api_key="argument-key",
+        base_url="https://example.test/v1",
+        config={"api_key": "config-key"},
+    )
+    assert model.api_key == f"{winner}-key"
+
+
+@pytest.mark.parametrize(("config", "expected"), [({"timeout": 5}, 5), ({}, 120)])
+def test_openai_compatible_embedding_timeout_takes_effect(
+    monkeypatch, config, expected
+):
+    _scrub_provider_env(monkeypatch)
+    from esperanto.providers.embedding.openai_compatible import (
+        OpenAICompatibleEmbeddingModel,
+    )
+
+    model = OpenAICompatibleEmbeddingModel(
+        model_name="text-embedding-3-small",
+        config={
+            "api_key": "dummy-key",
+            "base_url": "https://example.test/v1",
+            **config,
+        },
+    )
+    assert model.client.timeout.read == expected
+
+
+def test_vertex_tts_honours_vertex_project_argument_and_config(monkeypatch):
+    _scrub_provider_env(monkeypatch)
+    from esperanto.providers.tts.vertex import VertexTextToSpeechModel
+
+    by_arg = VertexTextToSpeechModel(
+        model_name="standard", vertex_project="arg-project"
+    )
+    assert by_arg.project_id == "arg-project"
+
+    by_config = VertexTextToSpeechModel(
+        model_name="standard", config={"vertex_project": "config-project"}
+    )
+    assert by_config.project_id == "config-project"
+
+    by_factory = AIFactory.create_text_to_speech(
+        "vertex", "standard", config={"vertex_project": "factory-project"}
+    )
+    assert by_factory.project_id == "factory-project"
+
+
+def test_tts_factory_does_not_mutate_caller_config(monkeypatch):
+    """Deprecated overrides apply to a fresh copy, not the caller's dict."""
+    _scrub_provider_env(monkeypatch)
+    import warnings
+
+    config = {"api_key": "original-key", "base_url": "https://original.example/v1"}
+    snapshot = dict(config)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model = AIFactory.create_text_to_speech(
+            "openai",
+            "tts-1",
+            config=config,
+            api_key="override-key",
+            base_url="https://override.example/v1",
+        )
+    assert len(
+        [w for w in caught if issubclass(w.category, DeprecationWarning)]
+    ) == 2
+    assert model.api_key == "override-key"
+    assert model.base_url == "https://override.example/v1"
+    assert config == snapshot
+
+    # Reusing the same dict must apply only the original values.
+    model = AIFactory.create_text_to_speech("openai", "tts-1", config=config)
+    assert model.api_key == "original-key"
+    assert model.base_url == "https://original.example/v1"
+    assert config == snapshot
+
+
+def test_tts_factory_does_not_mutate_caller_config_for_profile(monkeypatch):
+    """Same non-mutation guarantee on the OpenAI-compatible profile path."""
+    _scrub_provider_env(monkeypatch)
+    import warnings
+
+    config = {"api_key": "original-key", "base_url": "https://original.example/v1"}
+    snapshot = dict(config)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        model = AIFactory.create_text_to_speech(
+            "ppq",
+            "deepgram_aura_2",
+            config=config,
+            api_key="override-key",
+            base_url="https://override.example/v1",
+        )
+    assert len(
+        [w for w in caught if issubclass(w.category, DeprecationWarning)]
+    ) == 2
+    assert model.api_key == "override-key"
+    assert model.base_url == "https://override.example/v1"
+    assert config == snapshot
+
+    # Reusing the same dict must apply only the original values.
+    model = AIFactory.create_text_to_speech("ppq", "deepgram_aura_2", config=config)
+    assert model.api_key == "original-key"
+    assert model.base_url == "https://original.example/v1"
+    assert config == snapshot

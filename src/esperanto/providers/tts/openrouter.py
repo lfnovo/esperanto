@@ -2,7 +2,7 @@
 
 import os
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
 from esperanto.utils.logging import logger
 
@@ -47,6 +47,7 @@ class OpenRouterTextToSpeechModel(OpenAITextToSpeechModel):
         model_name: Optional[str] = None,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
+        config: Optional[Dict[str, Any]] = None,
         **kwargs,
     ):
         """Initialize the OpenRouter TTS provider.
@@ -56,21 +57,32 @@ class OpenRouterTextToSpeechModel(OpenAITextToSpeechModel):
             api_key: OpenRouter API key. Falls back to ``OPENROUTER_API_KEY``.
             base_url: API base URL. Falls back to ``OPENROUTER_BASE_URL`` then the
                 OpenRouter default (``https://openrouter.ai/api/v1``).
+            config: Additional configuration options
             **kwargs: Additional configuration options.
         """
-        api_key = api_key or os.getenv("OPENROUTER_API_KEY")
+        merged = {**(config or {}), **kwargs}
+        # Popped even when the argument is given: the base class would copy the
+        # config value over it.
+        config_api_key = merged.pop("api_key", None)
+        config_base_url = merged.pop("base_url", None)
+        api_key = api_key or config_api_key or os.getenv("OPENROUTER_API_KEY")
         if not api_key:
             raise ValueError(
                 "OpenRouter API key not found. Set the OPENROUTER_API_KEY environment variable."
             )
 
-        base_url = base_url or os.getenv("OPENROUTER_BASE_URL") or self.DEFAULT_BASE_URL
+        base_url = (
+            base_url
+            or config_base_url
+            or os.getenv("OPENROUTER_BASE_URL")
+            or self.DEFAULT_BASE_URL
+        )
 
         super().__init__(
             model_name=model_name or self.DEFAULT_MODEL,
             api_key=api_key,
             base_url=base_url,
-            **kwargs,
+            config=merged,
         )
 
     def _get_headers(self) -> Dict[str, str]:

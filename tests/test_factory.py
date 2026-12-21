@@ -25,8 +25,7 @@ class TestCreateTextToSpeech:
 
         mock_cls.assert_called_once_with(
             model_name="tts-1",
-            api_key="sk-test",
-            base_url="https://custom.api",
+            config={"api_key": "sk-test", "base_url": "https://custom.api"},
         )
 
     @patch.object(AIFactory, "_import_provider_class")
@@ -46,7 +45,7 @@ class TestCreateTextToSpeech:
 
         mock_cls.assert_called_once_with(
             model_name="tts-1",
-            api_key="sk-test",
+            config={"api_key": "sk-test"},
         )
 
     @patch.object(AIFactory, "_import_provider_class")
@@ -63,6 +62,11 @@ class TestCreateTextToSpeech:
         deprecation_warnings = [x for x in w if issubclass(x.category, DeprecationWarning)]
         assert len(deprecation_warnings) == 1
         assert "base_url" in str(deprecation_warnings[0].message)
+
+        mock_cls.assert_called_once_with(
+            model_name="tts-1",
+            config={"base_url": "https://custom.api"},
+        )
 
     @patch.object(AIFactory, "_import_provider_class")
     def test_direct_params_override_config(self, mock_import):
@@ -82,8 +86,7 @@ class TestCreateTextToSpeech:
 
         mock_cls.assert_called_once_with(
             model_name="tts-1",
-            api_key="direct-key",
-            base_url="https://direct.api",
+            config={"api_key": "direct-key", "base_url": "https://direct.api"},
         )
 
     @patch.object(AIFactory, "_import_provider_class")
@@ -100,7 +103,7 @@ class TestCreateTextToSpeech:
 
         mock_cls.assert_called_once_with(
             model_name="tts-1",
-            voice="alloy",
+            config={"voice": "alloy"},
         )
 
     @patch.object(AIFactory, "_import_provider_class")
@@ -126,7 +129,7 @@ class TestCreateTextToSpeech:
 
         mock_cls.assert_called_once_with(
             model_name="tts-1",
-            api_key="sk-test",
+            config={"api_key": "sk-test"},
         )
 
 
@@ -253,12 +256,12 @@ class TestCreateReranker:
 class TestCreateSpeechToText:
     """Tests for create_speech_to_text config dict dispatch.
 
-    STT dispatch unpacks ``**config`` as direct kwargs (mirrors TTS); the
-    provider ``__init__``/``__post_init__`` is responsible for honoring them.
+    STT dispatch passes ``config`` as a single kwarg (passthrough pattern);
+    the provider ``__init__``/``__post_init__`` is responsible for honoring it.
     """
 
     @patch.object(AIFactory, "_import_provider_class")
-    def test_config_dict_unpacked_to_kwargs(self, mock_import):
+    def test_config_dict_forwarded_as_config(self, mock_import):
         mock_cls = MagicMock()
         mock_import.return_value = mock_cls
 
@@ -270,18 +273,17 @@ class TestCreateSpeechToText:
 
         mock_cls.assert_called_once_with(
             model_name="whisper-1",
-            api_key="sk-test",
-            base_url="https://custom.api/v1",
+            config={"api_key": "sk-test", "base_url": "https://custom.api/v1"},
         )
 
     @patch.object(AIFactory, "_import_provider_class")
-    def test_none_config_passes_only_model_name(self, mock_import):
+    def test_none_config_becomes_empty_dict(self, mock_import):
         mock_cls = MagicMock()
         mock_import.return_value = mock_cls
 
         AIFactory.create_speech_to_text("openai", model_name="whisper-1")
 
-        mock_cls.assert_called_once_with(model_name="whisper-1")
+        mock_cls.assert_called_once_with(model_name="whisper-1", config={})
 
     @patch.object(AIFactory, "_import_provider_class")
     def test_create_stt_alias_forwards_config(self, mock_import):
@@ -305,7 +307,7 @@ class TestCreateSpeechToText:
 
         mock_cls.assert_called_once_with(
             model_name="whisper-1",
-            api_key="sk-test",
+            config={"api_key": "sk-test"},
         )
 
 
