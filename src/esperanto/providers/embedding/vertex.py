@@ -125,15 +125,12 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
 
         results: List[List[float]] = []
         model_path = self._get_model_path()
-        headers: Optional[Dict[str, str]] = None
-
         for batch in self._iter_embed_batches(texts):
             # Vertex :predict accepts multiple instances per request.
             payload = {"instances": [{"content": text} for text in batch]}
 
             # Make async HTTP request
-            if headers is None:
-                headers = await self._aget_headers()
+            headers = await self._aget_headers()
             response = await self.async_client.post(
                 f"{self.base_url}/{model_path}:predict",
                 headers=headers,

@@ -21,19 +21,21 @@ Vertex AI is Google Cloud's enterprise AI platform, providing access to Gemini m
 ### Account Requirements
 - Google Cloud account with billing enabled
 - Vertex AI API enabled in your project
-- Service account with appropriate permissions
+- Service account with appropriate permissions, or access to Application
+  Default Credentials (ADC) or the `gcloud` CLI
 
 ### Getting Started
 1. Create a Google Cloud Project at https://console.cloud.google.com
 2. Enable the Vertex AI API
 3. Create a service account with Vertex AI User role
-4. Download the service account key JSON file
+4. Download the service account key JSON file, or authenticate with
+   `gcloud auth application-default login`
 5. Note your project ID and preferred location (region)
 
 ## Environment Variables
 
 ```bash
-# Google Application Credentials (required)
+# Optional: use a service-account key or another ADC source
 GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account-key.json"
 
 # Vertex AI project configuration (required)
@@ -44,6 +46,12 @@ VERTEX_LOCATION="us-east5"  # or us-central1, europe-west1, etc.
 **Variable Priority:**
 1. Direct parameters in config dictionary
 2. Environment variables (`GOOGLE_APPLICATION_CREDENTIALS`, `VERTEX_PROJECT`, `VERTEX_LOCATION`)
+3. Application Default Credentials, then the `gcloud` CLI as a last resort
+
+`GOOGLE_APPLICATION_CREDENTIALS` is optional when ADC or gcloud is already
+configured. If it is set but invalid, Esperanto raises the ADC error instead of
+silently using a different gcloud identity; fix or unset the variable before
+using the fallback.
 
 ## Quick Start
 

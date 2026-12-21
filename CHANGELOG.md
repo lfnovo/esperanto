@@ -17,9 +17,13 @@ after a minor release with migration guidance.
 
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
-- Vertex authentication now refreshes credentials without blocking async provider
-  calls, serializes concurrent token refreshes, and preserves ADC failures instead
-  of silently switching identities when `GOOGLE_APPLICATION_CREDENTIALS` is set. (#395)
+- **Breaking: Vertex authentication now preserves explicit ADC failures.** Async
+  provider calls refresh credentials without blocking the event loop, serialize
+  concurrent token refreshes, and refresh embedding credentials per request
+  batch. When `GOOGLE_APPLICATION_CREDENTIALS` is set but ADC cannot load it,
+  construction now raises instead of silently switching identities. Remove the
+  variable or fix the referenced credentials file to use the documented gcloud
+  fallback. (#395)
 
 ### Added
 
