@@ -1,0 +1,39 @@
+CHANGELOG.md
+  s_8c2db4b4ab7181::t_bb90a13c0cfc53 49-53
+docs/configuration.md
+  s_8c2db4b4ab7181::t_498f6ab1de13de 47-56
+src/esperanto/providers/embedding/AGENTS.md
+  s_8c2db4b4ab7181::t_fccfec7956f782 85
+src/esperanto/providers/embedding/azure.py
+  s_8c2db4b4ab7181::t_331b58dd0b183b 17-19
+src/esperanto/providers/embedding/base.py
+  s_8c2db4b4ab7181::t_6a3895199e859e 25-27,34,46,277-278
+src/esperanto/providers/llm/base.py
+  s_8c2db4b4ab7181::t_1bd9e466a590cd 30,83
+src/esperanto/providers/reranker/base.py
+  s_8c2db4b4ab7181::t_4a57c4212e393b 21,33
+src/esperanto/providers/stt/base.py
+  s_8c2db4b4ab7181::t_f8377c1f602f83 170
+src/esperanto/providers/tts/base.py
+  s_8c2db4b4ab7181::t_28b34436947bb2 62
+src/esperanto/utils/connect.py
+  s_8c2db4b4ab7181::t_112db83d8866d9 3,5-6,13-14,36-51
+tests/providers/test_config_boundaries.py
+  s_8c2db4b4ab7181::t_d9c59b77a19b58 1-172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7f60c69868a6ca2bfe9ab6e1715093473cbb81bc",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

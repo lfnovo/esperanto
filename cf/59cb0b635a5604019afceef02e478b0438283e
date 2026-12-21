@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_8c2db4b4ab7181::t_fd5dd0543c07e2 946
+docs/migrating-to-3.0.md
+  s_8c2db4b4ab7181::t_01f48f47d25b7b 9,17,27-30,40-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf59cb0b635a5604019afceef02e478b0438283e",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

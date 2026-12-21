@@ -1,0 +1,39 @@
+CHANGELOG.md
+  s_8c2db4b4ab7181::t_ad94176a9e0ac3 46-50
+docs/providers/anthropic.md
+  s_8c2db4b4ab7181::t_34b3a99f1a97ae 78-80
+docs/providers/google.md
+  s_8c2db4b4ab7181::t_f36170f7b25d74 100-109
+docs/providers/vertex.md
+  s_8c2db4b4ab7181::t_bd302cbb025b2e 105-114
+src/esperanto/providers/llm/AGENTS.md
+  s_8c2db4b4ab7181::t_e31547422356e2 11
+src/esperanto/providers/llm/anthropic.py
+  s_8c2db4b4ab7181::t_3e2f4b47438c27 255,269,276-277,334-346
+src/esperanto/providers/llm/gemini_format.py
+  s_8c2db4b4ab7181::t_6de5751e262c19 22,26-72,92-93,100-103,120-122,140-145,174-179,315-326,328-334,366,368-369,371-373,375-379
+src/esperanto/providers/llm/google.py
+  s_8c2db4b4ab7181::t_92290d98be9776 285,287-289,415,417-419
+tests/providers/llm/test_gemini_format.py
+  s_8c2db4b4ab7181::t_6097423a41339e 3-5,11,60,77-235
+tests/providers/llm/test_google_provider.py
+  s_8c2db4b4ab7181::t_ba08d407913ebb 684
+tests/providers/llm/test_vertex_provider.py
+  s_8c2db4b4ab7181::t_6b9e842b957792 693
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dedaeb1b27c61376b4f87304033b01eac61e2764",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

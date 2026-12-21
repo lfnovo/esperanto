@@ -1,0 +1,19 @@
+tests/providers/reranker/test_transformers.py
+  s_8c2db4b4ab7181::t_86f4fb9f418938 3,420-424,426
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "97f39043bfb0f45271b113ea12d6c58416d1cabd",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,29 @@
+src/esperanto/providers/embedding/base.py
+  s_8c2db4b4ab7181::t_d83114be21e278 12-16,42
+src/esperanto/providers/embedding/openai_compatible.py
+  s_8c2db4b4ab7181::t_c97aa6daacaf67 11,60,115
+src/esperanto/providers/llm/base.py
+  s_8c2db4b4ab7181::t_3af8b609b6a455 9-13,71
+src/esperanto/providers/reranker/base.py
+  s_8c2db4b4ab7181::t_989425bf3b6c0d 10-14,29
+src/esperanto/utils/connect.py
+  s_8c2db4b4ab7181::t_104858359bc2da 22-44
+tests/providers/test_config_boundaries.py
+  s_8c2db4b4ab7181::t_e54e9242b5f281 4,75,85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "98d0e294c4f5fa897e612a144deda6973029a718",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+docs/providers/transformers.md
+  s_8c2db4b4ab7181::t_cda930f8add7df 280-286
+CHANGELOG.md
+  s_8c2db4b4ab7181::t_cda930f8add7df 46
+tests/providers/reranker/test_transformers.py
+  s_8c2db4b4ab7181::t_48a94c174268d4 347-351
+  s_8c2db4b4ab7181::t_de13c2c227df40 494-497,517-519,523-525,536-537,540-543,557-560,564-566,568-569,574-577,583-585,589-594
+  s_8c2db4b4ab7181::t_6671353d72528d 3-4,481-493,498-516,520-522,526-535,538-539,552-556,561-563,567,570-573,578-582,586-588
+  s_8c2db4b4ab7181::t_cda930f8add7df 544-551
+src/esperanto/providers/reranker/transformers.py
+  s_8c2db4b4ab7181::t_1cb8f59d30cc93 10
+  s_8c2db4b4ab7181::t_48a94c174268d4 242,325
+  s_8c2db4b4ab7181::t_cda930f8add7df 4,9,168-169,215,223-232,316,320-322,324,328-333,338-341,346-348,354-355,361-366,431-443
+  s_8c2db4b4ab7181::t_de13c2c227df40 317-319,335-337,343-345,351-353,358-360
+  s_8c2db4b4ab7181::t_14e4c9161a200f 323,326-327
+  s_8c2db4b4ab7181::t_403e1c8fb59b02 334
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc81a1fcaacd61c9939e0554fb89a36272493c8b",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,75 @@
+tests/conftest.py
+  s_8c2db4b4ab7181::t_571203b6e35edc 252-260,287-295
+  s_8c2db4b4ab7181::t_36807c954a6d17 1,251,263-266,271,274-285
+  s_8c2db4b4ab7181::t_b7cc4b08dc6f5f 261-262,286
+CONTRIBUTING.md
+  s_8c2db4b4ab7181::t_657937d8865d24 115-126
+tests/integration/test_chat_completion_real.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 58-59,106-107,154-155,207-208,260-261,368-369,416-417,472-473,520-521,568-569,616-617,664-665,712-713,760-761,813-814,861-862,909-910
+tests/integration/test_tts_real.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 29-30,61-62,95-96,133-134,168-169,219-220,251-252,291-292,325-326,357-358,394-395
+tests/providers/reranker/test_transformers.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 101-102
+tests/test_timeout_integration.py
+  s_8c2db4b4ab7181::t_9a0f35dd9e03c1 350,353,355-362,364-365,367-368,370-371,373-374,376-377,379-380,382-385
+tests/providers/embedding/test_transformers_advanced.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 41-42,58,65,78,92,104,123,133,156,165,182,196,210,224,239,249,261,280,307,327,344,350,365,388,398
+tests/integration/test_structured_output_release.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 48-49,60-61,72-73,85-86,99-100,111-112,156-157,171-172,188-189,226-227
+tests/providers/tts/test_deepgram.py
+  s_8c2db4b4ab7181::t_9a0f35dd9e03c1 45,171-172
+tests/providers/llm/test_perplexity_provider.py
+  s_8c2db4b4ab7181::t_9a0f35dd9e03c1 46,49,377,379,516
+  s_8c2db4b4ab7181::t_657937d8865d24 78,396
+tests/integration/test_embedding_real.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 130-131,163-164,212-213,254-255,309-310,351-352,391-392,433-434,468-469,508-509,541-542
+tests/integration/test_tool_calling_real.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 110-111,205-206,297-298,389-390,481-482,568-569,655-656,830-831,933-934,1029-1030
+AGENTS.md
+  s_8c2db4b4ab7181::t_657937d8865d24 263
+tests/providers/tts/test_elevenlabs.py
+  s_8c2db4b4ab7181::t_123ed1689f000d 74
+  s_8c2db4b4ab7181::t_9a0f35dd9e03c1 35,38
+tests/providers/embedding/test_advanced_features.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 84,159,178,201,224,246,285,304,326,352,371,393,411,433,453
+tests/unit/test_provider_env.py
+  s_8c2db4b4ab7181::t_efc970f316a1c5 5,8-10,57-58,60-68
+  s_8c2db4b4ab7181::t_123ed1689f000d 59
+  s_8c2db4b4ab7181::t_eed34e4b9e0dbd 17-24,27-30,32-36,38-40,44-48
+  s_8c2db4b4ab7181::t_9a0f35dd9e03c1 1-4,6-7,11-16,25-26,31,37,41-43,49-56
+tests/unit/test_mypy_reexport.py
+  s_8c2db4b4ab7181::t_9a0f35dd9e03c1 20
+tests/integration/test_stt_real.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 48-49,120-121,150-151,188-189,229,262-263,292-293,333-334,372-373
+  s_8c2db4b4ab7181::t_657937d8865d24 230
+tests/providers/embedding/test_transformers_provider.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 25,35,49,62,85
+.github/workflows/test.yml
+  s_8c2db4b4ab7181::t_657937d8865d24 38-53
+tests/integration/test_reranker_real.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 44-45,76-77,108-109
+pyproject.toml
+  s_8c2db4b4ab7181::t_36807c954a6d17 53
+  s_8c2db4b4ab7181::t_181e61e03f19ac 51,54,85
+tests/integration/conftest.py
+  s_8c2db4b4ab7181::t_efc970f316a1c5 12-21,25,27-29
+  s_8c2db4b4ab7181::t_36807c954a6d17 6-11,22-24,26,30-32
+uv.lock
+  s_8c2db4b4ab7181::t_12c472ae19e67b 747,793,2851-2862
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fad0172475cabf7043c4aea0ec2ba889b06b5991",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+src/esperanto/providers/llm/AGENTS.md
+  s_8c2db4b4ab7181::t_251b4b3d20f1a5 179-182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d341b091885a04844bb9a18ceb8a9b3a81834bb9",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

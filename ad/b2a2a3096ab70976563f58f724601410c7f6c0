@@ -1,0 +1,100 @@
+tests/conftest.py
+  s_8c2db4b4ab7181::t_571203b6e35edc 253-261,298-306
+  s_8c2db4b4ab7181::t_36807c954a6d17 1,252,264-267,272,275-282,293-296
+  s_8c2db4b4ab7181::t_b7cc4b08dc6f5f 262-263,297
+  s_8c2db4b4ab7181::t_fe7f28beb2a83b 2,283-292
+CONTRIBUTING.md
+  s_8c2db4b4ab7181::t_657937d8865d24 115-126
+tests/integration/test_chat_completion_real.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 58-59,106-107,154-155,207-208,260-261,368-369,416-417,472-473,520-521,568-569,616-617,664-665,712-713,760-761,813-814,861-862,909-910
+tests/integration/test_tts_real.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 29-30,61-62,95-96,133-134,168-169,219-220,251-252,291-292,325-326,357-358,394-395
+tests/providers/reranker/test_transformers.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 104-105
+  s_8c2db4b4ab7181::t_384538b9a964e5 10-12
+  s_8c2db4b4ab7181::t_821a1a94a7acbc 13
+tests/test_timeout_integration.py
+  s_8c2db4b4ab7181::t_9a0f35dd9e03c1 350,353,355-362,364-365,367-368,370-371,373-374,376-377,379-380,382-385
+tests/providers/embedding/test_transformers_advanced.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 45,63,70,83,97,109,128,138,161,170,187,201,215,229,244,254,266,285,312,332,349,355,370,393,403
+  s_8c2db4b4ab7181::t_45047fa594fbf9 46-47
+  s_8c2db4b4ab7181::t_384538b9a964e5 10-13
+  s_8c2db4b4ab7181::t_9f9f1bf95e8d89 14
+tests/integration/test_structured_output_release.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 48-49,60-61,72-73,85-86,99-100,111-112,156-157,171-172,188-189,226-227
+tests/providers/tts/test_deepgram.py
+  s_8c2db4b4ab7181::t_9a0f35dd9e03c1 45,171-172
+tests/providers/llm/test_perplexity_provider.py
+  s_8c2db4b4ab7181::t_9a0f35dd9e03c1 46,49,377,379,516
+  s_8c2db4b4ab7181::t_657937d8865d24 78,396
+tests/integration/test_embedding_real.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 130-131,163-164,212-213,254-255,309-310,351-352,391-392,433-434,468-469,508-509,541-542
+tests/integration/test_tool_calling_real.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 110-111,205-206,297-298,389-390,481-482,568-569,655-656,830-831,933-934,1029-1030
+tests/providers/tts/test_elevenlabs.py
+  s_8c2db4b4ab7181::t_123ed1689f000d 74
+  s_8c2db4b4ab7181::t_9a0f35dd9e03c1 35,38
+tests/providers/embedding/test_advanced_features.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 83,158,177,200,223,246,285,304,326,352,371,394,412,434,454
+  s_8c2db4b4ab7181::t_384538b9a964e5 236,384
+tests/unit/test_provider_env.py
+  s_8c2db4b4ab7181::t_efc970f316a1c5 5,8-10,57-58,60-68
+  s_8c2db4b4ab7181::t_123ed1689f000d 59
+  s_8c2db4b4ab7181::t_eed34e4b9e0dbd 17-24,27-30,32-36,38-40,44-48
+  s_8c2db4b4ab7181::t_9a0f35dd9e03c1 1-4,6-7,11-16,25-26,31,37,41-43,49-56
+tests/unit/test_mypy_reexport.py
+  s_8c2db4b4ab7181::t_9a0f35dd9e03c1 20
+tests/integration/test_stt_real.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 48-49,120-121,150-151,188-189,229,262-263,292-293,333-334,372-373
+  s_8c2db4b4ab7181::t_657937d8865d24 230
+tests/providers/embedding/test_transformers_provider.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 29,39,53,66,89
+  s_8c2db4b4ab7181::t_0a138af0712328 102
+  s_8c2db4b4ab7181::t_384538b9a964e5 11-14
+.github/workflows/test.yml
+  s_8c2db4b4ab7181::t_657937d8865d24 38-39,41-43,46-54
+  s_8c2db4b4ab7181::t_5057d748b5ad7d 10-12,23-24,44-45
+  s_8c2db4b4ab7181::t_6ed2eefec0aeab 4-6,18,31-32,34-37,40,55-56
+tests/integration/test_reranker_real.py
+  s_8c2db4b4ab7181::t_36807c954a6d17 44-45,76-77,108-109
+pyproject.toml
+  s_8c2db4b4ab7181::t_36807c954a6d17 60
+  s_8c2db4b4ab7181::t_181e61e03f19ac 61,92
+  s_8c2db4b4ab7181::t_6ed2eefec0aeab 51-58
+tests/integration/conftest.py
+  s_8c2db4b4ab7181::t_efc970f316a1c5 12-21,25,27-29
+  s_8c2db4b4ab7181::t_36807c954a6d17 6-11,22-24,26,30-32
+uv.lock
+  s_8c2db4b4ab7181::t_12c472ae19e67b 747,793,2851-2862
+tests/providers/test_vertex_auth.py
+  s_8c2db4b4ab7181::t_afc55ff0bae402 99-107
+tests/providers/llm/test_base_model.py
+  s_8c2db4b4ab7181::t_6ed2eefec0aeab 21
+tests/providers/llm/test_azure_provider.py
+  s_8c2db4b4ab7181::t_0d45b0aec620e1 123
+AGENTS.md
+  s_8c2db4b4ab7181::t_5ad6b0fe2dd637 265-266
+  s_8c2db4b4ab7181::t_6ed2eefec0aeab 260,263-264,267
+Makefile
+  s_8c2db4b4ab7181::t_6ed2eefec0aeab 14
+.github/workflows/publish.yml
+  s_8c2db4b4ab7181::t_6ed2eefec0aeab 10-12,14
+tests/providers/embedding/test_embedding_providers.py
+  s_8c2db4b4ab7181::t_6ed2eefec0aeab 267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "adb2a2a3096ab70976563f58f724601410c7f6c0",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
