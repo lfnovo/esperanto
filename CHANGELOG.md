@@ -79,6 +79,8 @@ after a minor release with migration guidance.
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
+- Azure deployments named `gpt-6`, `gpt-6-*`, or `gpt-6.*` now omit sampling
+  parameters and use `max_completion_tokens` for explicit token limits. (#411)
 - ElevenLabs sync and async transcription now send `language` as `language_code`
   and return the provider's language code unchanged, falling back to the hint
   if the response omits the code. (#397)
