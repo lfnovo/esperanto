@@ -322,11 +322,7 @@ class OpenAIRealtimeSpeechMixin:
         audio: Optional[bytes] = None,
     ) -> AudioResponse:
         if audio is None:
-            audio = encode_pcm(pcm, response_format)
-        if output_file:
-            path = Path(output_file)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(audio)
+            audio = _encode_and_save(pcm, response_format, output_file)
         return AudioResponse(
             audio_data=audio,
             content_type=REALTIME_OUTPUT_FORMATS[response_format],
@@ -365,8 +361,10 @@ class OpenAIRealtimeSpeechMixin:
         response_format, options = self._realtime_prepare(text, voice, kwargs)
         try:
             pcm = await self._arun_realtime_session(text, voice, options)
-            # Encoding is CPU work; keep it off the event loop.
-            audio = await asyncio.to_thread(encode_pcm, pcm, response_format)
+            # Encoding and the file write block; keep them off the event loop.
+            audio = await asyncio.to_thread(
+                _encode_and_save, pcm, response_format, output_file
+            )
             return self._realtime_response(
                 text, voice, pcm, response_format, output_file, audio
             )
@@ -378,6 +376,18 @@ def _join_audio(chunks: List[bytes]) -> bytes:
     audio = b"".join(chunks)
     if not audio:
         raise RuntimeError("OpenAI Realtime returned no audio")
+    return audio
+
+
+def _encode_and_save(
+    pcm: bytes, response_format: str, output_file: Optional[Union[str, Path]]
+) -> bytes:
+    """Encode the audio and, when asked, write it to ``output_file``."""
+    audio = encode_pcm(pcm, response_format)
+    if output_file:
+        path = Path(output_file)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(audio)
     return audio
 
 

@@ -318,6 +318,13 @@ def test_output_file(model, sync_ws, tmp_path):
     assert target.read_bytes() == PCM
 
 
+async def test_agenerate_speech_output_file(model, async_ws, tmp_path):
+    async_ws()
+    target = tmp_path / "out" / "speech.wav"
+    response = await model.agenerate_speech("Hi", output_file=target, response_format="wav")
+    assert target.read_bytes() == response.audio_data
+
+
 async def test_agenerate_speech_wav(model, async_ws):
     fake = async_ws()
     response = await model.agenerate_speech("Hi", voice="alloy", response_format="wav")

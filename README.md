@@ -11,7 +11,7 @@ Esperanto is a powerful Python library that provides a unified interface for int
 ## Why Esperanto? 🚀
 
 **🪶 Ultra-Lightweight Architecture**
-- **Direct API Communication**: All providers talk to their APIs directly, over HTTP with `httpx` or, where an API requires it (OpenAI's Realtime text-to-speech), over a WebSocket with `websockets` - no bulky vendor SDKs required
+- **Direct API Communication**: API-backed providers talk to their APIs directly, over HTTP with `httpx` or, where an API requires it (OpenAI's Realtime text-to-speech), over a WebSocket with `websockets` - no bulky vendor SDKs required
 - **Minimal Dependencies**: Unlike LangChain and similar frameworks, Esperanto has a tiny footprint with zero overhead layers
 - **Production-Ready Performance**: Direct API calls mean faster response times and lower memory usage
 
