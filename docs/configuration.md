@@ -656,6 +656,7 @@ reranker = AIFactory.create_reranker(
     provider="jina",
     model_name="jina-reranker-v2-base-multilingual",
     config={
+        "normalize_scores": False,
         "timeout": 60.0,
         "api_key": "...",
     }

@@ -394,7 +394,7 @@ documents = [
 # All reranking responses follow this structure
 response = reranker.rerank(query, documents, top_k=2)
 print(response.results[0].document)          # Highest ranked document
-print(response.results[0].relevance_score)   # Normalized 0-1 relevance score
+print(response.results[0].relevance_score)   # 0-1; scaling depends on the provider (docs/capabilities/reranking.md)
 print(response.results[0].index)             # Original document index
 print(response.model)                        # The model used
 ```

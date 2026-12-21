@@ -34,7 +34,7 @@ from esperanto.factory import AIFactory
 
 llm = AIFactory.create_language("cohere", "command-a-03-2025")
 embedder = AIFactory.create_embedding("cohere", "embed-v4.0")
-reranker = AIFactory.create_reranker("cohere", "rerank-v4.0-pro")
+reranker = AIFactory.create_reranker("cohere", "rerank-v4.0-pro", config={"normalize_scores": False})
 ```
 
 ## Language Models
@@ -142,8 +142,12 @@ Valid `input_type` values: `search_document`, `search_query`, `classification`, 
 
 ## Reranking
 
+Set `normalize_scores` to `False` to keep provider scores or `True` to keep
+[per-call scaling](../capabilities/reranking.md#relevance-scores). Omitting
+the option in 2.x keeps scaling and emits a deprecation warning.
+
 ```python
-reranker = AIFactory.create_reranker("cohere", "rerank-v4.0-pro")
+reranker = AIFactory.create_reranker("cohere", "rerank-v4.0-pro", config={"normalize_scores": False})
 
 result = reranker.rerank(
     query="What is machine learning?",

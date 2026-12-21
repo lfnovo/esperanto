@@ -40,6 +40,11 @@ after a minor release with migration guidance.
   unchanged and still require `api_version`; the error message now points to
   the `/openai/v1` alternative. `to_langchain()` is not adapted for v1
   endpoints. (#262)
+- **Provider reranker scores.** Cohere, Jina and Voyage rerankers accept
+  `config={"normalize_scores": False}` to return `relevance_score` as sent by
+  the provider. A document keeps its score regardless of `top_k` or the other
+  documents in the call, so thresholds can be tuned per provider and model.
+  (#377)
 
 ### Fixed
 
@@ -94,6 +99,12 @@ after a minor release with migration guidance.
 
 ### Deprecated
 
+- Cohere, Jina and Voyage rerankers warn when `normalize_scores` is omitted.
+  Set `config={"normalize_scores": True}` to keep the current per-call
+  scaling or `config={"normalize_scores": False}` to use provider scores.
+  The default stays unchanged in 2.x. The switch to provider scores is
+  planned for 3.0. (#377)
+
 Field deprecation warnings require Pydantic 2.7 or later.
 The following APIs are targeted for removal in 3.0. See the
 [migration guide](docs/migrating-to-3.0.md) for replacements and prerequisites.
@@ -108,10 +119,6 @@ The following APIs are targeted for removal in 3.0. See the
 - Pass `api_key` and `base_url` to `create_text_to_speech` through `config`.
 - Replace `OpenAICompatibleProfile(default_model=...)` with `default_models`.
 - Replace `DeepSeekLanguageModel` and `XAILanguageModel` with `AIFactory.create_language`.
-
-**Pending separately.** The proposed 3.0 change to the default for score
-normalization in Cohere, Jina and Voyage depends on the 2.x opt-in and warning
-in #377. No score behaviour changes in this release.
 
 ## [2.28.0] - 2026-10-03
 

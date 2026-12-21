@@ -53,13 +53,14 @@ def rerank(self, query: str, documents: List[str], top_k: Optional[int] = None, 
 
 ### Score Normalization
 
-Base class provides `_normalize_scores()` (base.py:209):
+Cohere, Jina and Voyage use `_configure_score_normalization()` once at
+construction and `_provider_scores()` for sync and async responses.
+`config={"normalize_scores": False}` preserves provider scores.
+`True` keeps per-call min-max scaling. Omitting the option in 2.x keeps
+scaling and emits a deprecation warning. The 3.0 default will be `False`.
 
-- Applies min-max normalization to 0-1 range
-- Handles edge case where all scores are identical
-- Use when provider returns scores outside 0-1 range
-
-Most providers return relevance scores in 0-1 range natively, but some (like transformers cross-encoders) may return unbounded scores.
+Transformers uses `_normalize_scores()` directly for unbounded scores.
+Min-max scaling maps a single score or an all-equal set to 0.5.
 
 ### HTTP Client Pattern
 
@@ -143,7 +144,7 @@ return RerankResponse(
 ### Jina and Voyage
 
 - Both are API-based services
-- Return scores in 0-1 range (no normalization needed)
+- Return scores in the 0-1 range. Follow the score policy above.
 - Support batch processing (multiple queries at once in some cases)
 - Have usage/billing limits
 
