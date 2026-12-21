@@ -48,10 +48,11 @@ VERTEX_LOCATION="us-east5"  # or us-central1, europe-west1, etc.
 2. Environment variables (`GOOGLE_APPLICATION_CREDENTIALS`, `VERTEX_PROJECT`, `VERTEX_LOCATION`)
 3. Application Default Credentials, then the `gcloud` CLI as a last resort
 
-`GOOGLE_APPLICATION_CREDENTIALS` is optional when ADC or gcloud is already
-configured. If it is set but invalid, Esperanto raises the ADC error instead of
-silently using a different gcloud identity; fix or unset the variable before
-using the fallback.
+When `google-auth` is installed, an invalid `GOOGLE_APPLICATION_CREDENTIALS`
+setting raises an ADC error. Correct the file path or its contents to keep using
+those credentials. To use the default ADC search instead, unset the variable;
+if ADC fails, Esperanto warns and tries the `gcloud` CLI. Without `google-auth`,
+Esperanto skips ADC and tries `gcloud` even when the variable is set.
 
 ## Quick Start
 
@@ -528,7 +529,7 @@ When `structured` is set, `to_langchain()` forwards Gemini-native structured par
 ```
 Error: Could not load credentials
 ```
-**Solution:** If `GOOGLE_APPLICATION_CREDENTIALS` is set, Esperanto reports an error from `google.auth.default()` and does not switch identities; point it at a valid credential configuration. If the `google-auth` package is not installed at all, Esperanto keeps the documented `gcloud auth application-default print-access-token` fallback. If the package imports successfully but ADC resolution fails, Esperanto warns when the environment variable is unset, or raises when it is set, and preserves the ADC cause if gcloud also fails. Install `google-auth` for ADC-based credentials and use `credentials_file` / `credentials_path` for an explicit service-account key.
+**Solution:** Install `google-auth` to use ADC. If `google.auth.default()` fails with `GOOGLE_APPLICATION_CREDENTIALS` set, correct the credential configuration. With the variable unset, Esperanto warns and tries `gcloud auth application-default print-access-token`, preserving the ADC error if that also fails. Without `google-auth`, Esperanto tries the CLI directly. Use `credentials_file` / `credentials_path` for an explicit service-account key.
 
 Async Vertex calls refresh credentials outside the event loop. Concurrent calls on the same model share one refresh, so an expired token does not serialize unrelated application tasks or trigger duplicate refreshes.
 
