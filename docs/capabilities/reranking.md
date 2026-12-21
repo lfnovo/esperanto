@@ -22,7 +22,7 @@ from esperanto.factory import AIFactory
 reranker = AIFactory.create_reranker(
     provider="jina",
     model_name="jina-reranker-v2-base-multilingual",
-    config={"normalize_scores": True},
+    config={"normalize_scores": False},
 )
 
 # With configuration
@@ -139,7 +139,7 @@ be unbounded.
 ```python
 from esperanto.factory import AIFactory
 
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": True})
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 
 query = "How to train neural networks?"
 documents = [
@@ -170,7 +170,7 @@ query = "What causes climate change?"
 candidates = [...]  # Initial retrieval results
 
 # Step 2: Rerank to get best matches
-reranker = AIFactory.create_reranker("voyage", "rerank-1", config={"normalize_scores": True})
+reranker = AIFactory.create_reranker("voyage", "rerank-1", config={"normalize_scores": False})
 reranked = reranker.rerank(query, candidates, top_k=5)
 
 # Step 3: Use top results as context for LLM
@@ -297,7 +297,7 @@ embedder = AIFactory.create_embedding("openai", "text-embedding-3-small")
 # ... retrieve top 50-100 candidates
 
 # 2. Refine with reranker (slower, accurate)
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": True})
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 final_results = reranker.rerank(query, candidates, top_k=5)
 
 # 3. Use top results

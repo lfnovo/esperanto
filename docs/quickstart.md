@@ -138,7 +138,7 @@ Improve search relevance:
 from esperanto.factory import AIFactory
 
 # Create a reranker
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": True})
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 
 # Rerank documents
 query = "What is machine learning?"
@@ -314,7 +314,7 @@ from esperanto.factory import AIFactory
 
 # Setup models
 embedder = AIFactory.create_embedding("openai", "text-embedding-3-small")
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": True})
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 llm = AIFactory.create_language("anthropic", "claude-sonnet-5")
 
 # Your knowledge base

@@ -40,6 +40,11 @@ after a minor release with migration guidance.
   unchanged and still require `api_version`; the error message now points to
   the `/openai/v1` alternative. `to_langchain()` is not adapted for v1
   endpoints. (#262)
+- **Provider reranker scores.** Cohere, Jina and Voyage rerankers accept
+  `config={"normalize_scores": False}` to return `relevance_score` as sent by
+  the provider. A document keeps its score regardless of `top_k` or the other
+  documents in the call, so thresholds can be tuned per provider and model.
+  (#377)
 
 ### Fixed
 
