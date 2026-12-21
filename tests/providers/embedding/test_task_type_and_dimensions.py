@@ -209,11 +209,17 @@ def test_task_type_that_is_not_a_task(task_type):
         create_model("openai", {"task_type": task_type})
 
 
-@pytest.mark.parametrize("task_type", ["retrieval_query", "question_answering"])
-def test_task_type_with_underscores(task_type):
+@pytest.mark.parametrize(
+    ("task_type", "expected"),
+    [
+        ("retrieval_query", EmbeddingTaskType.RETRIEVAL_QUERY),
+        ("question_answering", EmbeddingTaskType.QUESTION_ANSWERING),
+    ],
+)
+def test_task_type_with_underscores(task_type, expected):
     model = create_model("openai", {"task_type": task_type})
 
-    assert isinstance(model.task_type, EmbeddingTaskType)
+    assert model.task_type is expected
 
 
 @pytest.mark.parametrize(

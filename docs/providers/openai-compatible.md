@@ -392,7 +392,7 @@ response = embedder.embed(large_batch)
 
 Set `output_dimensions` only if your endpoint and model accept `dimensions`.
 
-`task_type` has no effect with this provider. See [Task-Aware Embeddings](../advanced/task-aware-embeddings.md) for providers that support it.
+`task_type` has no effect with this provider, but an unknown value still raises `ValueError`. See [Task-Aware Embeddings](../advanced/task-aware-embeddings.md) for providers that support it.
 
 ### Speech-to-Text
 

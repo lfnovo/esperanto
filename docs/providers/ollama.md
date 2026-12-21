@@ -322,7 +322,7 @@ for i, vector in enumerate(response):
     print(f"Text {i}: {len(vector)} dimensions")
 ```
 
-`task_type` has no effect with this provider. See [Task-Aware Embeddings](../advanced/task-aware-embeddings.md) for providers that support it.
+`task_type` has no effect with this provider, but an unknown value still raises `ValueError`. See [Task-Aware Embeddings](../advanced/task-aware-embeddings.md) for providers that support it.
 
 **Example - Async Embeddings:**
 

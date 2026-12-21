@@ -234,7 +234,7 @@ for i, vector in enumerate(response):
     print(f"First 5 values: {vector[:5]}")
 ```
 
-The OpenAI API has no task type setting, so `task_type` has no effect here. See [Task-Aware Embeddings](../advanced/task-aware-embeddings.md) for providers that support it.
+The OpenAI API has no task type setting, so `task_type` has no effect here, but an unknown value still raises `ValueError`. See [Task-Aware Embeddings](../advanced/task-aware-embeddings.md) for providers that support it.
 
 **Example - Custom Dimensions:**
 
