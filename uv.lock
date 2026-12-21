@@ -714,6 +714,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+gradium = [
+    { name = "websockets" },
+]
 transformers = [
     { name = "accelerate" },
     { name = "einops" },
@@ -777,8 +780,9 @@ requires-dist = [
     { name = "tokenizers", marker = "extra == 'transformers'", specifier = ">=0.22.1,<1.0.0" },
     { name = "torch", marker = "extra == 'transformers'", specifier = ">=2.9.1,<3.0.0" },
     { name = "transformers", marker = "extra == 'transformers'", specifier = ">=4.57.3,<6.0.0" },
+    { name = "websockets", marker = "extra == 'gradium'", specifier = ">=15.0" },
 ]
-provides-extras = ["transformers", "validation"]
+provides-extras = ["transformers", "validation", "gradium"]
 
 [package.metadata.requires-dev]
 dev = [

@@ -14,6 +14,7 @@ Speech-to-text (STT) provider implementations for audio transcription.
 - **`mistral.py`**: Mistral transcription API
 - **`deepgram.py`**: Deepgram transcription API
 - **`openrouter.py`**: OpenRouter transcription API
+- **`gradium.py`**: Gradium REST `/speech/asr`
 
 ## Patterns
 
@@ -263,6 +264,28 @@ the provider's real capabilities.
   deployment named e.g. `prod-stt` falls through to `json` and loses its
   segments — set `config={"response_format": "verbose_json"}` to force it.
 - Same file size/format limits as OpenAI (25 MB, MP3/MP4/MPEG/MPGA/M4A/WAV/WEBM).
+
+### Gradium
+
+- REST `POST {base_url}/speech/asr` with raw audio bytes, `x-api-key` auth,
+  NDJSON response (`text` with `start_s`, `end_text` with `stop_s`, `error`),
+  parsed into `_AsrMessage` dataclasses. Every line must parse: a blank or
+  whitespace-only line is a malformed response.
+- Gradium decodes PCM WAV and Ogg Opus only. The format is sniffed from the
+  content (not the file name); anything else raises `ValueError` before any
+  request. Esperanto does not convert audio.
+- `duration` and `usage.input_seconds` are computed from the audio sent (WAV
+  data chunk / byte rate, Ogg Opus last granule position minus pre-skip):
+  Gradium bills per second of audio and reports neither.
+- `json_config.language` is required: ISO 639-1, or `"any"` when the caller
+  passes none (then `language` stays `None` in the response). Malformed codes
+  (`"en "`) raise `ValueError`.
+- Endpoint: `GRADIUM_API` is a bare host (`eu.api.gradium.ai`); the provider
+  builds `https://{host}/api`. `base_url` stays a full-URL override.
+- HTTP helpers in `providers/gradium_common.py` (shared with TTS): 5xx are
+  retried only for GET, HEAD, and OPTIONS. POST requests fail on the first
+  5xx; 3xx are logged and fail.
+- No `prompt`.
 
 ### Mistral Voxtral
 

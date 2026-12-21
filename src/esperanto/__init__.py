@@ -136,6 +136,16 @@ except ImportError:
     DeepgramSpeechToTextModel = None  # type: ignore[assignment,misc]
 
 try:
+    from esperanto.providers.tts.gradium import GradiumTextToSpeechModel
+except ImportError:
+    GradiumTextToSpeechModel = None  # type: ignore[assignment,misc]
+
+try:
+    from esperanto.providers.stt.gradium import GradiumSpeechToTextModel
+except ImportError:
+    GradiumSpeechToTextModel = None  # type: ignore[assignment,misc]
+
+try:
     from esperanto.providers.tts.openrouter import OpenRouterTextToSpeechModel
 except ImportError:
     OpenRouterTextToSpeechModel = None  # type: ignore[assignment,misc]
@@ -215,6 +225,8 @@ __all__ = [
     "MistralSpeechToTextModel",
     "DeepgramTextToSpeechModel",
     "DeepgramSpeechToTextModel",
+    "GradiumTextToSpeechModel",
+    "GradiumSpeechToTextModel",
     "OpenRouterTextToSpeechModel",
     "OpenRouterSpeechToTextModel",
     "MiniMaxTextToSpeechModel",
