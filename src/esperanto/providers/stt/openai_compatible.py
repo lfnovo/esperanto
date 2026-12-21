@@ -58,6 +58,9 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
         """
         # Merge config and kwargs into a fresh dict (don't mutate caller's)
         config = {**(config or {}), **kwargs}
+        # timeout=None means the default, as in the base class
+        if config.get("timeout") is None:
+            config.pop("timeout", None)
 
         # Resolve provider profile (None when not profile-driven) and configuration
         # via the shared precedence chain (ProfileAwareMixin).

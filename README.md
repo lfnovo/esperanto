@@ -571,7 +571,7 @@ Esperanto provides flexible timeout configuration across all provider types with
 
 Different provider types have optimized default timeouts based on typical operation duration:
 
-- **LLM, Embedding, Reranking**: 60 seconds (text processing operations)
+- **LLM, Embedding, Reranking**: 60 seconds (text processing operations); 120 for `openai-compatible` embedding
 - **Speech-to-Text, Text-to-Speech**: 300 seconds (audio processing operations)
 
 ### Configuration Methods

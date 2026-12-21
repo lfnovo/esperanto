@@ -37,7 +37,7 @@ class AzureTextToSpeechModel(TextToSpeechModel):
             api_key: Azure API key. If not provided, will try env vars
             base_url: Azure endpoint URL
             config: Additional configuration options
-            **kwargs: Additional configuration options
+            **kwargs: The same options as keyword arguments; they win over config
         """
         merged = {**(config or {}), **kwargs}
         # Popped even when the argument is given: the base class would copy the

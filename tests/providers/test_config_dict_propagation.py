@@ -565,8 +565,9 @@ def test_azure_stt_config_propagates_factory(monkeypatch):
     })
 
 
+@pytest.mark.parametrize("config_key", [None, "config-azure-key"])
 @pytest.mark.parametrize("env_key", [None, "env-azure-key"])
-def test_azure_stt_api_key_argument_wins_over_environment(monkeypatch, env_key):
+def test_azure_stt_api_key_argument_wins(monkeypatch, env_key, config_key):
     """``api_key=`` used to be ignored in favour of ``AZURE_OPENAI_API_KEY``."""
     _scrub_provider_env(monkeypatch)
     from esperanto.providers.stt.azure import AzureSpeechToTextModel
@@ -579,6 +580,7 @@ def test_azure_stt_api_key_argument_wins_over_environment(monkeypatch, env_key):
         config={
             "azure_endpoint": "https://my-azure.example.com",
             "api_version": "2024-08-01-preview",
+            **({"api_key": config_key} if config_key else {}),
         },
     )
     assert model.api_key == "argument-azure-key"
@@ -938,7 +940,31 @@ def test_tts_api_key_precedence_is_unchanged(monkeypatch, provider, winner):
     assert model.api_key == f"{winner}-key"
 
 
-@pytest.mark.parametrize(("config", "expected"), [({"timeout": 5}, 5), ({}, 120)])
+@pytest.mark.parametrize(
+    ("config", "expected"),
+    [({"timeout": 5}, 5), ({"timeout": None}, 300), ({}, 300)],
+)
+def test_openai_compatible_stt_timeout_takes_effect(monkeypatch, config, expected):
+    _scrub_provider_env(monkeypatch)
+    from esperanto.providers.stt.openai_compatible import (
+        OpenAICompatibleSpeechToTextModel,
+    )
+
+    model = OpenAICompatibleSpeechToTextModel(
+        model_name="whisper-1",
+        config={
+            "api_key": "dummy-key",
+            "base_url": "https://example.test/v1",
+            **config,
+        },
+    )
+    assert model.client.timeout.read == expected
+
+
+@pytest.mark.parametrize(
+    ("config", "expected"),
+    [({"timeout": 5}, 5), ({"timeout": None}, 120), ({}, 120)],
+)
 def test_openai_compatible_embedding_timeout_takes_effect(
     monkeypatch, config, expected
 ):

@@ -25,12 +25,15 @@ class AzureSpeechToTextModel(SpeechToTextModel):
 
     def __post_init__(self):
         """Initialize with Azure-specific configuration."""
+        # Saved first: the parent's post_init copies the config value over it
+        api_key = self.api_key
+
         # Call parent's post_init to handle config initialization
         super().__post_init__()
 
-        # Resolve configuration with priority: argument or config dict → modality env var → generic env var
+        # Resolve configuration with priority: argument → config dict → modality env var → generic env var
         self.api_key = (
-            self.api_key or
+            api_key or
             self._config.get("api_key") or
             os.getenv("AZURE_OPENAI_API_KEY_STT") or
             os.getenv("AZURE_OPENAI_API_KEY")

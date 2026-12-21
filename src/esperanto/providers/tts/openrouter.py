@@ -58,7 +58,7 @@ class OpenRouterTextToSpeechModel(OpenAITextToSpeechModel):
             base_url: API base URL. Falls back to ``OPENROUTER_BASE_URL`` then the
                 OpenRouter default (``https://openrouter.ai/api/v1``).
             config: Additional configuration options
-            **kwargs: Additional configuration options.
+            **kwargs: The same options as keyword arguments; they win over config
         """
         merged = {**(config or {}), **kwargs}
         # Popped even when the argument is given: the base class would copy the

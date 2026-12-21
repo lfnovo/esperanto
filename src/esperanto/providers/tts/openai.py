@@ -44,7 +44,7 @@ class OpenAITextToSpeechModel(TextToSpeechModel):
             api_key: OpenAI API key. If not provided, will try to get from OPENAI_API_KEY env var
             base_url: Optional base URL for the API
             config: Additional configuration options
-            **kwargs: Additional configuration options
+            **kwargs: The same options as keyword arguments; they win over config
         """
         merged = {**(config or {}), **kwargs}
         # Popped even when the argument is given: the base class would copy the

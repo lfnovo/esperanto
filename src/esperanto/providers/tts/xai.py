@@ -46,7 +46,7 @@ class XAITextToSpeechModel(TextToSpeechModel):
             api_key: xAI API key. If not provided, will try env vars
             base_url: xAI API base URL. If not provided, will try env vars or default to https://api.x.ai
             config: Additional configuration options
-            **kwargs: Additional configuration options
+            **kwargs: The same options as keyword arguments; they win over config
         """
         merged = {**(config or {}), **kwargs}
         # Popped even when the argument is given: the base class would copy the

@@ -45,7 +45,7 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
             api_key: ElevenLabs API key. If not provided, will try to get from ELEVENLABS_API_KEY env var
             base_url: Optional base URL for the API
             config: Additional configuration options including voice_settings
-            **kwargs: Additional configuration options including voice_settings
+            **kwargs: The same options as keyword arguments; they win over config
         """
         merged = {**(config or {}), **kwargs}
         # Popped even when the argument is given: the base class would copy the
