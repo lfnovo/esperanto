@@ -16,6 +16,7 @@ Credential resolution priority:
 3. The ``gcloud`` CLI (last-resort fallback in ``_get_access_token``).
 """
 
+import asyncio
 import logging
 import os
 import subprocess
@@ -158,3 +159,30 @@ class VertexAuthMixin:
                 if self._adc_error is not None:
                     raise error from self._adc_error
                 raise error from e
+
+    async def _aget_access_token(self) -> str:
+        """Get a token without blocking the event loop on credential I/O."""
+        lock = getattr(self, "_token_lock", None)
+        if lock is not None and lock.acquire(blocking=False):
+            try:
+                creds = getattr(self, "_credentials", None)
+                if creds is not None:
+                    try:
+                        if creds.valid and creds.token:
+                            return creds.token
+                    except Exception as e:
+                        raise RuntimeError(
+                            f"Failed to refresh Vertex credentials: {e}"
+                        ) from e
+                elif self._access_token and time.time() < self._token_expiry - 300:
+                    return self._access_token
+            finally:
+                lock.release()
+        return await asyncio.to_thread(self._get_access_token)
+
+    async def _aget_headers(self) -> dict[str, str]:
+        """Build async request headers without blocking on token refresh."""
+        return {
+            "Authorization": f"Bearer {await self._aget_access_token()}",
+            "Content-Type": "application/json",
+        }

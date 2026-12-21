@@ -520,7 +520,9 @@ When `structured` is set, `to_langchain()` forwards Gemini-native structured par
 ```
 Error: Could not load credentials
 ```
-**Solution:** Verify `GOOGLE_APPLICATION_CREDENTIALS` points to a valid service account JSON file.
+**Solution:** If `GOOGLE_APPLICATION_CREDENTIALS` is set, Esperanto reports an error from `google.auth.default()` and does not switch identities; point it at a valid credential configuration. If the `google-auth` package is not installed at all, Esperanto keeps the documented `gcloud auth application-default print-access-token` fallback. If the package imports successfully but ADC resolution fails, Esperanto warns when the environment variable is unset, or raises when it is set, and preserves the ADC cause if gcloud also fails. Install `google-auth` for ADC-based credentials and use `credentials_file` / `credentials_path` for an explicit service-account key.
+
+Async Vertex calls refresh credentials outside the event loop. Concurrent calls on the same model share one refresh, so an expired token does not serialize unrelated application tasks or trigger duplicate refreshes.
 
 **Permission Error:**
 ```

@@ -17,6 +17,9 @@ after a minor release with migration guidance.
 
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
+- Vertex authentication now refreshes credentials without blocking async provider
+  calls, serializes concurrent token refreshes, and preserves ADC failures instead
+  of silently switching identities when `GOOGLE_APPLICATION_CREDENTIALS` is set. (#395)
 
 ### Added
 
