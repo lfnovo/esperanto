@@ -129,9 +129,11 @@ auto-batches. **Do not hand-roll a batch loop** — use the shared helper:
 
 The base class owns the policy:
 
+- OpenAI-compatible embedding profiles can declare `max_embed_batch_size` to
+  replace the adapter ceiling; when omitted, the ceiling remains 2048.
 - `_get_embed_batch_size()` resolves the effective size — `MAX_BATCH_SIZE` by
   default, overridable via `config={"embed_batch_size": N}` (clamped to
-  `MAX_BATCH_SIZE` with a `logging.debug`; `N <= 0` raises `ValueError`).
+  the effective ceiling with a `logging.debug`; `N <= 0` raises `ValueError`).
 - `_iter_embed_batches(texts)` yields ordered slices; **empty input yields
   nothing** (zero API calls), so `embed([])` returns `[]`.
 - `embed_batch_size` is stripped in `_get_api_kwargs()` — it is a client-side

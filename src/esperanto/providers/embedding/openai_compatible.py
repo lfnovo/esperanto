@@ -197,6 +197,13 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
             return self._profile.name
         return "openai-compatible"
 
+    def _max_embed_batch_size(self) -> int:
+        if self._profile is not None:
+            ceiling = self._profile.max_embed_batch_size
+            if ceiling is not None:
+                return ceiling
+        return super()._max_embed_batch_size()
+
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts using OpenAI-compatible Embedding API.
 

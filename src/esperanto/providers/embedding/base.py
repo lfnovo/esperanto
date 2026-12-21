@@ -304,37 +304,42 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
 
         return kwargs
 
+    def _max_embed_batch_size(self) -> int:
+        """Return the provider's ceiling, or zero when it has no ceiling."""
+        return self.MAX_BATCH_SIZE
+
     def _get_embed_batch_size(self) -> Optional[int]:
         """Resolve the effective number of texts to send per embedding request.
 
         Returns the batch size, or ``None`` when no chunking should be applied
         (the whole input goes in a single request). The provider ceiling comes
-        from ``MAX_BATCH_SIZE`` (0 = no cap); users may lower it via
+        from ``_max_embed_batch_size()`` (0 = no cap); users may lower it via
         ``config={"embed_batch_size": N}``.
 
         Resolution rules:
-        - unset → ``MAX_BATCH_SIZE`` (or ``None`` when that is 0);
-        - ``N > MAX_BATCH_SIZE`` → silently clamped to ``MAX_BATCH_SIZE`` with a
-          ``logging.debug`` message (a request-shape sanitize, not a feature drop);
-        - ``N <= 0`` → ``ValueError``.
+        - unset → the ceiling from ``_max_embed_batch_size()`` (or ``None`` if zero);
+        - ``N`` above the ceiling → clamped to the ceiling with a
+          ``logging.debug`` message;
+        - ``N`` not a positive integer → ``ValueError``.
         """
+        ceiling = self._max_embed_batch_size()
         override = self._config.get("embed_batch_size")
         if override is not None:
             if not isinstance(override, int) or isinstance(override, bool) or override <= 0:
                 raise ValueError(
                     f"embed_batch_size must be a positive integer, got {override!r}"
                 )
-            if 0 < self.MAX_BATCH_SIZE < override:
+            if 0 < ceiling < override:
                 logging.debug(
-                    "embed_batch_size=%s exceeds %s MAX_BATCH_SIZE=%s; clamping to %s",
+                    "embed_batch_size=%s exceeds %s batch ceiling=%s; clamping to %s",
                     override,
                     type(self).__name__,
-                    self.MAX_BATCH_SIZE,
-                    self.MAX_BATCH_SIZE,
+                    ceiling,
+                    ceiling,
                 )
-                return self.MAX_BATCH_SIZE
+                return ceiling
             return override
-        return self.MAX_BATCH_SIZE if self.MAX_BATCH_SIZE > 0 else None
+        return ceiling if ceiling > 0 else None
 
     def _iter_embed_batches(self, texts: List[str]) -> Iterator[List[str]]:
         """Yield successive slices of ``texts`` respecting the resolved batch size.
