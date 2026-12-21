@@ -25,6 +25,14 @@ def _warn_private_config(instance: object) -> None:
     if "_config" not in state or isinstance(state["_config"], _DefaultConfig):
         return
 
+    _warn_deprecated_config(
+        "The ignored _config= argument is deprecated and will be removed in 3.0. "
+        "Use config= to pass provider options."
+    )
+
+
+def _warn_deprecated_config(message: str) -> None:
+    """Attribute a configuration warning to the caller of the factory or provider."""
     frame = sys._getframe(1)
     stacklevel = 2
     while frame.f_back is not None:
@@ -34,12 +42,7 @@ def _warn_private_config(instance: object) -> None:
             break
         frame = frame.f_back
         stacklevel += 1
-    warnings.warn(
-        "The ignored _config= argument is deprecated and will be removed in 3.0. "
-        "Use config= to pass provider options.",
-        DeprecationWarning,
-        stacklevel=stacklevel,
-    )
+    warnings.warn(message, DeprecationWarning, stacklevel=stacklevel)
 
 
 class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):

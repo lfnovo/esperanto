@@ -4,7 +4,7 @@
 
 Task-aware embeddings represent a breakthrough in semantic processing. Instead of one-size-fits-all vectors, you can optimize embeddings for specific tasks, achieving 15-30% performance improvements in search relevance, classification accuracy, and similarity matching.
 
-This advanced feature is available across all embedding providers in Esperanto, with varying levels of native support and emulation.
+Jina, Google, Vertex, Voyage and Cohere support this natively, and Transformers emulates it locally. Other providers accept `task_type` but do not use it.
 
 ## The Problem with Generic Embeddings
 
@@ -52,7 +52,7 @@ doc_embedding = document_model.embed(["high-performance vehicles"])
 
 ## Universal Task Types
 
-All providers support these task types through a unified interface:
+These task types share one interface. See [Provider Implementation Differences](#provider-implementation-differences) for what each provider supports:
 
 ### Retrieval Tasks
 
@@ -61,15 +61,15 @@ Optimize for search and information retrieval:
 ```python
 # For search queries (what users type)
 query_model = AIFactory.create_embedding(
-    provider="any",  # Works with any provider!
-    model_name="any-model",
+    provider="jina",
+    model_name="jina-embeddings-v3",
     config={"task_type": EmbeddingTaskType.RETRIEVAL_QUERY}
 )
 
 # For documents (what gets searched)
 document_model = AIFactory.create_embedding(
-    provider="any",
-    model_name="any-model",
+    provider="jina",
+    model_name="jina-embeddings-v3",
     config={"task_type": EmbeddingTaskType.RETRIEVAL_DOCUMENT}
 )
 ```
@@ -188,13 +188,15 @@ Different providers implement task-aware embeddings in different ways:
 |----------|----------------|-------------|----------|
 | **Jina** | Native API | Best | Full task optimization + late chunking |
 | **Google** | Native API | Excellent | 8 task types, direct translation |
-| **OpenAI** | Smart Prefixes | Good | Intelligent prompt engineering |
+| **Vertex** | Native API | Excellent | Same 8 task types as Google |
+| **Cohere** | Native API (`input_type`) | Excellent | Query, document, classification, clustering |
+| **Voyage** | Native API (`input_type`) | Excellent | Query, document |
 | **Transformers** | Local Emulation | Good | Advanced local processing |
-| **Others** | Basic Prefixes | Fair | Simple text prefixes |
+| **Others** | Not supported | - | `task_type` is ignored |
 
 ### Native Implementation
 
-Providers like Jina and Google have native API support for task types. The task type is passed directly to their API:
+Jina, Google, Vertex, Voyage and Cohere map the task types their APIs support to native API values:
 
 ```python
 # Jina native task support
@@ -207,16 +209,19 @@ model = AIFactory.create_embedding(
 
 ### Prefix-Based Implementation
 
-Providers without native support use intelligent prefixes:
+The Transformers provider adds a prefix to each text before embedding it locally:
 
 ```python
-# OpenAI uses smart prefixes
 model = AIFactory.create_embedding(
-    "openai", "text-embedding-3-small",
+    "transformers", "all-mpnet-base-v2",
     config={"task_type": EmbeddingTaskType.RETRIEVAL_QUERY}
 )
 # Text is prefixed with: "Represent this query for retrieving relevant documents: "
 ```
+
+### Invalid or Unsupported Task Types
+
+An unknown `task_type` raises a `ValueError` that lists the valid values. A valid task type that Jina or Voyage cannot express is left out of the request. Cohere requires an `input_type`, so it uses `search_document` in that case. For Voyage and Cohere, an explicit `input_type` takes precedence over `task_type`.
 
 ## Real-World RAG Pipeline
 
@@ -391,7 +396,7 @@ Select providers based on task type support:
 
 - **Jina**: Best for retrieval tasks with advanced features
 - **Google**: Best for diverse task types (8 supported)
-- **OpenAI**: Good for general-purpose with prefix optimization
+- **Cohere**, **Voyage**: Good for separating queries from documents
 - **Transformers**: Best for local/privacy-sensitive applications
 
 ### Combine with Other Features

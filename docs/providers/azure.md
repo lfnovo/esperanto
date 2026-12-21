@@ -298,14 +298,12 @@ Same as OpenAI, deployed through Azure:
 
 ```python
 from esperanto.factory import AIFactory
-from esperanto.common_types.task_type import EmbeddingTaskType
 
 model = AIFactory.create_embedding(
     "azure",
     "your-embedding-deployment",
     config={
-        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Task optimization
-        "output_dimensions": 1024,  # Reduce dimensions (3-large only)
+        "output_dimensions": 1024,  # Reduce dimensions (text-embedding-3 models)
         "api_key": "your-key",
         "azure_endpoint": "https://your-resource.openai.azure.com/",
         "api_version": "2024-12-01-preview"
@@ -330,28 +328,7 @@ for i, vector in enumerate(response):
     print(f"Text {i}: {len(vector)} dimensions")
 ```
 
-**Example - Task-Optimized:**
-
-```python
-from esperanto.common_types.task_type import EmbeddingTaskType
-
-# Query embeddings
-query_model = AIFactory.create_embedding(
-    "azure",
-    "my-embedding-deployment",
-    config={"task_type": EmbeddingTaskType.RETRIEVAL_QUERY}
-)
-
-# Document embeddings
-document_model = AIFactory.create_embedding(
-    "azure",
-    "my-embedding-deployment",
-    config={"task_type": EmbeddingTaskType.RETRIEVAL_DOCUMENT}
-)
-
-query_emb = query_model.embed(["search query"])
-doc_emb = document_model.embed(["document 1", "document 2"])
-```
+`task_type` has no effect with this provider, but an unknown value still raises `ValueError`. See [Task-Aware Embeddings](../advanced/task-aware-embeddings.md) for providers that support it.
 
 ### Speech-to-Text
 

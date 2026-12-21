@@ -132,7 +132,7 @@ class AIService:
 models = [
     AIFactory.create_language("openai", "gpt-4"),
     AIFactory.create_embedding("jina", "jina-embeddings-v3"),
-    AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual")
+    AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 ]
 
 try:

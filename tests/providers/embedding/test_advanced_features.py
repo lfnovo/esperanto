@@ -23,16 +23,14 @@ class TestFeatureDetection:
     """Test feature detection and filtering functionality."""
     
     def test_unsupported_features_filtered(self):
-        """Test that providers without SUPPORTED_FEATURES filter advanced params."""
-        # Create OpenAI model (basic provider without advanced features)
+        """Test that providers only declare the advanced params they support."""
         with patch('httpx.Client'), patch('httpx.AsyncClient'):
             openai_model = OpenAIEmbeddingModel(api_key="test-key")
             
-            # OpenAI doesn't support advanced features
-            assert not hasattr(openai_model, 'SUPPORTED_FEATURES') or \
-                   openai_model.SUPPORTED_FEATURES == []
+            # OpenAI only supports output_dimensions
+            assert openai_model.SUPPORTED_FEATURES == ["output_dimensions"]
             
-            # Advanced features should be None/False for unsupported providers
+            # Advanced features should be None/False when not configured
             assert openai_model.task_type is None
             assert openai_model.late_chunking is False
             assert openai_model.output_dimensions is None
@@ -65,25 +63,26 @@ class TestFeatureDetection:
     
     def test_partial_feature_support(self):
         """Test providers with partial feature support."""
-        # Test that basic providers don't support advanced features
+        # OpenAI supports output_dimensions but not the other features
         with patch('httpx.Client'), patch('httpx.AsyncClient'):
             model = OpenAIEmbeddingModel(
                 api_key="test-key",
                 config={
                     "task_type": EmbeddingTaskType.CLASSIFICATION,
                     "late_chunking": True,  # Not supported by OpenAI
-                    "output_dimensions": 256,  # Not supported by OpenAI
+                    "output_dimensions": 256,
                     "truncate_at_max_length": False
                 }
             )
             
-            # OpenAI doesn't support advanced features, so they should be default values
-            # The base class sets these regardless, but they're not used in OpenAI implementation
+            # The base class sets these regardless of provider support
             assert model.task_type == EmbeddingTaskType.CLASSIFICATION  # Set but not used
             assert model.truncate_at_max_length is False
-            # These should use the default values since OpenAI doesn't use them
             assert model.late_chunking is True  # Set in config but not used by OpenAI
-            assert model.output_dimensions == 256  # Set in config but not used by OpenAI
+            assert model.output_dimensions == 256
+
+            # Only the supported feature reaches the request
+            assert model._get_api_kwargs() == {"dimensions": 256}
 
 
 class TestTaskPrefixVsNativeAPI:
@@ -255,22 +254,15 @@ class TestGracefulDegradation:
     @pytest.mark.hf_model
     def test_invalid_task_type_handling(self):
         """Test handling of invalid task types."""
-        model = AIFactory.create_embedding(
-            provider="transformers",
-            model_name="sentence-transformers/all-MiniLM-L6-v2",
-            config={
-                "device": "cpu",
-                "task_type": "invalid_task_type"  # Invalid
-            }
-        )
-        
-        # Should gracefully fall back to None
-        assert model.task_type is None
-        
-        # Should not apply any optimization
-        text = "Test text"
-        processed = model._apply_task_optimization([text])
-        assert processed == [text]
+        with pytest.raises(ValueError, match="Invalid task_type 'invalid_task_type'"):
+            AIFactory.create_embedding(
+                provider="transformers",
+                model_name="sentence-transformers/all-MiniLM-L6-v2",
+                config={
+                    "device": "cpu",
+                    "task_type": "invalid_task_type"  # Invalid
+                }
+            )
     
     def test_network_error_handling(self):
         """Test graceful handling of network errors."""

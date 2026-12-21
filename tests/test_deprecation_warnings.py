@@ -88,6 +88,30 @@ def test_provider_shims(provider, shim):
     assert model.provider == provider
 
 
+@pytest.mark.parametrize("provider", ["cohere", "jina", "voyage"])
+def test_reranker_score_normalization_default(provider):
+    with patch.object(RerankerModel, "_create_http_clients"):
+        with pytest.warns(DeprecationWarning, match=r"3\.0.*normalize_scores") as caught:
+            AIFactory.create_reranker(provider, "test", config={"api_key": "test"})
+    assert len(caught) == 1
+    assert caught[0].filename == __file__
+
+
+def test_reranker_score_warning_visible_to_scripts(tmp_path):
+    script = tmp_path / "rerank.py"
+    script.write_text(
+        "from esperanto.providers.reranker.cohere import CohereRerankerModel\n"
+        "CohereRerankerModel(model_name='test', api_key='test')\n",
+        encoding="utf-8",
+    )
+    env = os.environ.copy()
+    env.pop("PYTHONWARNINGS", None)
+    result = subprocess.run(
+        [sys.executable, str(script)], capture_output=True, text=True, check=True, env=env, timeout=60
+    )
+    assert "rerank.py:2: DeprecationWarning: Implicit reranker score normalization" in result.stderr
+
+
 def test_function_call_warns_only_on_access():
     call = {"name": "search", "arguments": "{}"}
     with warnings.catch_warnings():
