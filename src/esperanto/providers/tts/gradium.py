@@ -93,9 +93,9 @@ def _wav(pcm: Union[bytes, bytearray], sample_rate: int) -> bytes:
 def _parse_dialogue(
     text: str, speaker_configs: List[Dict[str, str]]
 ) -> Tuple[List[str], List[_DialogueLine]]:
-    """Voices in speaker order and nonempty ``Speaker: text`` turns.
+    """Voices in speaker order and the ``Speaker: text`` turns.
 
-    Empty turns and blank lines are skipped.
+    Blank lines are skipped; an empty turn (``Ada:``) is an error.
     """
     if not _MIN_SPEAKERS <= len(speaker_configs) <= _MAX_SPEAKERS:
         raise ValueError(
@@ -120,14 +120,15 @@ def _parse_dialogue(
             continue
         # Dropping a line would silently change the conversation, so lines
         # without a known speaker (a turn wrapped onto a second line, a typo)
-        # are errors.
+        # and turns without words are errors.
         if ":" not in raw:
             raise ValueError(f"Dialogue line without a 'Speaker:' prefix: {raw[:60]!r}")
         speaker, dialogue = (part.strip() for part in raw.split(":", 1))
         if speaker not in index:
             raise ValueError(f"Speaker '{speaker}' has no entry in speaker_configs")
-        if dialogue:
-            lines.append(_DialogueLine(index[speaker], dialogue))
+        if not dialogue:
+            raise ValueError(f"Speaker '{speaker}' has an empty turn: {raw[:60]!r}")
+        lines.append(_DialogueLine(index[speaker], dialogue))
     if not lines:
         raise ValueError(
             "No valid dialogue found. Text should contain speaker names "

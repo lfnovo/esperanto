@@ -355,13 +355,15 @@ async def test_cross_origin_redirect_is_not_followed(sync):
     [
         ("Ada: Hi\nCid: Hello", "Cid"),
         ("Ada: This sentence\ncontinues here.", "without a 'Speaker:' prefix"),
-        ("Ada:\n\nBen:   ", "No valid dialogue"),
+        ("Ada: Hi\n\nBen:   ", "Ben.*empty turn"),
+        ("\n  \n", "No valid dialogue"),
     ],
-    ids=["unknown speaker", "wrapped line", "no lines"],
+    ids=["unknown speaker", "wrapped line", "empty turn", "no lines"],
 )
 def test_malformed_dialogue_is_rejected(text, error):
-    """Dropping a line (unknown speaker, a turn wrapped onto a second line)
-    would silently change the conversation, so it fails before connecting."""
+    """Dropping a line (unknown speaker, a turn wrapped onto a second line,
+    a turn with no words) would silently change the conversation, so it
+    fails before connecting."""
     model = GradiumTextToSpeechModel()
     with pytest.raises(ValueError, match=error):
         model.generate_multi_speaker_speech(text, SPEAKERS)
