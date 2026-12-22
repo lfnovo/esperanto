@@ -115,7 +115,14 @@ after a minor release with migration guidance.
   regional host and version; the `projects/.../locations/...` path is still built
   from the configured project and location. Azure STT accepts `base_url` as the
   endpoint, as Azure LLM, embedding and TTS already did. `to_langchain()` for
-  Groq and Vertex now carries a custom `base_url`. (#374)
+  Groq, Google and Vertex now sends requests to the same URL as the native
+  calls when a custom `base_url` is set. (#374)
+- Google and Vertex AI: thought summaries (parts marked `"thought": true`) no
+  longer leak into `Message.content`. `content` and `cleaned_content` now hold
+  only the answer, schema-mode structured output parses it, and a streamed
+  chunk that carries only thoughts emits no text. This applies to complete and
+  streamed responses, sync and async. Responses without thought parts are
+  unchanged. (#471)
 - Anthropic: Claude 5 and newer models (`claude-sonnet-5`, the default, and
   every later Sonnet, Opus, Haiku, Fable and Mythos model) reject `temperature`
   and `top_p`. Esperanto no longer sends either parameter to these models, in
