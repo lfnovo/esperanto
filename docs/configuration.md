@@ -82,7 +82,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 ```python
 model = AIFactory.create_language("anthropic", "claude-sonnet-5", config={
     "api_key": "sk-ant-...",  # Or from env var
-    "temperature": 0.7,
+    "temperature": 0.7,  # Not sent to Claude 5+ (dropped with a warning)
     "max_tokens": 1000,
     "timeout": 60.0
 })
