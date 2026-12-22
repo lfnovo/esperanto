@@ -122,9 +122,8 @@ the call raises `RuntimeError` with the block reason. For streams, handle this
 error while iterating.
 
 **Available Models:**
-- **gemini-2.5-flash** - Latest, fast and capable model
-- **gemini-1.5-pro** - Most capable Gemini 1.5 model
-- **gemini-1.5-flash** - Fast and efficient
+- **gemini-3.8-flash** - Current stable Flash, fast and capable
+- **gemini-3.5-flash-lite** - Lowest cost and latency
 
 **Configuration:**
 

@@ -179,9 +179,9 @@ for model in models:
     print(f"{model.id} - Context: {model.context_window} tokens")
 
 # Example output:
-# claude-opus-5-5 - Context: 1000000 tokens
-# claude-sonnet-5-5 - Context: 1000000 tokens
-# claude-fable-5-1 - Context: 1000000 tokens
+# claude-opus-5-6 - Context: 1000000 tokens
+# claude-sonnet-5-6 - Context: 1000000 tokens
+# claude-fable-5-2 - Context: 1000000 tokens
 # ...
 ```
 

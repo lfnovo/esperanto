@@ -190,7 +190,8 @@ Anthropic `none` disables tools even when parallel calls are
 disabled. A parallel restriction alone uses `auto`.
 
 Anthropic forced tool choice: models matching `_NO_FORCED_TOOL_CHOICE_PREFIXES`
-(Opus 5.5, Sonnet 5.5, Fable 5.1, Mythos 5.1, Fable 5.2, Mythos 5.2) reject `tool_choice` "any"/"tool"
+(Opus 5.6, Sonnet 5.6, Opus 5.5, Sonnet 5.5, Fable 5.1, Mythos 5.1, Fable 5.2,
+Mythos 5.2) reject `tool_choice` "any"/"tool"
 with a 400; `_convert_tool_choice_to_anthropic()` sends "auto" instead and warns.
 Add new model ids there when Anthropic ships more models with this restriction.
 

@@ -48,6 +48,12 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Static model lists. Anthropic adds Claude Opus 5.6, Sonnet 5.6, Fable 5.2 and
+  Haiku 5.5 and drops the retired `claude-sonnet-4-5-20250929`. Opus 5.6 and
+  Sonnet 5.6 reject forced tool choice, so `tool_choice="required"` or a
+  specific tool falls back to `"auto"` with a `UserWarning`. The Google and
+  Vertex fallback lists replace the shut-down Gemini 2.5 and 1.x models with
+  `gemini-3.8-flash` and `gemini-3.5-flash-lite`.
 - Anthropic: Claude Fable 5.2 (`claude-fable-5-2`) and Claude Mythos 5.2
   (`claude-mythos-5-2`) reject forced tool choice like Fable 5.1 and Mythos 5.1.
   `tool_choice="required"` or a specific tool now falls back to `"auto"` with a

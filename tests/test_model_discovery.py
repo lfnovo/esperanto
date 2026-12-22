@@ -225,13 +225,16 @@ class TestAnthropicDiscovery:
         windows = {m.id: m.context_window for m in get_anthropic_models()}
 
         assert windows == {
+            "claude-opus-5-6": 1_000_000,
+            "claude-sonnet-5-6": 1_000_000,
+            "claude-fable-5-2": 1_000_000,
             "claude-opus-5-5": 1_000_000,
             "claude-sonnet-5-5": 1_000_000,
+            "claude-haiku-5-5": 1_000_000,
             "claude-fable-5-1": 1_000_000,
             "claude-opus-5": 1_000_000,
             "claude-sonnet-5": 1_000_000,
             "claude-opus-4-5-20251101": 200_000,
-            "claude-sonnet-4-5-20250929": 1_000_000,
             "claude-haiku-4-5-20251001": 200_000,
         }
 
