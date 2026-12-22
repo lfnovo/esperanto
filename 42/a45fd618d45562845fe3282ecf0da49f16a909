@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_94823a01f04a15::t_9e327142576584 28-30
+docs/providers/openai.md
+  s_94823a01f04a15::t_c6a8d8bf42bb90 481
+src/esperanto/providers/tts/openai_realtime.py
+  s_94823a01f04a15::t_31df2779a94507 154,407
+tests/providers/tts/test_openai_realtime.py
+  s_94823a01f04a15::t_458ab81a2d3337 350,357
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "42a45fd618d45562845fe3282ecf0da49f16a909",
+  "prompts": {},
+  "sessions": {
+    "s_94823a01f04a15": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5d548c0d-b209-40b0-93b9-b27533438659",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
