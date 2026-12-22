@@ -93,37 +93,32 @@ class GroqLanguageModel(LanguageModel):
     def _create_rewriting_http_clients(
         self, base_url: str
     ) -> tuple[httpx.Client, httpx.AsyncClient]:
-        """Return LangChain clients that map the SDK's paths onto ``base_url``.
+        """Return a new LangChain client pair that maps the SDK's paths onto ``base_url``.
 
-        Each ``base_url`` gets its own pair, so the rewrite stays bound to the
-        adapters built for that URL: the shared clients never carry a hook, and
-        an adapter keeps its endpoint after later conversions. Like the shared
-        pair, these clients outlive the provider and are not closed with it.
+        The pair belongs to the adapter it is passed to: the model keeps no
+        reference, so the clients are released with that adapter instead of
+        accumulating on the model, and later conversions with another
+        ``base_url`` cannot change where an earlier adapter sends requests.
+        The shared LangChain pair never carries the rewrite.
         """
-        with self._http_client_lock():
-            cache = self.__dict__.setdefault("_groq_rewrite_clients", {})
-            clients = cache.get(base_url)
-            if clients is None:
-                sync_hook, async_hook = _sdk_path_rewrite_hooks(base_url)
-                timeout = self._get_timeout()
-                verify = self._get_ssl_verify()
-                sync_client = httpx.Client(
-                    timeout=timeout,
-                    verify=verify,
-                    event_hooks={"request": [sync_hook]},
-                )
-                try:
-                    async_client = httpx.AsyncClient(
-                        timeout=timeout,
-                        verify=verify,
-                        event_hooks={"request": [async_hook]},
-                    )
-                except BaseException:
-                    sync_client.close()
-                    raise
-                clients = (sync_client, async_client)
-                cache[base_url] = clients
-            return clients
+        sync_hook, async_hook = _sdk_path_rewrite_hooks(base_url)
+        timeout = self._get_timeout()
+        verify = self._get_ssl_verify()
+        sync_client = httpx.Client(
+            timeout=timeout,
+            verify=verify,
+            event_hooks={"request": [sync_hook]},
+        )
+        try:
+            async_client = httpx.AsyncClient(
+                timeout=timeout,
+                verify=verify,
+                event_hooks={"request": [async_hook]},
+            )
+        except BaseException:
+            sync_client.close()
+            raise
+        return sync_client, async_client
 
     def _get_headers(self) -> Dict[str, str]:
         """Get headers for Groq API requests."""

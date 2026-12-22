@@ -322,6 +322,28 @@ async def test_groq_to_langchain_adapters_keep_their_endpoint(
     assert set(wire) == {expected(first)}
 
 
+def test_groq_to_langchain_rewrite_clients_belong_to_the_adapter(
+    provider_env: None,
+) -> None:
+    """The model keeps no reference to rewrite clients, so they cannot pile up."""
+    pytest.importorskip("langchain_groq")
+    import gc
+    import weakref
+
+    from esperanto.providers.llm.groq import GroqLanguageModel
+
+    model = GroqLanguageModel(base_url="https://proxy.example.test/v1")
+    refs = []
+    for index in range(3):
+        model.base_url = f"https://proxy.example.test/v{index}"
+        adapter = model.to_langchain()
+        refs.append(weakref.ref(adapter.client._client._client))
+        del adapter
+    gc.collect()
+    # Every rewrite client is released once its adapter is gone.
+    assert all(ref() is None for ref in refs)
+
+
 def test_groq_to_langchain_default_leaves_base_url_unset(
     provider_env: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:

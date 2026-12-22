@@ -42,6 +42,8 @@ GROQ_API_KEY="gsk_..."
 To send requests through a proxy or gateway, pass `base_url` as an argument or in `config`. It replaces the default `https://api.groq.com/openai/v1`, and Esperanto appends the endpoint path to it (for example `{base_url}/chat/completions`):
 
 ```python
+from esperanto import AIFactory
+
 model = AIFactory.create_language(
     "groq",
     "openai/gpt-oss-120b",
