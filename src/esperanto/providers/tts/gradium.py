@@ -14,10 +14,9 @@ import json
 import os
 import ssl
 import struct
-from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 from urllib.parse import urlsplit
 
 import httpx
@@ -152,7 +151,6 @@ class _FullDuplexSession:
         self.sample_rate = 48000
         self.ready = False
         self.pcm = bytearray()
-        self.words: Counter = Counter()
         self._max_bytes: Optional[int] = None
 
     def handle(self, raw: Union[str, bytes]) -> bool:
@@ -189,14 +187,6 @@ class _FullDuplexSession:
                         self.request_id,
                     )
                 self.pcm += chunk
-            elif kind == "text":
-                # Word timings; vocal bursts come back as "[laughter]"-style words.
-                try:
-                    stream = int(msg.get("stream_id") or 0)
-                except (TypeError, ValueError):
-                    return False
-                if not str(msg.get("text") or "").startswith("["):
-                    self.words[stream] += 1
             elif kind == "error":
                 raise _api_error(
                     str(msg.get("message") or "").strip() or "unknown error",
@@ -210,7 +200,7 @@ class _FullDuplexSession:
                 if not self.pcm:
                     raise _api_error("no audio returned", self.request_id)
                 return True
-            # Unknown message types are ignored: the protocol may grow.
+            # Other messages (word timings, types added later) are ignored.
             return False
         except (KeyError, TypeError, ValueError) as e:  # includes JSON and base64
             raise _api_error(f"malformed message ({e})", self.request_id) from e
@@ -225,9 +215,6 @@ class _FullDuplexSession:
             f" (close code {code}{': ' + reason if reason else ''})" if code else ""
         )
         return _api_error(f"session closed before it finished{detail}", self.request_id)
-
-    def silent_speakers(self, lines: Sequence[_DialogueLine]) -> List[int]:
-        return sorted({line.speaker_id for line in lines} - set(self.words))
 
 
 @dataclass
@@ -556,7 +543,7 @@ class GradiumTextToSpeechModel(TextToSpeechModel):
                 raise RuntimeError(
                     f"Gradium API error: cannot connect to {url}: {e}"
                 ) from e
-            return self._dialogue_response(session, lines, model_name, output_file)
+            return self._dialogue_response(session, model_name, output_file)
         raise AssertionError("unreachable")
 
     @staticmethod
@@ -622,7 +609,6 @@ class GradiumTextToSpeechModel(TextToSpeechModel):
     def _dialogue_response(
         self,
         session: _FullDuplexSession,
-        lines: List[_DialogueLine],
         model_name: str,
         output_file: Optional[Union[str, Path]],
     ) -> AudioResponse:
@@ -638,10 +624,5 @@ class GradiumTextToSpeechModel(TextToSpeechModel):
             model=model_name,
             voice="multi-speaker",
             provider=self.provider,
-            metadata={
-                "request_id": session.request_id,
-                # A speaker with no words usually means a line went to the
-                # wrong speaker; the server doesn't report it as an error.
-                "silent_speakers": session.silent_speakers(lines),
-            },
+            metadata={"request_id": session.request_id},
         )

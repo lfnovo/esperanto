@@ -66,13 +66,13 @@ response = model.generate_multi_speaker_speech(
     ],
     output_file="dialogue.wav",
 )
-print(response.metadata)  # {"request_id": ..., "silent_speakers": [...]}
+print(response.metadata)  # {"request_id": ...}
 ```
 
 - Two or three speakers; the first configured speaker is speaker 0. Any other count raises `ValueError` before connecting (with a single voice, Gradium would make up the second one).
 - The model is the `model_name` kwarg if given, else the instance's model, else `full-duplex-tts` (when the instance uses the one-voice `default`).
 - The whole dialogue is one session (speakers only hear each other within a session). Session length and the number of concurrent sessions depend on your Gradium plan (from 3 minutes and one session on Free to 60 minutes and ten on L; see [Full-Duplex TTS limits](https://docs.gradium.ai/guides/full-duplex-tts#price-and-limits)). For long episodes, Gradium recommends splitting the script at natural breaks and voicing each part in its own call with the same voices and settings.
-- The result is WAV (48 kHz, 16-bit, mono), held in memory: about 345 MB per hour of audio. `metadata["silent_speakers"]` lists zero-based indices into `speaker_configs` of speakers that spoke no words, which usually means a line went to the wrong speaker.
+- The result is WAV (48 kHz, 16-bit, mono), held in memory: about 345 MB per hour of audio.
 - A line naming a speaker that isn't in `speaker_configs`, a non-empty line without a `Speaker:` prefix, or an empty turn (`Ada:`) raises `ValueError` rather than being dropped. Blank lines are ignored.
 - Gradium script markup in the text (`[emotion]` tags, `word[[reaction]]` backchannels, `**emphasis**`, `<break time="1s"/>`) is passed through. Malformed markup ends the session with an error, so escape square brackets in text you don't control. A line ending in a hyphen (`I took the window seat-`) lets the next speaker interrupt. See Gradium's [writing tips](https://docs.gradium.ai/guides/full-duplex-tts#write-lines-that-sound-natural).
 

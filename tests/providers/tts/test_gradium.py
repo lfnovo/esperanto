@@ -253,7 +253,7 @@ async def test_dialogue_is_voiced_in_one_session(sync, tmp_path):
     assert struct.unpack("<I", result.audio_data[24:28])[0] == 48000  # sample rate
     assert result.audio_data[44:] == EXPECTED_PCM
     assert result.duration == len(EXPECTED_PCM) / 2 / 48000
-    assert result.metadata == {"request_id": "req-1", "silent_speakers": []}
+    assert result.metadata == {"request_id": "req-1"}
     assert out.read_bytes() == result.audio_data
 
 
@@ -334,25 +334,6 @@ async def test_audio_beyond_the_cap_aborts(sync):
     async with fake_gradium(conversation) as (_, base_url):
         with pytest.raises(RuntimeError, match="more than"):
             await multi(base_url, sync, max_audio_seconds=10 / 96000)
-
-
-@both
-async def test_silent_speaker_is_reported(sync):
-    """The server doesn't flag a line routed to the wrong speaker; the word
-    counts do, in metadata."""
-
-    async def only_speaker_zero_words(ws, log):
-        await recv(ws, log)
-        await ws.send(ready())
-        while (await recv(ws, log))["type"] != "end_of_stream":
-            await ws.send(json.dumps({"type": "audio", "stream_id": 0,
-                                      "audio": base64.b64encode(b"ab").decode()}))
-            await ws.send(json.dumps({"type": "text", "text": "w", "stream_id": 0}))
-        await ws.send(json.dumps({"type": "end_of_stream"}))
-
-    async with fake_gradium(only_speaker_zero_words) as (_, base_url):
-        result = await multi(base_url, sync)
-    assert result.metadata["silent_speakers"] == [1]
 
 
 @both
