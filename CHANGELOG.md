@@ -48,6 +48,11 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Azure: `to_langchain()` now works with v1 GA endpoints (ending in
+  `/openai/v1`). It returns a `ChatOpenAI` pointed at the endpoint with the
+  deployment as `model`, needs no `api_version`, and sends a configured one as
+  the `api-version` query parameter. Classic endpoints still return
+  `AzureChatOpenAI`, unchanged. (#413)
 - Anthropic: Claude Fable 5.2 (`claude-fable-5-2`) and Claude Mythos 5.2
   (`claude-mythos-5-2`) reject forced tool choice like Fable 5.1 and Mythos 5.1.
   `tool_choice="required"` or a specific tool now falls back to `"auto"` with a

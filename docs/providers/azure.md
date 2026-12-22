@@ -125,9 +125,12 @@ The mode follows the endpoint of each modality, so you can mix them, for example
 a v1 endpoint in `AZURE_OPENAI_ENDPOINT_LLM` and a classic one in
 `AZURE_OPENAI_ENDPOINT_STT`.
 
-> **Note:** `to_langchain()` on the Azure language model still builds an
-> `AzureChatOpenAI` client from the endpoint and deployment, which targets the
-> classic API. It is not adapted for v1 endpoints.
+`to_langchain()` on the Azure language model follows the same mode. With a classic
+endpoint it returns an `AzureChatOpenAI` bound to the deployment. With a v1 endpoint
+it returns a `ChatOpenAI` pointed at the endpoint, with the deployment as `model`,
+which is the client setup Microsoft documents for the v1 API. A configured
+`api_version` is sent as the `api-version` query parameter, as in the native calls.
+See [LangChain Integration](#langchain-integration).
 
 See Microsoft's [API version lifecycle](https://learn.microsoft.com/en-us/azure/ai-services/openai/api-version-lifecycle)
 for details on the v1 GA API.
@@ -571,6 +574,11 @@ langchain_model = model.to_langchain()
 response = langchain_model.invoke("Hello!")
 print(response.content)
 ```
+
+The returned class depends on the endpoint: `AzureChatOpenAI` for a classic
+endpoint, `ChatOpenAI` for a v1 endpoint (ending in `/openai/v1`). Both carry the
+model's sampling settings, reasoning-model handling, structured output, timeout
+and SSL configuration. See [API Modes](#api-modes-classic-and-v1).
 
 ## Troubleshooting
 

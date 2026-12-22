@@ -145,7 +145,7 @@ in v1 (`stream=True` raises `ValueError`).
 - **Base URL normalization**: Strip trailing slashes from base_url to avoid double-slash issues
 - **Environment variable naming**: Follow pattern `{PROVIDER}_API_KEY` (all caps)
 - **Deprecation warnings**: Use `_get_models()` internally (not `.models` property which is deprecated)
-- **Azure API modes**: `azure.py` infers Azure's v1 GA API when `azure_endpoint` ends in `/openai/v1` (no config flag). v1 URL is `{endpoint}/chat/completions`, versionless unless `api_version` is set (then `?api-version=` is appended); `api_version` is only required in classic mode (`{endpoint}/openai/deployments/{deployment}/chat/completions?api-version=...`). The deployment is always sent as `model` in the body. `to_langchain()` is not adapted for v1 endpoints. See `docs/providers/azure.md`
+- **Azure API modes**: `azure.py` infers Azure's v1 GA API when `azure_endpoint` ends in `/openai/v1` (no config flag). v1 URL is `{endpoint}/chat/completions`, versionless unless `api_version` is set (then `?api-version=` is appended); `api_version` is only required in classic mode (`{endpoint}/openai/deployments/{deployment}/chat/completions?api-version=...`). The deployment is always sent as `model` in the body. `to_langchain()` follows the mode: classic returns `AzureChatOpenAI`; v1 returns `ChatOpenAI(base_url=endpoint, model=deployment)` with `default_query={"api-version": ...}` only when `api_version` is set. Both share the sampling, reasoning, structured-output and HTTP-client handling; tests in `tests/providers/llm/test_azure_v1_langchain.py`. See `docs/providers/azure.md`
 
 ## When Adding a New Provider
 

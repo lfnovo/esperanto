@@ -40,7 +40,7 @@ from esperanto.providers.llm.structured_output import (
 )
 
 if TYPE_CHECKING:
-    from langchain_openai import AzureChatOpenAI
+    from langchain_openai import AzureChatOpenAI, ChatOpenAI
 
 
 class AzureLanguageModel(LanguageModel):
@@ -598,14 +598,19 @@ class AzureLanguageModel(LanguageModel):
 
     def to_langchain(
         self, **kwargs: Any
-    ) -> "AzureChatOpenAI":
+    ) -> Union["AzureChatOpenAI", "ChatOpenAI"]:
         """Convert to a LangChain chat model.
+
+        Classic endpoints return an ``AzureChatOpenAI`` bound to the deployment.
+        v1 endpoints (ending in ``/openai/v1``) return a ``ChatOpenAI`` pointed at
+        the endpoint, with the deployment as ``model`` and ``api-version`` sent
+        as a query parameter only when configured, matching the native path.
 
         Raises:
             ImportError: If langchain_openai is not installed.
         """
         try:
-            from langchain_openai import AzureChatOpenAI
+            from langchain_openai import AzureChatOpenAI, ChatOpenAI
         except ImportError as e:
             raise ImportError(
                 "LangChain or langchain-openai not installed. "
@@ -622,16 +627,23 @@ class AzureLanguageModel(LanguageModel):
 
         is_gpt6 = self._is_gpt6_model()
 
-        langchain_kwargs = {
+        langchain_kwargs: Dict[str, Any] = {
             "temperature": self.temperature,
             "top_p": self.top_p,
             "streaming": self.streaming,
             "api_key": SecretStr(self.api_key) if self.api_key else None,
-            "azure_deployment": self.deployment_name,
-            "api_version": self.api_version,
-            "azure_endpoint": self.azure_endpoint,
             "model_kwargs": model_kwargs,
         }
+        if self._is_v1_endpoint:
+            # v1 GA API: plain OpenAI client against {endpoint}, deployment as model.
+            langchain_kwargs["base_url"] = self.azure_endpoint
+            langchain_kwargs["model"] = self.deployment_name
+            if self.api_version:
+                langchain_kwargs["default_query"] = {"api-version": self.api_version}
+        else:
+            langchain_kwargs["azure_deployment"] = self.deployment_name
+            langchain_kwargs["api_version"] = self.api_version
+            langchain_kwargs["azure_endpoint"] = self.azure_endpoint
 
         # Create new HTTP clients for LangChain with same SSL/timeout/proxy config
         # We create fresh clients instead of sharing ours because when this Esperanto
@@ -673,6 +685,8 @@ class AzureLanguageModel(LanguageModel):
             final_lc_kwargs["temperature"] = None
             final_lc_kwargs["top_p"] = None
 
+        if self._is_v1_endpoint:
+            return ChatOpenAI(**final_lc_kwargs)
         return AzureChatOpenAI(**final_lc_kwargs)
 
     @property
