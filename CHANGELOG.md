@@ -95,8 +95,7 @@ after a minor release with migration guidance.
   `api-version`, the deployment name is sent as `model`, and `api_version` is
   optional (appended as `?api-version=` only when set). Classic endpoints are
   unchanged and still require `api_version`; the error message now points to
-  the `/openai/v1` alternative. `to_langchain()` is not adapted for v1
-  endpoints. (#262)
+  the `/openai/v1` alternative. (#262)
 - **Provider reranker scores.** Cohere, Jina and Voyage rerankers accept
   `config={"normalize_scores": False}` to return `relevance_score` as sent by
   the provider. A document keeps its score regardless of `top_k` or the other

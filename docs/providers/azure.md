@@ -130,6 +130,8 @@ endpoint it returns an `AzureChatOpenAI` bound to the deployment. With a v1 endp
 it returns a `ChatOpenAI` pointed at the endpoint, with the deployment as `model`,
 which is the client setup Microsoft documents for the v1 API. A configured
 `api_version` is sent as the `api-version` query parameter, as in the native calls.
+A per-call override such as `to_langchain(api_version="preview")` works in both modes;
+in v1 mode it replaces the configured version in the query string.
 See [LangChain Integration](#langchain-integration).
 
 See Microsoft's [API version lifecycle](https://learn.microsoft.com/en-us/azure/ai-services/openai/api-version-lifecycle)

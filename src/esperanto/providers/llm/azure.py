@@ -638,8 +638,20 @@ class AzureLanguageModel(LanguageModel):
             # v1 GA API: plain OpenAI client against {endpoint}, deployment as model.
             langchain_kwargs["base_url"] = self.azure_endpoint
             langchain_kwargs["model"] = self.deployment_name
-            if self.api_version:
-                langchain_kwargs["default_query"] = {"api-version": self.api_version}
+            # ChatOpenAI has no api_version field: route a caller override to the
+            # query string, as classic mode accepts it. Precedence: api_version
+            # override, then a caller default_query, then the instance setting.
+            query = dict(kwargs.pop("default_query", None) or {})
+            if "api_version" in kwargs:
+                override = kwargs.pop("api_version")
+                if override:
+                    query["api-version"] = override
+                else:
+                    query.pop("api-version", None)
+            elif self.api_version:
+                query.setdefault("api-version", self.api_version)
+            if query:
+                langchain_kwargs["default_query"] = query
         else:
             langchain_kwargs["azure_deployment"] = self.deployment_name
             langchain_kwargs["api_version"] = self.api_version
