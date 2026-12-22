@@ -195,22 +195,28 @@ async def test_twenty_async_calls_overlap_and_share_one_refresh(
             entered += 1
             return await _invoke(model, "llm")
 
+        loop = asyncio.get_running_loop()
         timer.start()
-        tasks = [asyncio.create_task(call()) for _ in range(20)]
         try:
-            await asyncio.sleep(0.2)
-            overlapped = (
-                entered == 20
-                and started.is_set()
-                and not release.is_set()
-                and all(not task.done() for task in tasks)
-            )
+            with patch.object(
+                loop, "run_in_executor", wraps=loop.run_in_executor
+            ) as submit:
+                tasks = [asyncio.create_task(call()) for _ in range(20)]
+                while not started.is_set() and not release.is_set():
+                    await asyncio.sleep(0.005)
+                overlapped = (
+                    entered == 20
+                    and started.is_set()
+                    and not release.is_set()
+                    and all(not task.done() for task in tasks)
+                )
         finally:
             release.set()
             timer.cancel()
         results = await asyncio.wait_for(asyncio.gather(*tasks), 5)
 
     assert overlapped
+    assert submit.call_count == 1
     assert results == ["ok"] * 20
     assert len(requests) == 20
     assert {request.headers["authorization"] for request in requests} == {
@@ -221,6 +227,79 @@ async def test_twenty_async_calls_overlap_and_share_one_refresh(
         assert not cli_calls
     else:
         assert len(cli_calls) == 1
+
+
+async def test_cancelled_waiters_do_not_cancel_shared_refresh():
+    started = asyncio.Event()
+    release = threading.Event()
+    loop = asyncio.get_running_loop()
+
+    def block():
+        loop.call_soon_threadsafe(started.set)
+        assert release.wait(5)
+
+    model = _Dummy()
+    model._credentials = _Credentials(block)
+    first = asyncio.create_task(model._aget_access_token())
+    try:
+        await asyncio.wait_for(started.wait(), 2)
+        second = asyncio.create_task(model._aget_access_token())
+        survivor = asyncio.create_task(model._aget_access_token())
+        await asyncio.sleep(0)
+        for task in (first, second):
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+    finally:
+        release.set()
+    assert await asyncio.wait_for(survivor, 2) == "refreshed-token"
+    assert model._credentials.refresh_calls == 1
+
+
+async def test_refresh_failure_shared_across_loops_then_retried():
+    started = asyncio.Event()
+    release = threading.Event()
+    loop = asyncio.get_running_loop()
+
+    def fail_once():
+        if credentials.refresh_calls == 1:
+            loop.call_soon_threadsafe(started.set)
+            assert release.wait(5)
+            raise ValueError("transient error")
+
+    model = _Dummy()
+    credentials = model._credentials = _Credentials(fail_once)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        other = pool.submit(asyncio.run, model._aget_access_token())
+        try:
+            await asyncio.wait_for(started.wait(), 2)
+            waiter = asyncio.create_task(model._aget_access_token())
+            await asyncio.sleep(0)
+        finally:
+            release.set()
+        results = await asyncio.wait_for(
+            asyncio.gather(waiter, asyncio.wrap_future(other), return_exceptions=True),
+            2,
+        )
+        for result in results:
+            assert isinstance(result, RuntimeError)
+            assert "transient error" in str(result)
+    assert credentials.refresh_calls == 1
+    assert await model._aget_access_token() == "refreshed-token"
+    assert credentials.refresh_calls == 2
+
+
+async def test_refresh_submission_failure_allows_retry():
+    model = _Dummy()
+    model._credentials = _Credentials()
+    with patch.object(
+        asyncio.get_running_loop(),
+        "run_in_executor",
+        side_effect=RuntimeError("closed"),
+    ):
+        with pytest.raises(RuntimeError, match="closed"):
+            await model._aget_access_token()
+    assert await asyncio.wait_for(model._aget_access_token(), 2) == "refreshed-token"
 
 
 def test_twenty_simultaneous_sync_callers_share_one_refresh():
@@ -301,8 +380,10 @@ async def test_valid_cache_does_not_offload(monkeypatch, modality, auth_method):
         if credentials is None:
             model._access_token = "warm-token"
             model._token_expiry = time.time() + 3600
-        with patch(
-            "asyncio.to_thread", side_effect=AssertionError("unexpected offload")
+        with patch.object(
+            asyncio.get_running_loop(),
+            "run_in_executor",
+            side_effect=AssertionError("unexpected offload"),
         ):
             await _invoke(model, modality)
     assert requests[0].headers["authorization"] == "Bearer warm-token"
@@ -321,9 +402,12 @@ async def test_expired_cache_refreshes_in_worker(monkeypatch, auth_method):
             if credentials is None:
                 model._access_token = "old-token"
                 model._token_expiry = time.time() + 299
-            with patch("asyncio.to_thread", wraps=asyncio.to_thread) as offload:
+            loop = asyncio.get_running_loop()
+            with patch.object(
+                loop, "run_in_executor", wraps=loop.run_in_executor
+            ) as offload:
                 assert await _invoke(model, "llm") == "ok"
-                offload.assert_awaited_once()
+                offload.assert_called_once()
     assert requests[0].headers["authorization"] == "Bearer refreshed-token"
 
 

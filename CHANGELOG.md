@@ -17,13 +17,6 @@ after a minor release with migration guidance.
 
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
-- **Breaking: Vertex authentication now preserves explicit ADC failures.** Async
-  provider calls refresh credentials without blocking the event loop, serialize
-  concurrent token refreshes, and refresh embedding credentials per request
-  batch. When `GOOGLE_APPLICATION_CREDENTIALS` is set but ADC cannot load it,
-  construction now raises instead of silently switching identities. Remove the
-  variable or fix the referenced credentials file to use the documented gcloud
-  fallback. (#395)
 
 ### Added
 
@@ -54,6 +47,11 @@ after a minor release with migration guidance.
   unsupported roles and match tool results by call ID. Safety stops report
   `content_filter`. Blocked prompts raise `RuntimeError` with the reason.
   Both providers and Anthropic preserve all system instructions. (#383, #384)
+- Vertex async calls share one credential refresh without blocking the event
+  loop or tying up a worker per caller. Embeddings recheck credentials per batch.
+  When ADC cannot load `GOOGLE_APPLICATION_CREDENTIALS`, construction now raises
+  instead of silently switching identities. Correct the credentials file or
+  unset the variable to use the default credential search. (#395)
 
 - **Transformers reranking (#376).** A failed scorer could return fabricated
   scores of `0.5`. This data correctness fix ships in 2.x because callers

@@ -22,10 +22,13 @@ import os
 import subprocess
 import threading
 import time
+from concurrent.futures import Future
+from contextvars import copy_context
 from typing import Any, Optional
 
 _SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
 _TOKEN_LOCK_INIT = threading.Lock()
+_REFRESH_GUARD = threading.Lock()
 logger = logging.getLogger(__name__)
 
 
@@ -37,6 +40,7 @@ class VertexAuthMixin:
     _access_token: Optional[str] = None
     _token_expiry: float = 0.0
     _adc_error: Optional[Exception] = None
+    _inflight_refresh: Optional[Future[str]] = None
 
     def _get_token_lock(self) -> threading.Lock:
         """Return the per-instance lock used to serialize token refreshes."""
@@ -178,7 +182,39 @@ class VertexAuthMixin:
                     return self._access_token
             finally:
                 lock.release()
-        return await asyncio.to_thread(self._get_access_token)
+        # Only elect a worker here. Never hold the guard during credential I/O.
+        with _REFRESH_GUARD:
+            refresh = self._inflight_refresh
+            if refresh is None or refresh.done():
+                start = True
+                refresh = self._inflight_refresh = Future()
+                # Cancelling an individual wrap_future must not cancel the work.
+                refresh.set_running_or_notify_cancel()
+            else:
+                start = False
+
+        if start:
+            refresh.add_done_callback(self._clear_refresh)
+            try:
+                asyncio.get_running_loop().run_in_executor(
+                    None, copy_context().run, self._refresh_token, refresh
+                )
+            except BaseException as exc:
+                refresh.set_exception(exc)
+                raise
+        return await asyncio.wrap_future(refresh)
+
+    def _refresh_token(self, refresh: Future[str]) -> None:
+        # Publish from the worker, independent of the initiating event loop.
+        try:
+            refresh.set_result(self._get_access_token())
+        except BaseException as exc:
+            refresh.set_exception(exc)
+
+    def _clear_refresh(self, refresh: Future[str]) -> None:
+        with _REFRESH_GUARD:
+            if self._inflight_refresh is refresh:
+                self._inflight_refresh = None
 
     async def _aget_headers(self) -> dict[str, str]:
         """Build async request headers without blocking on token refresh."""
