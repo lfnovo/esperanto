@@ -3,9 +3,7 @@
 import json
 import time
 import uuid
-from typing import Any, AsyncGenerator, Dict, Generator, List, Optional, Union
-
-import httpx
+from typing import Any, Callable, Dict, List, Optional, Union
 
 from esperanto.common_types import (
     ChatCompletion,
@@ -278,42 +276,6 @@ class GeminiFormatMixin(LanguageModel):
                 }
         return None
 
-    def _parse_sse_stream(
-        self, response: httpx.Response
-    ) -> Generator[Dict[str, Any], None, None]:
-        """Parse Server-Sent Events stream from Gemini chat completions."""
-        for chunk in response.iter_text():
-            for line in chunk.split("\n"):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        break
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-
-    async def _parse_sse_stream_async(
-        self, response: httpx.Response
-    ) -> AsyncGenerator[Dict[str, Any], None]:
-        """Parse Server-Sent Events stream from Gemini chat completions asynchronously."""
-        async for chunk in response.aiter_text():
-            for line in chunk.split("\n"):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        return
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-
     def _candidate(
         self, data: Dict[str, Any], *, streaming: bool
     ) -> Optional[Dict[str, Any]]:
@@ -364,8 +326,32 @@ class GeminiFormatMixin(LanguageModel):
             ),
         )
 
+    def _stream_normalizer(self) -> Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]]:
+        """Return a per-stream normalizer.
+
+        It remembers whether a tool call was seen, so the final chunk reports
+        ``tool_calls``, and stamps every chunk with one id: the response's
+        ``responseId`` when the API sends it, otherwise one generated id.
+        """
+        seen_tools = False
+        stream_id = str(uuid.uuid4())
+
+        def normalize(chunk_data: Dict[str, Any]) -> Optional[ChatCompletionChunk]:
+            nonlocal seen_tools, stream_id
+            stream_id = chunk_data.get("responseId") or stream_id
+            chunk = self._normalize_chunk(chunk_data, seen_tools=seen_tools, stream_id=stream_id)
+            if chunk is not None:
+                seen_tools = seen_tools or bool(chunk.choices[0].delta.tool_calls)
+            return chunk
+
+        return normalize
+
     def _normalize_chunk(
-        self, chunk_data: Dict[str, Any], *, seen_tools: bool = False
+        self,
+        chunk_data: Dict[str, Any],
+        *,
+        seen_tools: bool = False,
+        stream_id: Optional[str] = None,
     ) -> Optional[ChatCompletionChunk]:
         candidate = self._candidate(chunk_data, streaming=True)
         if candidate is None:
@@ -381,7 +367,7 @@ class GeminiFormatMixin(LanguageModel):
         )
 
         return ChatCompletionChunk(
-            id=str(uuid.uuid4()),
+            id=stream_id or str(uuid.uuid4()),
             choices=[
                 StreamChoice(
                     index=0,

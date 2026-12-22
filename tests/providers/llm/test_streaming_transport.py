@@ -17,8 +17,10 @@ from esperanto import AIFactory
 from esperanto.providers.llm.anthropic import AnthropicLanguageModel
 from esperanto.providers.llm.azure import AzureLanguageModel
 from esperanto.providers.llm.cohere import CohereLanguageModel
+from esperanto.providers.llm.google import GoogleLanguageModel
 from esperanto.providers.llm.groq import GroqLanguageModel
 from esperanto.providers.llm.mistral import MistralLanguageModel
+from esperanto.providers.llm.ollama import OllamaLanguageModel
 from esperanto.providers.llm.openai import OpenAILanguageModel
 from esperanto.providers.llm.openai_compatible import OpenAICompatibleLanguageModel
 from esperanto.providers.llm.openrouter import OpenRouterLanguageModel
@@ -28,10 +30,13 @@ from esperanto.providers.llm.streaming import (
     iter_ndjson_events,
     iter_sse_events,
 )
+from esperanto.providers.llm.vertex import VertexLanguageModel
 
 from .fake_stream import (
     anthropic_events,
     cohere_events,
+    gemini_events,
+    ollama_events,
     openai_events,
     serve,
     split_at,
@@ -40,6 +45,23 @@ from .fake_stream import (
 
 MESSAGES = [{"role": "user", "content": "hi"}]
 TEXTS = ["olá ☃", "two", "three"]
+
+
+class OfflineVertex(VertexLanguageModel):
+    """Vertex with authentication stubbed out, so no credentials are looked up."""
+
+    def _load_credentials(self) -> None:
+        self._credentials = None
+
+    def _get_headers(self):
+        return {"Authorization": "Bearer test-token", "Content-Type": "application/json"}
+
+    async def _aget_headers(self):
+        return self._get_headers()
+
+
+def _ollama_events(texts, newline="\n"):
+    return [line.replace(b"\n", newline.encode()) for line in ollama_events(texts)]
 
 
 @dataclass
@@ -85,6 +107,23 @@ CASES = [
         lambda: CohereLanguageModel(api_key="k"),
         cohere_events,
         error_body=b'{"message": "Invalid API key"}',
+    ),
+    Case(
+        "google",
+        lambda: GoogleLanguageModel(api_key="k", model_name="gemini-2.5-flash"),
+        gemini_events,
+    ),
+    Case(
+        "vertex",
+        lambda: OfflineVertex(model_name="gemini-2.5-flash", vertex_project="p"),
+        gemini_events,
+    ),
+    Case(
+        "ollama",
+        lambda: OllamaLanguageModel(model_name="gemma3", base_url="http://127.0.0.1:11434"),
+        _ollama_events,
+        content_type="application/x-ndjson",
+        error_body=b'{"error": "Invalid API key"}',
     ),
 ]
 
@@ -203,13 +242,13 @@ async def test_http_error_matches_non_streaming_async(case: Case):
 
 # One representative provider per wire format; the parser is shared, so this
 # checks the format, not the provider.
-SPLIT_CASES = [c for c in CASES if c.id in {"openai", "anthropic", "cohere"}]
+SPLIT_CASES = [c for c in CASES if c.id in {"openai", "anthropic", "cohere", "google", "ollama"}]
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
 @pytest.mark.parametrize("split_case", SPLIT_CASES, ids=[c.id for c in SPLIT_CASES])
 def test_event_split_across_reads_is_parsed(split_case: Case, newline: str):
-    events = split_case.events(TEXTS, newline=newline) if newline != "\n" else split_case.events(TEXTS)
+    events = split_case.events(TEXTS, newline=newline)
     target = next(i for i, e in enumerate(events) if TEXTS[0].encode() in e)
     event = events[target]
     for offset in range(1, len(event)):

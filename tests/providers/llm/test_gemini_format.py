@@ -7,6 +7,7 @@ import pytest
 
 from esperanto.common_types import Tool, ToolFunction
 
+from .fake_stream import serve
 from .test_structured_output_parity import (
     _build_anthropic,
     _build_google,
@@ -169,13 +170,12 @@ async def test_safety_through_public_api(model, use_async, stream, blocked):
         if blocked
         else {"candidates": [{"finishReason": "SAFETY"}]}
     )
-    response = (
-        httpx.Response(200, text=f"data: {json.dumps(data)}\n\n")
-        if stream and model.provider == "google"
-        else httpx.Response(200, json=data)
-    )
-    model.client.post.return_value = response
-    model.async_client.post.return_value = response
+    if stream:
+        serve(model, [f"data: {json.dumps(data)}\n\n"])
+    else:
+        response = httpx.Response(200, json=data)
+        model.client.post.return_value = response
+        model.async_client.post.return_value = response
     messages = [{"role": "user", "content": "test"}]
 
     async def request():
@@ -221,9 +221,7 @@ async def test_google_stream_remembers_earlier_function_call(use_async):
     body = "".join(
         "data: " + json.dumps({"candidates": [item]}) + "\n\n" for item in events
     )
-    response = httpx.Response(200, text=body)
-    model.client.post.return_value = response
-    model.async_client.post.return_value = response
+    serve(model, [body])
     messages = [{"role": "user", "content": "weather?"}]
     if use_async:
         stream = await model.achat_complete(messages, stream=True)
