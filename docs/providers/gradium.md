@@ -49,7 +49,7 @@ Keyword arguments:
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `output_format` | str | `wav` (default), `pcm` (48 kHz s16le mono) or `opus` (Ogg) |
+| `response_format` | str | `wav` (default), `pcm` (48 kHz s16le mono) or `opus` (Ogg). Gradium's own name, `output_format`, is accepted too. Other formats (`mp3`, ...) raise `ValueError` |
 | `json_config` | dict | Gradium voice settings, e.g. `{"padding_bonus": -1}` (faster) or `{"temp": 0.3}` |
 
 `available_voices` lists the catalog and your custom voices.

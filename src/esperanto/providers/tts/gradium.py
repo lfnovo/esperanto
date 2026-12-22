@@ -306,10 +306,19 @@ class GradiumTextToSpeechModel(TextToSpeechModel):
         self, text: str, voice: str, kwargs: Dict[str, Any]
     ) -> Dict[str, Any]:
         self.validate_parameters(text, voice, self.model_name)
-        output_format = kwargs.get("output_format", "wav")
+        # ``response_format`` is the name other providers use; ``output_format``
+        # is Gradium's own. Either works; both must agree.
+        response_format = kwargs.get("response_format")
+        output_format = kwargs.get("output_format")
+        if response_format and output_format and response_format != output_format:
+            raise ValueError(
+                f"response_format {response_format!r} and output_format "
+                f"{output_format!r} disagree; pass only one"
+            )
+        output_format = response_format or output_format or "wav"
         if output_format not in _OUTPUT_CONTENT_TYPES:
             raise ValueError(
-                f"Unsupported output_format {output_format!r}; "
+                f"Unsupported response_format {output_format!r}; "
                 f"use one of {sorted(_OUTPUT_CONTENT_TYPES)}"
             )
         payload: Dict[str, Any] = {
@@ -351,8 +360,8 @@ class GradiumTextToSpeechModel(TextToSpeechModel):
     ) -> AudioResponse:
         """Generate speech in one voice.
 
-        Kwargs: ``output_format`` (``wav`` default, ``pcm``, ``opus``) and
-        ``json_config`` (dict of Gradium voice settings, e.g. ``padding_bonus``).
+        Kwargs: ``response_format`` (``wav`` default, ``pcm``, ``opus``;
+        ``output_format`` is accepted as an alias) and ``json_config`` (dict of Gradium voice settings, e.g. ``padding_bonus``).
         """
         payload = self._speech_payload(text, voice, kwargs)
         response = request(

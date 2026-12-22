@@ -73,12 +73,25 @@ async def test_generate_speech(model, gradium_http, tmp_path):
     assert (await model.agenerate_speech("Hi", "voice-a")).audio_data == b"RIFFaudio"
 
 
-def test_output_format_sets_the_content_type(model):
-    """The content type must match the bytes; formats Gradium lacks fail
-    before any request."""
-    assert model.generate_speech("Hi", "v", output_format="opus").content_type == "audio/ogg"
-    with pytest.raises(ValueError, match="output_format"):
-        model.generate_speech("Hi", "v", output_format="mp3")
+def test_response_format_sets_the_format_and_content_type(model, gradium_http):
+    """``response_format`` (the name other providers take) reaches Gradium and
+    sets a matching content type; formats Gradium lacks fail before any
+    request instead of silently returning WAV."""
+    result = model.generate_speech("Hi", "v", response_format="opus")
+    assert json.loads(gradium_http.last.content)["output_format"] == "opus"
+    assert result.content_type == "audio/ogg"
+    sent = len(gradium_http.requests)
+    with pytest.raises(ValueError, match="response_format 'mp3'"):
+        model.generate_speech("Hi", "v", response_format="mp3")
+    assert len(gradium_http.requests) == sent
+
+
+def test_output_format_is_an_alias(model, gradium_http):
+    """Gradium's own ``output_format`` name works too, but must not contradict
+    ``response_format``."""
+    assert model.generate_speech("Hi", "v", output_format="pcm").content_type == "audio/pcm"
+    with pytest.raises(ValueError, match="disagree"):
+        model.generate_speech("Hi", "v", response_format="wav", output_format="opus")
 
 
 def test_empty_audio_is_an_error(model, gradium_http):
