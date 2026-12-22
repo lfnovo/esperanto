@@ -79,24 +79,14 @@ def test_missing_api_key_is_a_clear_error(gradium_env, monkeypatch, provider):
 
 
 @both
-def test_server_errors_are_retried(gradium_http, sync):
-    """Transient 5xx (overloaded worker, gateway) must not fail the call."""
-    gradium_http.reply(
-        httpx.Response(503, text="unavailable"),
-        httpx.Response(500, text="error from server 1011: internal"),
-        httpx.Response(200, text="ok"),
-    )
-    assert call(gradium_http, sync).text == "ok"
-    assert len(gradium_http.requests) == 3
-
-
-@both
-def test_retries_are_bounded(gradium_http, sync):
-    """A persistent outage surfaces as an error after a few attempts."""
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_server_errors_fail_on_the_first_attempt(gradium_http, sync, method):
+    """No provider-specific retries: callers get the same behaviour as with
+    every other provider, and billed requests are never sent twice."""
     gradium_http.reply(httpx.Response(503, text="unavailable"))
     with pytest.raises(RuntimeError, match=r"unavailable \(HTTP 503\)"):
-        call(gradium_http, sync)
-    assert len(gradium_http.requests) == 3
+        call(gradium_http, sync, method=method)
+    assert len(gradium_http.requests) == 1
 
 
 @both
@@ -129,11 +119,3 @@ def test_error_names_the_message_and_session(gradium_http, sync):
         "Gradium API error: Invalid or expired API key (HTTP 401)"
         " (request_id: sess-1)"
     )
-
-
-@both
-def test_post_errors_are_not_retried(gradium_http, sync):
-    gradium_http.reply(httpx.Response(503, text="unavailable"))
-    with pytest.raises(RuntimeError, match="HTTP 503"):
-        call(gradium_http, sync, method="POST")
-    assert len(gradium_http.requests) == 1

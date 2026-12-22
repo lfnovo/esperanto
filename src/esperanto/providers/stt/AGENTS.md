@@ -282,9 +282,8 @@ the provider's real capabilities.
   (`"en "`) raise `ValueError`.
 - Endpoint: `GRADIUM_API` is a bare host (`eu.api.gradium.ai`); the provider
   builds `https://{host}/api`. `base_url` stays a full-URL override.
-- HTTP helpers in `providers/gradium_common.py` (shared with TTS): 5xx are
-  retried only for GET, HEAD, and OPTIONS. POST requests fail on the first
-  5xx; 3xx are logged and fail.
+- HTTP helpers in `providers/gradium_common.py` (shared with TTS): no retries;
+  non-2xx raise `RuntimeError`, 3xx are logged and never followed.
 - Billing reference for `usage.input_seconds`:
   https://docs.gradium.ai/guides/credits (per second of audio transcribed).
 - No `prompt`.

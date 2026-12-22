@@ -1,11 +1,9 @@
 """Pieces shared by the Gradium speech-to-text and text-to-speech providers:
-endpoint resolution, error reporting and retried HTTP requests."""
+endpoint resolution, error reporting and HTTP requests."""
 
-import asyncio
 import json
 import logging
 import os
-import time
 from typing import Any, Optional
 
 import httpx
@@ -15,8 +13,6 @@ logger = logging.getLogger(__name__)
 DEFAULT_ENDPOINT = "api.gradium.ai"
 ENDPOINT_ENV_VAR = "GRADIUM_API"
 
-_MAX_ATTEMPTS = 3
-_RETRY_BACKOFF_S = 0.5
 _SESSION_ID_HEADER = "x-gradium-session-id"
 
 
@@ -73,29 +69,9 @@ def check_response(response: httpx.Response) -> None:
     )
 
 
-def _retryable(response: httpx.Response, attempt: int) -> bool:
-    return attempt + 1 < _MAX_ATTEMPTS and response.status_code >= 500
-
-
-def _log_retry(response: httpx.Response, attempt: int) -> float:
-    delay = _RETRY_BACKOFF_S * 2**attempt
-    logger.warning(
-        "Gradium answered HTTP %d (%s); retrying in %.1fs",
-        response.status_code,
-        _error_detail(response)[:200],
-        delay,
-    )
-    return delay
-
-
 def request(client: httpx.Client, method: str, url: str, **kwargs: Any) -> httpx.Response:
-    """Send a request, retrying safe methods on 5xx, and raise on failure."""
-    attempt = 0
+    """Send a request and raise on failure."""
     response = client.request(method, url, **kwargs)
-    while method.upper() in {"GET", "HEAD", "OPTIONS"} and _retryable(response, attempt):
-        time.sleep(_log_retry(response, attempt))
-        attempt += 1
-        response = client.request(method, url, **kwargs)
     check_response(response)
     return response
 
@@ -104,11 +80,6 @@ async def arequest(
     client: httpx.AsyncClient, method: str, url: str, **kwargs: Any
 ) -> httpx.Response:
     """Async version of :func:`request`."""
-    attempt = 0
     response = await client.request(method, url, **kwargs)
-    while method.upper() in {"GET", "HEAD", "OPTIONS"} and _retryable(response, attempt):
-        await asyncio.sleep(_log_retry(response, attempt))
-        attempt += 1
-        response = await client.request(method, url, **kwargs)
     check_response(response)
     return response

@@ -40,10 +40,9 @@ class FakeGradiumHttp:
 
 @pytest.fixture
 def gradium_env(monkeypatch):
-    """A Gradium API key, the default endpoint, and no retry backoff."""
+    """A Gradium API key and the default endpoint."""
     monkeypatch.setenv("GRADIUM_API_KEY", "test-key")
     monkeypatch.delenv("GRADIUM_API", raising=False)
-    monkeypatch.setattr("esperanto.providers.gradium_common._RETRY_BACKOFF_S", 0)
 
 
 @pytest.fixture
