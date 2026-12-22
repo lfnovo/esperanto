@@ -1,0 +1,21 @@
+.maintainer/decisions.md
+  s_086a0d8743bb63::t_8f47d06d34fad7 38-40
+.maintainer/triage.md
+  s_086a0d8743bb63::t_662aeff993aad4 62-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8444276058a919a152c75c7ffc42bd880bd878fa",
+  "prompts": {},
+  "sessions": {
+    "s_086a0d8743bb63": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40b5f0b3-475e-48bc-8692-805565e82a1e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
