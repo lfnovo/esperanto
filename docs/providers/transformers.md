@@ -545,7 +545,7 @@ model = AIFactory.create_embedding(
 
 # Or use environment variable
 import os
-os.environ["HF_HUB_CACHE"] = "/path/to/cache"  # set before the first model loads
+os.environ["HF_HUB_CACHE"] = "/path/to/cache"  # set before transformers / huggingface_hub is imported
 ```
 
 ### Async Operations

@@ -275,10 +275,10 @@ def _clean_provider_env(request, monkeypatch):
     for name in list(os.environ):
         if is_provider_env(name):
             monkeypatch.delenv(name)
-    # Record absent keys too, so monkeypatch undoes writes by Transformers.
-    for name in ("TOKENIZERS_PARALLELISM", "TRANSFORMERS_CACHE"):
-        monkeypatch.setenv(name, "")
-        monkeypatch.delenv(name)
+    # Record the key even when absent, so monkeypatch undoes the Transformers
+    # reranker's TOKENIZERS_PARALLELISM setdefault.
+    monkeypatch.setenv("TOKENIZERS_PARALLELISM", "")
+    monkeypatch.delenv("TOKENIZERS_PARALLELISM")
 
     # Vertex tries the CLI even if google-auth is missing. A child process
     # can use host credentials and is outside pytest-socket's control.
