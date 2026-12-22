@@ -17,6 +17,22 @@ after a minor release with migration guidance.
 
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
+- Providers create their HTTP clients on first use instead of at
+  construction, so sync-only code never opens an async client. Code that
+  patched `httpx.Client` / `httpx.AsyncClient` only around construction no
+  longer captures them; assign `model.client` / `model.async_client` instead.
+  (#379)
+- `aclose()` and `async with model:` now close both clients that were
+  created. `close()` and `with model:` close the sync client and emit a
+  `ResourceWarning` if an async client is still open; use `await
+  model.aclose()` or `async with` to close it. (#379)
+- Explicit `close()` and `aclose()` now raise cleanup errors instead of
+  silently ignoring them; garbage-collection cleanup still suppresses them.
+  To keep the old behaviour, wrap the call in `contextlib.suppress(Exception)`.
+  (#379)
+- Repeated `to_langchain()` calls on the same model reuse one HTTP client
+  pair instead of creating a new one each time. Closing the Esperanto model
+  does not close that pair. (#379)
 
 ### Added
 

@@ -126,7 +126,10 @@ responsible for managing the previous client's lifetime.
 For providers that pass HTTP clients to LangChain, conversions from the same
 Esperanto model reuse a separate client pair. Closing the Esperanto model does
 not close that pair: LangChain models may outlive it. Applications should
-manage the lifetime of the LangChain clients independently.
+manage the lifetime of the LangChain clients independently. They are available
+on the LangChain model as `http_client` and `http_async_client`; because every
+conversion from the same model shares them, close them only after the last of
+those LangChain models is done.
 
 **Benefits**:
 - ✅ Clear, well-defined

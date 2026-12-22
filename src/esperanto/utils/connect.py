@@ -2,8 +2,8 @@
 
 import logging
 import sys
+import threading
 import warnings
-from _thread import RLock
 from abc import ABC
 from inspect import getattr_static
 from typing import Any, ClassVar, Mapping
@@ -63,10 +63,10 @@ class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):
 
     CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = frozenset({"timeout", "verify_ssl", "ssl_ca_bundle"})
 
-    def _http_client_lock(self) -> RLock:
+    def _http_client_lock(self) -> threading.RLock:
         # setdefault also supports providers whose construction failed before
         # _create_http_clients and concurrent first access to a new instance.
-        return self.__dict__.setdefault("_http_client_lock_value", RLock())
+        return self.__dict__.setdefault("_http_client_lock_value", threading.RLock())
 
     @property
     def client(self) -> httpx.Client:
