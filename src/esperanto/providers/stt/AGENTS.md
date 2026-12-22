@@ -280,8 +280,8 @@ the provider's real capabilities.
 - `json_config.language` is required: ISO 639-1, or `"any"` when the caller
   passes none (then `language` stays `None` in the response). Malformed codes
   (`"en "`) raise `ValueError`.
-- Endpoint: `GRADIUM_API` is a bare host (`eu.api.gradium.ai`); the provider
-  builds `https://{host}/api`. `base_url` stays a full-URL override.
+- Endpoint: `base_url`, else `GRADIUM_BASE_URL` (full URL, e.g.
+  `https://eu.api.gradium.ai/api`), else `https://api.gradium.ai/api`.
 - HTTP helpers in `providers/gradium_common.py` (shared with TTS): no retries;
   non-2xx raise `RuntimeError`, 3xx are logged and never followed.
 - Billing reference for `usage.input_seconds`:

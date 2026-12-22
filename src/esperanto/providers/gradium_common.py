@@ -10,25 +10,15 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_ENDPOINT = "api.gradium.ai"
-ENDPOINT_ENV_VAR = "GRADIUM_API"
+DEFAULT_BASE_URL = "https://api.gradium.ai/api"
+BASE_URL_ENV_VAR = "GRADIUM_BASE_URL"
 
 _SESSION_ID_HEADER = "x-gradium-session-id"
 
 
-def base_url_for(endpoint: str) -> str:
-    """REST base URL for an endpoint host such as ``eu.api.gradium.ai``."""
-    if not endpoint or any(c in endpoint for c in "/?#@\\") or any(c.isspace() for c in endpoint):
-        raise ValueError(
-            f"Invalid Gradium endpoint {endpoint!r}: expected a host such as "
-            f"{DEFAULT_ENDPOINT!r}, without scheme or path"
-        )
-    return f"https://{endpoint}/api"
-
-
 def default_base_url() -> str:
-    """Base URL from ``GRADIUM_API``, else the global endpoint."""
-    return base_url_for(os.getenv(ENDPOINT_ENV_VAR) or DEFAULT_ENDPOINT)
+    """Base URL from ``GRADIUM_BASE_URL``, else the global endpoint."""
+    return os.getenv(BASE_URL_ENV_VAR) or DEFAULT_BASE_URL
 
 
 def api_error(detail: str, request_id: Optional[str] = None) -> RuntimeError:

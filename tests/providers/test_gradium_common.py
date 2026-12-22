@@ -36,32 +36,22 @@ both = pytest.mark.parametrize("sync", [True, False], ids=["sync", "async"])
     "env, expected",
     [
         (None, "https://api.gradium.ai/api"),
-        ("eu.api.gradium.ai", "https://eu.api.gradium.ai/api"),
+        ("https://eu.api.gradium.ai/api/", "https://eu.api.gradium.ai/api"),
     ],
 )
-def test_endpoint_is_a_bare_host(gradium_env, monkeypatch, provider, env, expected):
-    """Users pick a region by host name alone; scheme and path are ours."""
+def test_base_url_env_selects_the_endpoint(gradium_env, monkeypatch, provider, env, expected):
+    """GRADIUM_BASE_URL is a full URL, like every {PROVIDER}_BASE_URL, and
+    picks a region without code changes."""
     if env:
-        monkeypatch.setenv("GRADIUM_API", env)
+        monkeypatch.setenv("GRADIUM_BASE_URL", env)
     assert provider().base_url == expected
 
 
 @PROVIDERS
-@pytest.mark.parametrize(
-    "env", ["https://eu.api.gradium.ai", "eu.api.gradium.ai/api", "eu.api.gradium.ai ", "host?x", "host#x", "user@host", "host\\evil"]
-)
-def test_malformed_endpoint_is_rejected(gradium_env, monkeypatch, provider, env):
-    """A URL where a host is expected would build a broken URL silently."""
-    monkeypatch.setenv("GRADIUM_API", env)
-    with pytest.raises(ValueError, match="Invalid Gradium endpoint"):
-        provider()
-
-
-@PROVIDERS
-def test_base_url_overrides_the_endpoint(gradium_env, monkeypatch, provider):
-    """base_url stays a full URL, as for every Esperanto provider (proxies,
-    self-hosted gateways)."""
-    monkeypatch.setenv("GRADIUM_API", "eu.api.gradium.ai")
+def test_base_url_overrides_the_env(gradium_env, monkeypatch, provider):
+    """An explicit base_url wins over the environment (proxies, self-hosted
+    gateways)."""
+    monkeypatch.setenv("GRADIUM_BASE_URL", "https://eu.api.gradium.ai/api")
     assert provider(base_url="http://localhost:8080/api/").base_url == (
         "http://localhost:8080/api"
     )

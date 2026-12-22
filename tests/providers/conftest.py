@@ -42,7 +42,7 @@ class FakeGradiumHttp:
 def gradium_env(monkeypatch):
     """A Gradium API key and the default endpoint."""
     monkeypatch.setenv("GRADIUM_API_KEY", "test-key")
-    monkeypatch.delenv("GRADIUM_API", raising=False)
+    monkeypatch.delenv("GRADIUM_BASE_URL", raising=False)
 
 
 @pytest.fixture

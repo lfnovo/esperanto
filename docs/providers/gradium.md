@@ -26,8 +26,8 @@ Gradium provides low-latency text-to-speech and speech-to-text in 15 languages. 
 # Gradium API key (required)
 GRADIUM_API_KEY="your-api-key"
 
-# Optional: regional endpoint host (default api.gradium.ai)
-GRADIUM_API="eu.api.gradium.ai"
+# Optional: base URL, e.g. a regional endpoint (default https://api.gradium.ai/api)
+GRADIUM_BASE_URL="https://eu.api.gradium.ai/api"
 ```
 
 ## Text-to-Speech
