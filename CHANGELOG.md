@@ -140,6 +140,13 @@ The following APIs are targeted for removal in 3.0. See the
 - Replace `OpenAICompatibleProfile(default_model=...)` with `default_models`.
 - Replace `DeepSeekLanguageModel` and `XAILanguageModel` with `AIFactory.create_language`.
 
+### Removed
+
+- **CI: `claude.yml` workflow** removed. The workflow that answered `@claude`
+  mentions in issues and PRs is deleted, and reviews on fork PRs no longer
+  queue a `Claude Code` run for approval. `cubic-dev-ai` covers automated PR
+  review since #138. (#452)
+
 ## [2.28.0] - 2026-10-03
 
 ### Added
