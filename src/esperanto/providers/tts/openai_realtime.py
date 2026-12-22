@@ -151,7 +151,7 @@ class OpenAIRealtimeSpeechMixin:
                 f"{', '.join(REALTIME_OUTPUT_FORMATS)}."
             )
         if response_format == "mp3" and _lameenc is None:
-            raise RuntimeError(MISSING_MP3_EXTRA_MESSAGE)
+            raise ImportError(MISSING_MP3_EXTRA_MESSAGE)
         return response_format, options
 
     def _realtime_url(self) -> str:
@@ -404,7 +404,7 @@ def encode_pcm(pcm: bytes, response_format: str) -> bytes:
             wav_file.writeframes(pcm)
         return buffer.getvalue()
     if _lameenc is None:
-        raise RuntimeError(MISSING_MP3_EXTRA_MESSAGE)
+        raise ImportError(MISSING_MP3_EXTRA_MESSAGE)
     encoder = _lameenc.Encoder()
     encoder.set_in_sample_rate(SAMPLE_RATE)
     encoder.set_channels(CHANNELS)

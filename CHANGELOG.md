@@ -25,7 +25,9 @@ after a minor release with migration guidance.
   `FutureWarning` that names the date and a Realtime model to use with the same
   provider. Models passed by name are sent as before; once OpenAI turns one off,
   OpenAI's own error is surfaced. Realtime models, OpenRouter and
-  OpenAI-compatible TTS emit no warning. (#365)
+  OpenAI-compatible TTS emit no warning. To silence it while you migrate, use
+  `warnings.filterwarnings("ignore", message="OpenAI retires", category=FutureWarning)`.
+  (#365)
 - **`AIFactory.create_text_to_speech("openai")` needs a model.** Without one it
   now raises a `ValueError` asking for a model, before any request, instead of
   OpenAI's raw 400. `OpenAITextToSpeechModel()` created directly with no model

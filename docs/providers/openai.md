@@ -478,7 +478,7 @@ pip install "esperanto[mp3]"
 It installs [`lameenc`](https://pypi.org/project/lameenc/), a small MP3 encoder
 with wheels for Windows, macOS and glibc Linux. It has no build for Alpine
 (musl) Linux; there, use `response_format="wav"` or `"pcm"`, which need nothing
-extra. Without the extra, an MP3 request raises a `RuntimeError` before
+extra. Without the extra, an MP3 request raises an `ImportError` before
 connecting that names the extra and these two formats.
 
 **Models:** pass one explicitly, for example `gpt-realtime-2.1-mini`. Do not use

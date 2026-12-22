@@ -347,14 +347,14 @@ async def test_agenerate_speech_mp3_uses_lameenc(model, async_ws, fake_lameenc):
 
 def test_missing_mp3_extra_raises_before_connecting(model, sync_ws, no_lameenc):
     fake = sync_ws()
-    with pytest.raises(RuntimeError, match=r'esperanto\[mp3\].*"wav" or\s+"pcm"'):
+    with pytest.raises(ImportError, match=r'esperanto\[mp3\].*"wav" or\s+"pcm"'):
         model.generate_speech("Hi")
     assert fake.calls == []
 
 
 async def test_missing_mp3_extra_raises_async(model, async_ws, no_lameenc):
     fake = async_ws()
-    with pytest.raises(RuntimeError, match=r"esperanto\[mp3\]"):
+    with pytest.raises(ImportError, match=r"esperanto\[mp3\]"):
         await model.agenerate_speech("Hi")
     assert fake.calls == []
 
