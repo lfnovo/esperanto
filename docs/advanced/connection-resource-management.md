@@ -108,6 +108,19 @@ They do not create a client solely to close it.
 Finish concurrent requests before closing a model, and do not access or replace
 its clients or call its close methods concurrently with cleanup.
 
+### Injected Client Ownership
+
+Assigning a client to `model.client` or `model.async_client` does not change
+its configuration, but the model's cleanup still acts on the assigned client.
+`close()` and `with model:` close the assigned synchronous client and warn if
+the assigned asynchronous client is open. `aclose()` and `async with model:`
+close both assigned clients. If a client is shared with other models or callers,
+closing one model can therefore close a client they still use; coordinate their
+lifetimes accordingly.
+
+Replacing an assigned client does not close the previous client. The caller is
+responsible for managing the previous client's lifetime.
+
 ### LangChain Client Ownership
 
 For providers that pass HTTP clients to LangChain, conversions from the same

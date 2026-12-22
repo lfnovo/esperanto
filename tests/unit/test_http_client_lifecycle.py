@@ -242,6 +242,52 @@ async def test_replaced_clients_are_used_for_real_requests():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("sync_context", [False, True], ids=["close", "with"])
+@pytest.mark.parametrize("async_context", [False, True], ids=["aclose", "async-with"])
+async def test_shared_injected_clients_follow_cleanup_paths(sync_context, async_context):
+    first, second = make_model(), make_model()
+    sync = httpx.Client(transport=httpx.MockTransport(response))
+    async_ = httpx.AsyncClient(transport=httpx.MockTransport(response))
+    first.client = second.client = sync
+    first.async_client = second.async_client = async_
+
+    with pytest.warns(ResourceWarning, match="aclose|async with"):
+        if sync_context:
+            with first:
+                pass
+        else:
+            first.close()
+    assert second.client is sync and sync.is_closed
+    assert second.async_client is async_ and not async_.is_closed
+
+    if async_context:
+        async with second:
+            pass
+    else:
+        await second.aclose()
+    assert first.async_client is async_ and async_.is_closed
+
+
+@pytest.mark.asyncio
+async def test_replacing_injected_clients_does_not_close_the_previous_pair():
+    model = make_model()
+    previous_sync = httpx.Client(transport=httpx.MockTransport(response))
+    previous_async = httpx.AsyncClient(transport=httpx.MockTransport(response))
+    sync = httpx.Client(transport=httpx.MockTransport(response))
+    async_ = httpx.AsyncClient(transport=httpx.MockTransport(response))
+    try:
+        model.client, model.async_client = previous_sync, previous_async
+        model.client, model.async_client = sync, async_
+        await model.aclose()
+        assert sync.is_closed and async_.is_closed
+        assert not previous_sync.is_closed and not previous_async.is_closed
+    finally:
+        await model.aclose()
+        previous_sync.close()
+        await previous_async.aclose()
+
+
+@pytest.mark.asyncio
 async def test_mixed_context_closes_real_pooled_connections(monkeypatch):
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     closed = asyncio.Queue()
