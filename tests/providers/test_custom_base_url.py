@@ -1,0 +1,266 @@
+"""A custom ``base_url`` reaches the wire for every HTTP provider (issue #374).
+
+Each case builds a provider with a custom ``base_url`` (through factory config
+and through the constructor argument), captures the first request with
+``httpx.MockTransport`` and aborts it, then asserts the request host and path
+prefix. Aborting the request keeps the test independent of each provider's
+response format.
+"""
+
+from __future__ import annotations
+
+import io
+import os
+from typing import Any, Dict, List
+
+import httpx
+import pytest
+
+from esperanto import AIFactory
+from esperanto.providers.vertex_auth import VertexAuthMixin
+
+CUSTOM_BASE_URL = "https://custom.example.test/v1"
+
+FACTORY_METHODS = {
+    "language": "create_language",
+    "embedding": "create_embedding",
+    "reranker": "create_reranker",
+    "speech_to_text": "create_speech_to_text",
+    "text_to_speech": "create_text_to_speech",
+}
+
+CASES = [
+    (service, provider)
+    for service, providers in AIFactory._provider_modules.items()
+    for provider in sorted(providers)
+    if provider != "transformers"
+]
+
+ENV = {
+    "OPENAI_API_KEY": "test",
+    "ANTHROPIC_API_KEY": "test",
+    "GOOGLE_API_KEY": "test",
+    "GROQ_API_KEY": "test",
+    "MISTRAL_API_KEY": "test",
+    "OPENROUTER_API_KEY": "test",
+    "PERPLEXITY_API_KEY": "test",
+    "COHERE_API_KEY": "test",
+    "CO_API_KEY": "test",
+    "JINA_API_KEY": "test",
+    "VOYAGE_API_KEY": "test",
+    "ELEVENLABS_API_KEY": "test",
+    "DEEPGRAM_API_KEY": "test",
+    "XAI_API_KEY": "test",
+    "MINIMAX_API_KEY": "test",
+    "OPENAI_COMPATIBLE_API_KEY": "test",
+    "AZURE_OPENAI_API_KEY": "test",
+    "AZURE_OPENAI_API_VERSION": "2024-10-21",
+    "VERTEX_PROJECT": "my-project",
+    "VERTEX_LOCATION": "europe-west4",
+}
+
+SCRUBBED_ENV = [
+    "OPENAI_BASE_URL",
+    "GEMINI_API_BASE_URL",
+    "OLLAMA_BASE_URL",
+    "OLLAMA_API_BASE",
+    "OPENROUTER_BASE_URL",
+    "PERPLEXITY_BASE_URL",
+    "XAI_BASE_URL",
+    "OPENAI_COMPATIBLE_BASE_URL",
+    "GOOGLE_CLOUD_PROJECT",
+    "GOOGLE_APPLICATION_CREDENTIALS",
+]
+
+
+class _Captured(Exception):
+    """Raised by the transport once the request has been recorded."""
+
+
+@pytest.fixture
+def provider_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in SCRUBBED_ENV:
+        monkeypatch.delenv(name, raising=False)
+    for name in list(os.environ):
+        if name.startswith(("AZURE_OPENAI_", "OPENAI_COMPATIBLE_")):
+            monkeypatch.delenv(name, raising=False)
+    for name, value in ENV.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(VertexAuthMixin, "_get_access_token", lambda self: "token")
+
+    async def _token(self: Any) -> str:
+        return "token"
+
+    monkeypatch.setattr(VertexAuthMixin, "_aget_access_token", _token)
+
+
+def _build(service: str, provider: str, via: str) -> Any:
+    cls = AIFactory._import_provider_class(service, provider)
+    # Azure needs a deployment name; the other providers have a default model.
+    kwargs = {"model_name": "deployment"} if provider == "azure" else {}
+    model = cls(base_url=CUSTOM_BASE_URL, **kwargs)
+    if via == "argument":
+        return model
+    model_name = model.model_name or model._get_default_model()
+    return getattr(AIFactory, FACTORY_METHODS[service])(
+        provider, model_name, config={"base_url": CUSTOM_BASE_URL}
+    )
+
+
+def _audio() -> io.BytesIO:
+    audio = io.BytesIO(b"\x00" * 16)
+    audio.name = "sample.mp3"
+    return audio
+
+
+async def _call(model: Any, service: str, asynchronous: bool) -> None:
+    if service == "language":
+        messages = [{"role": "user", "content": "hi"}]
+        if asynchronous:
+            await model.achat_complete(messages)
+        else:
+            model.chat_complete(messages)
+    elif service == "embedding":
+        if asynchronous:
+            await model.aembed(["hi"])
+        else:
+            model.embed(["hi"])
+    elif service == "reranker":
+        if asynchronous:
+            await model.arerank("q", ["doc"])
+        else:
+            model.rerank("q", ["doc"])
+    elif service == "speech_to_text":
+        if asynchronous:
+            await model.atranscribe(_audio())
+        else:
+            model.transcribe(_audio())
+    else:
+        voice = model.available_voices and next(iter(model.available_voices), "")
+        if asynchronous:
+            await model.agenerate_speech(text="hi", voice=voice or "alloy")
+        else:
+            model.generate_speech(text="hi", voice=voice or "alloy")
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("via", ["config", "argument"])
+@pytest.mark.parametrize(
+    "service,provider", CASES, ids=[f"{s}-{p}" for s, p in CASES]
+)
+async def test_custom_base_url_reaches_the_wire(
+    service: str, provider: str, via: str, asynchronous: bool, provider_env: None
+) -> None:
+    requests: List[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        raise _Captured
+
+    model = _build(service, provider, via)
+    transport = httpx.MockTransport(handle)
+    with httpx.Client(transport=transport) as client:
+        async with httpx.AsyncClient(transport=transport) as async_client:
+            model.client, model.async_client = client, async_client
+            with pytest.raises(Exception):
+                await _call(model, service, asynchronous)
+
+    assert requests, f"{service}/{provider} sent no request"
+    url = str(requests[0].url)
+    # Jina embedding takes base_url as the full endpoint URL.
+    assert url == CUSTOM_BASE_URL or url.startswith(CUSTOM_BASE_URL + "/"), url
+    if provider == "vertex" and service != "text_to_speech":
+        assert "/projects/my-project/locations/europe-west4/" in url
+
+
+GOOGLE_SERVICES = ["embedding", "language", "speech_to_text", "text_to_speech"]
+
+
+@pytest.mark.parametrize("service", GOOGLE_SERVICES)
+def test_google_env_host_gets_version_and_base_url_wins(
+    service: str, provider_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GEMINI_API_BASE_URL", "https://gateway.example.test/")
+    cls = AIFactory._import_provider_class(service, "google")
+
+    assert cls().base_url == "https://gateway.example.test/v1beta"
+    assert cls(base_url=CUSTOM_BASE_URL + "/").base_url == CUSTOM_BASE_URL
+
+
+def test_google_default_base_url(provider_env: None) -> None:
+    for service in GOOGLE_SERVICES:
+        cls = AIFactory._import_provider_class(service, "google")
+        assert (
+            cls().base_url == "https://generativelanguage.googleapis.com/v1beta"
+        )
+
+
+@pytest.mark.parametrize("service", ["language", "embedding"])
+def test_vertex_default_base_url_uses_location(
+    service: str, provider_env: None
+) -> None:
+    cls = AIFactory._import_provider_class(service, "vertex")
+    assert cls().base_url == "https://europe-west4-aiplatform.googleapis.com/v1"
+
+
+def _langchain_kwargs(monkeypatch: pytest.MonkeyPatch, target: str) -> Dict[str, Any]:
+    captured: Dict[str, Any] = {}
+
+    class Recorder:
+        def __init__(self, **kwargs: Any) -> None:
+            captured.update(kwargs)
+
+    module, name = target.rsplit(".", 1)
+    monkeypatch.setattr(__import__(module, fromlist=[name]), name, Recorder)
+    return captured
+
+
+def test_groq_to_langchain_carries_custom_base_url(
+    provider_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("langchain_groq")
+    from esperanto.providers.llm.groq import GroqLanguageModel
+
+    captured = _langchain_kwargs(monkeypatch, "langchain_groq.ChatGroq")
+    GroqLanguageModel(base_url="https://proxy.example.test/openai/v1").to_langchain()
+    # The Groq SDK appends /openai/v1 itself.
+    assert captured["base_url"] == "https://proxy.example.test"
+
+
+def test_groq_to_langchain_default_leaves_base_url_unset(
+    provider_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("langchain_groq")
+    from esperanto.providers.llm.groq import GroqLanguageModel
+
+    captured = _langchain_kwargs(monkeypatch, "langchain_groq.ChatGroq")
+    GroqLanguageModel().to_langchain()
+    assert "base_url" not in captured
+
+
+def test_vertex_to_langchain_carries_custom_base_url(
+    provider_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("langchain_google_genai")
+    from esperanto.providers.llm.vertex import VertexLanguageModel
+
+    captured = _langchain_kwargs(
+        monkeypatch, "langchain_google_genai.ChatGoogleGenerativeAI"
+    )
+    VertexLanguageModel(base_url=CUSTOM_BASE_URL).to_langchain()
+    assert captured["base_url"] == "https://custom.example.test"
+    assert captured["project"] == "my-project"
+    assert captured["location"] == "europe-west4"
+
+
+def test_vertex_to_langchain_default_leaves_base_url_unset(
+    provider_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("langchain_google_genai")
+    from esperanto.providers.llm.vertex import VertexLanguageModel
+
+    captured = _langchain_kwargs(
+        monkeypatch, "langchain_google_genai.ChatGoogleGenerativeAI"
+    )
+    VertexLanguageModel().to_langchain()
+    assert "base_url" not in captured

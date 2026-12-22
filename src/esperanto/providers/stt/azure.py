@@ -36,6 +36,7 @@ class AzureSpeechToTextModel(SpeechToTextModel):
         )
 
         self.azure_endpoint = (
+            self.base_url or
             self._config.get("azure_endpoint") or
             os.getenv("AZURE_OPENAI_ENDPOINT_STT") or
             os.getenv("AZURE_OPENAI_ENDPOINT")

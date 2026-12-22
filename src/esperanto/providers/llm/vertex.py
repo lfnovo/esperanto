@@ -57,7 +57,9 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
             )
 
         # Set base URL for Vertex AI
-        self.base_url = f"https://{self.location}-aiplatform.googleapis.com/v1".rstrip("/")
+        self.base_url = (
+            self.base_url or f"https://{self.location}-aiplatform.googleapis.com/v1"
+        ).rstrip("/")
 
         # Load credentials (service account file, ADC, or None for gcloud fallback)
         self._load_credentials()
@@ -418,6 +420,12 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
                         kwargs["response_schema"] = schema_payload
             if self._credentials is not None:
                 kwargs["credentials"] = self._credentials
+
+            default_base_url = f"https://{self.location}-aiplatform.googleapis.com/v1"
+            if self.base_url and self.base_url != default_base_url:
+                # LangChain expects the API host, without the version suffix.
+                custom_host = self.base_url[:-len("/v1")] if self.base_url.endswith("/v1") else self.base_url
+                kwargs["base_url"] = custom_host
 
             self._langchain_model = ChatGoogleGenerativeAI(**kwargs)
         return self._langchain_model

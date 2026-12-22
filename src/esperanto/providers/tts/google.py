@@ -47,7 +47,7 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
             base_url: Base URL for the API
             **kwargs: Additional arguments passed to the provider
         """
-        super().__init__(model_name=model_name, **kwargs)
+        super().__init__(model_name=model_name, base_url=base_url, **kwargs)
         
     def __post_init__(self):
         """Initialize HTTP clients."""
@@ -63,8 +63,13 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
             )
 
         # Set base URL
-        base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
-        self.base_url = f"{base_host}/v1beta"
+        # An explicit base_url is the full prefix (version included);
+        # GEMINI_API_BASE_URL is a host and gets /v1beta appended.
+        if self.base_url:
+            self.base_url = self.base_url.rstrip("/")
+        else:
+            base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
+            self.base_url = f"{base_host}/v1beta"
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()

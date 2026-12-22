@@ -44,8 +44,13 @@ class GoogleEmbeddingModel(EmbeddingModel):
             raise ValueError("Google API key not found")
 
         # Set base URL
-        base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
-        self.base_url = f"{base_host}/v1beta"
+        # An explicit base_url is the full prefix (version included);
+        # GEMINI_API_BASE_URL is a host and gets /v1beta appended.
+        if self.base_url:
+            self.base_url = self.base_url.rstrip("/")
+        else:
+            base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
+            self.base_url = f"{base_host}/v1beta"
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()

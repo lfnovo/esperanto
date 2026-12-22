@@ -42,6 +42,9 @@ if TYPE_CHECKING:
     from langchain_groq import ChatGroq
 
 
+_DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
+
+
 class GroqLanguageModel(LanguageModel):
     """Groq language model implementation."""
 
@@ -56,7 +59,7 @@ class GroqLanguageModel(LanguageModel):
             raise ValueError("Groq API key not found")
 
         # Set base URL for Groq's OpenAI-compatible API
-        self.base_url = "https://api.groq.com/openai/v1".rstrip("/")
+        self.base_url = (self.base_url or _DEFAULT_BASE_URL).rstrip("/")
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -540,6 +543,14 @@ class GroqLanguageModel(LanguageModel):
             "api_key": self.api_key,  # Pass the raw API key string
             "model_kwargs": {},
         }
+
+        base_url = self.base_url
+        if base_url and base_url != _DEFAULT_BASE_URL:
+            # The Groq SDK appends /openai/v1 to a bare host.
+            suffix = "/openai/v1"
+            langchain_kwargs["base_url"] = (
+                base_url[: -len(suffix)] if base_url.endswith(suffix) else base_url
+            )
 
         resolved_structured = resolve_structured_output(
             self.structured,

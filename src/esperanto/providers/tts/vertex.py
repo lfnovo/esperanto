@@ -32,7 +32,7 @@ class VertexTextToSpeechModel(VertexAuthMixin, TextToSpeechModel):
             vertex_project: Google Cloud project ID
             **kwargs: Additional arguments passed to the provider
         """
-        super().__init__(model_name=model_name, **kwargs)
+        super().__init__(model_name=model_name, base_url=base_url, **kwargs)
         
     def __post_init__(self):
         """Initialize HTTP clients and authentication."""
@@ -47,7 +47,7 @@ class VertexTextToSpeechModel(VertexAuthMixin, TextToSpeechModel):
             )
 
         # Set base URL for Cloud Text-to-Speech API
-        self.base_url = "https://texttospeech.googleapis.com/v1".rstrip("/")
+        self.base_url = (self.base_url or "https://texttospeech.googleapis.com/v1").rstrip("/")
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()

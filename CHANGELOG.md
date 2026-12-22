@@ -105,6 +105,17 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- `base_url` is no longer silently ignored by ten providers: Google (LLM,
+  embedding, STT, TTS), Vertex (LLM, embedding, TTS), Groq LLM, Mistral
+  embedding and Azure STT. Each resolves the argument or `config` value first,
+  then its existing environment variable, then its default, as the other
+  providers do. For Google, `base_url` is the full prefix including the version
+  (e.g. `https://proxy.example/v1beta`), while `GEMINI_API_BASE_URL` keeps
+  meaning a host with `/v1beta` appended. For Vertex, `base_url` replaces the
+  regional host and version; the `projects/.../locations/...` path is still built
+  from the configured project and location. Azure STT accepts `base_url` as the
+  endpoint, as Azure LLM, embedding and TTS already did. `to_langchain()` for
+  Groq and Vertex now carries a custom `base_url`. (#374)
 - Anthropic: Claude 5 and newer models (`claude-sonnet-5`, the default, and
   every later Sonnet, Opus, Haiku, Fable and Mythos model) reject `temperature`
   and `top_p`. Esperanto no longer sends either parameter to these models, in

@@ -41,10 +41,12 @@ GEMINI_API_KEY="AIza..."
 ```
 
 **Custom Base URL:**
-The `GEMINI_API_BASE_URL` environment variable allows you to override the default Gemini API endpoint. This is useful when:
+The `base_url` argument (or `config={"base_url": ...}`) and the `GEMINI_API_BASE_URL` environment variable override the default Gemini API endpoint. This is useful when:
 - The default endpoint is not accessible in your network
 - You need to use a proxy or alternative routing
 - You're testing with a mock or staging environment
+
+`base_url` is the full prefix including the API version (for example `https://custom-proxy.com/v1beta`) and wins over the environment variable. `GEMINI_API_BASE_URL` is a host only; Esperanto appends `/v1beta` to it.
 
 **Variable Priority:**
 1. Direct parameter in code (`api_key="..."`)
@@ -586,7 +588,17 @@ for task_type in task_types:
 ```
 
 ### Custom Base URL
-Override the default API endpoint:
+Override the default API endpoint per model with `base_url`, which includes the API version:
+
+```python
+model = AIFactory.create_language(
+    "google",
+    "gemini-2.5-flash",
+    config={"base_url": "https://custom-proxy.com/v1beta"},
+)
+```
+
+Or for every Google provider with `GEMINI_API_BASE_URL`, which takes a host and gets `/v1beta` appended:
 
 ```python
 import os
@@ -594,10 +606,12 @@ import os
 # Set custom base URL
 os.environ["GEMINI_API_BASE_URL"] = "https://custom-proxy.com"
 
-# All Google providers will use this URL
+# All Google providers will use https://custom-proxy.com/v1beta
 model = AIFactory.create_language("google", "gemini-2.5-flash")
 embedder = AIFactory.create_embedding("google", "text-embedding-004")
 ```
+
+An explicit `base_url` wins over `GEMINI_API_BASE_URL`.
 
 ### Timeout Configuration
 Customize request timeouts:
