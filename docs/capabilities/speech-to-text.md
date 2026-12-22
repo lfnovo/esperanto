@@ -119,9 +119,9 @@ result = transcriber.transcribe("audio.mp3")
 
 ### Verbose JSON Format
 
-Whisper models on the OpenAI, Groq and Azure providers auto-opt-in to verbose
-JSON so that segments and duration are available on the returned
-`TranscriptionResponse`. You don't need to pass any config:
+Whisper models on the OpenAI, Groq, Azure and OpenAI-compatible providers
+auto-opt-in to verbose JSON so that segments and duration are available on the
+returned `TranscriptionResponse`. You don't need to pass any config:
 
 ```python
 transcriber = AIFactory.create_speech_to_text("openai", "whisper-1")
@@ -151,6 +151,11 @@ transcriber = AIFactory.create_speech_to_text(
     "azure", "prod-stt", config={"response_format": "verbose_json"}
 )
 ```
+
+On Azure and OpenAI-compatible servers, Esperanto recognizes a Whisper model by
+"whisper" in the deployment or model name. If yours is named differently (e.g.
+`my-finetune`), it gets `json`, so set `verbose_json` as above to get segments
+and duration.
 
 Mistral natively returns segments as well, and exposes per-audio billing on
 `response.usage.input_seconds`. Providers that don't return segments

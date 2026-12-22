@@ -293,7 +293,7 @@ def test_whisper_model_requests_verbose_json_and_maps_segments(stt_model, tmp_pa
     audio_file.write_bytes(b"fake audio data")
     _post_payload(stt_model, VERBOSE_JSON_PAYLOAD)
 
-    response = stt_model.transcribe(str(audio_file))
+    response = stt_model.transcribe(str(audio_file), language="en")
 
     assert stt_model.client.post.call_args[1]["data"]["response_format"] == "verbose_json"
     assert response.duration == 3.5
