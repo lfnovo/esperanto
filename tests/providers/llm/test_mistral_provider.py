@@ -472,7 +472,8 @@ class TestToolCallValidation:
 
 MAGISTRAL_CONTENT = [
     {"type": "thinking", "thinking": [{"type": "text", "text": "The user asks for the capital."}]},
-    {"type": "text", "text": "Paris"},
+    {"type": "text", "text": "Par"},
+    {"type": "text", "text": "is"},
 ]
 
 
@@ -499,7 +500,9 @@ def _magistral_sse_lines():
                 {"type": "thinking", "thinking": [{"type": "text", "text": "Thinking about it"}]}
             ]}, "finish_reason": None}]},
         {"id": "s1", "created": 1, "model": "magistral-medium-latest", "choices": [
-            {"index": 0, "delta": {"content": [{"type": "text", "text": "Par"}]}, "finish_reason": None}]},
+            {"index": 0, "delta": {"content": [
+                {"type": "text", "text": "P"}, {"type": "text", "text": "ar"}
+            ]}, "finish_reason": None}]},
         {"id": "s1", "created": 1, "model": "magistral-medium-latest", "choices": [
             {"index": 0, "delta": {"content": "is"}, "finish_reason": "stop"}]},
     ]
@@ -527,7 +530,11 @@ async def test_magistral_list_content_joins_text_chunks_async(mistral_model):
 
 def test_magistral_list_content_structured_output(mistral_model):
     mistral_model.structured = {"type": "json_schema", "schema": MistralCapitalResponse}
-    content = [MAGISTRAL_CONTENT[0], {"type": "text", "text": '{"capital":"Paris"}'}]
+    content = [
+        MAGISTRAL_CONTENT[0],
+        {"type": "text", "text": '{"capital":'},
+        {"type": "text", "text": '"Paris"}'},
+    ]
     mistral_model.client.post = Mock(return_value=_magistral_response(content))
     response = mistral_model.chat_complete([{"role": "user", "content": "Capital?"}])
     assert response.content == '{"capital":"Paris"}'
