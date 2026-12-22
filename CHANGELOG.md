@@ -30,7 +30,9 @@ after a minor release with migration guidance.
   silently ignoring them; garbage-collection cleanup still suppresses them.
   To keep the old behaviour, wrap the call in `contextlib.suppress(Exception)`.
   (#379)
-- Repeated `to_langchain()` calls on the same model reuse one HTTP client
+- On the providers that pass HTTP clients to LangChain (OpenAI, Azure
+  OpenAI, Groq, OpenRouter, Perplexity and OpenAI-compatible endpoints),
+  repeated `to_langchain()` calls on the same model reuse one HTTP client
   pair instead of creating a new one each time. Closing the Esperanto model
   does not close that pair. (#379)
 
