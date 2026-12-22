@@ -1,0 +1,19 @@
+decisions/D-023-deprecate-before-removing.md
+  s_c0b893f38f6d29::t_f4cbeebc0b7ce1 12-13,15-17,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1519866df3ba64b3f543f09260b899e0ac8e1431",
+  "prompts": {},
+  "sessions": {
+    "s_c0b893f38f6d29": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "808e301d-348e-4ba7-8253-6327b35c0986",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
