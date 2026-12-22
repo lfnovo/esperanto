@@ -450,7 +450,10 @@ async def test_proxy_settings_are_honoured(sync, monkeypatch):
 
 
 @both
-async def test_configured_timeout_bounds_the_websocket_handshake(sync):
+@pytest.mark.parametrize("source", ["config", "env"])
+async def test_configured_timeout_bounds_the_websocket_handshake(
+    sync, source, monkeypatch
+):
     """``timeout`` (config or ESPERANTO_TTS_TIMEOUT) applies to opening the
     dialogue session too, not only to REST calls: a server that accepts the
     connection but never answers the handshake releases the caller."""
@@ -462,9 +465,12 @@ async def test_configured_timeout_bounds_the_websocket_handshake(sync):
 
     server = await asyncio.start_server(silent, "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
-    model = GradiumTextToSpeechModel(
-        base_url=f"http://127.0.0.1:{port}/api", config={"timeout": 0.2}
-    )
+    base_url = f"http://127.0.0.1:{port}/api"
+    if source == "env":
+        monkeypatch.setenv("ESPERANTO_TTS_TIMEOUT", "0.2")
+        model = GradiumTextToSpeechModel(base_url=base_url)
+    else:
+        model = GradiumTextToSpeechModel(base_url=base_url, config={"timeout": 0.2})
     call = (
         asyncio.to_thread(model.generate_multi_speaker_speech, DIALOGUE, SPEAKERS)
         if sync
