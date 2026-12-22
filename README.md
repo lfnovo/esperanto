@@ -245,6 +245,7 @@ for model in claude_models:
 # Example output:
 # claude-opus-5-5 - Context: 1000000 tokens
 # claude-sonnet-5-5 - Context: 1000000 tokens
+# claude-fable-5-2 - Context: 1000000 tokens
 # claude-fable-5-1 - Context: 1000000 tokens
 # ...
 

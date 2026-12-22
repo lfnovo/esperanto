@@ -48,6 +48,9 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Anthropic: the static model list used for offline fallback and
+  `AIFactory.get_provider_models("anthropic")` now includes Claude Fable 5.2
+  (`claude-fable-5-2`) with its 1M-token context window.
 - Anthropic: Claude Fable 5.2 (`claude-fable-5-2`) and Claude Mythos 5.2
   (`claude-mythos-5-2`) reject forced tool choice like Fable 5.1 and Mythos 5.1.
   `tool_choice="required"` or a specific tool now falls back to `"auto"` with a
