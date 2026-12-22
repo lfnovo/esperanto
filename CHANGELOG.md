@@ -40,6 +40,12 @@ after a minor release with migration guidance.
   unchanged and still require `api_version`; the error message now points to
   the `/openai/v1` alternative. `to_langchain()` is not adapted for v1
   endpoints. (#262)
+- **Gradium provider (speech-to-text and text-to-speech).** Adds
+  `AIFactory.create_speech_to_text("gradium")`,
+  `AIFactory.create_text_to_speech("gradium")`, and two- or three-voice
+  dialogue through `generate_multi_speaker_speech` (Gradium Full-Duplex TTS,
+  model `full-duplex-tts`) with `GRADIUM_API_KEY` and optional
+  `GRADIUM_BASE_URL`. `websockets` is now a base dependency.
 
 ### Fixed
 
@@ -101,10 +107,6 @@ The following APIs are targeted for removal in 3.0. See the
 **Pending separately.** The proposed 3.0 change to the default for score
 normalization in Cohere, Jina and Voyage depends on the 2.x opt-in and warning
 in #377. No score behaviour changes in this release.
-### Added
-
-- **Gradium provider (speech-to-text and text-to-speech).**
-  Add support for `AIFactory.create_speech_to_text("gradium")`, `AIFactory.create_text_to_speech("gradium")`, and two- or three-voice dialogue through `generate_multi_speaker_speech` (Gradium Full-Duplex TTS, model `full-duplex-tts`).
 
 ## [2.28.0] - 2026-10-03
 
