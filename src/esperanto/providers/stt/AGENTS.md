@@ -155,8 +155,8 @@ return TranscriptionResponse(
 
 #### Hot-Swap-First Defaults
 
-For Whisper-family providers (OpenAI, Groq, Azure), Esperanto requests
-`response_format="verbose_json"` in `_get_api_kwargs()` so callers get segments
+For Whisper-named models on OpenAI, Groq, Azure and OpenAI-Compatible, Esperanto
+requests `response_format="verbose_json"` in `_get_api_kwargs()` so callers get segments
 and duration without any opt-in. Mistral and other providers that natively
 return segments must NOT set `response_format`.
 

@@ -20,6 +20,11 @@ after a minor release with migration guidance.
 
 ### Added
 
+- **Segments and duration for the OpenAI-compatible STT provider.** Whisper-named
+  models now request `response_format=verbose_json`, so `TranscriptionResponse`
+  carries `segments`, `duration` and the detected `language` from servers such as
+  Speaches, LocalAI and whisper.cpp. Other models keep `json` (segments stay
+  `None`), and `config["response_format"]` overrides the choice.
 - **Eden AI built-in profile.** Eden AI is now available as an
   OpenAI-compatible profile serving language and embedding, via
   `AIFactory.create_language("edenai", "gpt-5.5")` and

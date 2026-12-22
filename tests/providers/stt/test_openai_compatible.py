@@ -267,6 +267,90 @@ def test_transcribe_with_language_and_prompt(stt_model, tmp_path):
     assert data["prompt"] == "This is a technical discussion"
 
 
+# Payload shape served by Whisper-based servers (Speaches/faster-whisper-server,
+# LocalAI, whisper.cpp server) for response_format=verbose_json.
+VERBOSE_JSON_PAYLOAD = {
+    "text": "Hello world.",
+    "language": "english",
+    "duration": 3.5,
+    "segments": [
+        {"id": 0, "start": 0.0, "end": 1.5, "text": "Hello", "avg_logprob": -0.2},
+        {"id": 1, "start": 1.5, "end": 3.5, "text": " world."},
+    ],
+}
+
+
+def _post_payload(model, payload):
+    model.client.post.side_effect = None
+    model.client.post.return_value = Mock(
+        status_code=200, json=Mock(return_value=payload)
+    )
+
+
+def test_whisper_model_requests_verbose_json_and_maps_segments(stt_model, tmp_path):
+    """Whisper-named models get verbose_json; segments and duration are mapped."""
+    audio_file = tmp_path / "test.mp3"
+    audio_file.write_bytes(b"fake audio data")
+    _post_payload(stt_model, VERBOSE_JSON_PAYLOAD)
+
+    response = stt_model.transcribe(str(audio_file), language="en")
+
+    assert stt_model.client.post.call_args[1]["data"]["response_format"] == "verbose_json"
+    assert response.duration == 3.5
+    assert response.language == "english"
+    assert [(s.start, s.end, s.text) for s in response.segments] == [
+        (0.0, 1.5, "Hello"),
+        (1.5, 3.5, " world."),
+    ]
+    assert response.segments[0].metadata == {"id": 0, "avg_logprob": -0.2}
+    assert response.provider == "openai-compatible"
+
+
+@pytest.mark.asyncio
+async def test_atranscribe_maps_segments(stt_model, tmp_path):
+    audio_file = tmp_path / "test.mp3"
+    audio_file.write_bytes(b"fake audio data")
+    stt_model.async_client.post.side_effect = None
+    stt_model.async_client.post.return_value = Mock(
+        status_code=200, json=Mock(return_value=VERBOSE_JSON_PAYLOAD)
+    )
+
+    response = await stt_model.atranscribe(str(audio_file))
+
+    data = stt_model.async_client.post.call_args[1]["data"]
+    assert data["response_format"] == "verbose_json"
+    assert len(response.segments) == 2
+    assert response.duration == 3.5
+
+
+def test_non_whisper_model_gets_json_and_no_segments(tmp_path):
+    """A non-Whisper model would be rejected with verbose_json, so it gets json."""
+    model = OpenAICompatibleSpeechToTextModel(
+        model_name="gpt-4o-transcribe", base_url="http://localhost:8000"
+    )
+    model.client = Mock()
+    _post_payload(model, {"text": "plain"})
+    audio_file = tmp_path / "test.mp3"
+    audio_file.write_bytes(b"fake audio data")
+
+    response = model.transcribe(str(audio_file), language="en")
+
+    assert model.client.post.call_args[1]["data"]["response_format"] == "json"
+    assert response.text == "plain"
+    assert response.segments is None
+    assert response.duration is None
+    assert response.language == "en"
+
+
+def test_config_response_format_overrides_model_heuristic():
+    model = OpenAICompatibleSpeechToTextModel(
+        model_name="my-finetune",
+        base_url="http://localhost:8000",
+        config={"response_format": "verbose_json"},
+    )
+    assert model._get_api_kwargs()["response_format"] == "verbose_json"
+
+
 def test_models(stt_model):
     """Test that the models property works with HTTP."""
     models = stt_model.models
