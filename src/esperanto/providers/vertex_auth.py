@@ -116,6 +116,20 @@ class VertexAuthMixin:
 
     def _get_access_token(self) -> str:
         """Get an OAuth 2.0 access token for Google Cloud APIs."""
+        refresh, owner = self._claim_refresh()
+        # Never wait for an executor job here: this may be that worker, or
+        # the only thread available to run it. The token lock protects I/O.
+        if not owner:
+            return self._read_or_refresh_token()
+        try:
+            token = self._read_or_refresh_token()
+        except BaseException as exc:
+            refresh.set_exception(exc)
+            raise
+        refresh.set_result(token)
+        return token
+
+    def _read_or_refresh_token(self) -> str:
         with self._get_token_lock():
             # Prefer resolved google-auth credentials (service account or ADC).
             creds = getattr(self, "_credentials", None)
@@ -182,19 +196,8 @@ class VertexAuthMixin:
                     return self._access_token
             finally:
                 lock.release()
-        # Only elect a worker here. Never hold the guard during credential I/O.
-        with _REFRESH_GUARD:
-            refresh = self._inflight_refresh
-            if refresh is None or refresh.done():
-                start = True
-                refresh = self._inflight_refresh = Future()
-                # Cancelling an individual wrap_future must not cancel the work.
-                refresh.set_running_or_notify_cancel()
-            else:
-                start = False
-
-        if start:
-            refresh.add_done_callback(self._clear_refresh)
+        refresh, submit = self._claim_refresh()
+        if submit:
             try:
                 asyncio.get_running_loop().run_in_executor(
                     None, copy_context().run, self._refresh_token, refresh
@@ -203,6 +206,18 @@ class VertexAuthMixin:
                 refresh.set_exception(exc)
                 raise
         return await asyncio.wrap_future(refresh)
+
+    def _claim_refresh(self) -> tuple[Future[str], bool]:
+        """Publish a single result per model before starting any blocking I/O."""
+        with _REFRESH_GUARD:
+            refresh = self._inflight_refresh
+            if refresh is not None and not refresh.done():
+                return refresh, False
+            refresh = self._inflight_refresh = Future()
+            # Cancelling an individual wrap_future must not cancel the work.
+            refresh.set_running_or_notify_cancel()
+            refresh.add_done_callback(self._clear_refresh)
+            return refresh, True
 
     def _refresh_token(self, refresh: Future[str]) -> None:
         # Publish from the worker, independent of the initiating event loop.

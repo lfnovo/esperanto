@@ -256,7 +256,8 @@ async def test_cancelled_waiters_do_not_cancel_shared_refresh():
     assert model._credentials.refresh_calls == 1
 
 
-async def test_refresh_failure_shared_across_loops_then_retried():
+@pytest.mark.parametrize("owner", ["sync", "other_loop"])
+async def test_refresh_failure_shared_then_retried(owner):
     started = asyncio.Event()
     release = threading.Event()
     loop = asyncio.get_running_loop()
@@ -270,7 +271,10 @@ async def test_refresh_failure_shared_across_loops_then_retried():
     model = _Dummy()
     credentials = model._credentials = _Credentials(fail_once)
     with ThreadPoolExecutor(max_workers=1) as pool:
-        other = pool.submit(asyncio.run, model._aget_access_token())
+        if owner == "sync":
+            other = pool.submit(model._get_access_token)
+        else:
+            other = pool.submit(asyncio.run, model._aget_access_token())
         try:
             await asyncio.wait_for(started.wait(), 2)
             waiter = asyncio.create_task(model._aget_access_token())
@@ -287,6 +291,25 @@ async def test_refresh_failure_shared_across_loops_then_retried():
     assert credentials.refresh_calls == 1
     assert await model._aget_access_token() == "refreshed-token"
     assert credentials.refresh_calls == 2
+
+
+async def test_sync_caller_can_run_refresh_before_queued_worker():
+    model = _Dummy()
+    model._credentials = _Credentials()
+    loop = asyncio.get_running_loop()
+    # Hold the executor job in the queue until the synchronous call returns.
+    with patch.object(loop, "run_in_executor") as submit:
+        waiter = asyncio.create_task(model._aget_access_token())
+        await asyncio.sleep(0)
+        _, run, *args = submit.call_args.args
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        sync = pool.submit(model._get_access_token)
+        try:
+            assert sync.result(timeout=2) == "refreshed-token"
+        finally:
+            run(*args)
+    assert await asyncio.wait_for(waiter, 2) == "refreshed-token"
+    assert model._credentials.refresh_calls == 1
 
 
 async def test_refresh_submission_failure_allows_retry():
@@ -339,7 +362,11 @@ async def test_sync_and_async_calls_share_refresh(monkeypatch, first):
 
     credentials = _Credentials(block)
     async with _provider(monkeypatch, "llm", credentials) as (model, requests):
-        with ThreadPoolExecutor(max_workers=1) as pool:
+        loop = asyncio.get_running_loop()
+        with (
+            ThreadPoolExecutor(max_workers=1) as pool,
+            patch.object(loop, "run_in_executor", wraps=loop.run_in_executor) as submit,
+        ):
             timer.start()
             if first == "sync":
                 sync_result = pool.submit(model._get_access_token)
@@ -365,6 +392,7 @@ async def test_sync_and_async_calls_share_refresh(monkeypatch, first):
             assert await asyncio.wait_for(async_result, 5) == "ok"
             assert sync_result.result(timeout=3) == "refreshed-token"
     assert overlapped
+    assert submit.call_count == (0 if first == "sync" else 1)
     assert credentials.refresh_calls == 1
     assert len(requests) == 1
 
