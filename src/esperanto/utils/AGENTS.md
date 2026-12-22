@@ -65,7 +65,7 @@ Providers must:
 
 **Usage in Providers:**
 
-The httpx clients get this setting on first access through `HttpConnectionMixin` (`connect.py`). A provider calls `self._create_http_clients()` to initialize client state once its API key and base URL are set (usually at the end of `__post_init__`; Google and Vertex embedding call it from `__init__`).
+Default httpx clients receive this setting when created on first access through `HttpConnectionMixin` (`connect.py`); injected clients retain their own settings. A provider calls `self._create_http_clients()` to initialize client state once its API key and base URL are set (usually at the end of `__post_init__`; Google and Vertex embedding call it from `__init__`).
 
 **Validation:**
 
@@ -94,7 +94,7 @@ Provides SSL verification configuration (ssl.py:12).
 
 **Usage in Providers:**
 
-The httpx clients get this setting on first access through `HttpConnectionMixin` (`connect.py`). A provider calls `self._create_http_clients()` to initialize client state once its API key and base URL are set (usually at the end of `__post_init__`; Google and Vertex embedding call it from `__init__`).
+Default httpx clients receive this setting when created on first access through `HttpConnectionMixin` (`connect.py`); injected clients retain their own settings. A provider calls `self._create_http_clients()` to initialize client state once its API key and base URL are set (usually at the end of `__post_init__`; Google and Vertex embedding call it from `__init__`).
 
 **Return Types:**
 

@@ -53,8 +53,8 @@ All providers use httpx for HTTP requests:
 
 - `self.client`: Synchronous httpx.Client
 - `self.async_client`: Async httpx.AsyncClient
-- Both configured with timeout and SSL settings from mixins
-- Created on first access after `_create_http_clients()` initializes state in `HttpConnectionMixin` (`utils/connect.py`)
+- Default clients are configured with timeout and SSL settings from mixins
+- Default clients are created on first access after `_create_http_clients()` initializes state in `HttpConnectionMixin` (`utils/connect.py`); injected clients keep their own settings
 
 ### Model Discovery
 

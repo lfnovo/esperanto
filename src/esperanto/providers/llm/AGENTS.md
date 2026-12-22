@@ -70,10 +70,10 @@ def __post_init__(self):
     super().__post_init__()
     self.api_key = self.api_key or os.getenv("PROVIDER_API_KEY")
     self.base_url = self.base_url or "https://api.provider.com/v1"
-    self._create_http_clients()  # Initializes state; clients are created on first use
+    self._create_http_clients()  # Initializes state; default clients are created on first use
 ```
 
-`HttpConnectionMixin` (`utils/connect.py`) applies timeout and SSL configuration when each client is first accessed.
+`HttpConnectionMixin` (`utils/connect.py`) applies timeout and SSL configuration when it creates a default client. Injected clients retain their caller-provided settings.
 
 ### Streaming Implementation
 

@@ -1,7 +1,7 @@
 # Connection Resource Management
 ## HTTP Client Management
 
-All Esperanto providers that use HTTP connections (LLM, Embedding, Reranker, STT, TTS) create their synchronous and asynchronous HTTP clients separately on first use. Use explicit cleanup to release connections promptly.
+By default, Esperanto providers that use HTTP connections (LLM, Embedding, Reranker, STT, TTS) create their synchronous and asynchronous HTTP clients separately on first use. Default clients receive the configured timeout and SSL settings; clients supplied by the caller retain their own settings. Use explicit cleanup to release connections promptly.
 
 ### Default Behavior (Automatic Cleanup)
 
