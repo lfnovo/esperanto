@@ -48,6 +48,10 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Anthropic: Claude Fable 5.2 (`claude-fable-5-2`) and Claude Mythos 5.2
+  (`claude-mythos-5-2`) reject forced tool choice like Fable 5.1 and Mythos 5.1.
+  `tool_choice="required"` or a specific tool now falls back to `"auto"` with a
+  `UserWarning` instead of failing with a 400. (#369)
 - OpenAI-compatible `to_langchain()` now forwards the instance `extra_body`
   to `ChatOpenAI(extra_body=...)`, with the same reserved keys stripped as the
   native calls, so fields such as `chat_template_kwargs` reach vLLM and
