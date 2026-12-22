@@ -104,7 +104,7 @@ for segment in result.segments or []:
 - `language` must be well formed: `"en "` raises `ValueError`.
 - `audio_file` is a path (`str` or `pathlib.Path`) or a binary file object.
 - Gradium decodes PCM WAV and Ogg Opus only. Other formats (MP3, M4A, mu-law WAV, …) raise `ValueError`; convert them first, e.g. `ffmpeg -i in.mp3 -c:a libopus out.opus`.
-- `duration` and `usage.input_seconds` are computed from the audio sent, which is what Gradium bills.
+- `duration` and `usage.input_seconds` are computed from the audio header, since Gradium reports no usage. Gradium bills speech-to-text per second of audio transcribed (2 credits per second); see [Credits](https://docs.gradium.ai/guides/credits) and [Pricing](https://gradium.ai/pricing).
 
 ## Errors
 

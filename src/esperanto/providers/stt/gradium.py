@@ -237,7 +237,9 @@ class GradiumSpeechToTextModel(SpeechToTextModel):
             text=" ".join(segment.text for segment in segments),
             language=None if language == _ANY_LANGUAGE else language,
             duration=audio.duration,
-            # Gradium bills per second of audio sent and reports no usage.
+            # Gradium reports no usage. It bills STT per second of audio
+            # transcribed (2 credits/s): https://docs.gradium.ai/guides/credits
+            # and https://gradium.ai/pricing
             usage=TranscriptionUsage(input_seconds=audio.duration),
             model=self.get_model_name(),
             provider=self.provider,

@@ -285,6 +285,8 @@ the provider's real capabilities.
 - HTTP helpers in `providers/gradium_common.py` (shared with TTS): 5xx are
   retried only for GET, HEAD, and OPTIONS. POST requests fail on the first
   5xx; 3xx are logged and fail.
+- Billing reference for `usage.input_seconds`:
+  https://docs.gradium.ai/guides/credits (per second of audio transcribed).
 - No `prompt`.
 
 ### Mistral Voxtral
