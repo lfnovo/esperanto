@@ -490,3 +490,25 @@ def test_error_message_mentions_both_env_vars(monkeypatch):
     error_message = str(exc_info.value)
     assert "OPENAI_COMPATIBLE_BASE_URL_TTS" in error_message
     assert "OPENAI_COMPATIBLE_BASE_URL" in error_message
+
+
+# --- No OpenAI retirement warning (#365) -------------------------------------
+
+
+async def test_no_retirement_warning(tts_model):
+    """Only the `openai` provider warns; this one shares the Legacy code silently."""
+    import warnings
+
+    from esperanto.providers.tts.openai import (
+        OpenAILegacyTextToSpeechModel,
+        OpenAITextToSpeechModel,
+    )
+
+    # Reuses the /audio/speech request code, not the `openai` provider (D-024).
+    assert isinstance(tts_model, OpenAILegacyTextToSpeechModel)
+    assert not isinstance(tts_model, OpenAITextToSpeechModel)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        tts_model.generate_speech(text="Hello", voice="alloy")
+        await tts_model.agenerate_speech(text="Hello", voice="alloy")
+    assert not [w for w in caught if issubclass(w.category, FutureWarning)]

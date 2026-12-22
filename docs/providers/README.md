@@ -99,7 +99,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 - **[Anthropic](./anthropic.md)**: Claude Sonnet 5.5, Opus 5.5 (excellent reasoning, 1M-token context)
 
 **Best for Reasoning:**
-- **[Anthropic](./anthropic.md)**: Claude Opus 5.5, Fable 5.1 (complex reasoning)
+- **[Anthropic](./anthropic.md)**: Claude Opus 5.5, Fable 5.2 (complex reasoning)
 - **[DeepSeek](./deepseek.md)**: deepseek-reasoner (step-by-step reasoning)
 - **[SiliconFlow](./siliconflow.md)**: DeepSeek and Qwen model access through one OpenAI-compatible API
 - **[OpenAI](./openai.md)**: o1, o3, o4 series (advanced reasoning)

@@ -2,6 +2,7 @@
 
 import logging
 import sys
+import threading
 import warnings
 from abc import ABC
 from inspect import getattr_static
@@ -60,12 +61,52 @@ class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):
     - Provider-specific __post_init__() that calls super().__post_init__()
     """
 
-    # Type annotations only; the actual instances are assigned by
-    # _create_http_clients() during each provider's __post_init__.
-    client: httpx.Client
-    async_client: httpx.AsyncClient
-
     CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = frozenset({"timeout", "verify_ssl", "ssl_ca_bundle"})
+
+    def _http_client_lock(self) -> threading.RLock:
+        # setdefault also supports providers whose construction failed before
+        # _create_http_clients and concurrent first access to a new instance.
+        return self.__dict__.setdefault("_http_client_lock_value", threading.RLock())
+
+    @property
+    def client(self) -> httpx.Client:
+        """Return the sync client, creating it only when first needed."""
+        with self._http_client_lock():
+            client = self.__dict__.get("_client")
+            if client is None:
+                client = httpx.Client(timeout=self._get_timeout(), verify=self._get_ssl_verify())
+                self.__dict__["_client"] = client
+            return client
+
+    @client.setter
+    def client(self, value: httpx.Client | None) -> None:
+        with self._http_client_lock():
+            self.__dict__["_client"] = value
+
+    @client.deleter
+    def client(self) -> None:
+        with self._http_client_lock():
+            self.__dict__.pop("_client", None)
+
+    @property
+    def async_client(self) -> httpx.AsyncClient:
+        """Return the async client, creating it only when first needed."""
+        with self._http_client_lock():
+            client = self.__dict__.get("_async_client")
+            if client is None:
+                client = httpx.AsyncClient(timeout=self._get_timeout(), verify=self._get_ssl_verify())
+                self.__dict__["_async_client"] = client
+            return client
+
+    @async_client.setter
+    def async_client(self, value: httpx.AsyncClient | None) -> None:
+        with self._http_client_lock():
+            self.__dict__["_async_client"] = value
+
+    @async_client.deleter
+    def async_client(self) -> None:
+        with self._http_client_lock():
+            self.__dict__.pop("_async_client", None)
 
     def _apply_config_attributes(self, config: Mapping[str, Any]) -> None:
         """Apply public instance data only. Other options remain available in _config."""
@@ -82,7 +123,7 @@ class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):
             setattr(self, key, value)
 
     def _create_http_clients(self) -> None:
-        """Create HTTP clients with configured timeout and SSL settings.
+        """Initialize client state; clients are built with current settings on use.
 
         Proxy configuration is handled automatically by httpx via
         HTTP_PROXY, HTTPS_PROXY, and NO_PROXY environment variables.
@@ -95,53 +136,63 @@ class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):
         if base_url:
             self.base_url = base_url.rstrip("/")
 
-        timeout = self._get_timeout()
-        verify = self._get_ssl_verify()
-        self.client = httpx.Client(timeout=timeout, verify=verify)
-        self.async_client = httpx.AsyncClient(timeout=timeout, verify=verify)
+        with self._http_client_lock():
+            self.__dict__["_client"] = None
+            self.__dict__["_async_client"] = None
 
     def _create_langchain_http_clients(self) -> tuple[httpx.Client, httpx.AsyncClient]:
-        """Create new HTTP clients for LangChain integration.
+        """Return the independent HTTP clients shared by this model's LangChain conversions.
 
-        Creates fresh httpx clients with the same configuration (timeout, SSL)
-        as the provider's clients. This ensures LangChain has its own clients that
-        won't be closed when the Esperanto model is garbage collected.
+        These clients are not closed with the Esperanto model, so LangChain
+        models can continue to use them after the provider is closed.
 
         Proxy configuration is handled automatically by httpx via environment variables.
 
         Returns:
             Tuple of (sync_client, async_client) for use with LangChain.
         """
-        timeout = self._get_timeout()
-        verify = self._get_ssl_verify()
-        return (
-            httpx.Client(timeout=timeout, verify=verify),
-            httpx.AsyncClient(timeout=timeout, verify=verify),
-        )
+        with self._http_client_lock():
+            clients = self.__dict__.get("_langchain_http_clients")
+            if clients is None:
+                timeout = self._get_timeout()
+                verify = self._get_ssl_verify()
+                sync_client = httpx.Client(timeout=timeout, verify=verify)
+                try:
+                    async_client = httpx.AsyncClient(timeout=timeout, verify=verify)
+                except BaseException:
+                    sync_client.close()
+                    raise
+                clients = (sync_client, async_client)
+                self.__dict__["_langchain_http_clients"] = clients
+            return clients
 
-    def close(self):
-        """Explicitly close HTTP clients."""
-        try:
-            if (
-                hasattr(self, "client")
-                and self.client is not None
-                and not self.client.is_closed
-            ):
-                self.client.close()
-        except Exception:
-            pass  # Ignore cleanup errors
+    def close(self) -> None:
+        """Close the sync client and warn if an async client still needs closing."""
+        with self._http_client_lock():
+            client = self.__dict__.get("_client")
+            async_client = self.__dict__.get("_async_client")
+            try:
+                if client is not None and not client.is_closed:
+                    client.close()
+            finally:
+                if async_client is not None and not async_client.is_closed:
+                    warnings.warn(
+                        "The async HTTP client is still open; use await aclose() or async with.",
+                        ResourceWarning,
+                        stacklevel=2,
+                    )
 
-    async def aclose(self):
-        """Asynchronously close HTTP clients."""
+    async def aclose(self) -> None:
+        """Close both clients that have been created, without creating new ones."""
+        with self._http_client_lock():
+            client = self.__dict__.get("_client")
+            async_client = self.__dict__.get("_async_client")
         try:
-            if (
-                hasattr(self, "async_client")
-                and self.async_client is not None
-                and not self.async_client.is_closed
-            ):
-                await self.async_client.aclose()
-        except Exception:
-            pass  # Ignore cleanup errors
+            if async_client is not None and not async_client.is_closed:
+                await async_client.aclose()
+        finally:
+            if client is not None and not client.is_closed:
+                client.close()
 
     def __enter__(self):
         """Context manager entry."""

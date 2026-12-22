@@ -11,7 +11,7 @@ Esperanto is a powerful Python library that provides a unified interface for int
 ## Why Esperanto? 🚀
 
 **🪶 Ultra-Lightweight Architecture**
-- **Direct HTTP Communication**: All providers communicate directly via HTTP APIs using `httpx` - no bulky vendor SDKs required
+- **Direct API Communication**: API-backed providers talk to their APIs directly, over HTTP with `httpx` or, where an API requires it (OpenAI's Realtime text-to-speech), over a WebSocket with `websockets` - no bulky vendor SDKs required
 - **Minimal Dependencies**: Unlike LangChain and similar frameworks, Esperanto has a tiny footprint with zero overhead layers
 - **Production-Ready Performance**: Direct API calls mean faster response times and lower memory usage
 
@@ -119,6 +119,19 @@ This installs:
 - `scikit-learn` - Advanced embedding features
 - `numpy` - Numerical computations
 - `mxbai-rerank` - Mixedbread v2 reranking
+
+**MP3 from OpenAI's Realtime models**
+
+OpenAI's Realtime text-to-speech models (for example `gpt-realtime-2.1-mini`,
+used through the `openai` provider) return raw audio. MP3, the default format,
+needs the mp3 extra; WAV and PCM work without it:
+
+```bash
+pip install "esperanto[mp3]"
+```
+
+This installs:
+- `lameenc` - A small MP3 encoder
 
 **LangChain Integration**
 
@@ -245,6 +258,7 @@ for model in claude_models:
 # Example output:
 # claude-opus-5-5 - Context: 1000000 tokens
 # claude-sonnet-5-5 - Context: 1000000 tokens
+# claude-fable-5-2 - Context: 1000000 tokens
 # claude-fable-5-1 - Context: 1000000 tokens
 # ...
 

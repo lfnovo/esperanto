@@ -645,10 +645,7 @@ class AzureLanguageModel(LanguageModel):
             langchain_kwargs["api_version"] = self.api_version
             langchain_kwargs["azure_endpoint"] = self.azure_endpoint
 
-        # Create new HTTP clients for LangChain with same SSL/timeout/proxy config
-        # We create fresh clients instead of sharing ours because when this Esperanto
-        # model is garbage collected, __del__ closes our clients - which would break
-        # LangChain if it was sharing them. Fresh clients give LangChain ownership.
+        # Reuse a separate pair so LangChain can outlive this provider.
         try:
             sync_client, async_client = self._create_langchain_http_clients()
             langchain_kwargs["http_client"] = sync_client
