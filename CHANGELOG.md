@@ -105,6 +105,12 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Google and Vertex AI: thought summaries (parts marked `"thought": true`) no
+  longer leak into `Message.content`. `content` and `cleaned_content` now hold
+  only the answer, schema-mode structured output parses it, and a streamed
+  chunk that carries only thoughts emits no text. This applies to complete and
+  streamed responses, sync and async. Responses without thought parts are
+  unchanged. (#471)
 - Anthropic: Claude 5 and newer models (`claude-sonnet-5`, the default, and
   every later Sonnet, Opus, Haiku, Fable and Mythos model) reject `temperature`
   and `top_p`. Esperanto no longer sends either parameter to these models, in
