@@ -16,11 +16,20 @@ Credential resolution priority:
 3. The ``gcloud`` CLI (last-resort fallback in ``_get_access_token``).
 """
 
+import asyncio
+import logging
+import os
 import subprocess
+import threading
 import time
+from concurrent.futures import Future
+from contextvars import copy_context
 from typing import Any, Optional
 
 _SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
+_TOKEN_LOCK_INIT = threading.Lock()
+_REFRESH_GUARD = threading.Lock()
+logger = logging.getLogger(__name__)
 
 
 class VertexAuthMixin:
@@ -30,6 +39,19 @@ class VertexAuthMixin:
     _credentials: Optional[Any] = None
     _access_token: Optional[str] = None
     _token_expiry: float = 0.0
+    _adc_error: Optional[Exception] = None
+    _inflight_refresh: Optional[Future[str]] = None
+
+    def _get_token_lock(self) -> threading.Lock:
+        """Return the per-instance lock used to serialize token refreshes."""
+        lock = getattr(self, "_token_lock", None)
+        if lock is None:
+            with _TOKEN_LOCK_INIT:
+                lock = getattr(self, "_token_lock", None)
+                if lock is None:
+                    lock = threading.Lock()
+                    self._token_lock = lock
+        return lock
 
     def _load_credentials(self) -> None:
         """Resolve service-account / ADC credentials into ``self._credentials``.
@@ -37,7 +59,9 @@ class VertexAuthMixin:
         Sets ``self._credentials`` to a google-auth Credentials object, or
         ``None`` to signal the ``gcloud`` CLI fallback in ``_get_access_token``.
         """
+        self._get_token_lock()
         self._credentials = None
+        self._adc_error = None
         config = getattr(self, "_config", None) or {}
         # A key file the caller explicitly declared — treat it as a
         # service-account key. GOOGLE_APPLICATION_CREDENTIALS is deliberately NOT
@@ -68,50 +92,148 @@ class VertexAuthMixin:
             # workload/workforce identity federation, metadata server, ...).
             # Best-effort; fall back to the gcloud CLI if unavailable.
             try:
-                import google.auth
+                try:
+                    import google.auth
+                except ModuleNotFoundError as e:
+                    if e.name in {"google", "google.auth"}:
+                        self._credentials = None
+                        return
+                    raise
 
                 self._credentials, _ = google.auth.default(scopes=_SCOPES)
-            except ImportError:
-                self._credentials = None
-            except Exception:
+            except Exception as e:
+                self._adc_error = e
+                if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
+                    raise RuntimeError(
+                        "Failed to load Application Default Credentials from "
+                        f"GOOGLE_APPLICATION_CREDENTIALS: {e}"
+                    ) from e
+                logger.warning(
+                    "Application Default Credentials unavailable; trying gcloud CLI: %s",
+                    e,
+                )
                 self._credentials = None
 
     def _get_access_token(self) -> str:
         """Get an OAuth 2.0 access token for Google Cloud APIs."""
-        # Prefer resolved google-auth credentials (service account or ADC).
-        creds = getattr(self, "_credentials", None)
-        if creds is not None:
-            try:
-                from google.auth.transport.requests import Request
-
-                if not creds.valid:
-                    creds.refresh(Request())
-                return creds.token
-            except Exception as e:
-                raise RuntimeError(f"Failed to refresh Vertex credentials: {e}")
-
-        current_time = time.time()
-
-        # Cached gcloud token still valid (5-minute buffer)?
-        cached = self._access_token
-        if cached and current_time < (self._token_expiry - 300):
-            return cached
-
+        refresh, owner = self._claim_refresh()
+        # Never wait for an executor job here: this may be that worker, or
+        # the only thread available to run it. The token lock protects I/O.
+        if not owner:
+            return self._read_or_refresh_token()
         try:
-            # Last-resort fallback: the gcloud CLI.
-            result = subprocess.run(
-                ["gcloud", "auth", "application-default", "print-access-token"],
-                capture_output=True,
-                text=True,
-                check=True,
-            )
-            self._access_token = result.stdout.strip()
-            self._token_expiry = current_time + 3600  # tokens last ~1 hour
-            return self._access_token
-        except (subprocess.CalledProcessError, FileNotFoundError) as e:
-            raise RuntimeError(
-                "Failed to get a Vertex AI access token. Provide a service account "
-                "key via credentials_file / credentials_path or "
-                "GOOGLE_APPLICATION_CREDENTIALS, install google-auth for ADC, or "
-                f"authenticate with 'gcloud auth application-default login': {e}"
-            )
+            token = self._read_or_refresh_token()
+        except BaseException as exc:
+            refresh.set_exception(exc)
+            raise
+        refresh.set_result(token)
+        return token
+
+    def _read_or_refresh_token(self) -> str:
+        with self._get_token_lock():
+            # Prefer resolved google-auth credentials (service account or ADC).
+            creds = getattr(self, "_credentials", None)
+            if creds is not None:
+                try:
+                    from google.auth.transport.requests import Request
+
+                    if not creds.valid:
+                        creds.refresh(Request())
+                    return creds.token
+                except Exception as e:
+                    raise RuntimeError(
+                        f"Failed to refresh Vertex credentials: {e}"
+                    ) from e
+
+            current_time = time.time()
+
+            # Cached gcloud token still valid (5-minute buffer)?
+            cached = self._access_token
+            if cached and current_time < (self._token_expiry - 300):
+                return cached
+
+            try:
+                # Last-resort fallback: the gcloud CLI.
+                result = subprocess.run(
+                    ["gcloud", "auth", "application-default", "print-access-token"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                self._access_token = result.stdout.strip()
+                self._token_expiry = current_time + 3600  # tokens last ~1 hour
+                return self._access_token
+            except (subprocess.CalledProcessError, FileNotFoundError) as e:
+                adc_detail = (
+                    f" ADC error: {self._adc_error}." if self._adc_error else ""
+                )
+                error = RuntimeError(
+                    "Failed to get a Vertex AI access token. Provide a service account "
+                    "key via credentials_file / credentials_path or "
+                    "GOOGLE_APPLICATION_CREDENTIALS, install google-auth for ADC, or "
+                    f"authenticate with 'gcloud auth application-default login': {e}."
+                    f"{adc_detail}"
+                )
+                if self._adc_error is not None:
+                    raise error from self._adc_error
+                raise error from e
+
+    async def _aget_access_token(self) -> str:
+        """Get a token without blocking the event loop on credential I/O."""
+        lock = getattr(self, "_token_lock", None)
+        if lock is not None and lock.acquire(blocking=False):
+            try:
+                creds = getattr(self, "_credentials", None)
+                if creds is not None:
+                    try:
+                        if creds.valid and creds.token:
+                            return creds.token
+                    except Exception as e:
+                        raise RuntimeError(
+                            f"Failed to refresh Vertex credentials: {e}"
+                        ) from e
+                elif self._access_token and time.time() < self._token_expiry - 300:
+                    return self._access_token
+            finally:
+                lock.release()
+        refresh, submit = self._claim_refresh()
+        if submit:
+            try:
+                asyncio.get_running_loop().run_in_executor(
+                    None, copy_context().run, self._refresh_token, refresh
+                )
+            except BaseException as exc:
+                refresh.set_exception(exc)
+                raise
+        return await asyncio.wrap_future(refresh)
+
+    def _claim_refresh(self) -> tuple[Future[str], bool]:
+        """Publish a single result per model before starting any blocking I/O."""
+        with _REFRESH_GUARD:
+            refresh = self._inflight_refresh
+            if refresh is not None and not refresh.done():
+                return refresh, False
+            refresh = self._inflight_refresh = Future()
+            # Cancelling an individual wrap_future must not cancel the work.
+            refresh.set_running_or_notify_cancel()
+            refresh.add_done_callback(self._clear_refresh)
+            return refresh, True
+
+    def _refresh_token(self, refresh: Future[str]) -> None:
+        # Publish from the worker, independent of the initiating event loop.
+        try:
+            refresh.set_result(self._get_access_token())
+        except BaseException as exc:
+            refresh.set_exception(exc)
+
+    def _clear_refresh(self, refresh: Future[str]) -> None:
+        with _REFRESH_GUARD:
+            if self._inflight_refresh is refresh:
+                self._inflight_refresh = None
+
+    async def _aget_headers(self) -> dict[str, str]:
+        """Build async request headers without blocking on token refresh."""
+        return {
+            "Authorization": f"Bearer {await self._aget_access_token()}",
+            "Content-Type": "application/json",
+        }

@@ -21,19 +21,21 @@ Vertex AI is Google Cloud's enterprise AI platform, providing access to Gemini m
 ### Account Requirements
 - Google Cloud account with billing enabled
 - Vertex AI API enabled in your project
-- Service account with appropriate permissions
+- Service account with appropriate permissions, or access to Application
+  Default Credentials (ADC) or the `gcloud` CLI
 
 ### Getting Started
 1. Create a Google Cloud Project at https://console.cloud.google.com
 2. Enable the Vertex AI API
 3. Create a service account with Vertex AI User role
-4. Download the service account key JSON file
+4. Download the service account key JSON file, or authenticate with
+   `gcloud auth application-default login`
 5. Note your project ID and preferred location (region)
 
 ## Environment Variables
 
 ```bash
-# Google Application Credentials (required)
+# Optional: use a service-account key or another ADC source
 GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account-key.json"
 
 # Vertex AI project configuration (required)
@@ -44,6 +46,13 @@ VERTEX_LOCATION="us-east5"  # or us-central1, europe-west1, etc.
 **Variable Priority:**
 1. Direct parameters in config dictionary
 2. Environment variables (`GOOGLE_APPLICATION_CREDENTIALS`, `VERTEX_PROJECT`, `VERTEX_LOCATION`)
+3. Application Default Credentials, then the `gcloud` CLI as a last resort
+
+When `google-auth` is installed, an invalid `GOOGLE_APPLICATION_CREDENTIALS`
+setting raises an ADC error. Correct the file path or its contents to keep using
+those credentials. To use the default ADC search instead, unset the variable;
+if ADC fails, Esperanto warns and tries the `gcloud` CLI. Without `google-auth`,
+Esperanto skips ADC and tries `gcloud` even when the variable is set.
 
 ## Quick Start
 
@@ -536,7 +545,9 @@ When `structured` is set, `to_langchain()` forwards Gemini-native structured par
 ```
 Error: Could not load credentials
 ```
-**Solution:** Verify `GOOGLE_APPLICATION_CREDENTIALS` points to a valid service account JSON file.
+**Solution:** Install `google-auth` to use ADC. If `google.auth.default()` fails with `GOOGLE_APPLICATION_CREDENTIALS` set, correct the credential configuration. With the variable unset, Esperanto warns and tries `gcloud auth application-default print-access-token`, preserving the ADC error if that also fails. Without `google-auth`, Esperanto tries the CLI directly. Use `credentials_file` / `credentials_path` for an explicit service-account key.
+
+Async Vertex calls refresh credentials outside the event loop. Concurrent calls on the same model share one refresh, so an expired token does not serialize unrelated application tasks or trigger duplicate refreshes.
 
 **Permission Error:**
 ```

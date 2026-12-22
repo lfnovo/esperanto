@@ -64,6 +64,11 @@ after a minor release with migration guidance.
   unsupported roles and match tool results by call ID. Safety stops report
   `content_filter`. Blocked prompts raise `RuntimeError` with the reason.
   Both providers and Anthropic preserve all system instructions. (#383, #384)
+- Vertex async calls share one credential refresh without blocking the event
+  loop or tying up a worker per caller. Embeddings recheck credentials per batch.
+  When ADC cannot load `GOOGLE_APPLICATION_CREDENTIALS`, construction now raises
+  instead of silently switching identities. Correct the credentials file or
+  unset the variable to use the default credential search. (#395)
 
 - **Transformers reranking (#376).** A failed scorer could return fabricated
   scores of `0.5`. This data correctness fix ships in 2.x because callers
