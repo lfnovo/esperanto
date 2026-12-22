@@ -2,9 +2,7 @@
 
 Thank you for considering contributing to Esperanto! Before you start, please read our [Architecture & Design Principles](ARCHITECTURE.md) — it explains the core decisions behind the project and will help you write contributions that align with the project's direction.
 
-## Code of Conduct
-
-This project and everyone participating in it is governed by our Code of Conduct. By participating, you are expected to uphold this code.
+**Which document wins.** The design decisions in [`decisions/`](decisions/) are the authority. When documents disagree, the order is: an active decision file > [`ARCHITECTURE.md`](ARCHITECTURE.md) > every other document (this guide, `AGENTS.md`, `docs/`). A PR that finds a contradiction fixes the lower document in the same PR.
 
 ## Before You Start
 
@@ -285,8 +283,9 @@ Run the release suite **before tagging a release** — it's the last gate that c
 3. Run `uv run pytest` (default, mocked) — must be green.
 4. Run `uv run ruff check .` and `uv run mypy src/esperanto` — must be green.
 5. **Run `uv run pytest -m release`** — must be green or have only known-tracked xfails.
-6. Bump the version, regenerate `uv.lock`, and run `make package-check` against
-   the exact candidate — its clean-room wheel/sdist checks must be green.
+6. Bump the version, regenerate `uv.lock`, update the supported line in
+   `SECURITY.md` when the minor version changes, and run `make package-check`
+   against the exact candidate — its clean-room wheel/sdist checks must be green.
 7. Commit the release cut, then repeat any gate invalidated by that commit.
 8. After the explicit release GO, run `make tag`; its tag push triggers the
    publish workflow.
@@ -295,7 +294,7 @@ If a gate surfaces a real regression, the release waits.
 
 **6. Audio fixture**
 
-`tests/fixtures/sample.mp3` is a committed 8-second MP3 (sliced from `notebooks/podcast.mp3`) used by the STT release tests. The test asserts the transcription contains `"Supernova"` (case-insensitive substring). The rest of `tests/fixtures/` is gitignored — only `sample.mp3` is committed via a `.gitignore` negation pattern.
+`tests/fixtures/sample.mp3` is a committed 8-second MP3 used by the STT release tests. The test asserts the transcription contains `"Supernova"` (case-insensitive substring). The rest of `tests/fixtures/` is gitignored — only `sample.mp3` is committed via a `.gitignore` negation pattern.
 
 If you replace the fixture with a different clip, update `EXPECTED_TRANSCRIPT_FRAGMENT` in `tests/integration/test_stt_real.py`.
 
@@ -325,39 +324,34 @@ This is the most common type of contribution. To keep Esperanto maintainable, we
 | Scenario | What to do |
 |----------|------------|
 | **OpenAI-compatible, no extra dependency** (just a different base_url and API key) | Add a profile in `src/esperanto/providers/llm/profiles.py`. We accept these for providers that meet the [notability bar](decisions/D-009-provider-notability-bar.md) (supported by other major libraries, public evidence of adoption, public docs, and a commitment to maintain the code). Profiles are ~6 lines of config, so the maintenance cost is minimal. |
-| **Requires a new SDK dependency** (e.g., a provider-specific Python package) | The SDK must have **>500k monthly downloads on PyPI** consistently over 3+ months. This ensures we're not taking on maintenance burden for niche dependencies. |
 | **OpenAI-compatible but needs custom behavior** (custom headers, special error handling, unique parameters) | Open an issue first. May justify a class extending `OpenAICompatibleLanguageModel`, but we'll evaluate case by case. |
-| **Fundamentally different API** (non-OpenAI message format, unique auth) | Open an issue first. Needs a first-class provider class. Must meet the SDK download threshold if it adds a dependency. |
+| **Fundamentally different API** (non-OpenAI message format, unique auth) | Open an issue first. Needs a first-class provider class that meets the same [notability bar](decisions/D-009-provider-notability-bar.md) and talks to the API with Esperanto's own clients: provider SDKs are not accepted, not even as extras ([D-025](decisions/D-025-base-install-reaches-provider-apis.md)). |
 | **Doesn't meet the above criteria** | Register it yourself at runtime using `AIFactory.register_openai_compatible_profile()` in your own code. No PR needed — this is a feature, not a limitation. |
 
-### Adding a Profile (OpenAI-compatible providers)
+### Checklist
 
-Most new provider requests are OpenAI-compatible endpoints. These are handled by adding a profile — no new Python class needed:
+This is the one add-a-provider checklist. Other guides (`AGENTS.md`, `ARCHITECTURE.md`, the provider-type guides under `src/esperanto/providers/`) describe the patterns for each model type and link here instead of repeating the steps.
 
-1. Add the profile to `BUILTIN_PROFILES` in `src/esperanto/providers/llm/profiles.py`
-2. Add tests in `tests/providers/llm/test_profiles.py`
-3. Add docs in `docs/providers/{provider}.md`
-4. Update provider matrices in `README.md`, `docs/providers/README.md`, `docs/configuration.md`
-5. Run the default offline suite with `make test`
+Most new providers are OpenAI-compatible endpoints and need only a **profile**. A **class** is for an API that a profile cannot express: open an issue first describing the provider and why a profile is not enough, then read the base class for the model type and 2-3 sibling providers.
 
-### Adding a First-class Provider (unique API)
+**Register it**
 
-For providers that need their own class:
+- [ ] Profile: add an `OpenAICompatibleProfile` to `BUILTIN_PROFILES` in `src/esperanto/providers/llm/profiles.py`, with `capabilities` listing every modality it serves and `default_models={"language": ...}` (not the deprecated `default_model=`)
+- [ ] Class: create `src/esperanto/providers/{type}/{provider}.py`, implement every abstract method of the base class, and follow the `__post_init__()` pattern (`super().__post_init__()` first, `_create_http_clients()` last); register it in `factory.py` under `_provider_modules["{type}"]`
+- [ ] Class: export it from `src/esperanto/__init__.py` with a try/except import and add it to `__all__`
+- [ ] Model discovery: add a discovery function to `PROVIDER_MODELS_REGISTRY` in `src/esperanto/model_discovery.py` so `AIFactory.get_provider_models()` works
 
-1. **Open an issue** describing the provider and why a profile isn't sufficient.
-2. **Read the base class** for your provider type (e.g., `LanguageModel`, `EmbeddingModel`).
-3. **Study 2-3 existing providers** to understand the patterns.
+**Test it**
 
-If approved, follow this checklist:
+- [ ] Tests for both sync and async paths: `tests/providers/llm/test_profiles.py` for a profile, `tests/providers/{type}/test_{provider}.py` for a class
+- [ ] Run the default offline suite with `make test`, plus `uv run ruff check .` and `uv run mypy src/esperanto`
 
-- [ ] Create provider class in `src/esperanto/providers/{type}/{provider}.py`
-- [ ] Implement all abstract methods from the base class
-- [ ] Follow the `__post_init__()` pattern: `super().__post_init__()` first, `_create_http_clients()` last
-- [ ] Register in `factory.py` under `_provider_modules["{type}"]`
-- [ ] Add optional import in `src/esperanto/__init__.py` with try/except
-- [ ] Write tests in `tests/providers/{type}/test_{provider}.py`
-- [ ] Add docs in `docs/providers/{provider}.md`
-- [ ] Run the default offline suite with `make test`
+**Document it**
+
+- [ ] Add `docs/providers/{provider}.md` and link it from `docs/README.md`
+- [ ] Add the provider to both provider matrices: `README.md` and `docs/providers/README.md`
+- [ ] Add its API key and base URL variables to `.env.example` and a section to `docs/configuration.md`
+- [ ] Add a `CHANGELOG.md` entry under `Unreleased`
 
 ## Adding a New Feature
 

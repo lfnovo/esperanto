@@ -8,8 +8,8 @@ Text-to-speech (TTS) provider implementations for generating audio from text.
 - **`openai.py`**: OpenAI TTS (`openai`). `OpenAILegacyTextToSpeechModel` holds the shared `/audio/speech` request code (voices: alloy, echo, fable, nova, onyx, shimmer), also inherited by `openrouter.py` and `openai_compatible.py`; `OpenAITextToSpeechModel` routes by model: names containing `realtime` go through `OpenAIRealtimeSpeechMixin`, every other model goes through `/audio/speech` with the 2027-01-06 retirement `FutureWarning`
 - **`openai_realtime.py`**: `OpenAIRealtimeSpeechMixin` and `is_realtime_model`, one Realtime WebSocket session per call; `websockets` is a base dependency, MP3 is encoded with `lameenc` from the optional `mp3` extra
 - **`elevenlabs.py`**: ElevenLabs TTS with multilingual support
-- **`google.py`**: Google Cloud Text-to-Speech (massive voice catalog)
-- **`vertex.py`**: Google Vertex AI TTS
+- **`google.py`**: Gemini TTS (`generateContent` with audio output), including multi-speaker speech
+- **`vertex.py`**: Google Cloud Text-to-Speech REST API with Vertex credentials
 - **`azure.py`**: Azure OpenAI TTS (deployment-based REST, classic and v1 GA API)
 - **`openai_compatible.py`**: Generic OpenAI-compatible TTS API
 - **`minimax.py`**: MiniMax native T2A v2 API (`/v1/t2a_v2`, hex-encoded audio)
@@ -27,7 +27,8 @@ All providers inherit from `TextToSpeechModel` (base.py) and must:
 1. **Implement abstract methods**:
    - `generate_speech()`: Synchronous speech generation
    - `agenerate_speech()`: Async speech generation
-   - `_get_models()`: Return list of available models
+   - `_get_models()`: Return list of available models (used by the deprecated
+     `.models` property, which warns and points to `AIFactory.get_provider_models()`)
    - `available_voices` property: Return dict of available voices
    - `provider` property: Return provider name string
 
@@ -70,11 +71,9 @@ Base class defines `COMMON_SSML_TAGS` (base.py):
 - Providers can override `get_supported_tags()` to return their specific tags
 - Not all providers support SSML - check docs
 
-Some providers support SSML natively, others need custom handling:
-
-- **Google**: Full SSML support
-- **ElevenLabs**: Limited support (some tags)
-- **OpenAI**: No SSML support (plain text only)
+No provider currently sends SSML as SSML: every implementation passes the text
+as plain text (Vertex sends `input.text`, not `input.ssml`). ElevenLabs
+interprets some tags inside the text; OpenAI and Google (Gemini) do not.
 
 ### Parameter Validation
 
@@ -137,7 +136,7 @@ return AudioResponse(
     audio_data=audio_bytes,
     content_type="audio/mp3",  # or "audio/wav", "audio/ogg", etc.
     voice=voice,
-    model=self.get_model_name(),
+    model=self.model_name,
     duration=duration,  # if available
 )
 ```
@@ -161,33 +160,30 @@ return AudioResponse(
 - **SSML validation**: If provider doesn't support SSML, strip tags or raise error
 - **Audio quality**: Providers offer different quality settings (bitrate, sample rate)
 - **Billing**: TTS is billed per character - be mindful of costs
-- **Deprecation warnings**: Base class doesn't have model deprecation (no `.models` on TTS yet)
+- **Deprecation warnings**: Use `_get_models()` internally (not the deprecated `.models` property)
+- **Model name**: TTS has no `get_model_name()`; read `self.model_name` (set from the argument, the config or the provider default)
 
 ## When Adding a New Provider
 
-1. Create new file `provider_name.py`
-2. Import `TextToSpeechModel` from `esperanto.providers.tts.base`
-3. Import `AudioResponse`, `Voice` from `esperanto.common_types.tts`
-4. Define class inheriting from `TextToSpeechModel`
-5. Implement all abstract methods and properties
-6. Define `available_voices` property with provider's voice catalog
-7. Add `__post_init__()` following the pattern
-8. Use `validate_parameters()` for input validation
-9. Use `save_audio()` for file saving
-10. Add provider to `factory.py` in `_provider_modules["text_to_speech"]` dict
-11. Write tests in `tests/providers/tts/test_provider_name.py`
-12. Add documentation in `docs/providers/provider_name.md`
+Follow the [add-a-provider checklist in CONTRIBUTING.md](../../../../CONTRIBUTING.md#checklist) for registration, model discovery, exports, tests and docs. What is specific to text-to-speech providers:
+
+- Inherit from `TextToSpeechModel` (`esperanto.providers.tts.base`) and return `AudioResponse` / `Voice` from `esperanto.common_types.tts`
+- Define `available_voices` with the provider's voice catalog
+- Call `validate_parameters()` before the request and write files with `save_audio()`
 
 ## Special Cases
 
-### Google TTS
+### Google (Gemini)
 
-- Massive voice catalog (hundreds of voices across languages)
-- Full SSML support with custom Google tags
-- Supports audio effects (e.g., telephony, headphones)
-- Uses `google-cloud-texttospeech` library (not just HTTP)
-- Requires GCP credentials (JSON key or ADC)
-- Different language code format (BCP-47: "en-US" not "en")
+- Calls the Gemini API `models/{model}:generateContent` endpoint over httpx with
+  `responseModalities: ["AUDIO"]` and a prebuilt voice in `speechConfig`
+- Authentication: `GOOGLE_API_KEY` or `GEMINI_API_KEY` (or `config["api_key"]`);
+  no GCP credentials
+- Fixed catalog of Gemini prebuilt voices in `available_voices`
+- Returns `audio/wav`: raw PCM from the API is wrapped in a WAV container;
+  a response that is already WAV is passed through
+- `generate_multi_speaker_speech()` / `agenerate_multi_speaker_speech()` are a
+  Google-only extension
 
 ### ElevenLabs
 
@@ -224,9 +220,10 @@ return AudioResponse(
 
 ### Vertex AI
 
-- Google's Vertex AI TTS (different from Cloud TTS)
-- Similar to Google TTS but integrated with Vertex platform
-- Requires Vertex AI setup and permissions
+- Calls the Cloud Text-to-Speech REST API (`texttospeech.googleapis.com/v1`)
+  over httpx, authenticated through `VertexAuthMixin` (service account, ADC or
+  the `gcloud` fallback)
+- Requires a project: `vertex_project`, `VERTEX_PROJECT` or `GOOGLE_CLOUD_PROJECT`
 
 ### MiniMax
 
@@ -254,7 +251,7 @@ def generate_speech(
 
     # Build request payload
     payload = {
-        "model": self.get_model_name(),
+        "model": self.model_name,
         "voice": voice,
         "input": text,
     }
@@ -279,7 +276,7 @@ def generate_speech(
         audio_data=audio_data,
         content_type="audio/mp3",
         voice=voice,
-        model=self.get_model_name(),
+        model=self.model_name,
     )
 ```
 
@@ -338,7 +335,7 @@ async def agenerate_speech(
     self.validate_parameters(text, voice)
 
     payload = {
-        "model": self.get_model_name(),
+        "model": self.model_name,
         "voice": voice,
         "input": text,
     }
@@ -361,6 +358,6 @@ async def agenerate_speech(
         audio_data=audio_data,
         content_type="audio/mp3",
         voice=voice,
-        model=self.get_model_name(),
+        model=self.model_name,
     )
 ```

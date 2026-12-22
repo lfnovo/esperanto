@@ -2,6 +2,8 @@
 
 This document defines the core design principles that guide Esperanto's development. **Please read this before contributing** — it will save you time and help us review your work faster.
 
+**Which document wins.** Each design decision is recorded as a file in [`decisions/`](decisions/) (index: [`decisions/INDEX.md`](decisions/INDEX.md)). This document is the readable narrative around them. When documents disagree, the order is: an active decision file > this document > every other document (`CONTRIBUTING.md`, `AGENTS.md`, `docs/`). A PR that finds a contradiction fixes the lower document in the same PR.
+
 ## Core Principle: Provider Parity
 
 Esperanto's entire value proposition is a **consistent, provider-agnostic interface**. Users can switch providers by changing one parameter, with identical code otherwise:
@@ -147,7 +149,7 @@ Profiles are defined in `src/esperanto/providers/llm/profiles.py` and resolved b
     name="minimax",
     base_url="https://api.minimax.io/v1",
     api_key_env="MINIMAX_API_KEY",
-    default_model="MiniMax-M3",
+    default_models={"language": "MiniMax-M3"},
     owned_by="MiniMax",
     display_name="MiniMax",
 ),
@@ -163,7 +165,7 @@ AIFactory.register_openai_compatible_profile(
         name="together",
         base_url="https://api.together.xyz/v1",
         api_key_env="TOGETHER_API_KEY",
-        default_model="meta-llama/Llama-3-70b-chat-hf",
+        default_models={"language": "meta-llama/Llama-3-70b-chat-hf"},
     )
 )
 model = AIFactory.create_language("together", "meta-llama/Llama-3-70b-chat-hf")
@@ -187,7 +189,7 @@ Before implementing a new provider, ask yourself:
 3. **Does it have a fundamentally different API?** Different message format, auth mechanism, or response structure? Then it needs a first-class provider class.
 4. **Can it support the full interface?** A provider that can only do `chat_complete` but not streaming, tools, or structured output may not be ready for first-class support.
 
-When in doubt, open an issue. We'd rather discuss the design upfront than review a PR that doesn't align with these principles.
+When in doubt, open an issue. We'd rather discuss the design upfront than review a PR that doesn't align with these principles. The steps to add a provider, for a profile or a class, are the [checklist in CONTRIBUTING.md](CONTRIBUTING.md#checklist).
 
 ### Provider Notability Bar
 
@@ -225,8 +227,9 @@ Three-tier configuration system (highest to lowest priority):
 
 Providers inherit functionality via mixins:
 
-- `TimeoutMixin` — configurable HTTP timeouts
-- `SSLMixin` — configurable SSL verification
+- `HttpConnectionMixin` (`utils/connect.py`) — combines the two mixins below and owns `_create_http_clients()`; every base class inherits it
+  - `TimeoutMixin` — configurable HTTP timeouts
+  - `SSLMixin` — configurable SSL verification
 - Base class (e.g., `LanguageModel`) — provider-specific interface
 - Provider implementation — actual API integration
 

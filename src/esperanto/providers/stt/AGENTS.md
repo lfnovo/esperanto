@@ -7,7 +7,7 @@ Speech-to-text (STT) provider implementations for audio transcription.
 - **`base.py`**: Abstract base class `SpeechToTextModel` defining the interface
 - **`openai.py`**: OpenAI Whisper API
 - **`groq.py`**: Groq Whisper inference
-- **`google.py`**: Google Cloud Speech-to-Text
+- **`google.py`**: Gemini audio transcription (`generateContent`)
 - **`azure.py`**: Azure OpenAI Whisper REST `/audio/transcriptions`
 - **`elevenlabs.py`**: ElevenLabs speech recognition
 - **`openai_compatible.py`**: Generic OpenAI-compatible STT API
@@ -75,13 +75,9 @@ Language parameter is optional (base.py):
 - If None: Model auto-detects language
 - Format: ISO 639-1 codes (e.g., "en", "es", "fr")
 
-Some providers (Google) use different language codes - map them:
-
-```python
-# Google uses BCP-47 (e.g., "en-US")
-if language:
-    language_code = f"{language}-US"  # or appropriate mapping
-```
+If a provider expects another code format, map it in the provider. Google
+(Gemini) has no language field: it adds the language as a sentence to the
+transcription prompt.
 
 ### Prompt/Context
 
@@ -197,17 +193,11 @@ the provider's real capabilities.
 
 ## When Adding a New Provider
 
-1. Create new file `provider_name.py`
-2. Import `SpeechToTextModel` from `esperanto.providers.stt.base`
-3. Import `TranscriptionResponse` from `esperanto.common_types`
-4. Define class inheriting from `SpeechToTextModel`
-5. Implement all abstract methods
-6. Add `__post_init__()` following the pattern
-7. Handle both file path and BinaryIO inputs
-8. Map language codes if provider uses different format
-9. Add provider to `factory.py` in `_provider_modules["speech_to_text"]` dict
-10. Write tests in `tests/providers/stt/test_provider_name.py`
-11. Add documentation in `docs/providers/provider_name.md`
+Follow the [add-a-provider checklist in CONTRIBUTING.md](../../../../CONTRIBUTING.md#checklist) for registration, model discovery, exports, tests and docs. What is specific to speech-to-text providers:
+
+- Inherit from `SpeechToTextModel` (`esperanto.providers.stt.base`) and return `TranscriptionResponse`
+- Accept both a file path and a binary file object
+- Map language codes if the provider uses another format
 
 ## Special Cases
 
@@ -228,13 +218,17 @@ the provider's real capabilities.
   `language_code` unchanged, falling back to the input language.
 - Leave `prompt` unsent. Don't map free text to `keyterms`.
 
-### Google Speech-to-Text
+### Google (Gemini)
 
-- Requires Google Cloud credentials (JSON key file or ADC)
-- Uses `google-cloud-speech` library (not just HTTP)
-- Different language code format (BCP-47: "en-US" not "en")
-- Supports long-running transcription for files >1 minute
-- Supports speaker diarization, word-level timestamps
+- Calls the Gemini API `models/{model}:generateContent` endpoint over httpx,
+  sending the audio as base64 inline data. This is Gemini's audio
+  understanding, not the Cloud Speech-to-Text API.
+- Authentication: `GOOGLE_API_KEY` or `GEMINI_API_KEY` (or `config["api_key"]`);
+  no GCP credentials. `GEMINI_API_BASE_URL` overrides the host.
+- `language` and `prompt` are appended to the transcription prompt as text.
+- The MIME type comes from the provider's own extension table
+  (`_get_mime_type`); unknown extensions raise `ValueError`.
+- Returns text only: `segments` and `duration` stay `None`.
 
 ### Groq
 

@@ -22,7 +22,7 @@ Embedding provider implementations for text-to-vector conversion.
 
 ### Base Class Contract
 
-All providers inherit from `EmbeddingModel` (base.py:16) and must:
+All providers inherit from `EmbeddingModel` (`base.py`) and must:
 
 1. **Implement abstract methods**:
    - `embed()`: Synchronous embedding generation
@@ -73,9 +73,9 @@ Google uses different task names. Implement `_map_task_to_google_task()` or simi
 
 Base class provides:
 
-- `_clean_text()`: Normalize spacing, remove extra punctuation (base.py:101)
-- `_apply_task_optimization()`: Add task-specific prefixes (base.py:128)
-- `_apply_late_chunking()`: Simple sentence-based chunking (base.py:161)
+- `_clean_text()`: Normalize spacing, remove extra punctuation (`base.py`)
+- `_apply_task_optimization()`: Add task-specific prefixes (`base.py`)
+- `_apply_late_chunking()`: Simple sentence-based chunking (`base.py`)
 
 Providers with native support should override to skip preprocessing.
 
@@ -83,8 +83,8 @@ Providers with native support should override to skip preprocessing.
 
 When passing config to APIs:
 
-- Use `_serialize_config_for_api()` to convert enums to strings (base.py:218)
-- Use `_filter_unsupported_params()` to remove features the provider doesn't support (base.py:238)
+- Use `_serialize_config_for_api()` to convert enums to strings (`base.py`)
+- Use `_filter_unsupported_params()` to remove features the provider doesn't support (`base.py`)
 - Use `_get_api_kwargs()` to exclude client settings. Extend `EmbeddingModel.CLIENT_CONFIG_KEYS` with any provider-specific local options, as Azure does.
 
 ### HTTP Client Pattern
@@ -110,6 +110,12 @@ def __post_init__(self):
 
 Embedding APIs cap how many texts one request may contain, so the base class
 auto-batches. **Do not hand-roll a batch loop** — use the shared helper:
+
+> Known exception to [D-024](../../../../decisions/D-024-shared-behaviour-in-base-class.md):
+> D-024 rejects "a helper each provider must remember to call", and
+> `_iter_embed_batches()` is such a helper today. Follow the current pattern
+> below; moving the loop into the base class is discussed in
+> [#398](https://github.com/lfnovo/esperanto/discussions/398).
 
 1. Declare the provider's ceiling as a class attribute:
    ```python
@@ -177,17 +183,11 @@ input position even in a short final batch.
 
 ## When Adding a New Provider
 
-1. Create new file `provider_name.py`
-2. Import `EmbeddingModel` from `esperanto.providers.embedding.base`
-3. Define class inheriting from `EmbeddingModel`
-4. Declare `SUPPORTED_FEATURES` class attribute (if provider supports advanced features)
-5. Implement all abstract methods
-6. Add `__post_init__()` following the pattern
-7. Implement batching for API efficiency
-8. Add provider to `factory.py` in `_provider_modules["embedding"]` dict
-9. Add optional import in `src/esperanto/__init__.py`
-10. Write tests in `tests/providers/embedding/test_provider_name.py`
-11. Add documentation in `docs/providers/provider_name.md`
+Follow the [add-a-provider checklist in CONTRIBUTING.md](../../../../CONTRIBUTING.md#checklist) for registration, model discovery, exports, tests and docs. What is specific to embedding providers:
+
+- Inherit from `EmbeddingModel` (`esperanto.providers.embedding.base`)
+- Declare `SUPPORTED_FEATURES` for the advanced features the provider supports, and `OUTPUT_DIMENSIONS_PARAM` if it accepts output dimensions
+- Set `MAX_BATCH_SIZE` and send requests through `_iter_embed_batches()` (see Batch Processing above)
 
 ## Special Cases
 

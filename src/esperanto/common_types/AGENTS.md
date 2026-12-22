@@ -46,7 +46,7 @@ All providers convert their API responses to Esperanto's common types:
 
 ### Message Structure
 
-Chat messages follow OpenAI-style format (response.py:34):
+Chat messages follow OpenAI-style format (`Message` in `response.py`):
 
 ```python
 Message(
@@ -87,7 +87,7 @@ Multiple `<think>` blocks are concatenated with `\n\n`. If content has no `<thin
 
 ### Usage Tracking
 
-Token usage is standardized in `Usage` class (response.py:19):
+Token usage is standardized in `Usage` class (`response.py`):
 
 ```python
 Usage(
@@ -118,7 +118,7 @@ def chat_complete(self, messages, stream=True):
 
 ### Task Type Enum
 
-`EmbeddingTaskType` (task_type.py:7) defines universal task types:
+`EmbeddingTaskType` (`task_type.py`) defines universal task types:
 
 - **Retrieval**: `RETRIEVAL_QUERY`, `RETRIEVAL_DOCUMENT`
 - **Similarity**: `SIMILARITY`, `CLASSIFICATION`, `CLUSTERING`
@@ -340,6 +340,7 @@ completion = ChatCompletion(
     ],
     usage=Usage(prompt_tokens=10, completion_tokens=5, total_tokens=15),
     model="gpt-4",
+    provider="openai",
     created=1234567890
 )
 ```

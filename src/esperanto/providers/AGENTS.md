@@ -79,7 +79,9 @@ except httpx.HTTPStatusError as e:
 
 ### LangChain Integration
 
-All language and embedding providers implement:
+`to_langchain()` is implemented by every language provider, by the Cohere
+embedding provider and by the reranker providers (the reranker base class
+defines it):
 
 - `to_langchain()`: Converts to LangChain-compatible model
 - Handles optional LangChain dependency gracefully
@@ -89,8 +91,8 @@ All language and embedding providers implement:
 
 The `AIFactory` class in `factory.py` provides the unified interface:
 
-- Maintains `_provider_modules` dict mapping provider names to module paths
-- Implements dynamic import to avoid loading unused providers
+- Maintains `_provider_modules` dict mapping provider names to module paths, and merges in the OpenAI-compatible profiles (`llm/profiles.py`) for each modality they declare
+- Resolves the provider class from its module path when a model is created (`_import_provider_class()`)
 - Provides `create_language()`, `create_embedding()`, etc. factory methods
 - Provides `get_provider_models()` for static model discovery
 
@@ -112,7 +114,7 @@ _provider_modules = {
 
 ## Gotchas
 
-- **Import order**: Providers are imported lazily by factory to avoid dependency issues
+- **Import time**: `import esperanto` currently imports every provider module eagerly through `src/esperanto/__init__.py` (each inside a try/except); a lazy package import is tracked in [#378](https://github.com/lfnovo/esperanto/issues/378)
 - **Environment variables**: Follow pattern `{PROVIDER}_API_KEY` (all caps)
 - **Base URL trailing slashes**: Strip them to avoid `//` in URLs
 - **API key validation**: Always validate in `__post_init__` and raise helpful ValueError
@@ -120,6 +122,7 @@ _provider_modules = {
 - **Client creation timing**: Call `_create_http_clients()` last (requires api_key and base_url)
 - **Provider name**: Must match key in `factory._provider_modules`
 - **Optional imports**: Make provider imports optional in `src/esperanto/__init__.py` to handle missing dependencies
+- **Adding a provider**: follow the [checklist in CONTRIBUTING.md](../../../CONTRIBUTING.md#checklist)
 
 ## When Adding a New Provider Type
 

@@ -14,6 +14,16 @@ is merged. See https://github.com/blog/1506-closing-issues-via-pull-requests
 #### What does this implement/fix? Explain your changes.
 
 
+#### Decisions
+<!--
+List the decisions in decisions/ this PR touches (see decisions/README.md, "How a PR uses this"):
+- follows D-NNN: link it; the reviewer checks that the change really does
+- contradicts D-NNN: the decision changes first, in a file of its own
+- new: a choice no decision covers; a maintainer decides whether to revert it, note it or write a decision
+Write "none" if the PR touches no design choice.
+-->
+
+
 #### Any other comments?
 
 

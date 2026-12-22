@@ -37,7 +37,7 @@ Both mixins implement configuration priority hierarchy:
 
 ### TimeoutMixin
 
-Provides timeout configuration for HTTP requests (timeout.py:26).
+Provides timeout configuration for HTTP requests (`timeout.py`).
 
 **Provider Integration:**
 
@@ -76,7 +76,7 @@ Default httpx clients receive this setting when created on first access through 
 
 ### SSLMixin
 
-Provides SSL verification configuration (ssl.py:12).
+Provides SSL verification configuration (`ssl.py`).
 
 **Configuration Options:**
 
@@ -145,7 +145,7 @@ model = AIFactory.create_language("openai", "gpt-4")
 
 ### ModelCache
 
-Thread-safe cache for provider model lists (model_cache.py:32).
+Thread-safe cache for provider model lists (`model_cache.py`).
 
 **Purpose:**
 

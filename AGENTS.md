@@ -53,7 +53,7 @@ Central factory for creating provider instances:
 - `AIFactory.create_text_to_speech()`: Create TTS provider
 - `AIFactory.get_provider_models()`: Static model discovery (no instance needed)
 
-**Registration**: All providers registered in `_provider_modules` dict by type and name.
+**Registration**: Provider classes are registered in `_provider_modules` by type and name; profiles in `BUILTIN_PROFILES` (`providers/llm/profiles.py`) are merged in for every modality they declare.
 
 ### model_discovery.py
 
@@ -102,16 +102,12 @@ Providers inherit functionality via mixins:
 
 ## Adding a New Provider
 
-When building a provider:
+The steps live in one place: the [add-a-provider checklist in CONTRIBUTING.md](CONTRIBUTING.md#checklist). It covers both paths:
 
-1. **Research existing implementations**: Check base class and 2-3 sibling providers for patterns
-2. **Follow the interface exactly**: Consistency is critical for user experience
-3. **Implement all abstract methods**: Don't skip required methods
-4. **Register in factory**: Add to `factory._provider_modules["{type}"]`
-5. **Add optional import**: In `src/esperanto/__init__.py` with try/except
-6. **Write tests**: Use `make test` to verify
+- **Profile** (most OpenAI-compatible endpoints): config in `BUILTIN_PROFILES`, no class. See [Profiles in `llm/AGENTS.md`](src/esperanto/providers/llm/AGENTS.md#profiles).
+- **Class** (an API a profile cannot express): read the base class for the model type and 2-3 sibling providers first; the provider-type guides below describe the patterns.
 
-**Critical pattern** - `__post_init__()`:
+**Critical pattern** for a class - `__post_init__()`:
 
 ```python
 def __post_init__(self):
@@ -121,28 +117,13 @@ def __post_init__(self):
     self._create_http_clients()  # ALWAYS call last
 ```
 
-### Steps for New Provider
-
-1. Identify provider type (language, embedding, reranker, stt, tts)
-2. Create `{provider_name}.py` in appropriate `src/esperanto/providers/{type}/` directory
-3. Import base class from `.base`
-4. Implement all abstract methods
-5. Follow `__post_init__()` pattern above
-6. Add to `factory._provider_modules["{type}"]["{provider}"]`
-7. Add optional import to `src/esperanto/__init__.py`
-8. Write tests in `tests/providers/{type}/test_{provider}.py`
-9. Run tests: `make test`
-10. Add docs in `docs/providers/{provider}.md`
-
 ## Integration Points
 
 ### AIFactory ↔ Providers
 
-Factory imports providers dynamically via `_import_provider_class()`:
+Factory resolves the class for a provider name from its module path via `_import_provider_class()` when a model is created, and raises a helpful error for a missing package.
 
-- Avoids loading all providers at import time
-- Handles missing dependencies gracefully
-- Raises helpful errors for missing packages
+Note: `import esperanto` itself currently imports the provider modules eagerly (`src/esperanto/__init__.py` imports each provider class inside a try/except), so the factory's import is not what keeps startup light. Making the package import lazy is tracked in [#378](https://github.com/lfnovo/esperanto/issues/378).
 
 ### Providers ↔ Common Types
 
@@ -299,12 +280,14 @@ These tests cost real money (they make actual API calls to provider endpoints) a
 
 ## Critical Principles
 
+The design decisions in [`decisions/`](decisions/) are the authority (index: [`decisions/INDEX.md`](decisions/INDEX.md)). When documents disagree, the order is: an active decision file > [ARCHITECTURE.md](ARCHITECTURE.md) > every other document (this file, `CONTRIBUTING.md`, `docs/`). Fix the lower document when you find a contradiction.
+
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design principles. The key rules:
 
 1. **Provider Parity**: New features MUST work across all (or most) providers. Partial implementations are not acceptable — they break the core promise of a provider-agnostic interface.
 2. **Consistency > Features**: If a feature can't be consistent across providers, reconsider. We'd rather ship later with full support than early with partial support.
 3. **Interface First**: Design interfaces before implementing providers.
-4. **Provider Tiers**: Not every provider needs its own class. OpenAI-compatible providers should use `OpenAICompatibleLanguageModel` unless they have fundamentally different APIs. See ARCHITECTURE.md for tier definitions.
+4. **Provider Tiers**: Not every provider needs its own class. OpenAI-compatible providers should be profiles (see [Profiles](src/esperanto/providers/llm/AGENTS.md#profiles)) unless they have fundamentally different APIs. See ARCHITECTURE.md for tier definitions.
 5. **Test Driven**: Write tests as you implement, run frequently. Every feature must be tested across all affected providers.
 6. **Documentation**: Keep both human and AI docs in sync with code.
 

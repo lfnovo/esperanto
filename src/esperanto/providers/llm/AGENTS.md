@@ -13,15 +13,46 @@ Language model (LLM) provider implementations for chat completion APIs.
 - **`ollama.py`**: Local Ollama models
 - **`groq.py`**: Groq inference API
 - **`mistral.py`**: Mistral AI models
-- **`deepseek.py`**: DeepSeek models
-- **`xai.py`**: xAI (X.AI) models
+- **`deepseek.py`**, **`xai.py`**: Deprecated shims kept for backwards compatibility. `deepseek` and `xai` are served by built-in profiles (see Profiles below)
 - **`perplexity.py`**: Perplexity AI models
 - **`openrouter.py`**: OpenRouter unified API
 - **`vertex.py`**: Google Vertex AI
 - **`cohere.py`**: Cohere models (native v2 chat API, documents/citations passthrough)
 - **`openai_compatible.py`**: Generic OpenAI-compatible API provider (for custom endpoints)
-- **`profiles.py`**: `OpenAICompatibleProfile` — config-driven virtual providers built on the OpenAI-compatible provider
+- **`profiles.py`**: `OpenAICompatibleProfile` and `BUILTIN_PROFILES` — config-driven providers built on the OpenAI-compatible provider (see Profiles below)
 - **`structured_output.py`**: Shared structured-output machinery (see Structured Output below)
+
+## Profiles
+
+Most OpenAI-compatible endpoints need no class of their own. A profile is a
+frozen `OpenAICompatibleProfile` dataclass in `profiles.py`; the factory turns
+it into the matching `OpenAICompatible*Model` for each modality it declares.
+Built-in profiles live in `BUILTIN_PROFILES` (for example `deepseek`, `xai`,
+`siliconflow`, `minimax`); read that dict for the current list instead of
+keeping a copy here.
+
+Fields that matter most:
+
+- `name`, `base_url`, `api_key_env` (and optional `base_url_env`): how the
+  provider is addressed and configured
+- `capabilities`: the modalities the profile serves (`language`, `embedding`,
+  `speech_to_text`, `text_to_speech`; default `{"language"}`). Requesting
+  another modality raises `ProviderCapabilityError`, so the matrix stays honest
+- `default_models`: default model per modality, e.g.
+  `{"language": "deepseek-chat"}`. A modality without an entry has no default
+  and the caller must pass a model name. `default_model=` is a deprecated alias
+  for `default_models["language"]`
+- `supports_response_format`, `model_prefix_filter`, `owned_by`,
+  `display_name`, `requires_api_key`, `max_embed_batch_size`: per-endpoint quirks
+
+Users register their own at runtime with
+`AIFactory.register_openai_compatible_profile()`.
+
+**Profile or class?** Use a profile when the endpoint speaks the OpenAI wire
+format and its differences fit the fields above. Write a class only when the
+API is fundamentally different (request or response shape, auth, streaming
+protocol). See [D-007](../../../../decisions/D-007-provider-tiers.md) and
+[D-008](../../../../decisions/D-008-prefer-openai-compatible.md).
 
 ## Patterns
 
@@ -53,7 +84,7 @@ Providers convert API responses to Esperanto's common types:
 
 - **Non-streaming**: Return `ChatCompletion` object
 - **Streaming**: Yield `ChatCompletionChunk` objects
-- Use helper methods like `_normalize_response()` and `_normalize_stream_chunk()`
+- Use helper methods like `_normalize_response()` and `_normalize_chunk()`
 
 ### Configuration Management
 
@@ -149,16 +180,12 @@ in v1 (`stream=True` raises `ValueError`).
 
 ## When Adding a New Provider
 
-1. Create new file `provider_name.py`
-2. Import `LanguageModel` from `esperanto.providers.llm.base`
-3. Define class inheriting from `LanguageModel`
-4. Implement all abstract methods
-5. Add `__post_init__()` following the pattern above
-6. Create response normalization helpers
-7. Add provider to `factory.py` in `_provider_modules["language"]` dict
-8. Add optional import in `src/esperanto/__init__.py`
-9. Write tests in `tests/providers/llm/test_provider_name.py`
-10. Add documentation in `docs/providers/provider_name.md`
+Follow the [add-a-provider checklist in CONTRIBUTING.md](../../../../CONTRIBUTING.md#checklist) for registration, model discovery, exports, tests and docs. What is specific to language model providers:
+
+- Inherit from `LanguageModel` (`esperanto.providers.llm.base`); check first whether a profile is enough (see Profiles above)
+- Write response normalization helpers (`_normalize_response()`, `_normalize_chunk()`) that return `ChatCompletion` / `ChatCompletionChunk`
+- Support `tools`, `tool_choice` and `parallel_tool_calls`, structured output and streaming as described above
+- Implement `to_langchain()`
 
 ## Common Patterns Across Providers
 

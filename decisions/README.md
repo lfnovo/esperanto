@@ -35,11 +35,11 @@ Rules:
 2. **Git keeps the when and the where.** No `date` or `origin` field: the commit that adds the file says when the decision was made and which PR made it.
 3. **Immutable once active.** Changing your mind is a new file that lists the old one in `supersedes`; the only edit the old file takes is `status: superseded`.
 4. **Written in the PR that makes the choice**, while the context is loaded.
-5. **Links point back, never forward.** A decision links only to decisions that already exist: the newer one carries the link (`refines`, `pairs_with`, `supersedes`) and the older file is never edited to point at it. The reverse view ("refined by", "superseded by") is derived by tooling, so a link cannot go stale on one side.
+5. **Links point back, never forward.** A decision links only to decisions that already exist: the newer one carries the link (`refines`, `pairs_with`, `supersedes`) and the older file is never edited to point at it. The reverse view ("refined by", "superseded by") is derived by tooling ([`INDEX.md`](INDEX.md)), so a link cannot go stale on one side.
 6. **Mentions are links.** A decision named in a body is a relative markdown link to its file, e.g. `[D-002](D-002-graceful-degradation.md)`.
-7. **One direction between decisions and features.** The link lives only in `features.json` (`governed_by`); a decision file never lists features. Decisions are immutable and features get renamed and split, so the link belongs on the side that changes. The PR that adds a decision updates `features.json` in the same PR; "which features does D-NNN govern" is derived by tooling.
+7. **One direction between decisions and features.** The link lives only in `features.json` (`governed_by`); a decision file never lists features. Decisions are immutable and features get renamed and split, so the link belongs on the side that changes. The PR that adds a decision updates `features.json` in the same PR; "which features does D-NNN govern" is derived by tooling ([`INDEX.md`](INDEX.md)).
 8. **Evergreen.** A decision file states the problem, the rule and its reasons, and stays true as long as the decision is active. It does not mention meetings, sessions, review threads or the current state of the code; public issues may be linked as evidence.
-9. **No hand-kept index.** The list of decisions is generated into `decisions/INDEX.md`, never maintained by hand, so `ARCHITECTURE.md` stays about architecture.
+9. **No hand-kept index.** The list of decisions is generated into [`decisions/INDEX.md`](INDEX.md) by `python3 scripts/decisions.py index`, never maintained by hand, so `ARCHITECTURE.md` stays about architecture. The PR that adds or changes a decision, or a feature's `governed_by`, regenerates it; CI fails on a stale index.
 
 Statuses:
 

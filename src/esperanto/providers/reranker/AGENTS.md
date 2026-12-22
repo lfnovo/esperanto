@@ -14,7 +14,7 @@ Reranker provider implementations for relevance-based document ranking.
 
 ### Base Class Contract
 
-All providers inherit from `RerankerModel` (base.py:15) and must:
+All providers inherit from `RerankerModel` (`base.py`) and must:
 
 1. **Implement abstract methods**:
    - `rerank()`: Synchronous reranking
@@ -36,7 +36,7 @@ All providers inherit from `RerankerModel` (base.py:15) and must:
 
 ### Input Validation
 
-Base class provides `_validate_inputs()` (base.py:171):
+Base class provides `RerankerModel._validate_inputs()` (`base.py`):
 
 - Checks query is non-empty string
 - Validates documents is non-empty list of strings
@@ -118,17 +118,10 @@ return RerankResponse(
 
 ## When Adding a New Provider
 
-1. Create new file `provider_name.py`
-2. Import `RerankerModel` from `esperanto.providers.reranker.base`
-3. Import `RerankResponse`, `RerankResult` from `esperanto.common_types.reranker`
-4. Define class inheriting from `RerankerModel`
-5. Implement all abstract methods
-6. Add `__post_init__()` following the pattern
-7. Use `_validate_inputs()` for input validation
-8. Use `_normalize_scores()` if needed
-9. Add provider to `factory.py` in `_provider_modules["reranker"]` dict
-10. Write tests in `tests/providers/reranker/test_provider_name.py`
-11. Add documentation in `docs/` if public provider
+Follow the [add-a-provider checklist in CONTRIBUTING.md](../../../../CONTRIBUTING.md#checklist) for registration, model discovery, exports, tests and docs. What is specific to reranker providers:
+
+- Inherit from `RerankerModel` (`esperanto.providers.reranker.base`) and return `RerankResponse` / `RerankResult` from `esperanto.common_types.reranker`
+- Validate inputs with `_validate_inputs()` and use `_normalize_scores()` when scores need normalizing
 
 ## Special Cases
 

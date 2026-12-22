@@ -202,27 +202,6 @@ response = model.chat_complete(messages)
 response = await model.achat_complete(messages)
 ```
 
-## 🔄 Migration from Old Docs
-
-The documentation has been restructured for better navigation:
-
-**Old Structure:**
-- docs/llm.md (all LLM providers mixed)
-- docs/embedding/* (embedding-specific)
-- docs/speech_to_text.md (all STT providers)
-- docs/text_to_speech.md (all TTS providers)
-
-**New Structure:**
-- docs/capabilities/* (what each capability does)
-- docs/providers/* (how to set up each provider)
-- docs/advanced/* (specialized topics)
-
-**Key Changes:**
-- Provider-specific info now in dedicated provider pages
-- Capability guides focus on API and usage patterns
-- Environment variables documented per-provider
-- Comparison matrices for easy provider selection
-
 ## 🆘 Getting Help
 
 ### Documentation Issues
