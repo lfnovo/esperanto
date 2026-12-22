@@ -14,6 +14,8 @@ from esperanto.common_types import (
 )
 from esperanto.providers.llm.cohere import CohereLanguageModel
 
+from .fake_stream import cohere_events, serve
+
 NON_STREAM_RESPONSE = {
     "id": "chat-123",
     "message": {
@@ -258,7 +260,12 @@ class TestCohereLanguageModel:
 
     def test_streaming(self):
         model = _make_model()
+        server = serve(model, cohere_events(["Hello", " world"]))
         chunks = list(model.chat_complete([{"role": "user", "content": "Hi"}], stream=True))
+        assert str(server.request.url).endswith("/v2/chat")
+        assert server.payload["stream"] is True
+        # Every chunk carries the id from message-start.
+        assert {c.id for c in chunks} == {"cohere-stream-1"}
         assert all(isinstance(c, ChatCompletionChunk) for c in chunks)
         text = "".join(
             c.choices[0].delta.content or "" for c in chunks
@@ -299,6 +306,7 @@ class TestCohereLanguageModel:
     @pytest.mark.asyncio
     async def test_async_streaming(self):
         model = _make_model()
+        serve(model, cohere_events(["Hello", " world"]))
         gen = await model.achat_complete([{"role": "user", "content": "Hi"}], stream=True)
         chunks = [c async for c in gen]
         text = "".join(c.choices[0].delta.content or "" for c in chunks)

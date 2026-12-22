@@ -14,7 +14,9 @@ import httpx
 import pytest
 
 from esperanto import AIFactory
+from esperanto.providers.llm.anthropic import AnthropicLanguageModel
 from esperanto.providers.llm.azure import AzureLanguageModel
+from esperanto.providers.llm.cohere import CohereLanguageModel
 from esperanto.providers.llm.groq import GroqLanguageModel
 from esperanto.providers.llm.mistral import MistralLanguageModel
 from esperanto.providers.llm.openai import OpenAILanguageModel
@@ -28,6 +30,8 @@ from esperanto.providers.llm.streaming import (
 )
 
 from .fake_stream import (
+    anthropic_events,
+    cohere_events,
     openai_events,
     serve,
     split_at,
@@ -69,6 +73,18 @@ CASES = [
             config={"api_version": "2024-10-21"},
         ),
         openai_events,
+    ),
+    Case(
+        "anthropic",
+        lambda: AnthropicLanguageModel(api_key="k", model_name="claude-sonnet-4-5"),
+        anthropic_events,
+        error_body=b'{"type": "error", "error": {"type": "authentication_error", "message": "Invalid API key"}}',
+    ),
+    Case(
+        "cohere",
+        lambda: CohereLanguageModel(api_key="k"),
+        cohere_events,
+        error_body=b'{"message": "Invalid API key"}',
     ),
 ]
 
@@ -187,7 +203,7 @@ async def test_http_error_matches_non_streaming_async(case: Case):
 
 # One representative provider per wire format; the parser is shared, so this
 # checks the format, not the provider.
-SPLIT_CASES = [c for c in CASES if c.id in {"openai"}]
+SPLIT_CASES = [c for c in CASES if c.id in {"openai", "anthropic", "cohere"}]
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
