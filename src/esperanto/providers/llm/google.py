@@ -99,8 +99,8 @@ class GoogleLanguageModel(GeminiFormatMixin):
         except Exception:
             # Fallback to known models if API call fails
             return [
-                Model(id="gemini-2.5-flash", owned_by="Google", context_window=1000000),
-                Model(id="gemini-2.5-pro", owned_by="Google", context_window=1000000),
+                Model(id="gemini-3.8-flash", owned_by="Google", context_window=1048576),
+                Model(id="gemini-3.5-flash-lite", owned_by="Google", context_window=1048576),
             ]
 
     @property

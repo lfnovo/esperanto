@@ -1324,6 +1324,9 @@ def test_fallback_model_list_includes_current_generation():
 
     windows = {m.id: m.context_window for m in model._get_models()}
 
+    assert windows["claude-opus-5-6"] == 1_000_000
+    assert windows["claude-sonnet-5-6"] == 1_000_000
+    assert windows["claude-fable-5-2"] == 1_000_000
     assert windows["claude-opus-5-5"] == 1_000_000
     assert windows["claude-sonnet-5-5"] == 1_000_000
     assert windows["claude-fable-5-1"] == 1_000_000
@@ -1526,6 +1529,8 @@ def test_json_schema_mode_does_not_warn(anthropic_model):
 # --------------------------------------------------------------------------- #
 
 NO_FORCED_TOOL_CHOICE_MODELS = [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6",
     "claude-opus-5-5",
     "claude-sonnet-5-5",
     "claude-fable-5-1",

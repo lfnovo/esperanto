@@ -52,19 +52,24 @@ if TYPE_CHECKING:
 # reported by the Models API. Used when the live /models call is unavailable
 # and by static model discovery.
 ANTHROPIC_MODELS = (
+    ("claude-opus-5-6", 1_000_000),
+    ("claude-sonnet-5-6", 1_000_000),
+    ("claude-fable-5-2", 1_000_000),
     ("claude-opus-5-5", 1_000_000),
     ("claude-sonnet-5-5", 1_000_000),
+    ("claude-haiku-5-5", 1_000_000),
     ("claude-fable-5-1", 1_000_000),
     ("claude-opus-5", 1_000_000),
     ("claude-sonnet-5", 1_000_000),
     ("claude-opus-4-5-20251101", 200_000),
-    ("claude-sonnet-4-5-20250929", 1_000_000),
     ("claude-haiku-4-5-20251001", 200_000),
 )
 
 # Models that reject forced tool use (tool_choice "any" / "tool") with a 400.
 # Matched by prefix so suffixed or dated variants are covered.
 _NO_FORCED_TOOL_CHOICE_PREFIXES = (
+    "claude-opus-5-6",
+    "claude-sonnet-5-6",
     "claude-opus-5-5",
     "claude-sonnet-5-5",
     "claude-fable-5-1",

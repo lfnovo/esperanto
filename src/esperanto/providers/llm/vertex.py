@@ -98,14 +98,14 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
         """List all available models for this provider."""
         return [
             Model(
-                id="gemini-2.5-flash",
+                id="gemini-3.8-flash",
                 owned_by="Google",
-                context_window=1000000,
+                context_window=1048576,
             ),
             Model(
-                id="gemini-2.5-pro",
+                id="gemini-3.5-flash-lite",
                 owned_by="Google",
-                context_window=1000000,
+                context_window=1048576,
             ),
         ]
 

@@ -553,10 +553,8 @@ def get_vertex_models(
         return cached_models
 
     models = [
-        Model(id="gemini-1.5-pro", owned_by="google", context_window=2097152),
-        Model(id="gemini-1.5-flash", owned_by="google", context_window=1048576),
-        Model(id="gemini-1.0-pro", owned_by="google", context_window=32760),
-        Model(id="gemini-pro", owned_by="google", context_window=32760),
+        Model(id="gemini-3.8-flash", owned_by="google", context_window=1048576),
+        Model(id="gemini-3.5-flash-lite", owned_by="google", context_window=1048576),
         Model(id="text-embedding-004", owned_by="google", context_window=2048),
         Model(id="text-multilingual-embedding-002", owned_by="google", context_window=2048),
     ]

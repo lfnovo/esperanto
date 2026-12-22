@@ -83,13 +83,16 @@ Esperanto preserves the block order and metadata and converts strings to text bl
 
 | Model | Context Window | Best For |
 |-------|----------------|----------|
-| **claude-opus-5-5** | 1M tokens | Current Opus. Complex tasks |
-| **claude-sonnet-5-5** | 1M tokens | Current Sonnet. Fast, capable everyday work |
-| **claude-fable-5-1** | 1M tokens | Most capable model, for the hardest reasoning tasks |
+| **claude-opus-5-6** | 1M tokens | Current Opus. Complex tasks |
+| **claude-sonnet-5-6** | 1M tokens | Current Sonnet. Fast, capable everyday work |
+| **claude-fable-5-2** | 1M tokens | Most capable model, for the hardest reasoning tasks |
+| **claude-opus-5-5** | 1M tokens | Previous Opus |
+| **claude-sonnet-5-5** | 1M tokens | Previous Sonnet |
+| **claude-haiku-5-5** | 1M tokens | Current Haiku. Fast responses, cost-effective |
+| **claude-fable-5-1** | 1M tokens | Previous Fable |
 | **claude-sonnet-5** | 1M tokens | Default. Balanced performance and speed |
 | **claude-opus-5** | 1M tokens | Previous Opus |
 | **claude-opus-4-5-20251101** | 200K tokens | Pinned Opus 4.5 |
-| **claude-sonnet-4-5-20250929** | 1M tokens | Pinned Sonnet 4.5 |
 | **claude-haiku-4-5-20251001** | 200K tokens | Fast responses, cost-effective |
 
 Each id names one model generation: `claude-sonnet-5` does not move to Sonnet
@@ -98,7 +101,8 @@ Each id names one model generation: `claude-sonnet-5` does not move to Sonnet
 Claude Opus 5.5 and Fable 5.1 always think, and Sonnet 5.5 thinks by default.
 Thinking counts against `max_tokens`, so leave enough room for the answer (see
 [Empty Structured Responses](#empty-structured-responses-and-thinking-budgets)).
-These models (and Claude Mythos 5.1, Fable 5.2 and Mythos 5.2) also reject forced tool choice
+These models (and Claude Opus 5.6, Sonnet 5.6, Mythos 5.1, Fable 5.2 and Mythos
+5.2) also reject forced tool choice
 (`tool_choice="required"` or a specific tool). Esperanto sends `tool_choice="auto"` instead and emits a
 `UserWarning`, so the same code keeps working, but a tool call is no longer
 guaranteed. Name the tool in the prompt to steer the model, or use
