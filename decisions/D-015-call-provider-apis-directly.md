@@ -1,7 +1,7 @@
 ---
 id: D-015
 title: "Call provider APIs directly, without their SDKs"
-status: active
+status: superseded
 ---
 
 # D-015: Call provider APIs directly, without their SDKs

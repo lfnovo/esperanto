@@ -15,6 +15,32 @@ after a minor release with migration guidance.
 
 ### Changed
 
+- **`websockets` is now a base dependency.** OpenAI's Realtime API is served
+  over a WebSocket and is the only way to reach OpenAI text-to-speech after
+  2027-01-06, so `pip install esperanto` now installs `websockets>=15.0`
+  alongside `pydantic` and `httpx`. Decision D-025 supersedes D-015. (#365)
+- **The `openai` TTS provider warns about OpenAI's retirement.** OpenAI retires
+  every model served by `/audio/speech` (`tts-1`, `tts-1-hd`, `gpt-4o-mini-tts`)
+  on 2027-01-06. Every call that goes to `/audio/speech` now emits a
+  `FutureWarning` that names the date and a Realtime model to use with the same
+  provider. Models passed by name are sent as before; once OpenAI turns one off,
+  OpenAI's own error is surfaced. Realtime models, OpenRouter and
+  OpenAI-compatible TTS emit no warning. To silence it while you migrate, use
+  `warnings.filterwarnings("ignore", message="OpenAI retires", category=FutureWarning)`.
+  (#365)
+- **`AIFactory.create_text_to_speech("openai")` needs a model.** Without one it
+  now raises a `ValueError` asking for a model, before any request, instead of
+  OpenAI's raw 400. `OpenAITextToSpeechModel()` created directly with no model
+  still uses `tts-1`. (#365)
+- **OpenAI `/audio/speech` code moved to `OpenAILegacyTextToSpeechModel`.**
+  `OpenAITextToSpeechModel`, `OpenRouterTextToSpeechModel` and
+  `OpenAICompatibleTextToSpeechModel` all inherit from it.
+  `OpenRouterTextToSpeechModel` and `OpenAICompatibleTextToSpeechModel` are no
+  longer subclasses of `OpenAITextToSpeechModel`, so
+  `isinstance(x, OpenAITextToSpeechModel)` is now false for them; their calls
+  behave as before. Code that uses that check to find services speaking
+  OpenAI's `/audio/speech` format can check `OpenAILegacyTextToSpeechModel`
+  instead. (#365)
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
 - Providers create their HTTP clients on first use instead of at
@@ -38,6 +64,19 @@ after a minor release with migration guidance.
 
 ### Added
 
+- **Realtime models under the `openai` TTS provider.**
+  `AIFactory.create_text_to_speech("openai", "gpt-realtime-2.1-mini")` generates
+  speech with OpenAI's Realtime API, OpenAI's recommended replacement for the
+  `/audio/speech` models, through the same `generate_speech` /
+  `agenerate_speech` interface and `AudioResponse`. The model decides the
+  endpoint: model names containing `realtime` go through one Realtime session per
+  call, which asks the model to read the text word for word; other models keep
+  using `/audio/speech`. `response_format` (mp3, wav, pcm), `speed` (0.25 to
+  1.5) and `instructions` are mapped onto the session; other `/audio/speech`
+  parameters raise a `ValueError`. Esperanto keeps no list of Realtime voices:
+  the voice name is sent as given. MP3 output needs the new optional `mp3` extra
+  (`pip install "esperanto[mp3]"`, which installs `lameenc`); WAV and PCM work
+  with the base install. (#365)
 - **Eden AI built-in profile.** Eden AI is now available as an
   OpenAI-compatible profile serving language and embedding, via
   `AIFactory.create_language("edenai", "gpt-5.5")` and

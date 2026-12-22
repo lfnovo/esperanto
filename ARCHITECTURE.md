@@ -265,16 +265,17 @@ make test
 Esperanto is a lightweight, focused library. We control the interface, the response types, and the provider implementations. This gives us:
 
 - Predictable behavior across providers
-- Minimal dependencies (only install SDKs for providers you use)
+- Minimal dependencies (no provider SDKs; extras only for local models and rarely needed features)
 - First-class async support without adapter layers
 - Direct control over streaming, tool calling, and structured output formats
 
 ### Why Optional Dependencies?
 
-Each provider SDK is an optional dependency. Users only install what they need:
+Esperanto uses no provider SDKs. The base install is what talking to provider APIs needs (`pydantic`, `httpx` and `websockets`); optional extras are only for running models locally or for features few users need ([D-025](decisions/D-025-base-install-reaches-provider-apis.md)):
 
 ```bash
-pip install esperanto[openai,anthropic]  # only these two
+pip install "esperanto[transformers]"  # local models
+pip install "esperanto[mp3]"           # MP3 from OpenAI's Realtime models
 ```
 
-This keeps the base install small and avoids dependency conflicts between provider SDKs.
+This keeps the base install small and leaves no provider SDKs to conflict with each other or with the application.
