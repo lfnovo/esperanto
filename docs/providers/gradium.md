@@ -116,7 +116,7 @@ for segment in result.segments or []:
 - `prompt` is not supported and is ignored.
 - `language` must be well formed: `"en "` raises `ValueError`.
 - `audio_file` is a path (`str` or `pathlib.Path`) or a binary file object.
-- `duration` and `usage.input_seconds` are computed from the audio header, since Gradium reports no usage. Gradium bills speech-to-text per second of audio transcribed (2 credits per second); see [Credits](https://docs.gradium.ai/guides/credits) and [Pricing](https://gradium.ai/pricing).
+- `duration` and `usage.input_seconds` are computed from the audio container (the WAV `data` chunk size, or the granule position of the last Ogg page), since Gradium reports no usage. Gradium bills speech-to-text per second of audio transcribed (2 credits per second); see [Credits](https://docs.gradium.ai/guides/credits) and [Pricing](https://gradium.ai/pricing).
 
 ## Errors
 
