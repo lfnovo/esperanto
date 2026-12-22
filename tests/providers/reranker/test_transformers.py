@@ -679,3 +679,53 @@ class TestTransformersRerankerInputValidation:
                 trust_remote_code=True,
                 cache_dir=None
             )
+
+
+def _environ():
+    """os.environ without TOKENIZERS_PARALLELISM, which the reranker sets on purpose."""
+    import os
+
+    return {k: v for k, v in os.environ.items() if k != "TOKENIZERS_PARALLELISM"}
+
+
+class TestTransformersRerankerCacheDir:
+    """cache_dir reaches every loader and leaves os.environ alone."""
+
+    @patch("esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE", True)
+    @patch(
+        "esperanto.providers.reranker.transformers.SENTENCE_TRANSFORMERS_AVAILABLE",
+        True,
+    )
+    @patch("esperanto.providers.reranker.transformers.CrossEncoder")
+    def test_cross_encoder_gets_cache_folder(self, mock_cross_encoder):
+        environ = _environ()
+        TransformersRerankerModel(
+            model_name="cross-encoder/ms-marco-MiniLM-L-6-v2",
+            device="cpu",
+            cache_dir="/tmp/esperanto-cache",
+        )
+
+        mock_cross_encoder.assert_called_once_with(
+            "cross-encoder/ms-marco-MiniLM-L-6-v2",
+            device="cpu",
+            cache_folder="/tmp/esperanto-cache",
+        )
+        assert _environ() == environ
+
+    @patch("esperanto.providers.reranker.transformers.TRANSFORMERS_AVAILABLE", True)
+    @patch("esperanto.providers.reranker.transformers.MXBAI_AVAILABLE", True)
+    @patch("esperanto.providers.reranker.transformers.MxbaiRerankV2")
+    def test_mixedbread_v2_gets_cache_dir(self, mock_mxbai):
+        environ = _environ()
+        TransformersRerankerModel(
+            model_name="mixedbread-ai/mxbai-rerank-base-v2",
+            device="cpu",
+            cache_dir="/tmp/esperanto-cache",
+        )
+
+        mock_mxbai.assert_called_once_with(
+            "mixedbread-ai/mxbai-rerank-base-v2",
+            cache_dir="/tmp/esperanto-cache",
+            tokenizer_kwargs={"cache_dir": "/tmp/esperanto-cache"},
+        )
+        assert _environ() == environ

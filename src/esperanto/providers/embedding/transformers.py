@@ -3,7 +3,6 @@
 import asyncio
 import functools
 import logging
-import os
 import re
 from dataclasses import dataclass
 from typing import List, Literal, Optional
@@ -68,9 +67,8 @@ class TransformersEmbeddingModel(EmbeddingModel):
         """
         super().__init__(model_name=model_name, **kwargs)
 
-        # Set cache directory if provided
-        if model_cache_dir:
-            os.environ["TRANSFORMERS_CACHE"] = model_cache_dir
+        # Passed to the loaders; None keeps the Hugging Face default cache.
+        self.model_cache_dir = model_cache_dir or self._config.get("model_cache_dir")
 
         # Configure device
         config_device = kwargs.get("config", {}).get("device", device)
@@ -109,7 +107,9 @@ class TransformersEmbeddingModel(EmbeddingModel):
         model_name = self.get_model_name()
 
         # Load tokenizer
-        self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            model_name, cache_dir=self.model_cache_dir
+        )
 
         # Configure quantization if requested
         if quantize:
@@ -128,11 +128,14 @@ class TransformersEmbeddingModel(EmbeddingModel):
             )
             self.model = AutoModel.from_pretrained(
                 model_name,
+                cache_dir=self.model_cache_dir,
                 device_map="auto" if self.device == "cuda" else None,
                 quantization_config=bnb_config,
             )
         else:
-            self.model = AutoModel.from_pretrained(model_name)
+            self.model = AutoModel.from_pretrained(
+                model_name, cache_dir=self.model_cache_dir
+            )
             self.model.to(self.device)
 
         self.model.eval()

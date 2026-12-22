@@ -53,7 +53,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cu118
 # HF_TOKEN="your-huggingface-token"
 
 # Optional: Custom model cache directory
-# TRANSFORMERS_CACHE="/path/to/model/cache"
+# HF_HUB_CACHE="/path/to/model/cache"
 
 # Optional: Disable tokenizer parallelism warnings in notebooks
 # TOKENIZERS_PARALLELISM="false"
@@ -545,7 +545,7 @@ model = AIFactory.create_embedding(
 
 # Or use environment variable
 import os
-os.environ["TRANSFORMERS_CACHE"] = "/path/to/cache"
+os.environ["HF_HUB_CACHE"] = "/path/to/cache"  # set before the first model loads
 ```
 
 ### Async Operations

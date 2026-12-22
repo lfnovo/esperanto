@@ -17,6 +17,17 @@ after a minor release with migration guidance.
 
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
+- Importing Esperanto no longer configures logging. The `esperanto` logger
+  gets only a `NullHandler`, so its records follow the application's logging
+  setup instead of going to stdout at INFO. To see them, configure logging,
+  for example `logging.basicConfig(level=logging.INFO)`, or call
+  `esperanto.utils.logging.setup_logging()` for the old output. (#378)
+- `import esperanto` no longer imports torch, transformers and
+  sentence-transformers. `TransformersRerankerModel` is loaded on first use. (#378)
+- The Transformers embedding and reranker providers pass their cache
+  directory to the model loaders instead of setting `TRANSFORMERS_CACHE` for
+  the whole process. The embedding provider now also reads
+  `config={"model_cache_dir": ...}`. (#378)
 
 ### Added
 
