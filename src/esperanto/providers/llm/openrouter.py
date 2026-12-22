@@ -484,8 +484,7 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
             raise ValueError("Model name is required for Langchain integration.")
         langchain_kwargs["model"] = model_name  # Update model name in kwargs
 
-        # Give LangChain its own HTTP clients with the same timeout/SSL/proxy
-        # settings, as OpenAILanguageModel.to_langchain() does.
+        # Reuse a separate pair so LangChain can outlive this provider.
         try:
             sync_client, async_client = self._create_langchain_http_clients()
             langchain_kwargs["http_client"] = sync_client
