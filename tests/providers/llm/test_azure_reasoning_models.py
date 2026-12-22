@@ -224,6 +224,7 @@ class TestPerCallMaxTokens850:
             assert "max_completion_tokens" not in kwargs
             assert "max_tokens" not in kwargs
 
+
 @pytest.mark.filterwarnings("error::UserWarning")
 @pytest.mark.parametrize(
     "deployment, instance, overrides, limit",
