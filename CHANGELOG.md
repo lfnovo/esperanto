@@ -105,6 +105,12 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Mistral: Magistral models return `message.content` as a list of `thinking`
+  and `text` chunks. Esperanto stored the Python repr of that list in
+  `content`, which broke `cleaned_content` and schema-mode structured output.
+  The `text` chunks are now joined into `content` for complete responses and
+  streaming deltas, sync and async; `thinking` chunks are left out of
+  `content` (#470).
 - Anthropic: Claude 5 and newer models (`claude-sonnet-5`, the default, and
   every later Sonnet, Opus, Haiku, Fable and Mythos model) reject `temperature`
   and `top_p`. Esperanto no longer sends either parameter to these models, in
