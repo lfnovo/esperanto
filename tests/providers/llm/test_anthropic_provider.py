@@ -647,7 +647,9 @@ async def test_temperature_drops_per_call_top_p_with_warning_async(anthropic_mod
         await anthropic_model.achat_complete(messages, top_p=0.4)
 
     json_payload = anthropic_model.async_client.post.call_args[1]["json"]
+    assert json_payload["temperature"] == 0.7
     assert "top_p" not in json_payload
+    assert "temperature=0.7" in str(record[0].message)
     assert record[0].filename == __file__
 
 
@@ -676,12 +678,32 @@ def test_langchain_temperature_drops_top_p_with_warning():
     with pytest.warns(UserWarning, match="dropping top_p=0.5") as record:
         langchain_model = model.to_langchain()
     assert langchain_model.top_p is None
+    assert langchain_model.temperature == 0.8
+    assert "temperature=0.8" in str(record[0].message)
     assert record[0].filename == __file__
 
     model.top_p = 0.9
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         model.to_langchain()
+
+
+def test_warning_reports_temperature_actually_sent():
+    """The warning names the temperature each path sends: clamped in the payload."""
+    model = AnthropicLanguageModel(
+        api_key="test-key",
+        model_name="claude-haiku-4-5-20251001",
+        temperature=1.5,
+        top_p=0.5,
+    )
+    with pytest.warns(UserWarning, match=r"sending temperature=1\.0\."):
+        payload = model._create_request_payload([{"role": "user", "content": "Hi"}])
+    assert payload["temperature"] == 1.0
+
+    # to_langchain() forwards temperature unclamped, and reports that value
+    with pytest.warns(UserWarning, match=r"sending temperature=1\.5\."):
+        langchain_model = model.to_langchain()
+    assert langchain_model.temperature == 1.5
 
 
 # =============================================================================

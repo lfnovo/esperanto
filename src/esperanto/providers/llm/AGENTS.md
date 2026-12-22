@@ -203,7 +203,8 @@ clamped to 0-1, or `top_p` when `temperature` is `None`). A temperature that
 clamps to 1.0 is not reported. Claude 4.x and older keep the temperature-wins
 mutual-exclusivity rule: when both are set, `top_p` is dropped and
 `_warn_dropped_top_p()` warns, unless `top_p` is Esperanto's default (0.9),
-which is dropped on every call with the default temperature. Quirks always warn, never just log
+which is dropped on every call with the default temperature. Dropping a
+value the caller chose always warns, never just logs
 ([D-003](../../../../decisions/D-003-model-quirks-vs-unsupported.md)).
 
 **Provider implementations must:**

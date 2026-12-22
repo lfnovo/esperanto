@@ -131,23 +131,23 @@ _DEFAULT_TOP_P = LanguageModel.top_p
 
 def _warn_dropped_top_p(
     model_name: str,
-    temperature: float,
+    sent_temperature: float,
     top_p: float,
     stacklevel: int,
 ) -> None:
     """Warn that ``top_p`` was dropped because ``temperature`` is also set.
 
     Claude 4.x and older reject the two together, so the request builder sends
-    ``temperature`` only. A ``top_p`` equal to Esperanto's default is dropped on
+    ``temperature`` only; ``sent_temperature`` is the value actually sent. A ``top_p`` equal to Esperanto's default is dropped on
     every call that keeps the default temperature and is not reported; an
     explicit ``top_p=0.9`` cannot be told apart from it.
     """
     if top_p == _DEFAULT_TOP_P:
         return
-    clamped = max(0.0, min(1.0, float(temperature)))
     warnings.warn(
         f"Anthropic model '{model_name}' does not accept temperature and top_p "
-        f"together; dropping top_p={top_p} and sending temperature={clamped}. "
+        f"together; dropping top_p={top_p} and sending "
+        f"temperature={sent_temperature}. "
         "Set temperature=None to send top_p instead.",
         UserWarning,
         stacklevel=stacklevel + 1,
@@ -735,14 +735,15 @@ class AnthropicLanguageModel(LanguageModel):
                 payload["model"], effective_temperature, effective_top_p, stacklevel=3
             )
         elif effective_temperature is not None:
+            sent_temperature = max(0.0, min(1.0, float(effective_temperature)))
             if effective_top_p is not None:
                 _warn_dropped_top_p(
                     payload["model"],
-                    effective_temperature,
+                    sent_temperature,
                     effective_top_p,
                     stacklevel=3,
                 )
-            payload["temperature"] = max(0.0, min(1.0, float(effective_temperature)))
+            payload["temperature"] = sent_temperature
         elif effective_top_p is not None:
             payload["top_p"] = float(effective_top_p)
 
