@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_38258278a59d15::t_cb901edab43029 20-35
+docs/advanced/connection-resource-management.md
+  s_38258278a59d15::t_cb901edab43029 129-132
+src/esperanto/utils/connect.py
+  s_38258278a59d15::t_cb901edab43029 5,66,69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4c1613b1b35b690d60f1c260ff4e37e6c81882c9",
+  "prompts": {},
+  "sessions": {
+    "s_38258278a59d15": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8b0fe07e-d0ea-4d1d-b4d1-3688777f1299",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
