@@ -29,3 +29,16 @@ been made by this profile bootstrap.
 - Evidence: explicit maintainer approval during the 2.27.0 release session and
   local execution of `make package-check` on Python 3.13.11.
 - This decision configures the gate; it does not authorize merging or publishing.
+
+## 2026-12-22 — Triage moves open questions to discussions
+
+- Decision: triage can assign `discussion`, an action rather than a label: an
+  issue whose open question has nobody to implement it is converted to, or
+  linked from, a discussion in Ideas. `awaiting-demand` is no longer assigned;
+  issues that carry it move to a discussion when next touched. `needs-design`
+  stays for issues someone will implement but whose design is not settled.
+- Decision: triage applies D-009 to provider additions; ARCHITECTURE.md and
+  CONTRIBUTING.md now state the same bar instead of a lower one for profiles.
+- Evidence: proposal by Gyovana Prado in #337, narrowed to the three
+  destinations in `.maintainer/README.md` and the decision records from #352.
+- Scope: no issue is migrated, relabelled or closed, and no label is deleted.
