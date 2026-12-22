@@ -8,7 +8,7 @@ Anthropic provides access to the Claude family of large language models, known f
 
 | Capability | Supported | Notes |
 |------------|-----------|-------|
-| Language Models (LLM) | ✅ | Claude Opus 5.5, Sonnet 5.5, Fable 5.1, Sonnet 5, Haiku 4.5 |
+| Language Models (LLM) | ✅ | Claude Opus 5.5, Sonnet 5.5, Fable 5.2, Fable 5.1, Sonnet 5, Haiku 4.5 |
 | Embeddings | ❌ | Not available |
 | Reranking | ❌ | Not available |
 | Speech-to-Text | ❌ | Not available |
@@ -85,7 +85,8 @@ Esperanto preserves the block order and metadata and converts strings to text bl
 |-------|----------------|----------|
 | **claude-opus-5-5** | 1M tokens | Current Opus. Complex tasks |
 | **claude-sonnet-5-5** | 1M tokens | Current Sonnet. Fast, capable everyday work |
-| **claude-fable-5-1** | 1M tokens | Most capable model, for the hardest reasoning tasks |
+| **claude-fable-5-2** | 1M tokens | Most capable model, for the hardest reasoning tasks |
+| **claude-fable-5-1** | 1M tokens | Previous Fable |
 | **claude-sonnet-5** | 1M tokens | Default. Balanced performance and speed |
 | **claude-opus-5** | 1M tokens | Previous Opus |
 | **claude-opus-4-5-20251101** | 200K tokens | Pinned Opus 4.5 |
@@ -95,10 +96,10 @@ Esperanto preserves the block order and metadata and converts strings to text bl
 Each id names one model generation: `claude-sonnet-5` does not move to Sonnet
 5.5. Change the id to use a newer generation.
 
-Claude Opus 5.5 and Fable 5.1 always think, and Sonnet 5.5 thinks by default.
+Claude Opus 5.5, Fable 5.2 and Fable 5.1 always think, and Sonnet 5.5 thinks by default.
 Thinking counts against `max_tokens`, so leave enough room for the answer (see
 [Empty Structured Responses](#empty-structured-responses-and-thinking-budgets)).
-These models (and Claude Mythos 5.1, Fable 5.2 and Mythos 5.2) also reject forced tool choice
+These models (and Claude Mythos 5.1 and Mythos 5.2) also reject forced tool choice
 (`tool_choice="required"` or a specific tool). Esperanto sends `tool_choice="auto"` instead and emits a
 `UserWarning`, so the same code keeps working, but a tool call is no longer
 guaranteed. Name the tool in the prompt to steer the model, or use
@@ -422,14 +423,14 @@ model = AIFactory.create_language("anthropic", "claude-sonnet-5-5")  # current S
 model = AIFactory.create_language("anthropic", "claude-opus-5-5")
 ```
 
-### Claude Fable 5.1
+### Claude Fable 5.2
 **Best for:** The hardest reasoning tasks, when quality matters more than cost
-- Anthropic's most capable widely available model
+- Anthropic's most capable widely available model; successor to Fable 5.1 (`claude-fable-5-1`, still available)
 - Thinking is always on; requests can run for minutes on hard tasks
 - 1M token context window
 
 ```python
-model = AIFactory.create_language("anthropic", "claude-fable-5-1")
+model = AIFactory.create_language("anthropic", "claude-fable-5-2")
 ```
 
 ### Claude Haiku 4.5

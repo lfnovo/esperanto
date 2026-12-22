@@ -44,7 +44,7 @@ def __post_init__(self):
     super().__post_init__()  # Initialize _config and extract params
     self.api_key = self.api_key or os.getenv("PROVIDER_API_KEY")
     self.base_url = self.base_url or "https://api.provider.com/v1"
-    self._create_http_clients()  # Last step - creates httpx clients
+    self._create_http_clients()  # Last step - initializes client state
 ```
 
 ### HTTP Client Creation
@@ -53,8 +53,8 @@ All providers use httpx for HTTP requests:
 
 - `self.client`: Synchronous httpx.Client
 - `self.async_client`: Async httpx.AsyncClient
-- Both configured with timeout and SSL settings from mixins
-- Created via `_create_http_clients()`, defined in `HttpConnectionMixin` (`utils/connect.py`)
+- Default clients are configured with timeout and SSL settings from mixins
+- Default clients are created on first access after `_create_http_clients()` initializes state in `HttpConnectionMixin` (`utils/connect.py`); injected clients keep their own settings
 
 ### Model Discovery
 

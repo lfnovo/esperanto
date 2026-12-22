@@ -443,8 +443,11 @@ class AIFactory:
         """Create a text-to-speech model instance.
 
         Args:
-            provider: Provider name (openai, elevenlabs, google)
-            model_name: Name of the model to use
+            provider: Provider name (openai, elevenlabs, google, ...)
+            model_name: Name of the model to use. Required for "openai",
+                where a Realtime model such as "gpt-realtime-2.1-mini" goes
+                through OpenAI's Realtime API and other models through
+                /audio/speech.
             config: Optional configuration dict for the model
             api_key: Deprecated. Use config={"api_key": "..."} instead.
             base_url: Deprecated. Use config={"base_url": "..."} instead.
@@ -454,7 +457,8 @@ class AIFactory:
             TextToSpeechModel instance
 
         Raises:
-            ValueError: If provider is not supported
+            ValueError: If provider is not supported, or a provider that needs
+                a model gets none
             ImportError: If provider module is not installed
         """
         config = config or {}
@@ -486,6 +490,17 @@ class AIFactory:
             merged_config = {**config, **kwargs, "_profile_name": normalized}
             return OpenAICompatibleTextToSpeechModel(
                 model_name=model_name, config=merged_config
+            )
+
+        if normalized == "openai" and not model_name:
+            # OpenAI retires every /audio/speech model on 2027-01-06, so the
+            # factory does not pick one (D-005). The direct constructor keeps
+            # tts-1 with its retirement warning (see #355).
+            raise ValueError(
+                "Provider 'openai' needs a model for text-to-speech. Pass "
+                "model_name explicitly, for example 'gpt-realtime-2.1-mini'. "
+                "OpenAI retires the /audio/speech models (tts-1, tts-1-hd, "
+                "gpt-4o-mini-tts) on 2027-01-06."
             )
 
         return cls._create_instance(

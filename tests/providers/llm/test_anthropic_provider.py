@@ -1328,6 +1328,7 @@ def test_fallback_model_list_includes_current_generation():
 
     assert windows["claude-opus-5-5"] == 1_000_000
     assert windows["claude-sonnet-5-5"] == 1_000_000
+    assert windows["claude-fable-5-2"] == 1_000_000
     assert windows["claude-fable-5-1"] == 1_000_000
     assert windows["claude-haiku-4-5-20251001"] == 200_000
     assert model._get_default_model() in windows

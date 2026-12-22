@@ -55,6 +55,7 @@ if TYPE_CHECKING:
 ANTHROPIC_MODELS = (
     ("claude-opus-5-5", 1_000_000),
     ("claude-sonnet-5-5", 1_000_000),
+    ("claude-fable-5-2", 1_000_000),
     ("claude-fable-5-1", 1_000_000),
     ("claude-opus-5", 1_000_000),
     ("claude-sonnet-5", 1_000_000),

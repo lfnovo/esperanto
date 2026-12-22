@@ -87,6 +87,15 @@ audio_bytes = await speaker.agenerate_speech(
 Voices vary significantly by provider. Common patterns:
 
 ### OpenAI Voices
+
+OpenAI retires the `/audio/speech` models on 2027-01-06; for those models the
+`openai` provider emits a `FutureWarning` on every call (Python's default filter
+shows it once per calling line; use `warnings.simplefilter("always")` to see
+each one). Realtime models such as `gpt-realtime-2.1-mini` replace them under
+the same `openai` provider. Their voices differ from the ones below, and
+Esperanto keeps no list of them: pass a voice name from OpenAI's Realtime
+documentation. See the [OpenAI guide](../providers/openai.md#realtime-models).
+
 - `alloy`: Neutral, balanced
 - `echo`: Male, clear
 - `fable`: Expressive, storytelling

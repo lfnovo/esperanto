@@ -115,7 +115,10 @@ def get_openai_models(
                 include = True
             elif model_type == "speech_to_text" and model_id.startswith("whisper"):
                 include = True
-            elif model_type == "text_to_speech" and model_id.startswith("tts"):
+            elif model_type == "text_to_speech" and (
+                model_id.startswith("tts") or "realtime" in model_id.lower()
+            ):
+                # Realtime models are served by the `openai` TTS provider too.
                 include = True
 
             if include:

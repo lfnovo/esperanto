@@ -65,7 +65,7 @@ Providers must:
 
 **Usage in Providers:**
 
-The httpx clients get this setting through `HttpConnectionMixin._create_http_clients()` (`connect.py`), so a provider only calls `self._create_http_clients()` once its API key and base URL are set (usually at the end of `__post_init__`; the Google and Vertex embedding providers call it from `__init__` and keep initializing afterwards). Call `_get_timeout()` directly only to pass the setting to another client, as the `to_langchain()` conversions do.
+Default httpx clients receive this setting when created on first access through `HttpConnectionMixin` (`connect.py`); injected clients retain their own settings. A provider calls `self._create_http_clients()` to initialize client state once its API key and base URL are set (usually at the end of `__post_init__`; Google and Vertex embedding call it from `__init__`).
 
 **Validation:**
 
@@ -94,7 +94,7 @@ Provides SSL verification configuration (ssl.py:12).
 
 **Usage in Providers:**
 
-The httpx clients get this setting through `HttpConnectionMixin._create_http_clients()` (`connect.py`), so a provider only calls `self._create_http_clients()` once its API key and base URL are set (usually at the end of `__post_init__`; the Google and Vertex embedding providers call it from `__init__` and keep initializing afterwards). Call `_get_ssl_verify()` directly only to pass the setting to another client, as the `to_langchain()` conversions do.
+Default httpx clients receive this setting when created on first access through `HttpConnectionMixin` (`connect.py`); injected clients retain their own settings. A provider calls `self._create_http_clients()` to initialize client state once its API key and base URL are set (usually at the end of `__post_init__`; Google and Vertex embedding call it from `__init__`).
 
 **Return Types:**
 
@@ -116,8 +116,8 @@ Central mixin that combines `TimeoutMixin` and `SSLMixin`, providing HTTP client
 
 **Provides:**
 
-- `_create_http_clients()`: Create httpx clients with timeout and SSL settings
-- `_create_langchain_http_clients()`: Create separate clients for LangChain integration
+- `_create_http_clients()`: Initialize state for lazy httpx client creation
+- `_create_langchain_http_clients()`: Reuse a separate pair for LangChain integration
 - `close()` / `aclose()`: Explicit client cleanup
 - Context manager support (`with` / `async with`)
 - Destructor cleanup
