@@ -222,6 +222,12 @@ the provider's real capabilities.
   models (`gpt-4o-transcribe`, `gpt-transcribe`, …) get `json` and return no
   segments or duration.
 
+### ElevenLabs
+
+- Send the optional `language` as `language_code`. Return the API's
+  `language_code` unchanged, falling back to the input language.
+- Leave `prompt` unsent. Don't map free text to `keyterms`.
+
 ### Google Speech-to-Text
 
 - Requires Google Cloud credentials (JSON key file or ADC)

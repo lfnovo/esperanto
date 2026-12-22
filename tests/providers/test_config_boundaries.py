@@ -41,6 +41,8 @@ def test_config_does_not_invoke_or_shadow_members(cls, method, provider):
         "_config": {"timeout": 1},
         "timeout": 23,
     }
+    if cls is JinaRerankerModel:
+        config["normalize_scores"] = True
     with (
         warnings.catch_warnings(),
         patch.object(cls, "_get_models", side_effect=AssertionError("getter invoked")),
@@ -68,6 +70,9 @@ def test_config_does_not_invoke_or_shadow_members(cls, method, provider):
 )
 @pytest.mark.parametrize("legacy", [{}, {"timeout": 5}])
 def test_private_config_warns_and_remains_ignored(cls, legacy):
+    config = {"timeout": 30}
+    if cls is JinaRerankerModel:
+        config["normalize_scores"] = True
     with (
         patch.object(HttpConnectionMixin, "_create_http_clients"),
         pytest.warns(DeprecationWarning, match="_config=.*3.0.*Use config=") as caught,
@@ -78,7 +83,7 @@ def test_private_config_warns_and_remains_ignored(cls, legacy):
             api_key="test",
             base_url="https://example.invalid",
             _config=legacy,
-            config={"timeout": 30},
+            config=config,
         )
     assert len(caught) == 1
     assert caught[0].filename == __file__

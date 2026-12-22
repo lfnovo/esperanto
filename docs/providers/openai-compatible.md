@@ -127,6 +127,10 @@ Notes:
 - **Opt-in.** Requesting a modality a profile doesn't declare raises
   `ProviderCapabilityError` (e.g. `create_embedding("deepseek", ...)` — DeepSeek
   is language-only). This keeps the provider matrix honest.
+- **Embedding batch ceiling.** Set `max_embed_batch_size` to a positive
+  integer in `OpenAICompatibleProfile(...)` if the endpoint accepts fewer
+  than 2048 texts per request. The model's `embed_batch_size` option can
+  lower the profile's ceiling but cannot raise it.
 - **Hybrid providers.** If a first-class class already exists for a name+modality
   (e.g. xAI has a first-class TTS class), a language-only profile of the same
   name leaves that class untouched — `create_text_to_speech("xai", ...)` still
@@ -338,7 +342,6 @@ response = model.chat_complete(messages)
 
 ```python
 from esperanto.factory import AIFactory
-from esperanto.common_types.task_type import EmbeddingTaskType
 
 embedder = AIFactory.create_embedding(
     "openai-compatible",
@@ -347,7 +350,7 @@ embedder = AIFactory.create_embedding(
         "base_url": "http://localhost:1234/v1",
         "api_key": "not-required",              # Often not needed
         "timeout": 120,                          # Default: 120 seconds
-        "task_type": EmbeddingTaskType.RETRIEVAL_DOCUMENT  # Task optimization via prefixes
+        "output_dimensions": 512                 # Optional, sent as `dimensions` if set
     }
 )
 ```
@@ -391,31 +394,9 @@ large_batch = [f"Document {i}" for i in range(1000)]
 response = embedder.embed(large_batch)
 ```
 
-**Example - Task-Optimized:**
+Set `output_dimensions` only if your endpoint and model accept `dimensions`.
 
-```python
-from esperanto.common_types.task_type import EmbeddingTaskType
-
-# Query embeddings
-query_model = AIFactory.create_embedding(
-    "openai-compatible",
-    "nomic-embed-text",
-    config={
-        "base_url": "http://localhost:1234/v1",
-        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY
-    }
-)
-
-# Document embeddings
-doc_model = AIFactory.create_embedding(
-    "openai-compatible",
-    "nomic-embed-text",
-    config={
-        "base_url": "http://localhost:1234/v1",
-        "task_type": EmbeddingTaskType.RETRIEVAL_DOCUMENT
-    }
-)
-```
+`task_type` has no effect with this provider, but an unknown value still raises `ValueError`. See [Task-Aware Embeddings](../advanced/task-aware-embeddings.md) for providers that support it.
 
 ### Speech-to-Text
 

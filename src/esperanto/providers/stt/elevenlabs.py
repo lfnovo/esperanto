@@ -87,9 +87,10 @@ class ElevenLabsSpeechToTextModel(SpeechToTextModel):
             "model_id": self.get_model_name(),
         }
 
-        # ElevenLabs STT doesn't support language or prompt parameters
-        # according to their API docs, so we'll ignore them for now
-        
+        if language:
+            kwargs["language_code"] = language
+
+        # Leave prompt unsent because ElevenLabs keyterms require a list.
         return kwargs
 
     def transcribe(
@@ -128,7 +129,7 @@ class ElevenLabsSpeechToTextModel(SpeechToTextModel):
 
         return TranscriptionResponse(
             text=response_data["text"],
-            language=language,  # ElevenLabs doesn't return detected language
+            language=response_data.get("language_code") or language,
             model=self.get_model_name(),
             provider=self.provider,
         )
@@ -169,7 +170,7 @@ class ElevenLabsSpeechToTextModel(SpeechToTextModel):
 
         return TranscriptionResponse(
             text=response_data["text"],
-            language=language,  # ElevenLabs doesn't return detected language
+            language=response_data.get("language_code") or language,
             model=self.get_model_name(),
             provider=self.provider,
         )

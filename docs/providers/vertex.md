@@ -258,6 +258,22 @@ for i, vector in enumerate(response):
     print(f"Text {i}: {len(vector)} dimensions")
 ```
 
+**Example - Task Type and Dimensions:**
+
+```python
+from esperanto.factory import AIFactory
+from esperanto.common_types.task_type import EmbeddingTaskType
+
+model = AIFactory.create_embedding(
+    "vertex",
+    "text-embedding-004",
+    config={
+        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,
+        "output_dimensions": 256,
+    }
+)
+```
+
 **Example - Multilingual Embeddings:**
 
 ```python

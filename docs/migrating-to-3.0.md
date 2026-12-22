@@ -55,16 +55,20 @@ for call in message.tool_calls or []:
     print(call.id, call.function.name, call.function.arguments)
 ```
 
+## Reranker scores
+
+Starting with the unreleased 2.x change for [#377](https://github.com/lfnovo/esperanto/issues/377),
+Cohere, Jina and Voyage warn when you omit `normalize_scores`. Set
+`config={"normalize_scores": True}` to keep per-call scaling in 3.0.
+To adopt the 3.0 default now, set `config={"normalize_scores": False}`
+and [recheck thresholds](capabilities/reranking.md#relevance-scores) against
+representative queries for your provider and model.
+
 ## Changes still under consideration
 
 These proposals have separate rollout steps. Wait for the corresponding
 2.x release notes before using the proposed settings.
 
-- [Reranker scores](https://github.com/lfnovo/esperanto/issues/377). Cohere,
-  Jina and Voyage currently normalize each result set. The planned 2.x option
-  `config={"normalize_scores": True}` preserves this behaviour.
-  `config={"normalize_scores": False}` would return provider scores and become
-  the 3.0 default. Recheck thresholds against representative queries first.
 - [Embedding dimensions](https://github.com/lfnovo/esperanto/issues/416).
   Before removing PCA or expansion, ship a 2.x warning. Choose a stable dimension,
   rebuild the index from source documents, and use the same fitted projection

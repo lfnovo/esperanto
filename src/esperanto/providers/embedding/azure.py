@@ -14,6 +14,9 @@ class AzureEmbeddingModel(EmbeddingModel):
 
     # Azure OpenAI accepts up to 2048 inputs per embeddings request.
     MAX_BATCH_SIZE: ClassVar[int] = 2048
+
+    SUPPORTED_FEATURES = ["output_dimensions"]
+    OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "dimensions"
     CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = EmbeddingModel.CLIENT_CONFIG_KEYS | frozenset(
         {"azure_endpoint", "api_version"}
     )

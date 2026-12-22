@@ -81,6 +81,12 @@ under a token budget). `N` is clamped to the provider maximum — you can never
 exceed the API's hard limit — and `N <= 0` raises `ValueError`. Local providers
 with no cap (Ollama) send everything in one request unless you set a size.
 
+An [OpenAI-compatible profile](../providers/openai-compatible.md#multi-modality-profiles)
+can declare `max_embed_batch_size=32` (or another positive integer) for an
+endpoint with a smaller limit. Without this field the adapter keeps its
+2048-text ceiling. `embed_batch_size` can still lower the effective batch size,
+but cannot exceed the profile's ceiling.
+
 ### Input Format
 
 ```python
@@ -108,7 +114,7 @@ out-of-range indices in an indexed batch raise `RuntimeError`.
 
 ## Task-Aware Embeddings
 
-Esperanto supports task-specific optimization across all embedding providers. Providers either support this natively or emulate it through intelligent text processing.
+Esperanto supports task-specific optimization through one setting. Some providers support it natively, and Transformers emulates it. The others ignore it.
 
 ### Available Task Types
 
@@ -148,9 +154,9 @@ query_vector = embedder.embed(
 
 | Feature | Native Support | Emulated Support |
 |---------|---------------|------------------|
-| Task Types | Jina, Google | OpenAI, Transformers, Others |
+| Task Types | Jina, Google, Vertex, Voyage, Cohere | Transformers |
 | Late Chunking | Jina | Transformers |
-| Output Dimensions | Jina, OpenAI | - |
+| Output Dimensions | All API providers (the model must support it) | Transformers |
 
 → **See [Task-Aware Embeddings Guide](../advanced/task-aware-embeddings.md)** for detailed information.
 
@@ -168,7 +174,7 @@ embedder = AIFactory.create_embedding(
 )
 ```
 
-**Supported**: Jina, OpenAI (some models)
+**Supported**: API providers forward this setting, and the model must support custom dimensions. Transformers reduces or pads the vectors locally.
 
 ### Late Chunking
 

@@ -40,6 +40,11 @@ after a minor release with migration guidance.
   unchanged and still require `api_version`; the error message now points to
   the `/openai/v1` alternative. `to_langchain()` is not adapted for v1
   endpoints. (#262)
+- **Provider reranker scores.** Cohere, Jina and Voyage rerankers accept
+  `config={"normalize_scores": False}` to return `relevance_score` as sent by
+  the provider. A document keeps its score regardless of `top_k` or the other
+  documents in the call, so thresholds can be tuned per provider and model.
+  (#377)
 
 ### Fixed
 
@@ -47,6 +52,14 @@ after a minor release with migration guidance.
   to `ChatOpenAI(extra_body=...)`, with the same reserved keys stripped as the
   native calls, so fields such as `chat_template_kwargs` reach vLLM and
   similar servers through LangChain. (#333)
+- **Embedding `task_type` and `output_dimensions` (#385).** Several providers
+  silently dropped these settings although their APIs support them.
+  `output_dimensions` now reaches OpenAI, Azure, OpenRouter, OpenAI-compatible,
+  Ollama, Voyage, Mistral, Google and Vertex. `task_type` now reaches Voyage,
+  Cohere and Vertex. If you already set `output_dimensions` for one of these
+  providers, new vectors will have that size, so re-embed stored vectors or
+  remove the setting. An unknown `task_type`, or an unknown Cohere
+  `input_type`, now raises `ValueError`.
 - Google and Vertex share Gemini mapping, omit unset sampling options, reject
   unsupported roles and match tool results by call ID. Safety stops report
   `content_filter`. Blocked prompts raise `RuntimeError` with the reason.
@@ -70,6 +83,16 @@ after a minor release with migration guidance.
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
+- Azure deployments named `gpt-6`, `gpt-6-*`, or `gpt-6.*` now omit sampling
+  parameters and use `max_completion_tokens` for explicit token limits. (#411)
+- Azure `o1`, `o3`, `o4` and `gpt-5` deployments now pass the model's token
+  limit to LangChain as `max_completion_tokens`, so `to_langchain()` no longer
+  triggers LangChain's `model_kwargs` warning. A `max_tokens` or
+  `max_completion_tokens` passed to `to_langchain()` now overrides the model's
+  limit, even when it is `850`. (#447)
+- ElevenLabs sync and async transcription now send `language` as `language_code`
+  and return the provider's language code unchanged, falling back to the hint
+  if the response omits the code. (#397)
 - `Choice` and `StreamChoice` now preserve a null `finish_reason` as `None`.
   This prevents callers from mistaking the string `"None"` for an early
   end to a stream. (#371)
@@ -87,6 +110,12 @@ after a minor release with migration guidance.
 
 ### Deprecated
 
+- Cohere, Jina and Voyage rerankers warn when `normalize_scores` is omitted.
+  Set `config={"normalize_scores": True}` to keep the current per-call
+  scaling or `config={"normalize_scores": False}` to use provider scores.
+  The default stays unchanged in 2.x. The switch to provider scores is
+  planned for 3.0. (#377)
+
 Field deprecation warnings require Pydantic 2.7 or later.
 The following APIs are targeted for removal in 3.0. See the
 [migration guide](docs/migrating-to-3.0.md) for replacements and prerequisites.
@@ -101,10 +130,6 @@ The following APIs are targeted for removal in 3.0. See the
 - Pass `api_key` and `base_url` to `create_text_to_speech` through `config`.
 - Replace `OpenAICompatibleProfile(default_model=...)` with `default_models`.
 - Replace `DeepSeekLanguageModel` and `XAILanguageModel` with `AIFactory.create_language`.
-
-**Pending separately.** The proposed 3.0 change to the default for score
-normalization in Cohere, Jina and Voyage depends on the 2.x opt-in and warning
-in #377. No score behaviour changes in this release.
 
 ## [2.28.0] - 2026-10-03
 
