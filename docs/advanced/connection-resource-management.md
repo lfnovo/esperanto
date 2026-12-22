@@ -1,23 +1,23 @@
 # Connection Resource Management
 ## HTTP Client Management
 
-All Esperanto providers that use HTTP connections (LLM, Embedding, Reranker, STT, TTS) automatically manage HTTP client resources. There are two options for managing these resources: **automatic cleanup** (default) or **explicit management** (recommended for long-running applications).
+All Esperanto providers that use HTTP connections (LLM, Embedding, Reranker, STT, TTS) create their synchronous and asynchronous HTTP clients separately on first use. Use explicit cleanup to release connections promptly.
 
 ### Default Behavior (Automatic Cleanup)
 
-By default, HTTP clients are automatically cleaned up when the model object is destroyed:
+When a model is destroyed, its synchronous client is closed as a best effort:
 
 ```python
 from esperanto.factory import AIFactory
 
-# Clients are automatically created and managed
+# The synchronous client is created when the first request is made
 model = AIFactory.create_language("openai", "gpt-4")
 response = model.chat_complete(messages)
 
-# Clients are automatically closed when model goes out of scope
-# No manual cleanup needed for short-lived instances
+# The synchronous client is eventually closed when model is destroyed
 ```
-> NOTE: The default auto-cleanup approach only works for synchronous cases and cannot be used for asynchronous clients.
+> Automatic cleanup cannot close an asynchronous client. Use `async with` or
+> `await model.aclose()` in the event loop that used it.
 
 
 ### Explicit Resource Management
@@ -47,7 +47,7 @@ async def main():
     # Async context manager
     async with AIFactory.create_language("openai", "gpt-4") as model:
         response = await model.achat_complete(messages)
-        # Async client is automatically closed when exiting the context
+        # Both clients, if created, are closed when exiting the context
 
 asyncio.run(main())
 ```
@@ -82,7 +82,7 @@ async def main():
     try:
         response = await model.achat_complete(messages)
     finally:
-        await model.aclose()  # Close async client
+        await model.aclose()  # Close both clients that were created
 
 asyncio.run(main())
 ```
@@ -96,11 +96,24 @@ async def main():
     # Use both sync and async methods
     response = model.chat_complete(messages)
     async_response = await model.achat_complete(messages)
-    # Close both clients
-    model.close()          # Closes sync client
-    await model.aclose()   # Closes async client
+    # Close both clients in the event loop that used the async client
+    await model.aclose()
 asyncio.run(main())
 ```
+
+`close()` closes only an existing synchronous client. If an asynchronous
+client is still open, it emits a `ResourceWarning` directing callers to
+`aclose()`. Explicit `close()` and `aclose()` propagate cleanup failures.
+They do not create a client solely to close it.
+Finish concurrent requests before closing a model, and do not access or replace
+its clients or call its close methods concurrently with cleanup.
+
+### LangChain Client Ownership
+
+For providers that pass HTTP clients to LangChain, conversions from the same
+Esperanto model reuse a separate client pair. Closing the Esperanto model does
+not close that pair: LangChain models may outlive it. Applications should
+manage the lifetime of the LangChain clients independently.
 
 **Benefits**:
 - ✅ Clear, well-defined

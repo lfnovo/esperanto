@@ -41,7 +41,7 @@ All providers inherit from `LanguageModel` (`base.py`) and must:
    - Call `super().__post_init__()` first
    - Set `api_key` from parameter or environment variable
    - Set `base_url` (use default if not provided)
-   - Call `self._create_http_clients()` last to initialize httpx clients with timeout/SSL settings
+   - Call `self._create_http_clients()` last to initialize client state
 
 3. **Error Handling**:
    - Implement `_handle_error()` to parse provider-specific error responses
@@ -70,10 +70,10 @@ def __post_init__(self):
     super().__post_init__()
     self.api_key = self.api_key or os.getenv("PROVIDER_API_KEY")
     self.base_url = self.base_url or "https://api.provider.com/v1"
-    self._create_http_clients()  # Creates self.client and self.async_client
+    self._create_http_clients()  # Initializes state; clients are created on first use
 ```
 
-`_create_http_clients()` (from `HttpConnectionMixin`, `utils/connect.py`) handles timeout and SSL configuration.
+`HttpConnectionMixin` (`utils/connect.py`) applies timeout and SSL configuration when each client is first accessed.
 
 ### Streaming Implementation
 
