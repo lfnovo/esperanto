@@ -105,6 +105,13 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Anthropic: Claude 5 and newer models (`claude-sonnet-5`, the default, and
+  every later Sonnet, Opus, Haiku, Fable and Mythos model) reject `temperature`
+  and `top_p`. Esperanto no longer sends either parameter to these models, in
+  `chat_complete()`, `achat_complete()` and `to_langchain()`, and emits a
+  `UserWarning` naming the dropped value instead of failing with a 400. The
+  implicit `temperature=1.0` is dropped silently. Claude 4.x and older models
+  are unchanged. (#459)
 - Anthropic: the static model list used for offline fallback and
   `AIFactory.get_provider_models("anthropic")` now includes Claude Fable 5.2
   (`claude-fable-5-2`) with its 1M-token context window.
