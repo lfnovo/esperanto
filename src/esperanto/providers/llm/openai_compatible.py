@@ -1,5 +1,6 @@
 """OpenAI-compatible language model implementation."""
 
+from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import (
     TYPE_CHECKING,
@@ -776,5 +777,10 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             # None after cleaning so LangChain cannot fill sampling defaults.
             langchain_kwargs["temperature"] = None
             langchain_kwargs["top_p"] = None
+
+        if self._instance_extra_body:
+            extra_body = self._strip_reserved_extras(self._instance_extra_body)
+            if extra_body:
+                langchain_kwargs["extra_body"] = deepcopy(extra_body)
 
         return ChatOpenAI(**langchain_kwargs)

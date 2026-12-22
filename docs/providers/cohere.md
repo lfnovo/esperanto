@@ -34,7 +34,7 @@ from esperanto.factory import AIFactory
 
 llm = AIFactory.create_language("cohere", "command-a-03-2025")
 embedder = AIFactory.create_embedding("cohere", "embed-v4.0")
-reranker = AIFactory.create_reranker("cohere", "rerank-v4.0-pro")
+reranker = AIFactory.create_reranker("cohere", "rerank-v4.0-pro", config={"normalize_scores": False})
 ```
 
 ## Language Models
@@ -123,12 +123,31 @@ query_vector = query_embedder.embed(["my search query"])
 vectors = embedder.embed(["classify me"], input_type="classification")
 ```
 
+You can also set the universal `task_type`, which Esperanto maps to an `input_type`. An explicit `input_type` takes precedence. `output_dimensions` is sent as `output_dimension`:
+
+```python
+from esperanto.common_types.task_type import EmbeddingTaskType
+
+query_embedder = AIFactory.create_embedding(
+    "cohere",
+    "embed-v4.0",
+    config={
+        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # input_type="search_query"
+        "output_dimensions": 512,
+    },
+)
+```
+
 Valid `input_type` values: `search_document`, `search_query`, `classification`, `clustering`, `image`.
 
 ## Reranking
 
+Set `normalize_scores` to `False` to keep provider scores or `True` to keep
+[per-call scaling](../capabilities/reranking.md#relevance-scores). Omitting
+the option in 2.x keeps scaling and emits a deprecation warning.
+
 ```python
-reranker = AIFactory.create_reranker("cohere", "rerank-v4.0-pro")
+reranker = AIFactory.create_reranker("cohere", "rerank-v4.0-pro", config={"normalize_scores": False})
 
 result = reranker.rerank(
     query="What is machine learning?",

@@ -5,6 +5,7 @@ from typing import Any, ClassVar, Dict, List, Optional
 import httpx
 
 from esperanto.providers.embedding.base import EmbeddingModel, Model
+from esperanto.providers.embedding.google import GoogleEmbeddingModel
 from esperanto.providers.vertex_auth import VertexAuthMixin
 
 
@@ -17,6 +18,8 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
     # text at a time must not start failing once batched). Users with short texts
     # can raise it via config="embed_batch_size".
     MAX_BATCH_SIZE: ClassVar[int] = 25
+
+    SUPPORTED_FEATURES = ["task_type", "output_dimensions"]
 
     def __init__(self, vertex_project: Optional[str] = None, vertex_location: Optional[str] = None, **kwargs):
         # Extract vertex_project before calling super().__init__
@@ -74,6 +77,22 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
         # Use base class implementation which handles filtering of unsupported features
         return super()._get_api_kwargs()
 
+    def _build_payload(self, texts: List[str]) -> Dict[str, Any]:
+        """Build the :predict payload for a single batch of texts."""
+        # Vertex :predict accepts multiple instances per request.
+        instances: List[Dict[str, Any]] = [{"content": text} for text in texts]
+
+        # Vertex uses the same task type values as the Gemini API.
+        task_type = GoogleEmbeddingModel.GEMINI_TASK_MAPPING.get(self.task_type)
+        if task_type:
+            for instance in instances:
+                instance["task_type"] = task_type
+
+        payload: Dict[str, Any] = {"instances": instances}
+        if self.output_dimensions is not None:
+            payload["parameters"] = {"outputDimensionality": self.output_dimensions}
+        return payload
+
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts.
 
@@ -91,8 +110,7 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
         model_path = self._get_model_path()
 
         for batch in self._iter_embed_batches(texts):
-            # Vertex :predict accepts multiple instances per request.
-            payload = {"instances": [{"content": text} for text in batch]}
+            payload = self._build_payload(batch)
 
             # Make HTTP request
             response = self.client.post(
@@ -125,15 +143,14 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
 
         results: List[List[float]] = []
         model_path = self._get_model_path()
-
         for batch in self._iter_embed_batches(texts):
-            # Vertex :predict accepts multiple instances per request.
-            payload = {"instances": [{"content": text} for text in batch]}
+            payload = self._build_payload(batch)
 
             # Make async HTTP request
+            headers = await self._aget_headers()
             response = await self.async_client.post(
                 f"{self.base_url}/{model_path}:predict",
-                headers=self._get_headers(),
+                headers=headers,
                 json=payload
             )
             self._handle_error(response)

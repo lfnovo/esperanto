@@ -38,6 +38,9 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
     # needs a smaller batch, and users can override via config="embed_batch_size".
     MAX_BATCH_SIZE: ClassVar[int] = 2048
 
+    SUPPORTED_FEATURES = ["output_dimensions"]
+    OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "dimensions"
+
     def __init__(
         self,
         model_name: Optional[str] = None,
@@ -193,6 +196,13 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
         if self._profile is not None:
             return self._profile.name
         return "openai-compatible"
+
+    def _max_embed_batch_size(self) -> int:
+        if self._profile is not None:
+            ceiling = self._profile.max_embed_batch_size
+            if ceiling is not None:
+                return ceiling
+        return super()._max_embed_batch_size()
 
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts using OpenAI-compatible Embedding API.

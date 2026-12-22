@@ -50,7 +50,7 @@ from esperanto.factory import AIFactory
 embedder = AIFactory.create_embedding("voyage", "voyage-3")
 
 # Reranker model
-reranker = AIFactory.create_reranker("voyage", "rerank-2")
+reranker = AIFactory.create_reranker("voyage", "rerank-2", config={"normalize_scores": False})
 ```
 
 ### Direct Instantiation
@@ -68,7 +68,8 @@ embedder = VoyageEmbeddingModel(
 # Reranker model
 reranker = VoyageRerankerModel(
     api_key="your-api-key",
-    model_name="rerank-2"
+    model_name="rerank-2",
+    config={"normalize_scores": False},
 )
 ```
 
@@ -115,6 +116,10 @@ response = model.embed(texts)
 for i, vector in enumerate(response):
     print(f"Text {i}: {len(vector)} dimensions")
 ```
+
+**Task Type and Dimensions:**
+
+`task_type` is sent as `input_type` for `RETRIEVAL_QUERY` and `RETRIEVAL_DOCUMENT`. Voyage has no equivalent for the other task types, so they are left out. An explicit `input_type` takes precedence. `output_dimensions` is sent as `output_dimension`, for models that support it.
 
 **Example - General Purpose Search:**
 
@@ -240,10 +245,15 @@ reranker = AIFactory.create_reranker(
     "voyage",
     "rerank-2",
     config={
+        "normalize_scores": False,
         "timeout": 30.0
     }
 )
 ```
+
+Set `normalize_scores` to `False` to keep provider scores or `True` to keep
+[per-call scaling](../capabilities/reranking.md#relevance-scores). Omitting
+the option in 2.x keeps scaling and emits a deprecation warning.
 
 **Example - Basic Reranking:**
 
@@ -251,7 +261,7 @@ reranker = AIFactory.create_reranker(
 from esperanto.factory import AIFactory
 
 # Create reranker
-reranker = AIFactory.create_reranker("voyage", "rerank-2")
+reranker = AIFactory.create_reranker("voyage", "rerank-2", config={"normalize_scores": False})
 
 query = "What is machine learning?"
 documents = [
@@ -275,7 +285,7 @@ for i, result in enumerate(results.results):
 
 ```python
 # Rerank code search results
-reranker = AIFactory.create_reranker("voyage", "rerank-2")
+reranker = AIFactory.create_reranker("voyage", "rerank-2", config={"normalize_scores": False})
 
 query = "function to sort an array"
 code_results = [
@@ -303,7 +313,7 @@ from esperanto.factory import AIFactory
 embedder = AIFactory.create_embedding("voyage", "voyage-3")
 
 # Step 2: Create reranker
-reranker = AIFactory.create_reranker("voyage", "rerank-2")
+reranker = AIFactory.create_reranker("voyage", "rerank-2", config={"normalize_scores": False})
 
 # Step 3: Query process
 query = "How does photosynthesis work?"
@@ -326,7 +336,7 @@ final_docs = [r.document for r in reranked.results]
 import asyncio
 
 async def rerank_async():
-    reranker = AIFactory.create_reranker("voyage", "rerank-2")
+    reranker = AIFactory.create_reranker("voyage", "rerank-2", config={"normalize_scores": False})
     results = await reranker.arerank(query, documents, top_k=3)
     return results
 
@@ -343,7 +353,7 @@ query_embedding = embedder.embed(["user query"])
 candidates = vector_search(query_embedding, top_k=100)  # Retrieve many
 
 # Stage 2: Precise reranking
-reranker = AIFactory.create_reranker("voyage", "rerank-2")
+reranker = AIFactory.create_reranker("voyage", "rerank-2", config={"normalize_scores": False})
 final_results = reranker.rerank("user query", candidates, top_k=10)
 
 # Get top 10 most relevant documents
@@ -399,7 +409,7 @@ embedder = AIFactory.create_embedding(
 reranker = AIFactory.create_reranker(
     "voyage",
     "rerank-2",
-    config={"timeout": 60.0}  # 1 minute
+    config={"timeout": 60.0, "normalize_scores": False}  # 1 minute
 )
 ```
 
@@ -419,7 +429,7 @@ from langchain.vectorstores import FAISS
 vectorstore = FAISS.from_texts(texts, langchain_embedder)
 
 # Reranker model
-reranker = AIFactory.create_reranker("voyage", "rerank-2")
+reranker = AIFactory.create_reranker("voyage", "rerank-2", config={"normalize_scores": False})
 langchain_reranker = reranker.to_langchain()
 
 # Use with LangChain compression
@@ -470,7 +480,7 @@ legal_model = AIFactory.create_embedding("voyage", "voyage-law-2")
 - Production ready
 
 ```python
-reranker = AIFactory.create_reranker("voyage", "rerank-2")
+reranker = AIFactory.create_reranker("voyage", "rerank-2", config={"normalize_scores": False})
 ```
 
 ## Performance Characteristics
@@ -563,7 +573,7 @@ Error: Model not found
 ```python
 # Build search with voyage-3
 embedder = AIFactory.create_embedding("voyage", "voyage-3")
-reranker = AIFactory.create_reranker("voyage", "rerank-2")
+reranker = AIFactory.create_reranker("voyage", "rerank-2", config={"normalize_scores": False})
 
 # Embed documents
 documents = ["doc1", "doc2", "doc3", ...]
@@ -583,7 +593,7 @@ final_results = reranker.rerank("user query", candidates, top_k=10)
 ```python
 # Specialized code search
 code_embedder = AIFactory.create_embedding("voyage", "voyage-code-2")
-reranker = AIFactory.create_reranker("voyage", "rerank-2")
+reranker = AIFactory.create_reranker("voyage", "rerank-2", config={"normalize_scores": False})
 
 # Index code repositories
 code_files = read_repository_files()
@@ -601,7 +611,7 @@ ranked_matches = reranker.rerank(query, code_matches, top_k=5)
 ```python
 # Legal document search
 legal_embedder = AIFactory.create_embedding("voyage", "voyage-law-2")
-reranker = AIFactory.create_reranker("voyage", "rerank-2")
+reranker = AIFactory.create_reranker("voyage", "rerank-2", config={"normalize_scores": False})
 
 # Index legal documents
 legal_docs = read_legal_documents()
@@ -619,7 +629,7 @@ ranked_docs = reranker.rerank(query, relevant_docs, top_k=10)
 ```python
 # Academic paper retrieval
 embedder = AIFactory.create_embedding("voyage", "voyage-3")
-reranker = AIFactory.create_reranker("voyage", "rerank-2")
+reranker = AIFactory.create_reranker("voyage", "rerank-2", config={"normalize_scores": False})
 
 # Handle long research papers (32K context)
 papers = read_research_papers()  # Full paper abstracts and content

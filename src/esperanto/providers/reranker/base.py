@@ -10,6 +10,7 @@ from esperanto.common_types.reranker import RerankResponse
 from esperanto.utils.connect import (
     HttpConnectionMixin,
     _DefaultConfig,
+    _warn_deprecated_config,
     _warn_private_config,
 )
 
@@ -191,6 +192,24 @@ class RerankerModel(HttpConnectionMixin, ABC):
             top_k = len(documents)
 
         return query.strip(), documents, top_k
+
+    def _configure_score_normalization(self) -> None:
+        """Select the 2.x score policy for providers with bounded scores."""
+        if "normalize_scores" not in self._config:
+            _warn_deprecated_config(
+                "Implicit reranker score normalization is deprecated. In 3.0, "
+                "scores will be returned as sent by the provider. Set "
+                'config={"normalize_scores": False} to opt in now or '
+                'config={"normalize_scores": True} to keep per-call normalization.'
+            )
+        elif not isinstance(self._config["normalize_scores"], bool):
+            raise TypeError("normalize_scores must be a boolean")
+
+    def _provider_scores(self, results: List[Dict[str, Any]]) -> List[float]:
+        scores = [result.get("relevance_score", 0.0) for result in results]
+        if self._config.get("normalize_scores", True):
+            return self._normalize_scores(scores)
+        return scores
 
     def _normalize_scores(self, scores: List[float]) -> List[float]:
         """Normalize scores to 0-1 range using min-max normalization.
