@@ -215,16 +215,80 @@ def _langchain_kwargs(monkeypatch: pytest.MonkeyPatch, target: str) -> Dict[str,
     return captured
 
 
-def test_groq_to_langchain_carries_custom_base_url(
-    provider_env: None, monkeypatch: pytest.MonkeyPatch
+@pytest.fixture
+def wire(monkeypatch: pytest.MonkeyPatch) -> List[str]:
+    """Record the URL of every request that reaches an httpx transport."""
+    urls: List[str] = []
+
+    def handle(self: Any, request: httpx.Request) -> httpx.Response:
+        urls.append(str(request.url))
+        raise _Captured
+
+    async def ahandle(self: Any, request: httpx.Request) -> httpx.Response:
+        urls.append(str(request.url))
+        raise _Captured
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", handle)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", ahandle)
+    return urls
+
+
+async def _invoke(model: Any, asynchronous: bool) -> None:
+    with pytest.raises(Exception):
+        if asynchronous:
+            await model.ainvoke("hi")
+        else:
+            model.invoke("hi")
+
+
+GROQ_LANGCHAIN_URLS = [
+    # (base_url, URL chat_complete() and the LangChain model both request)
+    (
+        "https://proxy.example.test/openai/v1",
+        "https://proxy.example.test/openai/v1/chat/completions",
+    ),
+    ("https://proxy.example.test/v1", "https://proxy.example.test/v1/chat/completions"),
+    ("https://proxy.example.test", "https://proxy.example.test/chat/completions"),
+]
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("base_url,expected", GROQ_LANGCHAIN_URLS)
+async def test_groq_to_langchain_requests_the_native_url(
+    base_url: str,
+    expected: str,
+    asynchronous: bool,
+    provider_env: None,
+    wire: List[str],
 ) -> None:
     pytest.importorskip("langchain_groq")
     from esperanto.providers.llm.groq import GroqLanguageModel
 
-    captured = _langchain_kwargs(monkeypatch, "langchain_groq.ChatGroq")
-    GroqLanguageModel(base_url="https://proxy.example.test/openai/v1").to_langchain()
-    # The Groq SDK appends /openai/v1 itself.
-    assert captured["base_url"] == "https://proxy.example.test"
+    model = GroqLanguageModel(base_url=base_url)
+    await _invoke(model.to_langchain(), asynchronous)
+    assert set(wire) == {expected}
+
+    # The native call hits the same URL.
+    with pytest.raises(Exception):
+        if asynchronous:
+            await model.achat_complete([{"role": "user", "content": "hi"}])
+        else:
+            model.chat_complete([{"role": "user", "content": "hi"}])
+    assert wire[-1] == expected
+
+
+async def test_groq_to_langchain_drops_stale_rewrite(
+    provider_env: None, wire: List[str]
+) -> None:
+    pytest.importorskip("langchain_groq")
+    from esperanto.providers.llm.groq import GroqLanguageModel
+
+    model = GroqLanguageModel(base_url="https://proxy.example.test/v1")
+    model.to_langchain()
+    model.base_url = "https://proxy.example.test/openai/v1"
+    await _invoke(model.to_langchain(), asynchronous=False)
+    # The SDK retries, so every attempt must hit the same URL.
+    assert set(wire) == {"https://proxy.example.test/openai/v1/chat/completions"}
 
 
 def test_groq_to_langchain_default_leaves_base_url_unset(
@@ -238,19 +302,29 @@ def test_groq_to_langchain_default_leaves_base_url_unset(
     assert "base_url" not in captured
 
 
-def test_vertex_to_langchain_carries_custom_base_url(
-    provider_env: None, monkeypatch: pytest.MonkeyPatch
+VERTEX_MODEL_PATH = (
+    "/projects/my-project/locations/europe-west4/publishers/google/models/"
+)
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize(
+    "base_url",
+    [CUSTOM_BASE_URL, "https://custom.example.test/gateway", "https://custom.example.test"],
+)
+async def test_vertex_to_langchain_requests_the_native_url(
+    base_url: str, asynchronous: bool, provider_env: None, wire: List[str]
 ) -> None:
     pytest.importorskip("langchain_google_genai")
+    from google.oauth2.credentials import Credentials
+
     from esperanto.providers.llm.vertex import VertexLanguageModel
 
-    captured = _langchain_kwargs(
-        monkeypatch, "langchain_google_genai.ChatGoogleGenerativeAI"
-    )
-    VertexLanguageModel(base_url=CUSTOM_BASE_URL).to_langchain()
-    assert captured["base_url"] == "https://custom.example.test"
-    assert captured["project"] == "my-project"
-    assert captured["location"] == "europe-west4"
+    model = VertexLanguageModel(base_url=base_url)
+    model._credentials = Credentials(token="token")
+    await _invoke(model.to_langchain(), asynchronous)
+    # Same prefix chat_complete() uses, with no SDK version (v1beta1) added.
+    assert wire[0].startswith(base_url + VERTEX_MODEL_PATH), wire[0]
 
 
 def test_vertex_to_langchain_default_leaves_base_url_unset(
@@ -264,3 +338,4 @@ def test_vertex_to_langchain_default_leaves_base_url_unset(
     )
     VertexLanguageModel().to_langchain()
     assert "base_url" not in captured
+    assert "api_version" not in captured

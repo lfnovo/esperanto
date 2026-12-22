@@ -423,9 +423,11 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
 
             default_base_url = f"https://{self.location}-aiplatform.googleapis.com/v1"
             if self.base_url and self.base_url != default_base_url:
-                # LangChain expects the API host, without the version suffix.
-                custom_host = self.base_url[:-len("/v1")] if self.base_url.endswith("/v1") else self.base_url
-                kwargs["base_url"] = custom_host
+                # The SDK inserts api_version (v1beta1 by default) between the
+                # base URL and projects/...; an empty version makes it request
+                # {base_url}/projects/..., the same URL chat_complete() uses.
+                kwargs["base_url"] = self.base_url
+                kwargs["api_version"] = ""
 
             self._langchain_model = ChatGoogleGenerativeAI(**kwargs)
         return self._langchain_model

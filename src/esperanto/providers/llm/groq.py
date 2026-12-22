@@ -43,6 +43,50 @@ if TYPE_CHECKING:
 
 
 _DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
+# The Groq SDK appends this to its base URL on every request.
+_SDK_PATH_SUFFIX = "/openai/v1"
+
+
+def _sdk_path_rewrite_hooks(base_url: str) -> tuple[Any, Any]:
+    """Return request hooks mapping the Groq SDK's paths onto ``base_url``.
+
+    The SDK requests ``{base_url}/openai/v1/chat/completions``, while the
+    native provider requests ``{base_url}/chat/completions``. The hooks drop
+    the ``/openai/v1`` the SDK added so both reach the same endpoint.
+    """
+    parsed = httpx.URL(base_url)
+    prefix = parsed.path.rstrip("/")
+    sdk_prefix = f"{prefix}{_SDK_PATH_SUFFIX}/"
+
+    def rewrite(request: httpx.Request) -> None:
+        url = request.url
+        if url.host == parsed.host and url.path.startswith(sdk_prefix):
+            request.url = url.copy_with(
+                path=f"{prefix}/{url.path[len(sdk_prefix):]}"
+            )
+
+    async def arewrite(request: httpx.Request) -> None:
+        rewrite(request)
+
+    rewrite._esperanto_groq_rewrite = True  # type: ignore[attr-defined]
+    arewrite._esperanto_groq_rewrite = True  # type: ignore[attr-defined]
+    return rewrite, arewrite
+
+
+def _install_request_hook(client: Any, hook: Optional[Any]) -> None:
+    """Replace any earlier Groq rewrite hook on ``client`` with ``hook``.
+
+    The LangChain clients are reused across conversions, so a stale hook is
+    removed even when ``hook`` is None.
+    """
+    hooks = [
+        h
+        for h in client.event_hooks.get("request", [])
+        if not getattr(h, "_esperanto_groq_rewrite", False)
+    ]
+    if hook is not None:
+        hooks.append(hook)
+    client.event_hooks = {**client.event_hooks, "request": hooks}
 
 
 class GroqLanguageModel(LanguageModel):
@@ -545,12 +589,16 @@ class GroqLanguageModel(LanguageModel):
         }
 
         base_url = self.base_url
+        rewrite_hooks = None
         if base_url and base_url != _DEFAULT_BASE_URL:
-            # The Groq SDK appends /openai/v1 to a bare host.
-            suffix = "/openai/v1"
-            langchain_kwargs["base_url"] = (
-                base_url[: -len(suffix)] if base_url.endswith(suffix) else base_url
-            )
+            if base_url.endswith(_SDK_PATH_SUFFIX):
+                # The Groq SDK appends /openai/v1 itself.
+                langchain_kwargs["base_url"] = base_url[: -len(_SDK_PATH_SUFFIX)]
+            else:
+                # Any other prefix: let the SDK append /openai/v1, then drop
+                # it on the wire so requests match chat_complete().
+                langchain_kwargs["base_url"] = base_url
+                rewrite_hooks = _sdk_path_rewrite_hooks(base_url)
 
         resolved_structured = resolve_structured_output(
             self.structured,
@@ -564,6 +612,9 @@ class GroqLanguageModel(LanguageModel):
         # Reuse a separate pair so LangChain can outlive this provider.
         try:
             sync_client, async_client = self._create_langchain_http_clients()
+            sync_hook, async_hook = rewrite_hooks or (None, None)
+            _install_request_hook(sync_client, sync_hook)
+            _install_request_hook(async_client, async_hook)
             langchain_kwargs["http_client"] = sync_client
             langchain_kwargs["http_async_client"] = async_client
         except (TypeError, AttributeError):
