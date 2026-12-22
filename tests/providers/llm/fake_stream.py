@@ -8,7 +8,17 @@ so a test can assert the response was released when the caller stopped early.
 
 import json
 from dataclasses import dataclass, field
-from typing import Any, AsyncIterator, Dict, Iterator, List, Optional, Sequence, Union
+from typing import (
+    Any,
+    AsyncIterator,
+    Dict,
+    Iterator,
+    List,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+)
 
 import httpx
 
@@ -51,14 +61,20 @@ class FakeStreamServer:
     content_type: str = "text/event-stream"
     requests: List[httpx.Request] = field(default_factory=list)
     streams: List[RecordingByteStream] = field(default_factory=list)
+    # Responses served before the default one, in order: (status, parts, content type).
+    queued: List[Tuple[int, Sequence[bytes], str]] = field(default_factory=list)
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
-        stream = RecordingByteStream(self.parts)
+        if self.queued:
+            status_code, parts, content_type = self.queued.pop(0)
+        else:
+            status_code, parts, content_type = self.status_code, self.parts, self.content_type
+        stream = RecordingByteStream(parts)
         self.streams.append(stream)
         return httpx.Response(
-            self.status_code,
-            headers={"content-type": self.content_type},
+            status_code,
+            headers={"content-type": content_type},
             stream=stream,
         )
 
@@ -142,7 +158,7 @@ def openai_events(texts: Sequence[str], newline: str = "\n") -> List[bytes]:
             newline=newline,
         )
     )
-    events.append(SSE_DONE)
+    events.append(f"data: [DONE]{newline}{newline}".encode())
     return events
 
 

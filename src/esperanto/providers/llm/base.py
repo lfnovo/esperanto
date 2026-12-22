@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import (
     Any,
     AsyncGenerator,
+    Awaitable,
     Callable,
     Dict,
     Generator,
@@ -408,11 +409,21 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 f"{self.provider} API error: HTTP {response.status_code}: {response.text}"
             )
 
+    def _raise_stream_error(self, response: httpx.Response) -> None:
+        """Raise for a non-2xx streaming response whose body has been read.
+
+        ``_handle_error`` gives 4xx/5xx the same message as a non-streaming
+        call. A status it lets through (such as an unfollowed 3xx redirect)
+        still raises, instead of looking like an empty completion.
+        """
+        self._handle_error(response)
+        raise RuntimeError(f"{self.provider} API error: HTTP {response.status_code}")
+
     def _stream_post(
         self,
         url: str,
         *,
-        headers: Dict[str, str],
+        headers: Union[Dict[str, str], Callable[[], Dict[str, str]]],
         json: Dict[str, Any],
         normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
         parse: Callable[[httpx.Response], Generator[Dict[str, Any], None, None]] = iter_sse_events,
@@ -421,14 +432,19 @@ class LanguageModel(HttpConnectionMixin, ABC):
 
         The request is sent on the first ``next()``. The response stays open
         while the caller iterates and is closed when the stream ends, raises,
-        or the caller closes the generator. A non-2xx status raises through
-        ``_handle_error`` with the same message as a non-streaming call.
+        or the caller closes the generator. A non-2xx status raises
+        ``RuntimeError``; 4xx/5xx go through ``_handle_error``, so the message
+        matches a non-streaming call.
         ``normalize`` maps one wire event to a chunk, or ``None`` to skip it.
+        ``headers`` may be a callable, resolved on the first ``next()`` too, so
+        work such as refreshing credentials also waits for iteration.
         """
+        if callable(headers):
+            headers = headers()
         with self.client.stream("POST", url, headers=headers, json=json) as response:
-            if response.status_code >= 400:
+            if not response.is_success:
                 response.read()
-                self._handle_error(response)
+                self._raise_stream_error(response)
             with closing(parse(response)) as events:
                 for event in events:
                     chunk = normalize(event)
@@ -439,16 +455,18 @@ class LanguageModel(HttpConnectionMixin, ABC):
         self,
         url: str,
         *,
-        headers: Dict[str, str],
+        headers: Union[Dict[str, str], Callable[[], Awaitable[Dict[str, str]]]],
         json: Dict[str, Any],
         normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
         parse: Callable[[httpx.Response], AsyncGenerator[Dict[str, Any], None]] = aiter_sse_events,
     ) -> AsyncGenerator[ChatCompletionChunk, None]:
-        """Async twin of :meth:`_stream_post`."""
+        """Async twin of :meth:`_stream_post`; ``headers`` may be an async callable."""
+        if callable(headers):
+            headers = await headers()
         async with self.async_client.stream("POST", url, headers=headers, json=json) as response:
-            if response.status_code >= 400:
+            if not response.is_success:
                 await response.aread()
-                self._handle_error(response)
+                self._raise_stream_error(response)
             async with aclosing(parse(response)) as events:
                 async for event in events:
                     chunk = normalize(event)

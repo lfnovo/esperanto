@@ -367,13 +367,17 @@ class CohereLanguageModel(LanguageModel):
         stream share it, as they do on OpenAI-dialect providers.
         """
         stream_id = str(uuid.uuid4())
+        emitted = False
 
         def normalize(event_data: Dict[str, Any]) -> Optional[ChatCompletionChunk]:
-            nonlocal stream_id
+            nonlocal stream_id, emitted
             if event_data.get("type") == "message-start":
-                stream_id = event_data.get("id") or stream_id
+                if not emitted:
+                    stream_id = event_data.get("id") or stream_id
                 return None
-            return self._normalize_stream_event(event_data, stream_id=stream_id)
+            chunk = self._normalize_stream_event(event_data, stream_id=stream_id)
+            emitted = emitted or chunk is not None
+            return chunk
 
         return normalize
 

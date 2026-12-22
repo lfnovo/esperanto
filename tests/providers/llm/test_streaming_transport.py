@@ -7,6 +7,7 @@ Every provider must:
 - close the response when the caller stops early.
 """
 
+import json
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List
 
@@ -40,6 +41,7 @@ from .fake_stream import (
     openai_events,
     serve,
     split_at,
+    sse,
     texts_of,
 )
 
@@ -298,3 +300,141 @@ async def test_sse_parser_async():
 def test_ndjson_parser():
     body = b'{"a": 1}\n\nnot json\n{"b": 2}'
     assert list(iter_ndjson_events(_response(body))) == [{"a": 1}, {"b": 2}]
+
+
+# --- Non-2xx statuses that _handle_error lets through ---------------------------
+
+
+def test_redirect_status_raises_instead_of_empty_stream(case: Case):
+    model = case.make()
+    server = serve(model, [b""], status_code=302, content_type="text/html")
+    with pytest.raises(RuntimeError, match="HTTP 302"):
+        list(model.chat_complete(MESSAGES, stream=True))
+    assert server.stream.closed == 1
+
+
+async def test_redirect_status_raises_instead_of_empty_stream_async(case: Case):
+    model = case.make()
+    serve(model, [b""], status_code=302, content_type="text/html")
+    stream = await model.achat_complete(MESSAGES, stream=True)
+    with pytest.raises(RuntimeError, match="HTTP 302"):
+        async for _ in stream:
+            pass
+
+
+# --- OpenAI-compatible response_format fallback --------------------------------
+
+_RESPONSE_FORMAT_REJECTION = (
+    b'{"error": {"message": "\'response_format.type\' must be \'json_schema\' or \'text\'"}}'
+)
+
+
+def _json_mode_model() -> OpenAICompatibleLanguageModel:
+    return OpenAICompatibleLanguageModel(
+        api_key="k",
+        base_url="http://127.0.0.1:1/v1",
+        model_name="m",
+        structured={"type": "json_object"},
+    )
+
+
+def test_openai_compatible_stream_retries_without_response_format():
+    model = _json_mode_model()
+    server = serve(model, openai_events(TEXTS))
+    server.queued.append((400, [_RESPONSE_FORMAT_REJECTION], "application/json"))
+
+    chunks = list(model.chat_complete(MESSAGES, stream=True))
+
+    assert texts_of(chunks) == TEXTS
+    assert [("response_format" in json.loads(r.content)) for r in server.requests] == [True, False]
+    assert model._response_format_unsupported is True
+    assert all(stream.closed == 1 for stream in server.streams)
+
+
+async def test_openai_compatible_stream_retries_without_response_format_async():
+    model = _json_mode_model()
+    server = serve(model, openai_events(TEXTS))
+    server.queued.append((400, [_RESPONSE_FORMAT_REJECTION], "application/json"))
+
+    stream = await model.achat_complete(MESSAGES, stream=True)
+    chunks = [chunk async for chunk in stream]
+
+    assert texts_of(chunks) == TEXTS
+    assert [("response_format" in json.loads(r.content)) for r in server.requests] == [True, False]
+
+
+def test_openai_compatible_stream_does_not_retry_other_errors():
+    model = _json_mode_model()
+    server = serve(model, [b'{"error": {"message": "Invalid API key"}}'], status_code=401,
+                   content_type="application/json")
+    with pytest.raises(RuntimeError, match="Invalid API key"):
+        list(model.chat_complete(MESSAGES, stream=True))
+    assert len(server.requests) == 1
+
+
+# --- One id per stream, even when the server id arrives late --------------------
+
+
+def test_gemini_id_does_not_change_after_first_chunk():
+    model = GoogleLanguageModel(api_key="k", model_name="gemini-2.5-flash")
+    events = gemini_events(["a", "b"])
+    late = json.loads(events[1].split(b"data: ", 1)[1])
+    late["responseId"] = "late-id"
+    events[1] = sse(late, newline="\r\n")
+    serve(model, events)
+
+    chunks = list(model.chat_complete(MESSAGES, stream=True))
+
+    assert len(chunks) == 3
+    assert len({chunk.id for chunk in chunks}) == 1
+    assert chunks[0].id != "late-id"
+
+
+def test_gemini_uses_response_id_sent_with_first_chunk():
+    model = GoogleLanguageModel(api_key="k", model_name="gemini-2.5-flash")
+    events = gemini_events(["a", "b"])
+    first = json.loads(events[0].split(b"data: ", 1)[1])
+    first["responseId"] = "resp-1"
+    events[0] = sse(first, newline="\r\n")
+    serve(model, events)
+
+    chunks = list(model.chat_complete(MESSAGES, stream=True))
+
+    assert {chunk.id for chunk in chunks} == {"resp-1"}
+
+
+# --- Vertex defers authentication to the first iteration ------------------------
+
+
+class CountingVertex(OfflineVertex):
+    header_calls = 0
+
+    def _get_headers(self):
+        self.header_calls += 1
+        return super()._get_headers()
+
+    async def _aget_headers(self):
+        self.header_calls += 1
+        return OfflineVertex._get_headers(self)
+
+
+def test_vertex_stream_fetches_credentials_on_first_iteration():
+    model = CountingVertex(model_name="gemini-2.5-flash", vertex_project="p")
+    serve(model, gemini_events(TEXTS))
+
+    stream = model.chat_complete(MESSAGES, stream=True)
+    assert model.header_calls == 0
+    next(stream)
+    assert model.header_calls == 1
+    stream.close()
+
+
+async def test_vertex_stream_fetches_credentials_on_first_iteration_async():
+    model = CountingVertex(model_name="gemini-2.5-flash", vertex_project="p")
+    serve(model, gemini_events(TEXTS))
+
+    stream = await model.achat_complete(MESSAGES, stream=True)
+    assert model.header_calls == 0
+    await stream.__anext__()
+    assert model.header_calls == 1
+    await stream.aclose()

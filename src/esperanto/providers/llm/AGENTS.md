@@ -80,8 +80,10 @@ def __post_init__(self):
 
 `LanguageModel._stream_post()` / `_astream_post()` own the streaming request.
 They open `client.stream()` inside the generator, so the request is sent on the
-first `next()`; on a non-2xx status they read the body and call
-`_handle_error()`, so the message matches the non-streaming path; and they
+first `next()`; on a non-2xx status they read the body and raise
+`RuntimeError` (4xx/5xx through `_handle_error()`, so the message matches the
+non-streaming path; any other status, such as an unfollowed redirect, with a
+generic message); and they
 close the response when the stream ends, raises or the caller closes the
 generator. Never use `client.post()` for `stream=True`: httpx reads the whole
 body before `post()` returns, so every chunk would arrive at once.

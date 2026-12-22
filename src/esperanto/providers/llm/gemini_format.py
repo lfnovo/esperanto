@@ -331,16 +331,19 @@ class GeminiFormatMixin(LanguageModel):
 
         It remembers whether a tool call was seen, so the final chunk reports
         ``tool_calls``, and stamps every chunk with one id: the response's
-        ``responseId`` when the API sends it, otherwise one generated id.
+        ``responseId`` when the API sends it before the first chunk, otherwise
+        one generated id. The id never changes once a chunk has been emitted.
         """
         seen_tools = False
-        stream_id = str(uuid.uuid4())
+        generated_id = str(uuid.uuid4())
+        stream_id: Optional[str] = None
 
         def normalize(chunk_data: Dict[str, Any]) -> Optional[ChatCompletionChunk]:
             nonlocal seen_tools, stream_id
-            stream_id = chunk_data.get("responseId") or stream_id
-            chunk = self._normalize_chunk(chunk_data, seen_tools=seen_tools, stream_id=stream_id)
+            chunk_id = stream_id or chunk_data.get("responseId") or generated_id
+            chunk = self._normalize_chunk(chunk_data, seen_tools=seen_tools, stream_id=chunk_id)
             if chunk is not None:
+                stream_id = chunk_id
                 seen_tools = seen_tools or bool(chunk.choices[0].delta.tool_calls)
             return chunk
 
