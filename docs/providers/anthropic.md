@@ -99,7 +99,7 @@ Each id names one model generation: `claude-sonnet-5` does not move to Sonnet
 Claude Opus 5.5, Fable 5.2 and Fable 5.1 always think, and Sonnet 5.5 thinks by default.
 Thinking counts against `max_tokens`, so leave enough room for the answer (see
 [Empty Structured Responses](#empty-structured-responses-and-thinking-budgets)).
-These models (and Claude Mythos 5.1) also reject forced tool choice
+These models (and Claude Mythos 5.1, Fable 5.2 and Mythos 5.2) also reject forced tool choice
 (`tool_choice="required"` or a specific tool). Esperanto sends `tool_choice="auto"` instead and emits a
 `UserWarning`, so the same code keeps working, but a tool call is no longer
 guaranteed. Name the tool in the prompt to steer the model, or use
