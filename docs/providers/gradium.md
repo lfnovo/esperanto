@@ -18,8 +18,7 @@ Gradium provides low-latency text-to-speech and speech-to-text in 15 languages. 
 
 ## Prerequisites
 
-- A Gradium account and API key.
-- Multi-speaker speech needs the `gradium` extra (`pip install "esperanto[gradium]"`, which adds `websockets`) Full-Duplex TTS is available on every Gradium plan.
+- A Gradium account and API key. Full-Duplex TTS (multi-speaker dialogue) is available on every Gradium plan.
 
 ## Environment Variables
 

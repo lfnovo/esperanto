@@ -711,12 +711,10 @@ source = { editable = "." }
 dependencies = [
     { name = "httpx" },
     { name = "pydantic" },
+    { name = "websockets" },
 ]
 
 [package.optional-dependencies]
-gradium = [
-    { name = "websockets" },
-]
 transformers = [
     { name = "accelerate" },
     { name = "einops" },
@@ -780,9 +778,9 @@ requires-dist = [
     { name = "tokenizers", marker = "extra == 'transformers'", specifier = ">=0.22.1,<1.0.0" },
     { name = "torch", marker = "extra == 'transformers'", specifier = ">=2.9.1,<3.0.0" },
     { name = "transformers", marker = "extra == 'transformers'", specifier = ">=4.57.3,<6.0.0" },
-    { name = "websockets", marker = "extra == 'gradium'", specifier = ">=15.0" },
+    { name = "websockets", specifier = ">=15.0,<17" },
 ]
-provides-extras = ["transformers", "validation", "gradium"]
+provides-extras = ["transformers", "validation"]
 
 [package.metadata.requires-dev]
 dev = [

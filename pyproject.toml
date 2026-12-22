@@ -16,6 +16,7 @@ urls.documentation = "https://github.com/lfnovo/esperanto#readme"
 dependencies = [
     "pydantic>=2.7",
     "httpx>=0.28.0",
+    "websockets>=15.0,<17",
 ]
 
 [project.optional-dependencies]
@@ -32,9 +33,6 @@ transformers = [
 ]
 validation = [
     "jsonschema>=4.0.0,<5.0.0",
-]
-gradium = [
-    "websockets>=15.0",
 ]
 
 

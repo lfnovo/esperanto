@@ -4,8 +4,7 @@
 - ``generate_multi_speaker_speech``: a dialogue voiced by Gradium's
   Full-Duplex TTS model over the TTS WebSocket. Two or three voices are
   generated together in one session, each speaker hearing the others. Same
-  call shape as ElevenLabs' text-to-dialogue. Needs the ``gradium`` extra
-  (websockets).
+  call shape as ElevenLabs' text-to-dialogue.
 """
 
 import asyncio
@@ -22,6 +21,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 from urllib.parse import urlsplit
 
 import httpx
+from websockets.asyncio.client import connect
+from websockets.exceptions import ConnectionClosed, InvalidHandshake
 
 from esperanto.common_types import Model
 from esperanto.common_types.tts import AudioResponse, Voice
@@ -469,15 +470,6 @@ class GradiumTextToSpeechModel(TextToSpeechModel):
         **kwargs,
     ) -> AudioResponse:
         """Async version of :meth:`generate_multi_speaker_speech`."""
-        try:
-            from websockets.asyncio.client import connect
-            from websockets.exceptions import InvalidHandshake
-        except ImportError as e:  # pragma: no cover - exercised by packaging
-            raise ImportError(
-                "Gradium multi-speaker speech needs websockets: "
-                "pip install 'esperanto[gradium]'"
-            ) from e
-
         voices, lines = _parse_dialogue(text, speaker_configs)
         limits = self._limits(kwargs)
         model_name = self._dialogue_model(kwargs)
@@ -560,8 +552,6 @@ class GradiumTextToSpeechModel(TextToSpeechModel):
     ) -> None:
         """One session: send the setup, then the script once ready, while
         reading every server message until end_of_stream."""
-        from websockets.exceptions import ConnectionClosed
-
         try:
             ws = await connecting
         except asyncio.TimeoutError as e:  # open_timeout, not the deadline
