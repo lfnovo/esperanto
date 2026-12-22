@@ -163,6 +163,24 @@ msg.cleaned_content  # "42"
 
 Multiple `<think>` blocks are concatenated. If the response has no `<think>` tags, `thinking` returns `None` and `cleaned_content` returns the full content unchanged.
 
+#### Reasoning by provider
+
+Providers return reasoning in different shapes. This table shows what reaches `Message.thinking` today; the cases are covered by `tests/providers/llm/test_reasoning_parity.py`, and each known gap is tracked from [#364](https://github.com/lfnovo/esperanto/issues/364).
+
+| Provider | Where the provider puts reasoning | `Message.thinking` today |
+|---|---|---|
+| OpenAI, Azure | Not returned by Chat Completions | `None` (nothing to map) |
+| OpenAI-compatible, Perplexity | `<think>` tags in the content | Mapped |
+| Ollama | `message.thinking` | Mapped. Known gap in streaming: each delta is its own `<think>` block, so joined deltas split the reasoning |
+| Anthropic | `thinking` content blocks | Known gap: dropped |
+| Google, Vertex AI | Parts marked `"thought": true` | Known gap: the reasoning is mixed into `content`, which also breaks structured output |
+| DeepSeek, xAI, OpenAI-compatible servers | `reasoning_content` field | Known gap: dropped |
+| OpenRouter, Groq | `reasoning` field | Known gap: dropped |
+| Mistral (Magistral) | `thinking` content chunks | Known gap: the chunk list is written into `content` as text, which also breaks structured output |
+| Cohere | `thinking` content blocks | Known gap: dropped |
+
+Esperanto never derives reasoning from the answer text: when a provider does not return it, `thinking` stays `None`.
+
 ## Structured Output
 
 Request JSON-formatted responses:
