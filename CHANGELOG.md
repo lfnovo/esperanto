@@ -43,6 +43,10 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- OpenAI-compatible `to_langchain()` now forwards the instance `extra_body`
+  to `ChatOpenAI(extra_body=...)`, with the same reserved keys stripped as the
+  native calls, so fields such as `chat_template_kwargs` reach vLLM and
+  similar servers through LangChain. (#333)
 - Google and Vertex share Gemini mapping, omit unset sampling options, reject
   unsupported roles and match tool results by call ID. Safety stops report
   `content_filter`. Blocked prompts raise `RuntimeError` with the reason.
