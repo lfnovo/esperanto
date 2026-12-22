@@ -302,6 +302,36 @@ def test_groq_to_langchain_default_leaves_base_url_unset(
     assert "base_url" not in captured
 
 
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize(
+    "base_url",
+    [
+        CUSTOM_BASE_URL,
+        "https://custom.example.test/v1beta",
+        "https://custom.example.test/gateway",
+        "https://custom.example.test",
+    ],
+)
+async def test_google_to_langchain_requests_the_native_url(
+    base_url: str, asynchronous: bool, provider_env: None, wire: List[str]
+) -> None:
+    pytest.importorskip("langchain_google_genai")
+    from esperanto.providers.llm.google import GoogleLanguageModel
+
+    model = GoogleLanguageModel(base_url=base_url)
+    expected = f"{base_url}/models/{model.get_model_name()}:"
+    await _invoke(model.to_langchain(), asynchronous)
+    # Same prefix chat_complete() uses, with no SDK version (v1beta) added.
+    assert wire[0].startswith(expected), wire[0]
+
+    with pytest.raises(Exception):
+        if asynchronous:
+            await model.achat_complete([{"role": "user", "content": "hi"}])
+        else:
+            model.chat_complete([{"role": "user", "content": "hi"}])
+    assert wire[-1].startswith(expected), wire[-1]
+
+
 VERTEX_MODEL_PATH = (
     "/projects/my-project/locations/europe-west4/publishers/google/models/"
 )
