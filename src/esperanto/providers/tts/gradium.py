@@ -505,7 +505,8 @@ class GradiumTextToSpeechModel(TextToSpeechModel):
         connect_kwargs: Dict[str, Any] = {
             "additional_headers": self._headers(),
             "max_size": _MAX_MESSAGE_BYTES,
-            "open_timeout": 30,
+            # Same budget as the REST calls (timeout= / ESPERANTO_TTS_TIMEOUT).
+            "open_timeout": self._get_timeout(),
         }
         context = self._ssl_context(url)
         if context is not None:

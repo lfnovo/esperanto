@@ -426,6 +426,35 @@ async def test_proxy_settings_are_honoured(sync, monkeypatch):
 
 
 @both
+async def test_configured_timeout_bounds_the_websocket_handshake(sync):
+    """``timeout`` (config or ESPERANTO_TTS_TIMEOUT) applies to opening the
+    dialogue session too, not only to REST calls: a server that accepts the
+    connection but never answers the handshake releases the caller."""
+
+    connections = []
+
+    async def silent(reader, writer):
+        connections.append(writer)  # hold the connection open, never answer
+
+    server = await asyncio.start_server(silent, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    model = GradiumTextToSpeechModel(
+        base_url=f"http://127.0.0.1:{port}/api", config={"timeout": 0.2}
+    )
+    call = (
+        asyncio.to_thread(model.generate_multi_speaker_speech, DIALOGUE, SPEAKERS)
+        if sync
+        else model.agenerate_multi_speaker_speech(DIALOGUE, SPEAKERS)
+    )
+    async with server:
+        with pytest.raises(RuntimeError, match="connection timed out"):
+            await asyncio.wait_for(call, timeout=5)
+        assert connections, "the client never connected"
+        for writer in connections:
+            writer.close()
+
+
+@both
 async def test_session_past_the_deadline_aborts(sync):
     """Messages reset the idle timeout, so a chatty server needs an overall
     deadline to release the caller."""

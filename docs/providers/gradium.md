@@ -110,3 +110,5 @@ for segment in result.segments or []:
 ## Errors
 
 API errors raise `RuntimeError("Gradium API error: ...")` with Gradium's message and, when available, its session id. Safe REST requests retry HTTP 5xx answers twice with backoff; billed POST requests are not retried. Redirects are logged and never followed.
+
+The `timeout` config (or `ESPERANTO_TTS_TIMEOUT` / `ESPERANTO_STT_TIMEOUT`) applies to REST calls and to opening the multi-speaker WebSocket. Once that session is open, `idle_timeout` and `max_audio_seconds` govern it instead.
