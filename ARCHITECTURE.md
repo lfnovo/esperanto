@@ -191,10 +191,10 @@ When in doubt, open an issue. We'd rather discuss the design upfront than review
 
 ### Provider Notability Bar
 
-Esperanto attracts provider-addition PRs, some primarily for the contributor's own visibility. We accept providers that are **real, operating services with a public API and demonstrable adoption** — not vanity listings, pre-launch products, or endpoints without a genuine user base. The bar scales with maintenance cost:
+Esperanto attracts provider-addition PRs, some primarily for the contributor's own visibility. The bar is set by [D-009](decisions/D-009-provider-notability-bar.md): a new provider is accepted when it is already supported by other major libraries, has public evidence of adoption beyond whoever requests it, has public documentation, and whoever requests it commits to maintaining the code. The commitment never makes up for missing support or adoption. The bar scales with maintenance cost:
 
-- **Profile-based (OpenAI-compatible) providers** — a low bar. Cost is a few lines of config in `profiles.py` and no dedicated code path, so a working public OpenAI-compatible endpoint from a real company/service is enough. (This is how DeepSeek, xAI, DashScope, MiniMax, and Novita were added.)
-- **First-class provider classes** — a higher bar. These carry ongoing maintenance (custom request/response handling, provider-specific bugs, test surface), so they need meaningful adoption or a genuinely distinct API that many users need — not just novelty.
+- **Profile-based (OpenAI-compatible) providers** — the four points above. A working OpenAI-compatible endpoint is necessary but does not admit a provider by itself.
+- **First-class provider classes** — the four points, plus an API that a profile cannot express. These carry ongoing maintenance (custom request/response handling, provider-specific bugs, test surface).
 
 When a provider's legitimacy isn't obvious, open an issue and link evidence (official docs, funding/company info, community usage) before implementing. This keeps the decision consistent and the provider list trustworthy rather than a directory of every endpoint that wanted a backlink.
 
