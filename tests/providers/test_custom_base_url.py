@@ -291,6 +291,37 @@ async def test_groq_to_langchain_drops_stale_rewrite(
     assert set(wire) == {"https://proxy.example.test/openai/v1/chat/completions"}
 
 
+@pytest.mark.parametrize(
+    "first,second",
+    [
+        ("https://proxy.example.test", "https://proxy.example.test/openai/v1"),
+        ("https://proxy.example.test/v1", "https://proxy.example.test/v2"),
+        ("https://proxy.example.test/v1", "https://api.groq.com/openai/v1"),
+    ],
+)
+async def test_groq_to_langchain_adapters_keep_their_endpoint(
+    first: str, second: str, provider_env: None, wire: List[str]
+) -> None:
+    pytest.importorskip("langchain_groq")
+    from esperanto.providers.llm.groq import GroqLanguageModel
+
+    def expected(base_url: str) -> str:
+        return f"{base_url}/chat/completions"
+
+    model = GroqLanguageModel(base_url=first)
+    earlier = model.to_langchain()
+    model.base_url = second
+    later = model.to_langchain()
+
+    await _invoke(later, asynchronous=False)
+    assert set(wire) == {expected(second)}
+    wire.clear()
+    # Converting again must not change where the earlier adapter goes.
+    await _invoke(earlier, asynchronous=False)
+    await _invoke(earlier, asynchronous=True)
+    assert set(wire) == {expected(first)}
+
+
 def test_groq_to_langchain_default_leaves_base_url_unset(
     provider_env: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
