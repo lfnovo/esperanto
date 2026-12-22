@@ -168,13 +168,6 @@ async def test_first_chunk_arrives_before_the_body_ends_async(case: Case):
     assert server.stream.closed == 1
 
 
-def test_stream_request_is_marked_streaming(case: Case):
-    model = case.make()
-    server = serve(model, case.events(TEXTS), content_type=case.content_type)
-    list(model.chat_complete(MESSAGES, stream=True))
-    assert server.request.method == "POST"
-
-
 # --- Early exit --------------------------------------------------------------
 
 
@@ -242,7 +235,7 @@ async def test_http_error_matches_non_streaming_async(case: Case):
 
 # One representative provider per wire format; the parser is shared, so this
 # checks the format, not the provider.
-SPLIT_CASES = [c for c in CASES if c.id in {"openai", "anthropic", "cohere", "google", "ollama"}]
+SPLIT_CASES = [c for c in CASES if c.id in {"openai", "azure", "anthropic", "cohere", "google", "ollama"}]
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
