@@ -48,6 +48,13 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Anthropic: Claude 5 and newer models (`claude-sonnet-5`, the default, and
+  every later Sonnet, Opus, Haiku, Fable and Mythos model) reject `temperature`
+  and `top_p`. Esperanto no longer sends either parameter to these models, in
+  `chat_complete()`, `achat_complete()` and `to_langchain()`, and emits a
+  `UserWarning` naming the dropped value instead of failing with a 400. The
+  implicit `temperature=1.0` is dropped silently. Claude Haiku 4.5 and older
+  models are unchanged. (#459)
 - Anthropic: Claude Fable 5.2 (`claude-fable-5-2`) and Claude Mythos 5.2
   (`claude-mythos-5-2`) reject forced tool choice like Fable 5.1 and Mythos 5.1.
   `tool_choice="required"` or a specific tool now falls back to `"auto"` with a

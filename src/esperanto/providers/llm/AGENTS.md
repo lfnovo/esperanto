@@ -194,6 +194,14 @@ Anthropic forced tool choice: models matching `_NO_FORCED_TOOL_CHOICE_PREFIXES`
 with a 400; `_convert_tool_choice_to_anthropic()` sends "auto" instead and warns.
 Add new model ids there when Anthropic ships more models with this restriction.
 
+Anthropic sampling parameters: Claude 5 and newer (every family, matched by
+generation in `_rejects_sampling_params()`, not by a prefix list) reject
+`temperature` and `top_p` with a 400. `_create_request_payload()` and
+`to_langchain()` send neither and call `_warn_dropped_sampling_params()`, which
+warns about the value an older model would have received (`temperature`, or
+`top_p` when `temperature` is `None`). The implicit `temperature=1.0` is not
+reported. Haiku 4.5 and older keep the temperature-wins mutual-exclusivity rule.
+
 **Provider implementations must:**
 
 1. Add `tools`, `tool_choice`, `parallel_tool_calls` parameters to `chat_complete()` and `achat_complete()`

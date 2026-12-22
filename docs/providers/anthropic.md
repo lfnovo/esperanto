@@ -104,6 +104,13 @@ These models (and Claude Mythos 5.1, Fable 5.2 and Mythos 5.2) also reject force
 guaranteed. Name the tool in the prompt to steer the model, or use
 `structured={"type": "json_schema", ...}` when you only need JSON back.
 
+Claude 5 and newer models (every family: Sonnet, Opus, Haiku, Fable, Mythos)
+reject `temperature` and `top_p`. Esperanto sends neither to these models and
+emits a `UserWarning` naming the value it dropped, so the request succeeds with
+the model's default sampling. The implicit `temperature=1.0` is the model's own
+default and is dropped without a warning. Claude Haiku 4.5 and older models
+still receive both parameters.
+
 **Configuration:**
 
 ```python
@@ -113,9 +120,9 @@ model = AIFactory.create_language(
     "anthropic",
     "claude-sonnet-5",
     config={
-        "temperature": 0.7,           # Randomness (0.0 - 1.0)
+        "temperature": 0.7,           # Randomness (0.0 - 1.0); not sent to Claude 5+
         "max_tokens": 1024,           # Maximum response length (required)
-        "top_p": 0.9,                 # Nucleus sampling
+        "top_p": 0.9,                 # Nucleus sampling; not sent to Claude 5+
         "streaming": True,            # Enable streaming
         "structured": {"type": "json"}, # JSON mode
         "timeout": 60.0               # Request timeout
@@ -236,18 +243,21 @@ print(response.choices[0].message.content)
 
 **Example - Temperature Control:**
 
+Temperature applies to Claude Haiku 4.5 and older models. Claude 5 and newer
+models ignore it (see above).
+
 ```python
 # More creative (higher temperature)
 creative_model = AIFactory.create_language(
     "anthropic",
-    "claude-sonnet-5",
+    "claude-haiku-4-5-20251001",
     config={"temperature": 1.0, "max_tokens": 1024}
 )
 
 # More focused (lower temperature)
 focused_model = AIFactory.create_language(
     "anthropic",
-    "claude-sonnet-5",
+    "claude-haiku-4-5-20251001",
     config={"temperature": 0.2, "max_tokens": 1024}
 )
 
@@ -338,19 +348,26 @@ Notes:
 - Anthropic strict tool-use schema enforcement (`tools[].strict`) is a separate feature and is not part of this v1 schema-output path.
 
 ### Temperature and Top-P Priority
-Claude prioritizes temperature over top_p when both are specified:
+Claude Haiku 4.5 and older models reject requests that set both `temperature`
+and `top_p`, so Esperanto sends `temperature` when both are specified:
 
 ```python
 # Temperature takes precedence
 model = AIFactory.create_language(
     "anthropic",
-    "claude-sonnet-5",
+    "claude-haiku-4-5-20251001",
     config={
         "temperature": 0.7,  # This will be used
         "top_p": 0.9         # This will be ignored
     }
 )
 ```
+
+To send only `top_p` to these models, set `model.temperature = None` (or pass
+`"temperature": None` in the config).
+
+Claude 5 and newer models receive neither parameter; Esperanto drops them with a
+`UserWarning` (see [Language Models](#language-models-llm)).
 
 ### Timeout Configuration
 Customize request timeouts:
@@ -494,7 +511,7 @@ config={"timeout": 120.0, "max_tokens": 1024}
 
 4. **Long Context:** Take advantage of the 1M-token context window (200K on Haiku 4.5) for complex tasks.
 
-5. **Temperature Settings:** Use lower temperatures (0.2-0.5) for factual tasks, higher (0.7-1.0) for creative tasks.
+5. **Temperature Settings:** On Claude Haiku 4.5 and older, use lower temperatures (0.2-0.5) for factual tasks, higher (0.7-1.0) for creative tasks. Claude 5 and newer models do not accept a temperature.
 
 ## See Also
 
