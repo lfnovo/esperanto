@@ -8,7 +8,7 @@ Language model (LLM) provider implementations for chat completion APIs.
 - **`openai.py`**: OpenAI models (including reasoning models)
 - **`anthropic.py`**: Anthropic Claude models (native Messages API)
 - **`google.py`**: Google Gemini models
-- **`gemini_format.py`**: Shared Google and Vertex message mapping, tool conversion, generation settings and normalization. Only Google uses the SSE parsers. Vertex emits one chunk from the complete response. Keep auth and transport in each provider. Test shared changes in `test_gemini_format.py`.
+- **`gemini_format.py`**: Shared Google and Vertex message mapping, tool conversion, generation settings and normalization. Google and Vertex both stream from `:streamGenerateContent?alt=sse` through `_stream_normalizer()`. Keep auth and transport in each provider. Test shared changes in `test_gemini_format.py`.
 - **`azure.py`**: Azure OpenAI Service integration
 - **`ollama.py`**: Local Ollama models
 - **`groq.py`**: Groq inference API
@@ -22,6 +22,7 @@ Language model (LLM) provider implementations for chat completion APIs.
 - **`openai_compatible.py`**: Generic OpenAI-compatible API provider (for custom endpoints)
 - **`profiles.py`**: `OpenAICompatibleProfile` — config-driven virtual providers built on the OpenAI-compatible provider
 - **`structured_output.py`**: Shared structured-output machinery (see Structured Output below)
+- **`streaming.py`**: Line-buffered SSE and NDJSON parsers shared by every provider (see Streaming Implementation below)
 
 ## Patterns
 
@@ -77,11 +78,32 @@ def __post_init__(self):
 
 ### Streaming Implementation
 
-Streaming is handled differently by provider:
+`LanguageModel._stream_post()` / `_astream_post()` own the streaming request.
+They open `client.stream()` inside the generator, so the request is sent on the
+first `next()`; on a non-2xx status they read the body and call
+`_handle_error()`, so the message matches the non-streaming path; and they
+close the response when the stream ends, raises or the caller closes the
+generator. Never use `client.post()` for `stream=True`: httpx reads the whole
+body before `post()` returns, so every chunk would arrive at once.
 
-- **OpenAI-style**: SSE (Server-Sent Events) with `data: {...}` format
-- **Anthropic**: Custom streaming format with event types
-- All convert to unified `ChatCompletionChunk` format
+A provider passes the URL, headers, payload and a `normalize` callable that maps
+one wire event to a `ChatCompletionChunk`, or `None` to skip it. `parse`
+defaults to `iter_sse_events` (OpenAI dialect, Anthropic, Cohere, Gemini);
+Ollama passes `iter_ndjson_events`. The parsers in `streaming.py` read
+`iter_lines()`, so an event split across network reads is parsed once complete.
+Do not split `iter_text()` chunks on newlines.
+
+Providers whose chunks need per-stream state (tool calls seen so far, one id for
+every chunk) expose `_stream_normalizer()`, which returns a fresh closure per
+call. Every chunk of a stream carries the same `id`: Anthropic's
+`message_start` id, Cohere's `message-start` id, Gemini's `responseId`, or one
+generated id.
+
+Streaming tests fake the HTTP transport with `tests/providers/llm/fake_stream.py`
+(`serve()` plus wire-format builders) instead of mocking `post` or `iter_text`.
+`test_streaming_transport.py` runs the conformance checks (first chunk before
+the body ends, split events, HTTP errors, early close) on every provider; add
+new providers to its `CASES`.
 
 ### Structured Output
 
