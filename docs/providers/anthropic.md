@@ -360,10 +360,14 @@ model = AIFactory.create_language(
     "claude-haiku-4-5-20251001",
     config={
         "temperature": 0.7,  # This will be used
-        "top_p": 0.9         # This will be ignored
+        "top_p": 0.5         # This will be dropped, with a UserWarning
     }
 )
 ```
+
+Esperanto emits a `UserWarning` naming the dropped `top_p`, unless it is
+Esperanto's default (`0.9`): the default is dropped without a warning, so a
+model created with only a `temperature` stays quiet.
 
 To send only `top_p` to these models, set `model.temperature = None` (or pass
 `"temperature": None` in the config).
