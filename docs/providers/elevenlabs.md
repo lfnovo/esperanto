@@ -51,7 +51,7 @@ from esperanto.factory import AIFactory
 speaker = AIFactory.create_text_to_speech("elevenlabs", "eleven_multilingual_v2")
 
 # Speech-to-text
-transcriber = AIFactory.create_speech_to_text("elevenlabs", "speech-to-text-1")
+transcriber = AIFactory.create_speech_to_text("elevenlabs", "scribe_v2")
 ```
 
 ### Direct Instantiation
@@ -69,7 +69,7 @@ tts = ElevenLabsTextToSpeech(
 # Speech-to-text
 stt = ElevenLabsSpeechToText(
     api_key="your-api-key",
-    model_name="speech-to-text-1"
+    model_name="scribe_v2"
 )
 ```
 
@@ -277,7 +277,9 @@ for voice_id, voice_info in voices.items():
 ### Speech-to-Text
 
 **Available Models:**
-- **speech-to-text-1** - Multilingual speech recognition
+- **scribe_v2** - Multilingual speech recognition (default)
+- **scribe_v1**
+- **scribe_v1_experimental**
 
 **Configuration:**
 
@@ -286,7 +288,7 @@ from esperanto.factory import AIFactory
 
 transcriber = AIFactory.create_speech_to_text(
     "elevenlabs",
-    "speech-to-text-1",
+    "scribe_v2",
     config={
         "timeout": 300.0  # 5 minutes for large files
     }
@@ -299,7 +301,7 @@ transcriber = AIFactory.create_speech_to_text(
 from esperanto.factory import AIFactory
 
 # Create speech-to-text model
-model = AIFactory.create_speech_to_text("elevenlabs", "speech-to-text-1")
+model = AIFactory.create_speech_to_text("elevenlabs", "scribe_v2")
 
 # Transcribe audio
 response = model.transcribe("audio.mp3")
@@ -327,22 +329,23 @@ for audio_file, description in audio_files.items():
     print(f"Detected language: {response.language}\n")
 ```
 
-**Example - With Context:**
+**Example - Specifying a Language:**
+
+Pass `language` to send a `language_code` hint, or omit it for automatic detection.
+Esperanto returns ElevenLabs' ISO language code unchanged in `response.language`
+(for example, `por` for Portuguese). If ElevenLabs omits the code, the response
+uses the language you supplied, or `None` if you omitted it.
 
 ```python
-# Provide context for better accuracy
-response = model.transcribe(
-    "technical_talk.mp3",
-    prompt="This is a technical discussion about artificial intelligence and machine learning"
-)
-print(f"Transcription: {response.text}")
+response = model.transcribe("portuguese.mp3", language="pt")
+print(response.language)
 ```
 
 **Example - Async Transcription:**
 
 ```python
 async def transcribe_async():
-    model = AIFactory.create_speech_to_text("elevenlabs", "speech-to-text-1")
+    model = AIFactory.create_speech_to_text("elevenlabs", "scribe_v2")
 
     response = await model.atranscribe("meeting.wav")
     print(f"Transcription: {response.text}")
@@ -355,7 +358,7 @@ async def transcribe_async():
 import os
 from esperanto.factory import AIFactory
 
-model = AIFactory.create_speech_to_text("elevenlabs", "speech-to-text-1")
+model = AIFactory.create_speech_to_text("elevenlabs", "scribe_v2")
 
 # Process multiple audio files
 audio_files = ["file1.mp3", "file2.wav", "file3.m4a"]
@@ -456,7 +459,7 @@ response = model.generate_speech(
 
 ```python
 async def process_audio_stream():
-    model = AIFactory.create_speech_to_text("elevenlabs", "speech-to-text-1")
+    model = AIFactory.create_speech_to_text("elevenlabs", "scribe_v2")
 
     # Process audio files as they become available
     audio_queue = ["chunk1.wav", "chunk2.wav", "chunk3.wav"]
@@ -626,7 +629,7 @@ for section, script in voiceover_scripts.items():
 
 ```python
 # Transcribe meeting recordings
-model = AIFactory.create_speech_to_text("elevenlabs", "speech-to-text-1")
+model = AIFactory.create_speech_to_text("elevenlabs", "scribe_v2")
 
 meeting_files = ["meeting_part1.mp3", "meeting_part2.mp3"]
 full_transcript = []

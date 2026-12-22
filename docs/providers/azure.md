@@ -202,6 +202,19 @@ Same models as OpenAI, deployed through Azure:
 - **GPT-4 series** - gpt-4, gpt-4-turbo, gpt-4o
 - **GPT-3.5 series** - gpt-3.5-turbo
 
+For GPT-6, use a deployment name such as `gpt-6`, `gpt-6-luna`, or `gpt-6.1`.
+Esperanto checks the deployment name case-insensitively, so a custom name like
+`prod-chat` won't trigger GPT-6 handling. Native and LangChain requests omit
+`temperature` and `top_p`. Native calls omit the inherited 850-token limit but
+send an explicit per-call `max_tokens` as `max_completion_tokens`, even for 850.
+In `to_langchain()`, either token limit overrides the instance setting. If you
+pass both, `max_completion_tokens` takes precedence over `max_tokens`.
+
+Deployments whose names start with `o1`, `o3`, `o4`, or `gpt-5` are also
+reasoning models and follow the same token-limit rules. Native requests omit
+`temperature` and `top_p`; `to_langchain()` sends `temperature=1` and omits
+`top_p`.
+
 **Configuration:**
 
 ```python
@@ -290,14 +303,12 @@ Same as OpenAI, deployed through Azure:
 
 ```python
 from esperanto.factory import AIFactory
-from esperanto.common_types.task_type import EmbeddingTaskType
 
 model = AIFactory.create_embedding(
     "azure",
     "your-embedding-deployment",
     config={
-        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Task optimization
-        "output_dimensions": 1024,  # Reduce dimensions (3-large only)
+        "output_dimensions": 1024,  # Reduce dimensions (text-embedding-3 models)
         "api_key": "your-key",
         "azure_endpoint": "https://your-resource.openai.azure.com/",
         "api_version": "2024-12-01-preview"
@@ -322,28 +333,7 @@ for i, vector in enumerate(response):
     print(f"Text {i}: {len(vector)} dimensions")
 ```
 
-**Example - Task-Optimized:**
-
-```python
-from esperanto.common_types.task_type import EmbeddingTaskType
-
-# Query embeddings
-query_model = AIFactory.create_embedding(
-    "azure",
-    "my-embedding-deployment",
-    config={"task_type": EmbeddingTaskType.RETRIEVAL_QUERY}
-)
-
-# Document embeddings
-document_model = AIFactory.create_embedding(
-    "azure",
-    "my-embedding-deployment",
-    config={"task_type": EmbeddingTaskType.RETRIEVAL_DOCUMENT}
-)
-
-query_emb = query_model.embed(["search query"])
-doc_emb = document_model.embed(["document 1", "document 2"])
-```
+`task_type` has no effect with this provider, but an unknown value still raises `ValueError`. See [Task-Aware Embeddings](../advanced/task-aware-embeddings.md) for providers that support it.
 
 ### Speech-to-Text
 

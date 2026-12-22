@@ -275,13 +275,16 @@ class AzureLanguageModel(LanguageModel):
                     except json.JSONDecodeError:
                         continue
 
+    def _is_gpt6_model(self) -> bool:
+        """Match GPT-6 deployment aliases and versions without matching GPT-60."""
+        name = self.deployment_name.lower()
+        return name == "gpt-6" or name.startswith(("gpt-6-", "gpt-6."))
+
     def _is_reasoning_model(self) -> bool:
-        """Check if the current model is a reasoning model (o1, o3, o4, gpt-5 series)."""
-        model_name = self.deployment_name.lower()
-        return (model_name.startswith("o1") or
-                model_name.startswith("o3") or
-                model_name.startswith("o4") or
-                model_name.startswith("gpt-5"))
+        """Infer reasoning support from the Azure deployment name."""
+        return self._is_gpt6_model() or self.deployment_name.lower().startswith(
+            ("o1", "o3", "o4", "gpt-5")
+        )
 
     def _get_api_kwargs(
         self,
@@ -617,7 +620,7 @@ class AzureLanguageModel(LanguageModel):
         if resolved_structured:
             model_kwargs["response_format"] = resolved_structured.response_format
 
-        is_reasoning_model = self._is_reasoning_model()
+        is_gpt6 = self._is_gpt6_model()
 
         langchain_kwargs = {
             "temperature": self.temperature,
@@ -642,12 +645,17 @@ class AzureLanguageModel(LanguageModel):
             # httpx types might be mocked in tests, skip passing clients
             pass
 
-        if is_reasoning_model:
-            # For reasoning models, put max_completion_tokens in model_kwargs
-            if self.max_tokens != 850:
-                model_kwargs["max_completion_tokens"] = self.max_tokens
-            langchain_kwargs["temperature"] = 1
-            langchain_kwargs["top_p"] = None
+        if self._is_reasoning_model():
+            # Normalize the alias before merging overrides so the instance limit
+            # cannot mask an explicit max_tokens (including 850).
+            if "max_tokens" in kwargs:
+                limit = kwargs.pop("max_tokens")
+                kwargs.setdefault("max_completion_tokens", limit)
+            elif "max_completion_tokens" not in kwargs and self.max_tokens != 850:
+                langchain_kwargs["max_completion_tokens"] = self.max_tokens
+            if not is_gpt6:
+                langchain_kwargs["temperature"] = 1
+                langchain_kwargs["top_p"] = None
         else:
             langchain_kwargs["max_tokens"] = self.max_tokens
 
@@ -659,7 +667,13 @@ class AzureLanguageModel(LanguageModel):
         if not final_lc_kwargs.get("model_kwargs") and "model_kwargs" not in kwargs:
             final_lc_kwargs.pop("model_kwargs", None)
 
-        return AzureChatOpenAI(**self._clean_config(final_lc_kwargs))
+        final_lc_kwargs = self._clean_config(final_lc_kwargs)
+        if is_gpt6:
+            # Keep explicit None after cleaning so LangChain cannot fill sampling defaults.
+            final_lc_kwargs["temperature"] = None
+            final_lc_kwargs["top_p"] = None
+
+        return AzureChatOpenAI(**final_lc_kwargs)
 
     @property
     def provider(self) -> str:

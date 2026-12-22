@@ -4,6 +4,7 @@ import io
 import os
 from unittest.mock import AsyncMock, Mock, patch
 
+import httpx
 import pytest
 
 from esperanto.common_types import TranscriptionResponse
@@ -127,6 +128,46 @@ async def test_elevenlabs_atranscribe(audio_file, mock_httpx_clients):
 
     assert isinstance(response, TranscriptionResponse)
     assert response.text == "This is a test transcription"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("use_path", [True, False], ids=["path", "stream"])
+@pytest.mark.parametrize(
+    "language, payload, expected",
+    [
+        ("pt", {"language_code": "por"}, "por"),
+        (None, {"language_code": "por"}, "por"),
+        ("pt", {}, "pt"),
+    ],
+)
+async def test_elevenlabs_language(
+    audio_file, use_async, use_path, language, payload, expected
+):
+    def handler(request):
+        assert request.headers["content-type"].startswith("multipart/form-data")
+        body = request.content
+        assert b'name="model_id"\r\n\r\nscribe_v2\r\n' in body
+        if language:
+            assert b'name="language_code"\r\n\r\npt\r\n' in body
+        else:
+            assert b'name="language_code"' not in body
+        for field in (b"language", b"prompt", b"keyterms"):
+            assert b'name="' + field + b'"' not in body
+        return httpx.Response(200, json={"text": "Olá", **payload})
+
+    with patch.object(ElevenLabsSpeechToTextModel, "_create_http_clients"):
+        model = ElevenLabsSpeechToTextModel(api_key="test-key")
+    audio = audio_file if use_path else io.BytesIO(b"mock audio")
+    transport = httpx.MockTransport(handler)
+    if use_async:
+        async with httpx.AsyncClient(transport=transport) as model.async_client:
+            response = await model.atranscribe(audio, language=language, prompt="hint")
+    else:
+        with httpx.Client(transport=transport) as model.client:
+            response = model.transcribe(audio, language=language, prompt="hint")
+
+    assert response.language == expected
 
 
 def test_elevenlabs_transcribe_wav_content_type(wav_file, mock_httpx_clients):

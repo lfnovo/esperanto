@@ -14,6 +14,9 @@ class OpenAIEmbeddingModel(EmbeddingModel):
     # OpenAI accepts up to 2048 inputs per embeddings request.
     MAX_BATCH_SIZE: ClassVar[int] = 2048
 
+    SUPPORTED_FEATURES = ["output_dimensions"]
+    OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "dimensions"
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
@@ -54,9 +57,6 @@ class OpenAIEmbeddingModel(EmbeddingModel):
             except Exception:
                 error_message = f"HTTP {response.status_code}: {response.text}"
             raise RuntimeError(f"OpenAI API error: {error_message}")
-
-    # OpenAI doesn't support advanced features, so we can use the base implementation
-    # which will automatically filter them out
 
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts.

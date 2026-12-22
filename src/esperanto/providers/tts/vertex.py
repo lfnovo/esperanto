@@ -262,7 +262,7 @@ class VertexTextToSpeechModel(VertexAuthMixin, TextToSpeechModel):
         # Make async HTTP request
         response = await self.async_client.post(
             f"{self.base_url}/text:synthesize",
-            headers=self._get_headers(),
+            headers=await self._aget_headers(),
             json=payload
         )
         self._handle_error(response)
