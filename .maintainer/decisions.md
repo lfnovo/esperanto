@@ -35,8 +35,9 @@ been made by this profile bootstrap.
 - Decision: triage can assign `discussion`, an action rather than a label: an
   issue whose open question has nobody to implement it is converted to, or
   linked from, a discussion in Ideas. `awaiting-demand` is no longer assigned;
-  issues that carry it move to a discussion when next touched. `needs-design`
-  stays for issues someone will implement but whose design is not settled.
+  issues that carry it move to a discussion when next touched, unless someone
+  will now implement them. `needs-design` stays for issues someone will
+  implement but whose design is not settled.
 - Decision: triage applies D-009 to provider additions; ARCHITECTURE.md and
   CONTRIBUTING.md now state the same bar instead of a lower one for profiles.
 - Evidence: proposal by Gyovana Prado in #337, narrowed to the three

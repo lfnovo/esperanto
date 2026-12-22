@@ -59,12 +59,17 @@ a discussion, stating the missing product decision.
 
 Require a reproducible problem or concrete use case, files/patterns to follow,
 acceptance criteria, a known external contract and no unresolved design choices.
-For provider additions, apply D-009 (`decisions/D-009-provider-notability-bar.md`):
-admission is checked first and on its own, and a working OpenAI-compatible
-endpoint does not admit a provider by itself. An admitted provider defaults to a
-profile (D-008); a first-class class needs an API a profile cannot express, and a
-gap in the generic OpenAI-compatible adapters is not by itself that evidence. An
-earlier acceptance is not a precedent for the next provider.
+For provider additions, check admission first and on its own, by
+[D-009](../decisions/D-009-provider-notability-bar.md); a working
+OpenAI-compatible endpoint does not admit a provider by itself. The form of an
+admitted provider follows the tiers of
+[D-007](../decisions/D-007-provider-tiers.md): a profile when it is
+OpenAI-compatible and only the base URL and key differ, a subclass when it is
+compatible but needs behaviour a profile cannot express, and a first-class class
+for a fundamentally different API. When a provider offers both endpoints, use
+the OpenAI-compatible one ([D-008](../decisions/D-008-prefer-openai-compatible.md)).
+A gap in the generic OpenAI-compatible adapters is not by itself a reason for a
+class. An earlier acceptance is not a precedent for the next provider.
 For shared features, state supported providers, normalized types, sync/async and
 streaming behavior, and explicit handling of unsupported capabilities.
 
