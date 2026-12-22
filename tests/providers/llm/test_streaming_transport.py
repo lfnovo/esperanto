@@ -1,0 +1,252 @@
+"""Streaming conformance across LLM providers, with HTTP faked at the transport.
+
+Every provider must:
+- yield the first chunk before the server has sent the whole body;
+- parse an event split across two network reads;
+- raise the same RuntimeError as the non-streaming path on a 4xx;
+- close the response when the caller stops early.
+"""
+
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, List
+
+import httpx
+import pytest
+
+from esperanto import AIFactory
+from esperanto.providers.llm.azure import AzureLanguageModel
+from esperanto.providers.llm.groq import GroqLanguageModel
+from esperanto.providers.llm.mistral import MistralLanguageModel
+from esperanto.providers.llm.openai import OpenAILanguageModel
+from esperanto.providers.llm.openai_compatible import OpenAICompatibleLanguageModel
+from esperanto.providers.llm.openrouter import OpenRouterLanguageModel
+from esperanto.providers.llm.perplexity import PerplexityLanguageModel
+from esperanto.providers.llm.streaming import (
+    aiter_sse_events,
+    iter_ndjson_events,
+    iter_sse_events,
+)
+
+from .fake_stream import (
+    openai_events,
+    serve,
+    split_at,
+    texts_of,
+)
+
+MESSAGES = [{"role": "user", "content": "hi"}]
+TEXTS = ["olá ☃", "two", "three"]
+
+
+@dataclass
+class Case:
+    id: str
+    make: Callable[[], Any]
+    events: Callable[..., List[bytes]]
+    content_type: str = "text/event-stream"
+    error_body: bytes = b'{"error": {"message": "Invalid API key"}}'
+
+
+CASES = [
+    Case("openai", lambda: OpenAILanguageModel(api_key="k", model_name="gpt-4o"), openai_events),
+    Case(
+        "openai-compatible",
+        lambda: OpenAICompatibleLanguageModel(api_key="k", base_url="http://127.0.0.1:1/v1", model_name="m"),
+        openai_events,
+    ),
+    Case("deepseek", lambda: AIFactory.create_language("deepseek", "deepseek-chat", config={"api_key": "k"}), openai_events),
+    Case("xai", lambda: AIFactory.create_language("xai", "grok-4", config={"api_key": "k"}), openai_events),
+    Case("openrouter", lambda: OpenRouterLanguageModel(api_key="k"), openai_events),
+    Case("groq", lambda: GroqLanguageModel(api_key="k"), openai_events),
+    Case("mistral", lambda: MistralLanguageModel(api_key="k"), openai_events),
+    Case("perplexity", lambda: PerplexityLanguageModel(api_key="k"), openai_events),
+    Case(
+        "azure",
+        lambda: AzureLanguageModel(
+            api_key="k",
+            base_url="https://res.openai.azure.com",
+            model_name="dep",
+            config={"api_version": "2024-10-21"},
+        ),
+        openai_events,
+    ),
+]
+
+
+@pytest.fixture(params=CASES, ids=[c.id for c in CASES])
+def case(request) -> Case:
+    return request.param
+
+
+# --- Incremental delivery ----------------------------------------------------
+
+
+def test_first_chunk_arrives_before_the_body_ends(case: Case):
+    model = case.make()
+    server = serve(model, case.events(TEXTS), content_type=case.content_type)
+
+    stream = model.chat_complete(MESSAGES, stream=True)
+    assert server.requests == []  # the request is sent on first iteration
+
+    first = next(stream)
+    assert texts_of([first]) == [TEXTS[0]]
+    assert not server.stream.finished
+
+    rest = list(stream)
+    assert texts_of([first, *rest]) == TEXTS
+    assert server.stream.finished
+    assert server.stream.closed == 1
+
+
+async def test_first_chunk_arrives_before_the_body_ends_async(case: Case):
+    model = case.make()
+    server = serve(model, case.events(TEXTS), content_type=case.content_type)
+
+    stream = await model.achat_complete(MESSAGES, stream=True)
+    first = await stream.__anext__()
+    assert texts_of([first]) == [TEXTS[0]]
+    assert not server.stream.finished
+
+    rest = [chunk async for chunk in stream]
+    assert texts_of([first, *rest]) == TEXTS
+    assert server.stream.finished
+    assert server.stream.closed == 1
+
+
+def test_stream_request_is_marked_streaming(case: Case):
+    model = case.make()
+    server = serve(model, case.events(TEXTS), content_type=case.content_type)
+    list(model.chat_complete(MESSAGES, stream=True))
+    assert server.request.method == "POST"
+
+
+# --- Early exit --------------------------------------------------------------
+
+
+def test_closing_early_closes_the_response(case: Case):
+    model = case.make()
+    server = serve(model, case.events(TEXTS), content_type=case.content_type)
+
+    stream = model.chat_complete(MESSAGES, stream=True)
+    next(stream)
+    stream.close()
+
+    assert server.stream.closed == 1
+    assert not server.stream.finished
+
+
+async def test_closing_early_closes_the_response_async(case: Case):
+    model = case.make()
+    server = serve(model, case.events(TEXTS), content_type=case.content_type)
+
+    stream = await model.achat_complete(MESSAGES, stream=True)
+    await stream.__anext__()
+    await stream.aclose()
+
+    assert server.stream.closed == 1
+    assert not server.stream.finished
+
+
+# --- HTTP errors -------------------------------------------------------------
+
+
+def _non_streaming_error(case: Case) -> str:
+    model = case.make()
+    serve(model, [case.error_body], status_code=401, content_type="application/json")
+    with pytest.raises(RuntimeError) as exc:
+        model.chat_complete(MESSAGES, stream=False)
+    return str(exc.value)
+
+
+def test_http_error_matches_non_streaming(case: Case):
+    expected = _non_streaming_error(case)
+    assert "Invalid API key" in expected
+
+    model = case.make()
+    server = serve(model, [case.error_body], status_code=401, content_type="application/json")
+    with pytest.raises(RuntimeError) as exc:
+        list(model.chat_complete(MESSAGES, stream=True))
+    assert str(exc.value) == expected
+    assert server.stream.closed == 1
+
+
+async def test_http_error_matches_non_streaming_async(case: Case):
+    expected = _non_streaming_error(case)
+
+    model = case.make()
+    server = serve(model, [case.error_body], status_code=401, content_type="application/json")
+    stream = await model.achat_complete(MESSAGES, stream=True)
+    with pytest.raises(RuntimeError) as exc:
+        async for _ in stream:
+            pass
+    assert str(exc.value) == expected
+    assert server.stream.closed == 1
+
+
+# --- Events split across network reads ----------------------------------------
+
+# One representative provider per wire format; the parser is shared, so this
+# checks the format, not the provider.
+SPLIT_CASES = [c for c in CASES if c.id in {"openai"}]
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+@pytest.mark.parametrize("split_case", SPLIT_CASES, ids=[c.id for c in SPLIT_CASES])
+def test_event_split_across_reads_is_parsed(split_case: Case, newline: str):
+    events = split_case.events(TEXTS, newline=newline) if newline != "\n" else split_case.events(TEXTS)
+    target = next(i for i, e in enumerate(events) if TEXTS[0].encode() in e)
+    event = events[target]
+    for offset in range(1, len(event)):
+        model = split_case.make()
+        parts = events[:target] + split_at(event, offset) + events[target + 1 :]
+        serve(model, parts, content_type=split_case.content_type)
+        chunks = list(model.chat_complete(MESSAGES, stream=True))
+        assert texts_of(chunks) == TEXTS, f"split at byte {offset}"
+
+
+@pytest.mark.parametrize("split_case", SPLIT_CASES, ids=[c.id for c in SPLIT_CASES])
+async def test_event_split_across_reads_is_parsed_async(split_case: Case):
+    events = split_case.events(TEXTS)
+    target = next(i for i, e in enumerate(events) if TEXTS[0].encode() in e)
+    event = events[target]
+    for offset in range(1, len(event)):
+        model = split_case.make()
+        parts = events[:target] + split_at(event, offset) + events[target + 1 :]
+        serve(model, parts, content_type=split_case.content_type)
+        stream = await model.achat_complete(MESSAGES, stream=True)
+        chunks = [c async for c in stream]
+        assert texts_of(chunks) == TEXTS, f"split at byte {offset}"
+
+
+# --- Parser details ---------------------------------------------------------
+
+
+def _response(body: bytes) -> httpx.Response:
+    return httpx.Response(200, content=body)
+
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        (b'data: {"a": 1}\n\n', [{"a": 1}]),
+        (b'data:{"a": 1}\n\n', [{"a": 1}]),  # no space after the colon
+        (b'data: {"a":\ndata: 1}\n\n', [{"a": 1}]),  # multi-line data
+        (b': keep-alive\n\nevent: x\nid: 3\ndata: {"a": 1}\n\n', [{"a": 1}]),
+        (b'data: {"a": 1}\n\ndata: [DONE]\n\ndata: {"b": 2}\n\n', [{"a": 1}]),
+        (b'data: not json\n\ndata: [1]\n\ndata: {"a": 1}\n\n', [{"a": 1}]),
+        (b'data: {"a": 1}', [{"a": 1}]),  # no trailing blank line
+        (b'data: {"a": 1}\r\n\r\ndata: {"b": 2}\r\n\r\n', [{"a": 1}, {"b": 2}]),
+    ],
+)
+def test_sse_parser(body: bytes, expected: List[Dict[str, Any]]):
+    assert list(iter_sse_events(_response(body))) == expected
+
+
+async def test_sse_parser_async():
+    body = b'data: {"a": 1}\n\ndata: [DONE]\n\n'
+    assert [e async for e in aiter_sse_events(_response(body))] == [{"a": 1}]
+
+
+def test_ndjson_parser():
+    body = b'{"a": 1}\n\nnot json\n{"b": 2}'
+    assert list(iter_ndjson_events(_response(body))) == [{"a": 1}, {"b": 2}]

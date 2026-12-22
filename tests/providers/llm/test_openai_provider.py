@@ -16,6 +16,8 @@ from esperanto.common_types import (
 )
 from esperanto.providers.llm.openai import OpenAILanguageModel
 
+from .fake_stream import serve
+
 
 @pytest.fixture
 def mock_openai_chat_response():
@@ -321,17 +323,16 @@ async def test_achat_complete(openai_model):
     assert response.usage.total_tokens == 30
 
 
-def test_chat_complete_streaming(openai_model):
+def test_chat_complete_streaming(openai_model, mock_openai_chat_stream_chunks):
     messages = [{"role": "user", "content": "Hello!"}]
-    
+    server = serve(openai_model, [line + "\n\n" for line in mock_openai_chat_stream_chunks])
+
     # Test streaming
     chunks = list(openai_model.chat_complete(messages, stream=True))
 
-    # Verify HTTP POST was called with stream=True
-    openai_model.client.post.assert_called_once()
-    call_args = openai_model.client.post.call_args
-    json_payload = call_args[1]["json"]
-    assert json_payload["stream"] is True
+    # Verify the request was sent with stream=True
+    assert str(server.request.url).endswith("/chat/completions")
+    assert server.payload["stream"] is True
 
     # Verify we got chunks
     assert len(chunks) == 3  # 3 chunks before [DONE]
@@ -348,19 +349,17 @@ def test_chat_complete_streaming(openai_model):
 
 
 @pytest.mark.asyncio
-async def test_achat_complete_streaming(openai_model):
+async def test_achat_complete_streaming(openai_model, mock_openai_chat_stream_chunks):
     messages = [{"role": "user", "content": "Hello!"}]
-    
+    server = serve(openai_model, [line + "\n\n" for line in mock_openai_chat_stream_chunks])
+
     # Test async streaming
     chunks = []
     async for chunk in await openai_model.achat_complete(messages, stream=True):
         chunks.append(chunk)
 
-    # Verify async HTTP POST was called with stream=True
-    openai_model.async_client.post.assert_called_once()
-    call_args = openai_model.async_client.post.call_args
-    json_payload = call_args[1]["json"]
-    assert json_payload["stream"] is True
+    # Verify the request was sent with stream=True
+    assert server.payload["stream"] is True
 
     # Verify we got chunks
     assert len(chunks) == 3  # 3 chunks before [DONE]

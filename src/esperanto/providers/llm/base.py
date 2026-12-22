@@ -2,10 +2,23 @@
 
 import warnings
 from abc import ABC, abstractmethod
+from contextlib import aclosing, closing
 from dataclasses import dataclass, field
-from typing import Any, AsyncGenerator, Dict, Generator, List, Optional, Union
+from typing import (
+    Any,
+    AsyncGenerator,
+    Callable,
+    Dict,
+    Generator,
+    List,
+    Optional,
+    Union,
+)
+
+import httpx
 
 from esperanto.common_types import ChatCompletion, ChatCompletionChunk, Model, Tool
+from esperanto.providers.llm.streaming import aiter_sse_events, iter_sse_events
 from esperanto.utils.connect import (
     HttpConnectionMixin,
     _DefaultConfig,
@@ -384,6 +397,63 @@ class LanguageModel(HttpConnectionMixin, ABC):
             str: The default model name.
         """
         pass
+
+    def _handle_error(self, response: httpx.Response) -> None:
+        """Raise ``RuntimeError`` for an HTTP error response.
+
+        Providers override this to extract the message from their error body.
+        """
+        if response.status_code >= 400:
+            raise RuntimeError(
+                f"{self.provider} API error: HTTP {response.status_code}: {response.text}"
+            )
+
+    def _stream_post(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], Generator[Dict[str, Any], None, None]] = iter_sse_events,
+    ) -> Generator[ChatCompletionChunk, None, None]:
+        """POST a streaming request and yield chunks as the server sends them.
+
+        The request is sent on the first ``next()``. The response stays open
+        while the caller iterates and is closed when the stream ends, raises,
+        or the caller closes the generator. A non-2xx status raises through
+        ``_handle_error`` with the same message as a non-streaming call.
+        ``normalize`` maps one wire event to a chunk, or ``None`` to skip it.
+        """
+        with self.client.stream("POST", url, headers=headers, json=json) as response:
+            if response.status_code >= 400:
+                response.read()
+                self._handle_error(response)
+            with closing(parse(response)) as events:
+                for event in events:
+                    chunk = normalize(event)
+                    if chunk is not None:
+                        yield chunk
+
+    async def _astream_post(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], AsyncGenerator[Dict[str, Any], None]] = aiter_sse_events,
+    ) -> AsyncGenerator[ChatCompletionChunk, None]:
+        """Async twin of :meth:`_stream_post`."""
+        async with self.async_client.stream("POST", url, headers=headers, json=json) as response:
+            if response.status_code >= 400:
+                await response.aread()
+                self._handle_error(response)
+            async with aclosing(parse(response)) as events:
+                async for event in events:
+                    chunk = normalize(event)
+                    if chunk is not None:
+                        yield chunk
 
     def _get_provider_type(self) -> str:
         """Return provider type for timeout configuration.
