@@ -11,7 +11,7 @@ Gradium provides low-latency text-to-speech and speech-to-text in 15 languages. 
 | Language Models (LLM) | ❌ | Not available |
 | Embeddings | ❌ | Not available |
 | Reranking | ❌ | Not available |
-| Speech-to-Text | ✅ | `default` model, REST `POST /speech/asr` |
+| Speech-to-Text | ✅ | `default` model, REST `POST /speech/asr`. **PCM WAV or Ogg Opus input only** (no MP3, M4A, ...) |
 | Text-to-Speech | ✅ | `default` (one voice) and multi-speaker dialogue (`full-duplex-tts`) |
 
 **Official Documentation:** https://docs.gradium.ai
@@ -91,6 +91,19 @@ Keyword arguments: `model_name`, `json_config` (dict; see below), `idle_timeout`
 
 ## Speech-to-Text
 
+### Accepted audio formats
+
+Gradium STT takes **PCM WAV** (16, 24 or 32-bit) or **Ogg Opus** only. Unlike most other speech-to-text providers, MP3, M4A, FLAC, WebM and non-PCM WAV (mu-law, A-law, float) are **not** accepted: Esperanto raises `ValueError` before sending anything, so code that works with another provider's MP3 input fails here. Esperanto does not convert audio; do it first, for example:
+
+```bash
+ffmpeg -i in.mp3 -c:a libopus out.opus      # Ogg Opus (small)
+ffmpeg -i in.mp3 -c:a pcm_s16le out.wav     # PCM WAV
+```
+
+The format is detected from the content, not the file name. See Gradium's [audio format limits](https://docs.gradium.ai/guides/limits).
+
+### Transcribing
+
 ```python
 model = AIFactory.create_speech_to_text("gradium")
 result = model.transcribe("interview.wav", language="en")
@@ -103,7 +116,6 @@ for segment in result.segments or []:
 - `prompt` is not supported and is ignored.
 - `language` must be well formed: `"en "` raises `ValueError`.
 - `audio_file` is a path (`str` or `pathlib.Path`) or a binary file object.
-- Gradium decodes PCM WAV and Ogg Opus only. Other formats (MP3, M4A, mu-law WAV, …) raise `ValueError`; convert them first, e.g. `ffmpeg -i in.mp3 -c:a libopus out.opus`.
 - `duration` and `usage.input_seconds` are computed from the audio header, since Gradium reports no usage. Gradium bills speech-to-text per second of audio transcribed (2 credits per second); see [Credits](https://docs.gradium.ai/guides/credits) and [Pricing](https://gradium.ai/pricing).
 
 ## Errors
