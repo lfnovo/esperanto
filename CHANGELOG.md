@@ -81,6 +81,11 @@ after a minor release with migration guidance.
   with a separate `thinking` field. (#381)
 - Azure deployments named `gpt-6`, `gpt-6-*`, or `gpt-6.*` now omit sampling
   parameters and use `max_completion_tokens` for explicit token limits. (#411)
+- Azure `o1`, `o3`, `o4` and `gpt-5` deployments now pass the model's token
+  limit to LangChain as `max_completion_tokens`, so `to_langchain()` no longer
+  triggers LangChain's `model_kwargs` warning. A `max_tokens` or
+  `max_completion_tokens` passed to `to_langchain()` now overrides the model's
+  limit, even when it is `850`. (#447)
 - ElevenLabs sync and async transcription now send `language` as `language_code`
   and return the provider's language code unchanged, falling back to the hint
   if the response omits the code. (#397)

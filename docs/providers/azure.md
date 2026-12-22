@@ -210,6 +210,11 @@ send an explicit per-call `max_tokens` as `max_completion_tokens`, even for 850.
 In `to_langchain()`, either token limit overrides the instance setting. If you
 pass both, `max_completion_tokens` takes precedence over `max_tokens`.
 
+Deployments whose names start with `o1`, `o3`, `o4`, or `gpt-5` are also
+reasoning models and follow the same token-limit rules. Native requests omit
+`temperature` and `top_p`; `to_langchain()` sends `temperature=1` and omits
+`top_p`.
+
 **Configuration:**
 
 ```python

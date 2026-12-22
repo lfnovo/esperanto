@@ -645,7 +645,7 @@ class AzureLanguageModel(LanguageModel):
             # httpx types might be mocked in tests, skip passing clients
             pass
 
-        if is_gpt6:
+        if self._is_reasoning_model():
             # Normalize the alias before merging overrides so the instance limit
             # cannot mask an explicit max_tokens (including 850).
             if "max_tokens" in kwargs:
@@ -653,11 +653,9 @@ class AzureLanguageModel(LanguageModel):
                 kwargs.setdefault("max_completion_tokens", limit)
             elif "max_completion_tokens" not in kwargs and self.max_tokens != 850:
                 langchain_kwargs["max_completion_tokens"] = self.max_tokens
-        elif self._is_reasoning_model():
-            if self.max_tokens != 850:
-                model_kwargs["max_completion_tokens"] = self.max_tokens
-            langchain_kwargs["temperature"] = 1
-            langchain_kwargs["top_p"] = None
+            if not is_gpt6:
+                langchain_kwargs["temperature"] = 1
+                langchain_kwargs["top_p"] = None
         else:
             langchain_kwargs["max_tokens"] = self.max_tokens
 
