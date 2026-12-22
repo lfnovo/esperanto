@@ -307,15 +307,23 @@ class GradiumTextToSpeechModel(TextToSpeechModel):
     ) -> Dict[str, Any]:
         self.validate_parameters(text, voice, self.model_name)
         # ``response_format`` is the name other providers use; ``output_format``
-        # is Gradium's own. Either works; both must agree.
+        # is Gradium's own. Either works; both must agree. A value given
+        # explicitly is validated even when falsy ("" is not "use the default").
         response_format = kwargs.get("response_format")
         output_format = kwargs.get("output_format")
-        if response_format and output_format and response_format != output_format:
+        if (
+            response_format is not None
+            and output_format is not None
+            and response_format != output_format
+        ):
             raise ValueError(
                 f"response_format {response_format!r} and output_format "
                 f"{output_format!r} disagree; pass only one"
             )
-        output_format = response_format or output_format or "wav"
+        if response_format is not None:
+            output_format = response_format
+        elif output_format is None:
+            output_format = "wav"
         if output_format not in _OUTPUT_CONTENT_TYPES:
             raise ValueError(
                 f"Unsupported response_format {output_format!r}; "

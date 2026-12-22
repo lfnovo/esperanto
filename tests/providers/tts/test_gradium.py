@@ -94,6 +94,17 @@ def test_output_format_is_an_alias(model, gradium_http):
         model.generate_speech("Hi", "v", response_format="wav", output_format="opus")
 
 
+@pytest.mark.parametrize(
+    "kwargs", [{"response_format": ""}, {"response_format": "", "output_format": "opus"}]
+)
+def test_empty_response_format_is_rejected(model, gradium_http, kwargs):
+    """An explicitly empty format is a caller bug: it must fail, not fall back
+    to WAV or lose silently to the alias."""
+    with pytest.raises(ValueError):
+        model.generate_speech("Hi", "v", **kwargs)
+    assert gradium_http.requests == []
+
+
 def test_empty_audio_is_an_error(model, gradium_http):
     """A 200 without audio must not pass for (silent) speech."""
     gradium_http.reply(httpx.Response(200, content=b""))
