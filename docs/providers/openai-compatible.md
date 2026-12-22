@@ -471,6 +471,27 @@ print(f"Transcription: {response.text}")
 print(f"Language: {response.language}")
 ```
 
+**Segments and Duration:**
+
+When the model name contains "whisper", Esperanto requests `verbose_json`, so
+`response.segments` and `response.duration` are filled if the server returns
+them. Other model names get `json`. If your Whisper model has a different name,
+set the format yourself:
+
+```python
+stt = AIFactory.create_speech_to_text(
+    "openai-compatible",
+    "my-finetune",
+    config={
+        "base_url": "http://localhost:8000",
+        "response_format": "verbose_json"
+    }
+)
+response = stt.transcribe("meeting.mp3")
+for segment in response.segments or []:
+    print(f"[{segment.start:.2f}s - {segment.end:.2f}s] {segment.text}")
+```
+
 **Example - Async Transcription:**
 
 ```python
