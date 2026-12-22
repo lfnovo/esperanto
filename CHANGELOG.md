@@ -48,6 +48,9 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Anthropic: the static model list used for offline fallback and
+  `AIFactory.get_provider_models("anthropic")` now includes Claude Fable 5.2
+  (`claude-fable-5-2`) with its 1M-token context window.
 - OpenAI-compatible `to_langchain()` now forwards the instance `extra_body`
   to `ChatOpenAI(extra_body=...)`, with the same reserved keys stripped as the
   native calls, so fields such as `chat_template_kwargs` reach vLLM and
