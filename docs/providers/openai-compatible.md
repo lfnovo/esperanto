@@ -627,6 +627,8 @@ Passing `extra_body=None` or `extra_body={}` at call time leaves the instance-le
 
 If you pass any of these inside `extra_body`, they are dropped with a debug log. Use the dedicated arguments instead.
 
+**LangChain** — `to_langchain()` forwards the instance-level `extra_body` to `ChatOpenAI(extra_body=...)`, with the same reserved keys stripped. Per-call extras only apply to `chat_complete` / `achat_complete`.
+
 ### Multi-Endpoint Configuration
 
 Use different endpoints for different capabilities:

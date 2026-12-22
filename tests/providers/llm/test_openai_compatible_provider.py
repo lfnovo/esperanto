@@ -647,15 +647,24 @@ class TestExtraBody:
         make_model(config).to_langchain()
         assert "extra_body" not in chat_openai.call_args.kwargs
 
-    @pytest.mark.asyncio
-    async def test_langchain_extra_body_matches_native(self, mocked_model):
+    LANGCHAIN_EXTRAS = {
+        "top_k": 40,
+        "guided_json": {"value": None, "enabled": False, "limit": 0, "stream": True},
+    }
+
+    def test_langchain_passes_filtered_extra_body(self, mocked_model):
+        """Reserved top-level keys are stripped; nested falsy values survive."""
         make_model, chat_openai = mocked_model
-        expected = {
-            "top_k": 40,
-            "guided_json": {"value": None, "enabled": False, "limit": 0, "stream": True},
-        }
-        config = {"extra_body": {**self.RESERVED, **deepcopy(expected)}}
-        snapshot = deepcopy(config)
+        config = {"extra_body": {**self.RESERVED, **deepcopy(self.LANGCHAIN_EXTRAS)}}
+        make_model(config).to_langchain()
+        assert chat_openai.call_args.kwargs["extra_body"] == self.LANGCHAIN_EXTRAS
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("client", ["client", "async_client"])
+    async def test_langchain_extra_body_matches_native(self, mocked_model, client):
+        """The LangChain extra_body equals what the native call adds to its payload."""
+        make_model, chat_openai = mocked_model
+        config = {"extra_body": {**self.RESERVED, **deepcopy(self.LANGCHAIN_EXTRAS)}}
         model = make_model(config)
         control = make_model({})
         kwargs = {
@@ -665,18 +674,25 @@ class TestExtraBody:
             "parallel_tool_calls": True,
         }
         for instance in (control, model):
-            instance.chat_complete(self.MESSAGES, **kwargs)
-            await instance.achat_complete(self.MESSAGES, **kwargs)
+            if client == "client":
+                instance.chat_complete(self.MESSAGES, **kwargs)
+            else:
+                await instance.achat_complete(self.MESSAGES, **kwargs)
 
         model.to_langchain()
         extras = chat_openai.call_args.kwargs["extra_body"]
-        assert extras == expected
-        for client in ("client", "async_client"):
-            baseline = getattr(control, client).post.call_args.kwargs["json"]
-            payload = getattr(model, client).post.call_args.kwargs["json"]
-            assert payload == {**baseline, **extras}
+        baseline = getattr(control, client).post.call_args.kwargs["json"]
+        payload = getattr(model, client).post.call_args.kwargs["json"]
+        assert payload == {**baseline, **extras}
 
-        extras["guided_json"]["limit"] = 99
+    def test_langchain_extra_body_does_not_alias_config(self, mocked_model):
+        """Mutating the extra_body handed to LangChain leaves the caller config intact."""
+        make_model, chat_openai = mocked_model
+        config = {"extra_body": deepcopy(self.LANGCHAIN_EXTRAS)}
+        snapshot = deepcopy(config)
+        make_model(config).to_langchain()
+
+        chat_openai.call_args.kwargs["extra_body"]["guided_json"]["limit"] = 99
         assert config == snapshot
 
     def _model(self, **kwargs):
