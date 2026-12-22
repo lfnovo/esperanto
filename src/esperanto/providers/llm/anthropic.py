@@ -104,13 +104,14 @@ def _warn_dropped_sampling_params(
     """Warn that a sampling value was dropped for a model that rejects them.
 
     Reports the value an older model would have received: ``temperature`` when
-    set, otherwise ``top_p`` (the two are never sent together). The implicit
-    ``temperature=1.0`` is the model's own default, so dropping it changes
-    nothing and is not reported, and neither is a ``top_p`` that the
-    temperature-wins rule already dropped.
+    set (clamped to 0-1, as the request builder does), otherwise ``top_p`` (the
+    two are never sent together). A temperature that clamps to 1.0 is the
+    model's own default, so dropping it changes nothing and is not reported,
+    and neither is a ``top_p`` that the temperature-wins rule already dropped.
     """
     if temperature is not None:
-        dropped = f"temperature={temperature}" if float(temperature) != 1.0 else None
+        clamped = max(0.0, min(1.0, float(temperature)))
+        dropped = f"temperature={clamped}" if clamped != 1.0 else None
     else:
         dropped = f"top_p={top_p}" if top_p is not None else None
     if dropped:

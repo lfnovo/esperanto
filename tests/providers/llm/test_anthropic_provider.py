@@ -1895,3 +1895,49 @@ def test_haiku_4_5_to_langchain_keeps_sampling_params():
             model.to_langchain()
 
     assert MockChat.call_args.kwargs["temperature"] == 0.2
+
+
+# The warning reports what an older model would have received, and older
+# models get temperature clamped to 0-1: 1.5 becomes the 1.0 default (no
+# warning) and -0.5 becomes 0.0.
+
+
+@pytest.mark.parametrize("async_call", [False, True])
+async def test_claude_5_temperature_clamping_to_default_does_not_warn(async_call):
+    model = _sampling_model("claude-sonnet-5", temperature=1.5)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        if async_call:
+            await model.achat_complete(MESSAGES)
+        else:
+            model.chat_complete(MESSAGES)
+
+    client = model.async_client if async_call else model.client
+    assert "temperature" not in client.post.call_args.kwargs["json"]
+
+
+@pytest.mark.parametrize("async_call", [False, True])
+async def test_claude_5_warning_reports_clamped_temperature(async_call):
+    model = _sampling_model("claude-sonnet-5", temperature=-0.5)
+
+    with pytest.warns(UserWarning, match=r"dropping temperature=0\.0 and") as record:
+        if async_call:
+            await model.achat_complete(MESSAGES)
+        else:
+            model.chat_complete(MESSAGES)
+
+    assert "-0.5" not in str(record[0].message)
+
+
+def test_claude_5_to_langchain_reports_clamped_temperature():
+    clamped_to_default = _sampling_model("claude-sonnet-5", temperature=1.5)
+    with patch("langchain_anthropic.ChatAnthropic"):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            clamped_to_default.to_langchain()
+
+    clamped_to_zero = _sampling_model("claude-sonnet-5", temperature=-0.5)
+    with patch("langchain_anthropic.ChatAnthropic"):
+        with pytest.warns(UserWarning, match=r"dropping temperature=0\.0 and"):
+            clamped_to_zero.to_langchain()

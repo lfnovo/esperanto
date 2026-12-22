@@ -270,7 +270,7 @@ print(response.content)
 
 ```python
 model = AIFactory.create_language(
-    "anthropic", "claude-sonnet-5",
+    "anthropic", "claude-haiku-4-5-20251001",  # Claude 5+ does not accept temperature
     config={"streaming": True, "temperature": 0.3}
 )
 

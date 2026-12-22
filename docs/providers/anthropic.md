@@ -108,8 +108,9 @@ Claude 5 and newer models (every family: Sonnet, Opus, Haiku, Fable, Mythos)
 reject `temperature` and `top_p`. Esperanto sends neither to these models and
 emits a `UserWarning` naming the value it dropped, so the request succeeds with
 the model's default sampling. The implicit `temperature=1.0` is the model's own
-default and is dropped without a warning. Claude Haiku 4.5 and older models
-still receive both parameters.
+default and is dropped without a warning. Claude 4.x and older models still
+receive them, with the existing rule: `temperature` wins when both are set (see
+[Temperature and Top-P Priority](#temperature-and-top-p-priority)).
 
 **Configuration:**
 
@@ -243,7 +244,7 @@ print(response.choices[0].message.content)
 
 **Example - Temperature Control:**
 
-Temperature applies to Claude Haiku 4.5 and older models. Claude 5 and newer
+Temperature applies to Claude 4.x and older models. Claude 5 and newer
 models ignore it (see above).
 
 ```python
@@ -348,7 +349,7 @@ Notes:
 - Anthropic strict tool-use schema enforcement (`tools[].strict`) is a separate feature and is not part of this v1 schema-output path.
 
 ### Temperature and Top-P Priority
-Claude Haiku 4.5 and older models reject requests that set both `temperature`
+Claude 4.x and older models reject requests that set both `temperature`
 and `top_p`, so Esperanto sends `temperature` when both are specified:
 
 ```python
@@ -511,7 +512,7 @@ config={"timeout": 120.0, "max_tokens": 1024}
 
 4. **Long Context:** Take advantage of the 1M-token context window (200K on Haiku 4.5) for complex tasks.
 
-5. **Temperature Settings:** On Claude Haiku 4.5 and older, use lower temperatures (0.2-0.5) for factual tasks, higher (0.7-1.0) for creative tasks. Claude 5 and newer models do not accept a temperature.
+5. **Temperature Settings:** On Claude 4.x and older, use lower temperatures (0.2-0.5) for factual tasks, higher (0.7-1.0) for creative tasks. Claude 5 and newer models do not accept a temperature.
 
 ## See Also
 

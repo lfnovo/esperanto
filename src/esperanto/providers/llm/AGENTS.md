@@ -196,11 +196,12 @@ Add new model ids there when Anthropic ships more models with this restriction.
 
 Anthropic sampling parameters: Claude 5 and newer (every family, matched by
 generation in `_rejects_sampling_params()`, not by a prefix list) reject
-`temperature` and `top_p` with a 400. `_create_request_payload()` and
-`to_langchain()` send neither and call `_warn_dropped_sampling_params()`, which
-warns about the value an older model would have received (`temperature`, or
-`top_p` when `temperature` is `None`). The implicit `temperature=1.0` is not
-reported. Haiku 4.5 and older keep the temperature-wins mutual-exclusivity rule.
+`temperature` (any value other than 1.0) and `top_p` with a 400.
+`_create_request_payload()` and `to_langchain()` send neither and call `_warn_dropped_sampling_params()`, which
+warns about the value an older model would have received (`temperature`
+clamped to 0-1, or `top_p` when `temperature` is `None`). A temperature that
+clamps to 1.0 is not reported. Claude 4.x and older keep the temperature-wins
+mutual-exclusivity rule.
 
 **Provider implementations must:**
 
