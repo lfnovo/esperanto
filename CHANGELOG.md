@@ -48,6 +48,10 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- OpenAI-compatible `to_langchain()` now forwards the instance `extra_body`
+  to `ChatOpenAI(extra_body=...)`, with the same reserved keys stripped as the
+  native calls, so fields such as `chat_template_kwargs` reach vLLM and
+  similar servers through LangChain. (#333)
 - **Embedding `task_type` and `output_dimensions` (#385).** Several providers
   silently dropped these settings although their APIs support them.
   `output_dimensions` now reaches OpenAI, Azure, OpenRouter, OpenAI-compatible,
