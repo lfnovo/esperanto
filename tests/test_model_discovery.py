@@ -311,6 +311,41 @@ class TestGoogleDiscovery:
         assert all(isinstance(m, Model) for m in models)
         assert models[0].id == "gemini-pro"
 
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_get_google_models_paginates(self, mock_get):
+        """Test that all pages are followed via nextPageToken."""
+        _model_cache.clear()
+        page1 = MagicMock()
+        page1.status_code = 200
+        page1.json.return_value = {
+            "models": [
+                {
+                    "name": "models/gemini-2.5-flash",
+                    "supportedGenerationMethods": ["generateContent"],
+                },
+            ],
+            "nextPageToken": "tok2",
+        }
+        page2 = MagicMock()
+        page2.status_code = 200
+        page2.json.return_value = {
+            "models": [
+                {
+                    "name": "models/gemini-3.8-flash",
+                    "supportedGenerationMethods": ["generateContent"],
+                },
+            ],
+        }
+        mock_get.side_effect = [page1, page2]
+
+        models = get_google_models(api_key="test-key")
+
+        assert [m.id for m in models] == ["gemini-2.5-flash", "gemini-3.8-flash"]
+        first, second = (call.kwargs["params"] for call in mock_get.call_args_list)
+        assert "pageToken" not in first
+        assert second["pageToken"] == "tok2"
+        assert second["key"] == "test-key"
+
     def test_get_google_models_no_api_key(self):
         """Test that ValueError is raised when API key is missing."""
         with patch.dict(os.environ, {}, clear=True):
@@ -1166,3 +1201,32 @@ class TestErrorHandling:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestInstanceModelListing:
+    """Test that `_get_models` of a provider instance is not cut at the first page."""
+
+    @pytest.mark.parametrize(
+        ("create", "provider", "rows_key", "size_param", "default_size"),
+        [
+            (AIFactory.create_language, "google", "models", "pageSize", 50),
+            (AIFactory.create_embedding, "google", "models", "pageSize", 50),
+            (AIFactory.create_language, "cohere", "models", "page_size", 20),
+            (AIFactory.create_embedding, "cohere", "models", "page_size", 20),
+            (AIFactory.create_reranker, "cohere", "models", "page_size", 20),
+            (AIFactory.create_language, "anthropic", "data", "limit", 20),
+        ],
+    )
+    def test_lists_more_than_the_default_page(
+        self, create, provider, rows_key, size_param, default_size
+    ):
+        rows = [{"id": f"m{i}", "name": f"m{i}"} for i in range(60)]
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            size = int(request.url.params.get(size_param, default_size))
+            return httpx.Response(200, json={rows_key: rows[:size]})
+
+        model = create(provider, "some-model", config={"api_key": "test-key"})
+        model.client = httpx.Client(transport=httpx.MockTransport(handler))
+
+        assert [m.id for m in model._get_models()] == [row["id"] for row in rows]

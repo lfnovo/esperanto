@@ -175,7 +175,7 @@ class CohereEmbeddingModel(EmbeddingModel):
             response = self.client.get(
                 f"{self.base_url}/v1/models",
                 headers=self._get_headers(),
-                params={"endpoint": "embed"},
+                params={"endpoint": "embed", "page_size": 1000},
             )
             self._handle_error(response)
             models_data = response.json()

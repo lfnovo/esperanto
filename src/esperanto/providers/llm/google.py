@@ -82,7 +82,7 @@ class GoogleLanguageModel(GeminiFormatMixin):
         """List all available models for this provider."""
         try:
             response = self.client.get(
-                f"{self.base_url}/models?key={self.api_key}",
+                f"{self.base_url}/models?key={self.api_key}&pageSize=1000",
                 headers=self._get_headers()
             )
             self._handle_error(response)

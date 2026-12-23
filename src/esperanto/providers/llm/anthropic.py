@@ -276,7 +276,8 @@ class AnthropicLanguageModel(LanguageModel):
         try:
             response = self.client.get(
                 f"{self.base_url}/models",
-                headers=self._get_headers()
+                headers=self._get_headers(),
+                params={"limit": 1000},
             )
             self._handle_error(response)
             

@@ -111,6 +111,10 @@ after a minor release with migration guidance.
   The `text` chunks are now joined into `content` for complete responses and
   streaming deltas, sync and async; `thinking` chunks are left out of
   `content` (#470).
+- `AIFactory.get_provider_models("google")` now follows every page of Google's
+  model list instead of returning only the first 50 entries. The deprecated
+  `.models` property had the same problem and now asks Google, Cohere and
+  Anthropic for up to 1000 models.
 - Google and Vertex AI: thought summaries (parts marked `"thought": true`) no
   longer leak into `Message.content`. `content` and `cleaned_content` now hold
   only the answer, schema-mode structured output parses it, and a streamed
