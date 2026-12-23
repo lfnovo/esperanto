@@ -125,7 +125,7 @@ after a minor release with migration guidance.
   endpoint, as Azure LLM, embedding and TTS already did. `to_langchain()` for
   Groq, Google and Vertex now sends requests to the same URL as the native
   calls when a custom `base_url` is set. (#374)
-- Groq `to_langchain()` always passes the model's `base_url` to `ChatGroq`, the
+- Groq `to_langchain()` always sends requests to the model's own endpoint, the
   default included. `GROQ_API_BASE`, which the native calls never read, no
   longer redirects only the converted model. To use another endpoint, set
   `base_url`. (#374)
