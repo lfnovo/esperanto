@@ -272,13 +272,12 @@ _THOUGHT = {"text": "the user asks about France...", "thought": True}
 @pytest.mark.parametrize("stream", [False, True])
 async def test_thought_parts_stay_out_of_content(model, use_async, stream):
     data = _thought_response([_THOUGHT, {"text": "Paris"}])
-    response = (
-        httpx.Response(200, text=f"data: {json.dumps(data)}\n\n")
-        if stream and model.provider == "google"
-        else httpx.Response(200, json=data)
-    )
-    model.client.post.return_value = response
-    model.async_client.post.return_value = response
+    if stream:
+        serve(model, [f"data: {json.dumps(data)}\n\n"])
+    else:
+        response = httpx.Response(200, json=data)
+        model.client.post.return_value = response
+        model.async_client.post.return_value = response
     messages = [{"role": "user", "content": "capital of France?"}]
     if use_async:
         result = await model.achat_complete(messages, stream=stream)
@@ -302,7 +301,7 @@ async def test_google_stream_thought_only_chunk_emits_no_text():
     body = "".join(
         "data: " + json.dumps({"candidates": [item]}) + "\n\n" for item in events
     )
-    model.client.post.return_value = httpx.Response(200, text=body)
+    serve(model, [body])
     chunks = list(
         model.chat_complete([{"role": "user", "content": "hi"}], stream=True)
     )

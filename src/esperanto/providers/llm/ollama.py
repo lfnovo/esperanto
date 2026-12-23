@@ -468,7 +468,7 @@ class OllamaLanguageModel(LanguageModel):
             payload["tools"] = self._convert_tools_to_ollama(resolved_tools)
 
         if should_stream:
-            return self._astream_post(
+            return await self._astream_post(
                 f"{self.base_url}/api/chat",
                 headers=self._get_headers(),
                 json=payload,

@@ -403,7 +403,7 @@ class GoogleLanguageModel(GeminiFormatMixin):
             url = f"{self.base_url}/models/{model_name}:{endpoint}?key={self.api_key}"
 
         if should_stream:
-            return self._astream_post(
+            return await self._astream_post(
                 url,
                 headers=self._get_headers(),
                 json=payload,

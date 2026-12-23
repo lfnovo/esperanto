@@ -1,14 +1,11 @@
 """OpenAI-compatible language model implementation."""
 
-from contextlib import aclosing, closing
 from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import (
     TYPE_CHECKING,
     Any,
     AsyncGenerator,
-    Awaitable,
-    Callable,
     Dict,
     Generator,
     List,
@@ -339,59 +336,6 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             )
         return {k: v for k, v in merged_extra_body.items() if k not in reserved_hits}
 
-    def _should_retry_without_response_format(self, error: RuntimeError) -> bool:
-        return self._is_response_format_error(error) and not self._response_format_unsupported
-
-    def _stream_with_response_format_retry(
-        self, open_stream: Callable[[], Any]
-    ) -> Generator[ChatCompletionChunk, None, None]:
-        """Stream, retrying once without ``response_format`` if the endpoint rejects it.
-
-        The request is sent on the first iteration, so the rejection surfaces
-        here rather than around the call. Only an error before the first chunk
-        (an HTTP error status) is retried.
-        """
-        retried = False
-        while True:
-            emitted = False
-            with closing(open_stream()) as stream:
-                try:
-                    for chunk in stream:
-                        emitted = True
-                        yield chunk
-                    return
-                except RuntimeError as e:
-                    if emitted or retried or not self._should_retry_without_response_format(e):
-                        raise
-                    logger.debug(
-                        "Endpoint doesn't support json_object response_format, retrying without it"
-                    )
-                    self._response_format_unsupported = True
-                    retried = True
-
-    async def _astream_with_response_format_retry(
-        self,
-        open_stream: Callable[[], Awaitable[Any]],
-    ) -> AsyncGenerator[ChatCompletionChunk, None]:
-        """Async twin of :meth:`_stream_with_response_format_retry`."""
-        retried = False
-        while True:
-            emitted = False
-            async with aclosing(await open_stream()) as stream:
-                try:
-                    async for chunk in stream:
-                        emitted = True
-                        yield chunk
-                    return
-                except RuntimeError as e:
-                    if emitted or retried or not self._should_retry_without_response_format(e):
-                        raise
-                    logger.debug(
-                        "Endpoint doesn't support json_object response_format, retrying without it"
-                    )
-                    self._response_format_unsupported = True
-                    retried = True
-
     def _make_chat_request(
         self,
         messages: List[Dict[str, Any]],
@@ -528,14 +472,6 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
                 "Set stream=False."
             )
 
-        if should_stream:
-            return self._stream_with_response_format_retry(
-                lambda: self._make_chat_request(
-                    messages, True, resolved_tools, resolved_tool_choice, resolved_parallel,
-                    validate_tool_calls, max_tokens, temperature, top_p, merged_extra_body,
-                )
-            )
-
         try:
             return self._make_chat_request(
                 messages, should_stream, resolved_tools, resolved_tool_choice, resolved_parallel,
@@ -600,7 +536,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         payload.update(self._strip_reserved_extras(merged_extra_body))
 
         if should_stream:
-            return self._astream_post(
+            return await self._astream_post(
                 f"{self.base_url}/chat/completions",
                 headers=self._get_headers(),
                 json=payload,
@@ -696,14 +632,6 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
                 "Set stream=False."
-            )
-
-        if should_stream:
-            return self._astream_with_response_format_retry(
-                lambda: self._amake_chat_request(
-                    messages, True, resolved_tools, resolved_tool_choice, resolved_parallel,
-                    validate_tool_calls, max_tokens, temperature, top_p, merged_extra_body,
-                )
             )
 
         try:

@@ -738,10 +738,9 @@ async def stream_async():
 asyncio.run(stream_async())
 ```
 
-Chunks arrive as the server sends them. The request is sent when you start
-iterating, so HTTP errors raise inside the loop, and closing the iterator
-(`stream.close()` / `await stream.aclose()`) releases the connection when you
-stop early. See [streaming responses](docs/capabilities/llm.md#streaming-responses).
+HTTP errors raise from the call; chunks arrive as the server sends them. Close
+the iterator (`stream.close()` / `await stream.aclose()`) to release the
+connection when you stop early. See [streaming responses](docs/capabilities/llm.md#streaming-responses).
 
 ## Structured Output 📊
 

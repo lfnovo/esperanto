@@ -215,7 +215,7 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
         if should_stream:
             return self._stream_post(
                 f"{self.base_url}/{model_path}:streamGenerateContent?alt=sse",
-                headers=self._get_headers,
+                headers=self._get_headers(),
                 json=payload,
                 normalize=self._stream_normalizer(),
             )
@@ -338,9 +338,9 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
         model_path = self._get_model_path()
 
         if should_stream:
-            return self._astream_post(
+            return await self._astream_post(
                 f"{self.base_url}/{model_path}:streamGenerateContent?alt=sse",
-                headers=self._aget_headers,
+                headers=await self._aget_headers(),
                 json=payload,
                 normalize=self._stream_normalizer(),
             )

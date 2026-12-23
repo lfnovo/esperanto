@@ -952,7 +952,7 @@ class AnthropicLanguageModel(LanguageModel):
         )
 
         if should_stream:
-            return self._astream_post(
+            return await self._astream_post(
                 f"{self.base_url}/messages",
                 headers=self._get_headers(),
                 json=payload,

@@ -436,11 +436,11 @@ class AzureLanguageModel(LanguageModel):
 
             return result
 
-    def _achat_complete_streaming(
+    async def _achat_complete_streaming(
         self, messages: List[Dict[str, Any]], api_kwargs: Dict[str, Any]
     ) -> AsyncGenerator[ChatCompletionChunk, None]:
         """Handle async streaming chat completion."""
-        return self._astream_post(
+        return await self._astream_post(
             self._build_url("chat/completions"),
             headers=self._get_headers(),
             json={"messages": messages, "stream": True, **api_kwargs},
@@ -533,7 +533,7 @@ class AzureLanguageModel(LanguageModel):
 
         if effective_stream_setting:
             # Return async streaming generator
-            return self._achat_complete_streaming(messages, api_kwargs)
+            return await self._achat_complete_streaming(messages, api_kwargs)
         else:
             # Non-streaming async request
             url = self._build_url("chat/completions")

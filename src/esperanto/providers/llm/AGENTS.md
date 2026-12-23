@@ -79,21 +79,28 @@ def __post_init__(self):
 ### Streaming Implementation
 
 `LanguageModel._stream_post()` / `_astream_post()` own the streaming request.
-They open `client.stream()` inside the generator, so the request is sent on the
-first `next()`; on a non-2xx status they read the body and raise
-`RuntimeError` (4xx/5xx through `_handle_error()`, so the message matches the
-non-streaming path; any other status, such as an unfollowed redirect, with a
-generic message); and they
-close the response when the stream ends, raises or the caller closes the
-generator. Never use `client.post()` for `stream=True`: httpx reads the whole
-body before `post()` returns, so every chunk would arrive at once.
+They send the request and check the status before returning, and stream only the
+body lazily: the internal generator is primed up to a `yield None` placed after
+the status check, inside the `client.stream()` block. Keep it that way. Callers
+catch HTTP errors around the call, so a request sent on the first iteration
+would break them ([D-023](../../../../decisions/D-023-deprecate-before-removing.md)).
+
+On a non-2xx status the helpers read the body and raise `RuntimeError`: 4xx/5xx
+through `_handle_error()`, so the message matches the non-streaming path, and any
+other status, such as an unfollowed redirect, with a generic message. The
+response is closed when the stream ends, raises, or the caller closes the
+generator, even if it was never iterated. Never use `client.post()` for
+`stream=True`: httpx reads the whole body before `post()` returns, so every
+chunk would arrive at once.
 
 A provider passes the URL, headers, payload and a `normalize` callable that maps
 one wire event to a `ChatCompletionChunk`, or `None` to skip it. `parse`
 defaults to `iter_sse_events` (OpenAI dialect, Anthropic, Cohere, Gemini);
-Ollama passes `iter_ndjson_events`. The parsers in `streaming.py` read
-`iter_lines()`, so an event split across network reads is parsed once complete.
-Do not split `iter_text()` chunks on newlines.
+Ollama passes `iter_ndjson_events`. The parsers in `streaming.py`
+buffer partial lines, so an event split across network reads is parsed once
+complete. They split lines only at CR, LF or CRLF. Do not use `iter_lines()`: it
+also breaks on U+2028, U+2029 and U+0085, which are valid inside a JSON string,
+and the event would be lost.
 
 Providers whose chunks need per-stream state (tool calls seen so far, one id for
 every chunk) expose `_stream_normalizer()`, which returns a fresh closure per
@@ -104,7 +111,7 @@ generated id.
 Streaming tests fake the HTTP transport with `tests/providers/llm/fake_stream.py`
 (`serve()` plus wire-format builders) instead of mocking `post` or `iter_text`.
 `test_streaming_transport.py` runs the conformance checks (first chunk before
-the body ends, split events, HTTP errors, early close) on every provider; add
+the body ends, split events, HTTP errors from the call, early close) on every provider; add
 new providers to its `CASES`.
 
 ### Structured Output

@@ -7,13 +7,13 @@ from dataclasses import dataclass, field
 from typing import (
     Any,
     AsyncGenerator,
-    Awaitable,
     Callable,
     Dict,
     Generator,
     List,
     Optional,
     Union,
+    cast,
 )
 
 import httpx
@@ -423,28 +423,44 @@ class LanguageModel(HttpConnectionMixin, ABC):
         self,
         url: str,
         *,
-        headers: Union[Dict[str, str], Callable[[], Dict[str, str]]],
+        headers: Dict[str, str],
         json: Dict[str, Any],
         normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
         parse: Callable[[httpx.Response], Generator[Dict[str, Any], None, None]] = iter_sse_events,
     ) -> Generator[ChatCompletionChunk, None, None]:
         """POST a streaming request and yield chunks as the server sends them.
 
-        The request is sent on the first ``next()``. The response stays open
-        while the caller iterates and is closed when the stream ends, raises,
-        or the caller closes the generator. A non-2xx status raises
+        The request is sent and its status checked before this returns, so
+        HTTP errors raise from the call, where callers catch them (D-023).
+        Only the body is read lazily. A non-2xx status raises
         ``RuntimeError``; 4xx/5xx go through ``_handle_error``, so the message
         matches a non-streaming call.
+
+        The response is closed when the stream ends, raises, or the caller
+        closes the generator, even if it was never iterated.
         ``normalize`` maps one wire event to a chunk, or ``None`` to skip it.
-        ``headers`` may be a callable, resolved on the first ``next()`` too, so
-        work such as refreshing credentials also waits for iteration.
         """
-        if callable(headers):
-            headers = headers()
+        chunks = self._stream_chunks(
+            url, headers=headers, json=json, normalize=normalize, parse=parse
+        )
+        next(chunks)  # run up to the priming yield: send the request, check the status
+        return cast(Generator[ChatCompletionChunk, None, None], chunks)
+
+    def _stream_chunks(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], Generator[Dict[str, Any], None, None]],
+    ) -> Generator[Optional[ChatCompletionChunk], None, None]:
+        """Yield ``None`` once the request succeeded, then the chunks."""
         with self.client.stream("POST", url, headers=headers, json=json) as response:
             if not response.is_success:
                 response.read()
                 self._raise_stream_error(response)
+            yield None  # consumed by _stream_post
             with closing(parse(response)) as events:
                 for event in events:
                     chunk = normalize(event)
@@ -455,18 +471,33 @@ class LanguageModel(HttpConnectionMixin, ABC):
         self,
         url: str,
         *,
-        headers: Union[Dict[str, str], Callable[[], Awaitable[Dict[str, str]]]],
+        headers: Dict[str, str],
         json: Dict[str, Any],
         normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
         parse: Callable[[httpx.Response], AsyncGenerator[Dict[str, Any], None]] = aiter_sse_events,
     ) -> AsyncGenerator[ChatCompletionChunk, None]:
-        """Async twin of :meth:`_stream_post`; ``headers`` may be an async callable."""
-        if callable(headers):
-            headers = await headers()
+        """Async twin of :meth:`_stream_post`."""
+        chunks = self._astream_chunks(
+            url, headers=headers, json=json, normalize=normalize, parse=parse
+        )
+        await chunks.__anext__()
+        return cast(AsyncGenerator[ChatCompletionChunk, None], chunks)
+
+    async def _astream_chunks(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], AsyncGenerator[Dict[str, Any], None]],
+    ) -> AsyncGenerator[Optional[ChatCompletionChunk], None]:
+        """Async twin of :meth:`_stream_chunks`."""
         async with self.async_client.stream("POST", url, headers=headers, json=json) as response:
             if not response.is_success:
                 await response.aread()
                 self._raise_stream_error(response)
+            yield None  # consumed by _astream_post
             async with aclosing(parse(response)) as events:
                 async for event in events:
                     chunk = normalize(event)

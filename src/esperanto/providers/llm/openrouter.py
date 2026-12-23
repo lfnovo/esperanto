@@ -379,7 +379,7 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
             payload["parallel_tool_calls"] = resolved_parallel
 
         if should_stream:
-            return self._astream_post(
+            return await self._astream_post(
                 f"{self.base_url}/chat/completions",
                 headers=self._get_headers(),
                 json=payload,

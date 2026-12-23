@@ -3,8 +3,8 @@
 Every provider must:
 - yield the first chunk before the server has sent the whole body;
 - parse an event split across two network reads;
-- raise the same RuntimeError as the non-streaming path on a 4xx;
-- close the response when the caller stops early.
+- raise the same RuntimeError as the non-streaming path on a 4xx, from the call;
+- close the response when the caller stops early or never iterates.
 """
 
 import json
@@ -34,6 +34,7 @@ from esperanto.providers.llm.streaming import (
 from esperanto.providers.llm.vertex import VertexLanguageModel
 
 from .fake_stream import (
+    RecordingByteStream,
     anthropic_events,
     cohere_events,
     gemini_events,
@@ -143,7 +144,8 @@ def test_first_chunk_arrives_before_the_body_ends(case: Case):
     server = serve(model, case.events(TEXTS), content_type=case.content_type)
 
     stream = model.chat_complete(MESSAGES, stream=True)
-    assert server.requests == []  # the request is sent on first iteration
+    assert len(server.requests) == 1  # sent by the call...
+    assert server.stream.sent == 0  # ...but the body is only read on iteration
 
     first = next(stream)
     assert texts_of([first]) == [TEXTS[0]]
@@ -160,6 +162,9 @@ async def test_first_chunk_arrives_before_the_body_ends_async(case: Case):
     server = serve(model, case.events(TEXTS), content_type=case.content_type)
 
     stream = await model.achat_complete(MESSAGES, stream=True)
+    assert len(server.requests) == 1
+    assert server.stream.sent == 0
+
     first = await stream.__anext__()
     assert texts_of([first]) == [TEXTS[0]]
     assert not server.stream.finished
@@ -197,7 +202,33 @@ async def test_closing_early_closes_the_response_async(case: Case):
     assert not server.stream.finished
 
 
+def test_closing_a_never_iterated_stream_closes_the_response(case: Case):
+    model = case.make()
+    server = serve(model, case.events(TEXTS), content_type=case.content_type)
+
+    stream = model.chat_complete(MESSAGES, stream=True)
+    assert server.stream.closed == 0
+    stream.close()
+
+    assert server.stream.closed == 1
+    assert server.stream.sent == 0
+
+
+async def test_closing_a_never_iterated_stream_closes_the_response_async(case: Case):
+    model = case.make()
+    server = serve(model, case.events(TEXTS), content_type=case.content_type)
+
+    stream = await model.achat_complete(MESSAGES, stream=True)
+    assert server.stream.closed == 0
+    await stream.aclose()
+
+    assert server.stream.closed == 1
+    assert server.stream.sent == 0
+
+
 # --- HTTP errors -------------------------------------------------------------
+# Errors must raise from the call, not on the first iteration: callers wrap the
+# call in try/except, and D-023 protects that contract.
 
 
 def _non_streaming_error(case: Case) -> str:
@@ -208,27 +239,25 @@ def _non_streaming_error(case: Case) -> str:
     return str(exc.value)
 
 
-def test_http_error_matches_non_streaming(case: Case):
+def test_http_error_raises_from_the_call(case: Case):
     expected = _non_streaming_error(case)
     assert "Invalid API key" in expected
 
     model = case.make()
     server = serve(model, [case.error_body], status_code=401, content_type="application/json")
     with pytest.raises(RuntimeError) as exc:
-        list(model.chat_complete(MESSAGES, stream=True))
+        model.chat_complete(MESSAGES, stream=True)
     assert str(exc.value) == expected
     assert server.stream.closed == 1
 
 
-async def test_http_error_matches_non_streaming_async(case: Case):
+async def test_http_error_raises_from_the_call_async(case: Case):
     expected = _non_streaming_error(case)
 
     model = case.make()
     server = serve(model, [case.error_body], status_code=401, content_type="application/json")
-    stream = await model.achat_complete(MESSAGES, stream=True)
     with pytest.raises(RuntimeError) as exc:
-        async for _ in stream:
-            pass
+        await model.achat_complete(MESSAGES, stream=True)
     assert str(exc.value) == expected
     assert server.stream.closed == 1
 
@@ -305,21 +334,20 @@ def test_ndjson_parser():
 # --- Non-2xx statuses that _handle_error lets through ---------------------------
 
 
-def test_redirect_status_raises_instead_of_empty_stream(case: Case):
+def test_redirect_status_raises_from_the_call(case: Case):
     model = case.make()
     server = serve(model, [b""], status_code=302, content_type="text/html")
     with pytest.raises(RuntimeError, match="HTTP 302"):
-        list(model.chat_complete(MESSAGES, stream=True))
+        model.chat_complete(MESSAGES, stream=True)
     assert server.stream.closed == 1
 
 
-async def test_redirect_status_raises_instead_of_empty_stream_async(case: Case):
+async def test_redirect_status_raises_from_the_call_async(case: Case):
     model = case.make()
-    serve(model, [b""], status_code=302, content_type="text/html")
-    stream = await model.achat_complete(MESSAGES, stream=True)
+    server = serve(model, [b""], status_code=302, content_type="text/html")
     with pytest.raises(RuntimeError, match="HTTP 302"):
-        async for _ in stream:
-            pass
+        await model.achat_complete(MESSAGES, stream=True)
+    assert server.stream.closed == 1
 
 
 # --- OpenAI-compatible response_format fallback --------------------------------
@@ -403,38 +431,56 @@ def test_gemini_uses_response_id_sent_with_first_chunk():
     assert {chunk.id for chunk in chunks} == {"resp-1"}
 
 
-# --- Vertex defers authentication to the first iteration ------------------------
+# --- Vertex authentication errors -----------------------------------------------
 
 
-class CountingVertex(OfflineVertex):
-    header_calls = 0
-
+class UnauthenticatedVertex(OfflineVertex):
     def _get_headers(self):
-        self.header_calls += 1
-        return super()._get_headers()
-
-    async def _aget_headers(self):
-        self.header_calls += 1
-        return OfflineVertex._get_headers(self)
+        raise RuntimeError("refresh offline")
 
 
-def test_vertex_stream_fetches_credentials_on_first_iteration():
-    model = CountingVertex(model_name="gemini-2.5-flash", vertex_project="p")
-    serve(model, gemini_events(TEXTS))
-
-    stream = model.chat_complete(MESSAGES, stream=True)
-    assert model.header_calls == 0
-    next(stream)
-    assert model.header_calls == 1
-    stream.close()
+def test_vertex_credential_error_raises_from_the_call():
+    model = UnauthenticatedVertex(model_name="gemini-2.5-flash", vertex_project="p")
+    server = serve(model, gemini_events(TEXTS))
+    with pytest.raises(RuntimeError, match="refresh offline"):
+        model.chat_complete(MESSAGES, stream=True)
+    assert server.requests == []
 
 
-async def test_vertex_stream_fetches_credentials_on_first_iteration_async():
-    model = CountingVertex(model_name="gemini-2.5-flash", vertex_project="p")
-    serve(model, gemini_events(TEXTS))
+async def test_vertex_credential_error_raises_from_the_call_async():
+    model = UnauthenticatedVertex(model_name="gemini-2.5-flash", vertex_project="p")
+    server = serve(model, gemini_events(TEXTS))
+    with pytest.raises(RuntimeError, match="refresh offline"):
+        await model.achat_complete(MESSAGES, stream=True)
+    assert server.requests == []
 
+
+# --- Line endings -------------------------------------------------------------
+
+# str.splitlines() (and httpx iter_lines()) break on these, but they are valid
+# unescaped inside a JSON string, and SSE lines end only at CR, LF or CRLF.
+UNICODE_SEPARATORS = ["\u2028", "\u2029", "\x85"]
+
+
+@pytest.mark.parametrize("separator", UNICODE_SEPARATORS, ids=ascii)
+async def test_unicode_line_separators_inside_text_are_kept(case: Case, separator: str):
+    texts = [f"A{separator}B", "C"]
+    model = case.make()
+    serve(model, case.events(texts), content_type=case.content_type)
+
+    assert texts_of(list(model.chat_complete(MESSAGES, stream=True))) == texts
     stream = await model.achat_complete(MESSAGES, stream=True)
-    assert model.header_calls == 0
-    await stream.__anext__()
-    assert model.header_calls == 1
-    await stream.aclose()
+    assert texts_of([chunk async for chunk in stream]) == texts
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"], ids=["lf", "crlf", "cr"])
+async def test_sse_line_endings_at_every_split(newline: str):
+    body = newline.join(['data: {"a":', "data: 1}", "", 'data: {"b": 2}', "", ""]).encode()
+    for offset in range(1, len(body)):
+        parts = split_at(body, offset)
+        expected = [{"a": 1}, {"b": 2}]
+        sync_response = httpx.Response(200, stream=RecordingByteStream(parts))
+        assert list(iter_sse_events(sync_response)) == expected, f"split at byte {offset}"
+        async_response = httpx.Response(200, stream=RecordingByteStream(parts))
+        events = [event async for event in aiter_sse_events(async_response)]
+        assert events == expected, f"split at byte {offset}"
