@@ -44,13 +44,18 @@ def _finish_reason(reason: str, has_calls: bool) -> str:
 def _read_parts(
     candidate: Dict[str, Any], *, streaming: bool
 ) -> tuple[Optional[str], List[ToolCall]]:
-    """Decode text and calls consistently for whole responses and deltas."""
+    """Decode text and calls consistently for whole responses and deltas.
+
+    Parts marked ``"thought": true`` carry thought summaries, not the answer,
+    so they never reach ``content``.
+    """
     text = []
     calls = []
     parts = (candidate.get("content") or {}).get("parts") or []
     for index, part in enumerate(parts):
         if "text" in part:
-            text.append(part["text"])
+            if not part.get("thought"):
+                text.append(part["text"])
         elif "functionCall" in part:
             call = part["functionCall"]
             args = call.get("args", {})
