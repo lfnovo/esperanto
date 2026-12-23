@@ -738,6 +738,10 @@ async def stream_async():
 asyncio.run(stream_async())
 ```
 
+HTTP errors raise from the call; chunks arrive as the server sends them. Close
+the iterator (`stream.close()` / `await stream.aclose()`) to release the
+connection when you stop early. See [streaming responses](docs/capabilities/llm.md#streaming-responses).
+
 ## Structured Output 📊
 
 Request JSON-formatted responses (supported by OpenAI and some OpenRouter models):

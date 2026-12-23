@@ -11,6 +11,8 @@ from langchain_core.messages import HumanMessage
 from esperanto.providers.llm.openai import OpenAILanguageModel
 from esperanto.providers.llm.openai_compatible import OpenAICompatibleLanguageModel
 
+from .fake_stream import openai_events, serve
+
 # These exercise model-name matching; they do not assert API model availability.
 GPT6_MODEL_NAMES = [
     "gpt-6",
@@ -34,8 +36,10 @@ def forbid_network(monkeypatch):
     async def fail_async_send(*args, **kwargs):
         pytest.fail("Network is forbidden in GPT-6 regression tests")
 
-    monkeypatch.setattr(httpx.Client, "send", fail_send)
-    monkeypatch.setattr(httpx.AsyncClient, "send", fail_async_send)
+    # Patch the network transports, not Client.send, so tests can still use
+    # httpx.MockTransport to fake streaming responses.
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", fail_send)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", fail_async_send)
 
 
 @pytest.fixture
@@ -186,16 +190,22 @@ def test_gpt6_sync_payload_preserves_roles(
 ):
     """Parameter filtering must not apply the older system-to-user workaround."""
     model = model_factory(provider=provider)
-    post = Mock(return_value=chat_response)
-    monkeypatch.setattr(model.client, "post", post)
     original_messages = deepcopy(chat_messages)
 
-    model.chat_complete(
-        chat_messages, stream=stream, max_tokens=512, temperature=0.4, top_p=0.8
-    )
-
-    post.assert_called_once()
-    payload = post.call_args.kwargs["json"]
+    if stream:
+        server = serve(model, openai_events(["ok"]))
+        list(model.chat_complete(
+            chat_messages, stream=True, max_tokens=512, temperature=0.4, top_p=0.8
+        ))
+        payload = server.payload
+    else:
+        post = Mock(return_value=chat_response)
+        monkeypatch.setattr(model.client, "post", post)
+        model.chat_complete(
+            chat_messages, stream=False, max_tokens=512, temperature=0.4, top_p=0.8
+        )
+        post.assert_called_once()
+        payload = post.call_args.kwargs["json"]
     assert_reasoning_payload(payload, 512)
     assert payload["model"] == "gpt-6-luna"
     assert payload["stream"] is stream
@@ -210,16 +220,23 @@ async def test_gpt6_async_payload_preserves_roles(
     model_factory, monkeypatch, provider, stream, chat_messages, chat_response
 ):
     model = model_factory(provider=provider)
-    post = AsyncMock(return_value=chat_response)
-    monkeypatch.setattr(model.async_client, "post", post)
     original_messages = deepcopy(chat_messages)
 
-    await model.achat_complete(
-        chat_messages, stream=stream, max_tokens=512, temperature=0.4, top_p=0.8
-    )
-
-    post.assert_awaited_once()
-    payload = post.call_args.kwargs["json"]
+    if stream:
+        server = serve(model, openai_events(["ok"]))
+        gen = await model.achat_complete(
+            chat_messages, stream=True, max_tokens=512, temperature=0.4, top_p=0.8
+        )
+        [chunk async for chunk in gen]
+        payload = server.payload
+    else:
+        post = AsyncMock(return_value=chat_response)
+        monkeypatch.setattr(model.async_client, "post", post)
+        await model.achat_complete(
+            chat_messages, stream=False, max_tokens=512, temperature=0.4, top_p=0.8
+        )
+        post.assert_awaited_once()
+        payload = post.call_args.kwargs["json"]
     assert_reasoning_payload(payload, 512)
     assert payload["model"] == "gpt-6-luna"
     assert payload["stream"] is stream

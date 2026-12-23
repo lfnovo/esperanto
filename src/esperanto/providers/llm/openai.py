@@ -1,6 +1,5 @@
 """OpenAI language model provider."""
 
-import json
 import os
 from typing import (
     TYPE_CHECKING,
@@ -196,40 +195,6 @@ class OpenAILanguageModel(LanguageModel):
             model=chunk_data.get("model", ""),
         )
 
-    def _parse_sse_stream(self, response: httpx.Response) -> Generator[Dict[str, Any], None, None]:
-        """Parse Server-Sent Events stream from OpenAI chat completions."""
-        # For streaming responses, we need to iterate over the text content
-        for chunk in response.iter_text():
-            for line in chunk.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        break
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-
-    async def _parse_sse_stream_async(self, response: httpx.Response) -> AsyncGenerator[Dict[str, Any], None]:
-        """Parse Server-Sent Events stream from OpenAI chat completions asynchronously."""
-        # For async streaming responses, we need to iterate over the text content
-        async for chunk in response.aiter_text():
-            for line in chunk.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        return
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-
     def _transform_messages_for_o1(
         self, messages: List[Dict[str, str]]
     ) -> List[Dict[str, str]]:
@@ -418,6 +383,14 @@ class OpenAILanguageModel(LanguageModel):
         if resolved_parallel is not None:
             payload["parallel_tool_calls"] = resolved_parallel
 
+        if should_stream:
+            return self._stream_post(
+                f"{self.base_url}/chat/completions",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._normalize_chunk,
+            )
+
         # Make HTTP request
         response = self.client.post(
             f"{self.base_url}/chat/completions",
@@ -425,12 +398,6 @@ class OpenAILanguageModel(LanguageModel):
             json=payload,
         )
         self._handle_error(response)
-
-        if should_stream:
-            return (
-                self._normalize_chunk(chunk_data)
-                for chunk_data in self._parse_sse_stream(response)
-            )
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -540,6 +507,14 @@ class OpenAILanguageModel(LanguageModel):
         if resolved_parallel is not None:
             payload["parallel_tool_calls"] = resolved_parallel
 
+        if should_stream:
+            return await self._astream_post(
+                f"{self.base_url}/chat/completions",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._normalize_chunk,
+            )
+
         # Make async HTTP request
         response = await self.async_client.post(
             f"{self.base_url}/chat/completions",
@@ -547,13 +522,6 @@ class OpenAILanguageModel(LanguageModel):
             json=payload,
         )
         self._handle_error(response)
-
-        if should_stream:
-            async def generate():
-                async for chunk_data in self._parse_sse_stream_async(response):
-                    yield self._normalize_chunk(chunk_data)
-
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)

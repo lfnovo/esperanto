@@ -8,6 +8,8 @@ import pytest
 
 from esperanto.providers.llm.openai_compatible import OpenAICompatibleLanguageModel
 
+from .fake_stream import openai_events, serve, texts_of
+
 
 class TestOpenAICompatibleLanguageModel:
     """Test suite for OpenAI-compatible language model."""
@@ -786,21 +788,14 @@ class TestExtraBody:
         """Streaming chat_complete includes merged extra_body in the outgoing payload."""
         model = self._model(config={"extra_body": {"top_k": 40}})
 
-        mock_resp = Mock()
-        mock_resp.status_code = 200
-        mock_resp.iter_text.return_value = iter([
-            'data: {"id":"c","choices":[{"index":0,"delta":{"content":"hi","role":"assistant"},"finish_reason":null}],"created":1,"model":"m"}\n',
-            "data: [DONE]\n",
-        ])
-        model.client = Mock()
-        model.client.post.return_value = mock_resp
+        server = serve(model, openai_events(["hi"]))
 
-        gen = model.chat_complete(self.MESSAGES, stream=True, extra_body={"guided_json": {}})
-        list(gen)  # exhaust generator to ensure post was called
+        chunks = list(model.chat_complete(self.MESSAGES, stream=True, extra_body={"guided_json": {}}))
 
-        payload = model.client.post.call_args[1]["json"]
-        assert payload["top_k"] == 40
-        assert payload["guided_json"] == {}
+        assert texts_of(chunks) == ["hi"]
+        assert server.payload["stream"] is True
+        assert server.payload["top_k"] == 40
+        assert server.payload["guided_json"] == {}
 
     # ------------------------------------------------------------------ #
     # Async                                                                #
@@ -851,24 +846,14 @@ class TestExtraBody:
         """Async streaming: merged extra_body appears in the outgoing payload."""
         model = self._model(config={"extra_body": {"top_k": 40}})
 
-        mock_resp = Mock()
-        mock_resp.status_code = 200
-
-        async def _aiter():
-            yield 'data: {"id":"c","choices":[{"index":0,"delta":{"content":"hi","role":"assistant"},"finish_reason":null}],"created":1,"model":"m"}\n'
-            yield "data: [DONE]\n"
-
-        mock_resp.aiter_text = _aiter
-        model.async_client = AsyncMock()
-        model.async_client.post.return_value = mock_resp
+        server = serve(model, openai_events(["hi"]))
 
         gen = await model.achat_complete(self.MESSAGES, stream=True, extra_body={"guided_json": {}})
-        async for _ in gen:
-            pass
+        chunks = [chunk async for chunk in gen]
 
-        payload = model.async_client.post.call_args[1]["json"]
-        assert payload["top_k"] == 40
-        assert payload["guided_json"] == {}
+        assert texts_of(chunks) == ["hi"]
+        assert server.payload["top_k"] == 40
+        assert server.payload["guided_json"] == {}
 
     def test_extra_body_cannot_override_stream(self):
         """`stream` is reserved — extra_body cannot flip request mode from the response-parsing branch."""

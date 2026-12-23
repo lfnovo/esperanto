@@ -2,10 +2,24 @@
 
 import warnings
 from abc import ABC, abstractmethod
+from contextlib import aclosing, closing
 from dataclasses import dataclass, field
-from typing import Any, AsyncGenerator, Dict, Generator, List, Optional, Union
+from typing import (
+    Any,
+    AsyncGenerator,
+    Callable,
+    Dict,
+    Generator,
+    List,
+    Optional,
+    Union,
+    cast,
+)
+
+import httpx
 
 from esperanto.common_types import ChatCompletion, ChatCompletionChunk, Model, Tool
+from esperanto.providers.llm.streaming import aiter_sse_events, iter_sse_events
 from esperanto.utils.connect import (
     HttpConnectionMixin,
     _DefaultConfig,
@@ -384,6 +398,111 @@ class LanguageModel(HttpConnectionMixin, ABC):
             str: The default model name.
         """
         pass
+
+    def _handle_error(self, response: httpx.Response) -> None:
+        """Raise ``RuntimeError`` for an HTTP error response.
+
+        Providers override this to extract the message from their error body.
+        """
+        if response.status_code >= 400:
+            raise RuntimeError(
+                f"{self.provider} API error: HTTP {response.status_code}: {response.text}"
+            )
+
+    def _raise_stream_error(self, response: httpx.Response) -> None:
+        """Raise for a non-2xx streaming response whose body has been read.
+
+        ``_handle_error`` gives 4xx/5xx the same message as a non-streaming
+        call. A status it lets through (such as an unfollowed 3xx redirect)
+        still raises, instead of looking like an empty completion.
+        """
+        self._handle_error(response)
+        raise RuntimeError(f"{self.provider} API error: HTTP {response.status_code}")
+
+    def _stream_post(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], Generator[Dict[str, Any], None, None]] = iter_sse_events,
+    ) -> Generator[ChatCompletionChunk, None, None]:
+        """POST a streaming request and yield chunks as the server sends them.
+
+        The request is sent and its status checked before this returns, so
+        HTTP errors raise from the call, where callers catch them (D-023).
+        Only the body is read lazily. A non-2xx status raises
+        ``RuntimeError``; 4xx/5xx go through ``_handle_error``, so the message
+        matches a non-streaming call.
+
+        The response is closed when the stream ends, raises, or the caller
+        closes the generator, even if it was never iterated.
+        ``normalize`` maps one wire event to a chunk, or ``None`` to skip it.
+        """
+        chunks = self._stream_chunks(
+            url, headers=headers, json=json, normalize=normalize, parse=parse
+        )
+        next(chunks)  # run up to the priming yield: send the request, check the status
+        return cast(Generator[ChatCompletionChunk, None, None], chunks)
+
+    def _stream_chunks(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], Generator[Dict[str, Any], None, None]],
+    ) -> Generator[Optional[ChatCompletionChunk], None, None]:
+        """Yield ``None`` once the request succeeded, then the chunks."""
+        with self.client.stream("POST", url, headers=headers, json=json) as response:
+            if not response.is_success:
+                response.read()
+                self._raise_stream_error(response)
+            yield None  # consumed by _stream_post
+            with closing(parse(response)) as events:
+                for event in events:
+                    chunk = normalize(event)
+                    if chunk is not None:
+                        yield chunk
+
+    async def _astream_post(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], AsyncGenerator[Dict[str, Any], None]] = aiter_sse_events,
+    ) -> AsyncGenerator[ChatCompletionChunk, None]:
+        """Async twin of :meth:`_stream_post`."""
+        chunks = self._astream_chunks(
+            url, headers=headers, json=json, normalize=normalize, parse=parse
+        )
+        await chunks.__anext__()
+        return cast(AsyncGenerator[ChatCompletionChunk, None], chunks)
+
+    async def _astream_chunks(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], AsyncGenerator[Dict[str, Any], None]],
+    ) -> AsyncGenerator[Optional[ChatCompletionChunk], None]:
+        """Async twin of :meth:`_stream_chunks`."""
+        async with self.async_client.stream("POST", url, headers=headers, json=json) as response:
+            if not response.is_success:
+                await response.aread()
+                self._raise_stream_error(response)
+            yield None  # consumed by _astream_post
+            async with aclosing(parse(response)) as events:
+                async for event in events:
+                    chunk = normalize(event)
+                    if chunk is not None:
+                        yield chunk
 
     def _get_provider_type(self) -> str:
         """Return provider type for timeout configuration.

@@ -273,6 +273,14 @@ class GoogleLanguageModel(GeminiFormatMixin):
             endpoint = "generateContent"
             url = f"{self.base_url}/models/{model_name}:{endpoint}?key={self.api_key}"
 
+        if should_stream:
+            return self._stream_post(
+                url,
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+            )
+
         # Make HTTP request
         response = self.client.post(
             url,
@@ -280,16 +288,6 @@ class GoogleLanguageModel(GeminiFormatMixin):
             json=payload
         )
         self._handle_error(response)
-
-        if should_stream:
-            def generate():
-                seen_tools = False
-                for chunk_data in self._parse_sse_stream(response):
-                    chunk = self._normalize_chunk(chunk_data, seen_tools=seen_tools)
-                    if chunk:
-                        seen_tools = seen_tools or bool(chunk.choices[0].delta.tool_calls)
-                        yield chunk
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -404,6 +402,14 @@ class GoogleLanguageModel(GeminiFormatMixin):
             endpoint = "generateContent"
             url = f"{self.base_url}/models/{model_name}:{endpoint}?key={self.api_key}"
 
+        if should_stream:
+            return await self._astream_post(
+                url,
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+            )
+
         # Make async HTTP request
         response = await self.async_client.post(
             url,
@@ -411,17 +417,6 @@ class GoogleLanguageModel(GeminiFormatMixin):
             json=payload
         )
         self._handle_error(response)
-
-        if should_stream:
-            async def generate():
-                seen_tools = False
-                async for chunk_data in self._parse_sse_stream_async(response):
-                    chunk = self._normalize_chunk(chunk_data, seen_tools=seen_tools)
-                    if chunk:
-                        seen_tools = seen_tools or bool(chunk.choices[0].delta.tool_calls)
-                        yield chunk
-
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)

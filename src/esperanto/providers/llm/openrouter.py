@@ -258,15 +258,20 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         if resolved_parallel is not None:
             payload["parallel_tool_calls"] = resolved_parallel
 
+        if should_stream:
+            return self._stream_post(
+                f"{self.base_url}/chat/completions",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._normalize_chunk,
+            )
+
         # Make HTTP request using OpenRouter format
         try:
             response = self._make_http_request(payload)
         except RuntimeError as e:
             self._raise_if_schema_unsupported(e, resolved_structured)
             raise
-
-        if should_stream:
-            return (self._normalize_chunk(chunk_data) for chunk_data in self._parse_sse_stream(response))
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -373,19 +378,20 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         if resolved_parallel is not None:
             payload["parallel_tool_calls"] = resolved_parallel
 
+        if should_stream:
+            return await self._astream_post(
+                f"{self.base_url}/chat/completions",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._normalize_chunk,
+            )
+
         # Make async HTTP request using OpenRouter format
         try:
             response = await self._make_async_http_request(payload)
         except RuntimeError as e:
             self._raise_if_schema_unsupported(e, resolved_structured)
             raise
-
-        if should_stream:
-            async def generate():
-                async for chunk_data in self._parse_sse_stream_async(response):
-                    yield self._normalize_chunk(chunk_data)
-
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)

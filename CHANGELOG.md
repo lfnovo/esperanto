@@ -105,6 +105,28 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- **`stream=True` streams on every LLM provider.** Every provider except Azure
+  sent streaming requests with `client.post()`, which reads the whole body
+  before returning, so all chunks arrived in one burst after the model had
+  finished. Chunks now reach the caller as the server sends them, and closing
+  the iterator closes the HTTP response. Vertex now calls
+  `:streamGenerateContent` instead of returning the whole answer as one chunk.
+  The request is still sent before `chat_complete()` returns, and an HTTP error
+  raises there with the same `RuntimeError` message as a non-streaming call;
+  only the body is read as it arrives. (#370)
+- **Streaming no longer drops events split across network reads.** The SSE
+  parser was copied into each provider and split each read on newlines, so an
+  event that straddled two reads was silently skipped. One shared line-buffered
+  parser replaces the copies. (#370)
+- **Azure streaming errors raise `RuntimeError`.** A non-2xx status on a
+  streaming request raised `httpx.ResponseNotRead` instead of
+  `RuntimeError: Azure OpenAI API error: ...`. The error now raises from
+  `chat_complete()` / `achat_complete()`, like every other provider, instead of
+  on the first iteration. (#370)
+- **Streaming chunks share one id.** Anthropic, Cohere, Google, Vertex and
+  Ollama gave every chunk a new id; all chunks of a stream now carry the same
+  one (Anthropic's and Cohere's message id, Gemini's `responseId` when sent),
+  as OpenAI-dialect providers already did. (#370)
 - Google and Vertex AI: thought summaries (parts marked `"thought": true`) no
   longer leak into `Message.content`. `content` and `cleaned_content` now hold
   only the answer, schema-mode structured output parses it, and a streamed

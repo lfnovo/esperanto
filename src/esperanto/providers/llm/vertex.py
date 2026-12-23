@@ -212,8 +212,14 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
 
         model_path = self._get_model_path()
 
-        # Use regular endpoint for both streaming and non-streaming
-        # Vertex AI REST API streaming may not be supported the same way
+        if should_stream:
+            return self._stream_post(
+                f"{self.base_url}/{model_path}:streamGenerateContent?alt=sse",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+            )
+
         url = f"{self.base_url}/{model_path}:generateContent"
 
         # Make HTTP request
@@ -223,17 +229,6 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
             json=payload
         )
         self._handle_error(response)
-
-        if should_stream:
-            # Vertex AI REST API doesn't support true streaming like other providers
-            # So we'll simulate streaming by returning the complete response as a single chunk
-            def generate():
-                response_data = response.json()
-                chunk = self._normalize_chunk(response_data)
-                if chunk:
-                    yield chunk
-
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -342,8 +337,14 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
 
         model_path = self._get_model_path()
 
-        # Use regular endpoint for both streaming and non-streaming
-        # Vertex AI REST API streaming may not be supported the same way
+        if should_stream:
+            return await self._astream_post(
+                f"{self.base_url}/{model_path}:streamGenerateContent?alt=sse",
+                headers=await self._aget_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+            )
+
         url = f"{self.base_url}/{model_path}:generateContent"
 
         # Make async HTTP request
@@ -353,17 +354,6 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
             json=payload
         )
         self._handle_error(response)
-
-        if should_stream:
-            # Vertex AI REST API doesn't support true streaming like other providers
-            # So we'll simulate streaming by returning the complete response as a single chunk
-            async def generate():
-                response_data = response.json()
-                chunk = self._normalize_chunk(response_data)
-                if chunk:
-                    yield chunk
-
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)

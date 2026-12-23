@@ -12,6 +12,8 @@ import pytest
 
 from esperanto.providers.llm.azure import AzureLanguageModel
 
+from .fake_stream import serve
+
 V1_ENDPOINTS = [
     "https://res.openai.azure.com/openai/v1",
     "https://res.openai.azure.com/openai/v1/",
@@ -71,28 +73,7 @@ def make_model(endpoint=CLASSIC_ENDPOINT, **config):
 
 
 def stream_context(model):
-    response = MagicMock()
-    response.status_code = 200
-    response.iter_text.return_value = [SSE_CHUNK, "data: [DONE]\n\n"]
-    context = MagicMock()
-    context.__enter__.return_value = response
-    context.__exit__.return_value = None
-    model.client.stream.return_value = context
-
-
-def async_stream_context(model):
-    response = MagicMock()
-    response.status_code = 200
-
-    async def aiter_text():
-        yield SSE_CHUNK
-        yield "data: [DONE]\n\n"
-
-    response.aiter_text.return_value = aiter_text()
-    context = MagicMock()
-    context.__aenter__ = AsyncMock(return_value=response)
-    context.__aexit__ = AsyncMock(return_value=None)
-    model.async_client.stream.return_value = context
+    return serve(model, [SSE_CHUNK, "data: [DONE]\n\n"])
 
 
 @pytest.mark.parametrize("endpoint", V1_ENDPOINTS)
@@ -122,12 +103,12 @@ class TestV1Mode:
 
     def test_streaming_uses_versionless_url_and_model_field(self, endpoint):
         model = make_model(endpoint)
-        stream_context(model)
+        server = stream_context(model)
         chunks = list(model.chat_complete(MESSAGES, stream=True))
 
-        args, kwargs = model.client.stream.call_args
-        assert args == ("POST", f"{endpoint.rstrip('/')}/chat/completions")
-        assert kwargs["json"]["model"] == "my-deployment"
+        assert server.request.method == "POST"
+        assert str(server.request.url) == f"{endpoint.rstrip('/')}/chat/completions"
+        assert server.payload["model"] == "my-deployment"
         assert len(chunks) == 1
 
     @pytest.mark.asyncio
@@ -135,13 +116,13 @@ class TestV1Mode:
         self, endpoint
     ):
         model = make_model(endpoint)
-        async_stream_context(model)
+        server = stream_context(model)
         stream = await model.achat_complete(MESSAGES, stream=True)
         chunks = [chunk async for chunk in stream]
 
-        args, kwargs = model.async_client.stream.call_args
-        assert args == ("POST", f"{endpoint.rstrip('/')}/chat/completions")
-        assert kwargs["json"]["model"] == "my-deployment"
+        assert server.request.method == "POST"
+        assert str(server.request.url) == f"{endpoint.rstrip('/')}/chat/completions"
+        assert server.payload["model"] == "my-deployment"
         assert len(chunks) == 1
 
     def test_api_version_from_config_is_appended(self, endpoint):
@@ -226,14 +207,14 @@ class TestClassicModeUnchanged:
 
     def test_streaming_uses_deployment_url(self):
         model = make_model(api_version="2024-10-21")
-        stream_context(model)
-        list(model.chat_complete(MESSAGES, stream=True))
+        server = stream_context(model)
+        chunks = list(model.chat_complete(MESSAGES, stream=True))
 
-        args, _ = model.client.stream.call_args
-        assert args == (
-            "POST",
+        assert len(chunks) == 1
+        assert server.request.method == "POST"
+        assert str(server.request.url) == (
             "https://res.openai.azure.com/openai/deployments/my-deployment/"
-            "chat/completions?api-version=2024-10-21",
+            "chat/completions?api-version=2024-10-21"
         )
 
     @pytest.mark.parametrize(

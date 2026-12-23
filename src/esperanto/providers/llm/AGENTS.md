@@ -8,7 +8,7 @@ Language model (LLM) provider implementations for chat completion APIs.
 - **`openai.py`**: OpenAI models (including reasoning models)
 - **`anthropic.py`**: Anthropic Claude models (native Messages API)
 - **`google.py`**: Google Gemini models
-- **`gemini_format.py`**: Shared Google and Vertex message mapping, tool conversion, generation settings and normalization. Only Google uses the SSE parsers. Vertex emits one chunk from the complete response. Keep auth and transport in each provider. Test shared changes in `test_gemini_format.py`.
+- **`gemini_format.py`**: Shared Google and Vertex message mapping, tool conversion, generation settings and normalization. Google and Vertex both stream from `:streamGenerateContent?alt=sse` through `_stream_normalizer()`. Keep auth and transport in each provider. Test shared changes in `test_gemini_format.py`.
 - **`azure.py`**: Azure OpenAI Service integration
 - **`ollama.py`**: Local Ollama models
 - **`groq.py`**: Groq inference API
@@ -22,6 +22,7 @@ Language model (LLM) provider implementations for chat completion APIs.
 - **`openai_compatible.py`**: Generic OpenAI-compatible API provider (for custom endpoints)
 - **`profiles.py`**: `OpenAICompatibleProfile` — config-driven virtual providers built on the OpenAI-compatible provider
 - **`structured_output.py`**: Shared structured-output machinery (see Structured Output below)
+- **`streaming.py`**: Line-buffered SSE and NDJSON parsers shared by every provider (see Streaming Implementation below)
 
 ## Patterns
 
@@ -77,11 +78,41 @@ def __post_init__(self):
 
 ### Streaming Implementation
 
-Streaming is handled differently by provider:
+`LanguageModel._stream_post()` / `_astream_post()` own the streaming request.
+They send the request and check the status before returning, and stream only the
+body lazily: the internal generator is primed up to a `yield None` placed after
+the status check, inside the `client.stream()` block. Keep it that way. Callers
+catch HTTP errors around the call, so a request sent on the first iteration
+would break them ([D-023](../../../../decisions/D-023-deprecate-before-removing.md)).
 
-- **OpenAI-style**: SSE (Server-Sent Events) with `data: {...}` format
-- **Anthropic**: Custom streaming format with event types
-- All convert to unified `ChatCompletionChunk` format
+On a non-2xx status the helpers read the body and raise `RuntimeError`: 4xx/5xx
+through `_handle_error()`, so the message matches the non-streaming path, and any
+other status, such as an unfollowed redirect, with a generic message. The
+response is closed when the stream ends, raises, or the caller closes the
+generator, even if it was never iterated. Never use `client.post()` for
+`stream=True`: httpx reads the whole body before `post()` returns, so every
+chunk would arrive at once.
+
+A provider passes the URL, headers, payload and a `normalize` callable that maps
+one wire event to a `ChatCompletionChunk`, or `None` to skip it. `parse`
+defaults to `iter_sse_events` (OpenAI dialect, Anthropic, Cohere, Gemini);
+Ollama passes `iter_ndjson_events`. The parsers in `streaming.py`
+buffer partial lines, so an event split across network reads is parsed once
+complete. They split lines only at CR, LF or CRLF. Do not use `iter_lines()`: it
+also breaks on U+2028, U+2029 and U+0085, which are valid inside a JSON string,
+and the event would be lost.
+
+Providers whose chunks need per-stream state (tool calls seen so far, one id for
+every chunk) expose `_stream_normalizer()`, which returns a fresh closure per
+call. Every chunk of a stream carries the same `id`: Anthropic's
+`message_start` id, Cohere's `message-start` id, Gemini's `responseId`, or one
+generated id.
+
+Streaming tests fake the HTTP transport with `tests/providers/llm/fake_stream.py`
+(`serve()` plus wire-format builders) instead of mocking `post` or `iter_text`.
+`test_streaming_transport.py` runs the conformance checks (first chunk before
+the body ends, split events, HTTP errors from the call, early close) on every provider; add
+new providers to its `CASES`.
 
 ### Structured Output
 

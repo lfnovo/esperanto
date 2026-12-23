@@ -12,6 +12,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     AsyncGenerator,
+    Callable,
     Dict,
     Generator,
     List,
@@ -449,39 +450,30 @@ class AnthropicLanguageModel(LanguageModel):
             ),
         )
 
-    def _parse_sse_stream(self, response: httpx.Response) -> Generator[Dict[str, Any], None, None]:
-        """Parse Server-Sent Events stream from Anthropic."""
-        for chunk in response.iter_text():
-            for line in chunk.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        break
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
+    def _stream_normalizer(self) -> Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]]:
+        """Return a per-stream normalizer that stamps every chunk with one id.
 
-    async def _parse_sse_stream_async(self, response: httpx.Response) -> AsyncGenerator[Dict[str, Any], None]:
-        """Parse Server-Sent Events stream from Anthropic asynchronously."""
-        async for chunk in response.aiter_text():
-            for line in chunk.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        return
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
+        The id comes from the ``message_start`` event, so all chunks of a
+        stream share it, as they do on OpenAI-dialect providers.
+        """
+        stream_id = str(uuid.uuid4())
+        emitted = False
 
-    def _normalize_stream_event(self, event_data: Dict[str, Any]) -> Optional[ChatCompletionChunk]:
+        def normalize(event_data: Dict[str, Any]) -> Optional[ChatCompletionChunk]:
+            nonlocal stream_id, emitted
+            if event_data.get("type") == "message_start":
+                if not emitted:
+                    stream_id = (event_data.get("message") or {}).get("id") or stream_id
+                return None
+            chunk = self._normalize_stream_event(event_data, stream_id=stream_id)
+            emitted = emitted or chunk is not None
+            return chunk
+
+        return normalize
+
+    def _normalize_stream_event(
+        self, event_data: Dict[str, Any], stream_id: Optional[str] = None
+    ) -> Optional[ChatCompletionChunk]:
         """Normalize Anthropic stream event to our format.
 
         Handles:
@@ -491,6 +483,7 @@ class AnthropicLanguageModel(LanguageModel):
         - message_delta: Message completion with stop_reason
         """
         event_type = event_data.get("type")
+        chunk_id = stream_id or str(uuid.uuid4())
 
         # Handle content block start (for tool_use blocks)
         if event_type == "content_block_start":
@@ -501,7 +494,7 @@ class AnthropicLanguageModel(LanguageModel):
                 # Start of a tool call - emit the tool call info
                 block_index = event_data.get("index", 0)
                 return ChatCompletionChunk(
-                    id=str(uuid.uuid4()),
+                    id=chunk_id,
                     choices=[
                         StreamChoice(
                             index=0,
@@ -534,7 +527,7 @@ class AnthropicLanguageModel(LanguageModel):
                 # Text content delta
                 text_content = delta.get("text", "")
                 return ChatCompletionChunk(
-                    id=str(uuid.uuid4()),
+                    id=chunk_id,
                     choices=[
                         StreamChoice(
                             index=0,
@@ -559,7 +552,7 @@ class AnthropicLanguageModel(LanguageModel):
                 # Use empty id/name for delta updates - these are only valid as
                 # incremental updates to be accumulated by the client.
                 return ChatCompletionChunk(
-                    id=str(uuid.uuid4()),
+                    id=chunk_id,
                     choices=[
                         StreamChoice(
                             index=0,
@@ -591,7 +584,7 @@ class AnthropicLanguageModel(LanguageModel):
             finish_reason = _FINISH_REASONS.get(stop_reason, stop_reason)
 
             return ChatCompletionChunk(
-                id=str(uuid.uuid4()),
+                id=chunk_id,
                 choices=[
                     StreamChoice(
                         index=0,
@@ -836,6 +829,14 @@ class AnthropicLanguageModel(LanguageModel):
             top_p=effective_top_p,
         )
 
+        if should_stream:
+            return self._stream_post(
+                f"{self.base_url}/messages",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+            )
+
         # Make HTTP request
         response = self.client.post(
             f"{self.base_url}/messages",
@@ -843,14 +844,6 @@ class AnthropicLanguageModel(LanguageModel):
             json=payload
         )
         self._handle_error(response)
-
-        if should_stream:
-            def generate():
-                for event_data in self._parse_sse_stream(response):
-                    chunk = self._normalize_stream_event(event_data)
-                    if chunk:
-                        yield chunk
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -958,6 +951,14 @@ class AnthropicLanguageModel(LanguageModel):
             top_p=effective_top_p,
         )
 
+        if should_stream:
+            return await self._astream_post(
+                f"{self.base_url}/messages",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+            )
+
         # Make async HTTP request
         response = await self.async_client.post(
             f"{self.base_url}/messages",
@@ -965,14 +966,6 @@ class AnthropicLanguageModel(LanguageModel):
             json=payload
         )
         self._handle_error(response)
-
-        if should_stream:
-            async def generate():
-                async for event_data in self._parse_sse_stream_async(response):
-                    chunk = self._normalize_stream_event(event_data)
-                    if chunk:
-                        yield chunk
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
