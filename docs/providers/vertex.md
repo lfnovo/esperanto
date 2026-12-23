@@ -50,7 +50,7 @@ VERTEX_LOCATION="us-east5"  # or us-central1, europe-west1, etc.
 
 For embeddings and text-to-speech, the factory reads the project only from
 `VERTEX_PROJECT` or `GOOGLE_CLOUD_PROJECT`, and the embedding location only from
-`VERTEX_LOCATION`.
+`VERTEX_LOCATION` (defaulting to `us-central1`).
 
 When `google-auth` is installed, an invalid `GOOGLE_APPLICATION_CREDENTIALS`
 setting raises an ADC error. Correct the file path or its contents to keep using
