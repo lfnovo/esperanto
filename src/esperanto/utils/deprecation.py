@@ -19,11 +19,13 @@ class DeprecatedClassAttribute(Generic[T]):
         self._name = ""
 
     def __set_name__(self, owner: type, name: str) -> None:
-        self._name = f"{owner.__name__}.{name}"
+        self._name = name
 
     def __get__(self, instance: object, owner: Optional[type] = None) -> T:
+        # Name the class the caller used, which may inherit the attribute.
+        cls = owner or type(instance)
         warnings.warn(
-            f"{self._name} is deprecated and will be removed in 3.0. {self._instead}",
+            f"{cls.__name__}.{self._name} is deprecated and will be removed in 3.0. {self._instead}",
             DeprecationWarning,
             stacklevel=2,
         )

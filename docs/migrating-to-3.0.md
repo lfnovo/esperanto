@@ -17,7 +17,7 @@ so you can search for it in your code. All removals target 3.0.
 | `XAILanguageModel(model_name=name)` | `AIFactory.create_language("xai", name)` | 2.20.0 |
 | `message.function_call["name"]` | `message.tool_calls[0].function.name` for a confirmed single tool call | Access warning in Unreleased |
 | `model.clean_config()` on language models | Read the attributes you need, for example `model.temperature` | Unreleased |
-| `AVAILABLE_VOICES` on OpenAI, Azure and xAI text-to-speech classes | `model.available_voices` | Unreleased |
+| `AVAILABLE_VOICES` on OpenAI, OpenAI-compatible, OpenRouter, Azure and xAI text-to-speech classes | `model.available_voices`. It is empty for OpenAI Realtime models: see OpenAI's documentation for their voices | Unreleased |
 | `model.get_supported_tags()` and `COMMON_SSML_TAGS` on text-to-speech classes | No replacement: Esperanto never read them. Check the provider's SSML documentation | Unreleased |
 
 ## Model discovery

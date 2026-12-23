@@ -25,6 +25,7 @@ from esperanto.providers.tts.openai import (
     OpenAILegacyTextToSpeechModel,
     OpenAITextToSpeechModel,
 )
+from esperanto.providers.tts.openrouter import OpenRouterTextToSpeechModel
 from esperanto.providers.tts.xai import XAITextToSpeechModel
 
 
@@ -473,6 +474,7 @@ def test_tts_get_supported_tags_keeps_subclass_tags():
     [
         (TextToSpeechModel, "COMMON_SSML_TAGS", "speak"),
         (OpenAITextToSpeechModel, "AVAILABLE_VOICES", "alloy"),
+        (OpenRouterTextToSpeechModel, "AVAILABLE_VOICES", "alloy"),
         (AzureTextToSpeechModel, "AVAILABLE_VOICES", "alloy"),
         (XAITextToSpeechModel, "AVAILABLE_VOICES", "eve"),
     ],
@@ -481,7 +483,7 @@ def test_tts_class_attributes(cls, attribute, value):
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
         assert value in getattr(cls, attribute)
-    _assert_one_warning(record, attribute)
+    _assert_one_warning(record, f"{cls.__name__}.{attribute}")
 
 
 def test_tts_class_attribute_warns_on_instances():

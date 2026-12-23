@@ -518,6 +518,8 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
             ]
         """
         self.validate_parameters(text, "multi-speaker")
+        for config in speaker_configs:
+            self.validate_parameters(text, config["voice"])
         model_name = self.model_name or self._get_default_model()
         
         # Build speaker voice configs
@@ -602,6 +604,8 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
             AudioResponse object containing the audio data and metadata
         """
         self.validate_parameters(text, "multi-speaker")
+        for config in speaker_configs:
+            self.validate_parameters(text, config["voice"])
         model_name = self.model_name or self._get_default_model()
         
         # Build speaker voice configs

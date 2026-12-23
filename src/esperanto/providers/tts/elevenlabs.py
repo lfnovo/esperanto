@@ -204,6 +204,8 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
             ]
         """
         self.validate_parameters(text, "multi-speaker")
+        for config in speaker_configs:
+            self.validate_parameters(text, config["voice"])
         # Create speaker mapping
         speaker_to_voice = {config["speaker"]: config["voice"] for config in speaker_configs}
         
@@ -284,6 +286,8 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
             AudioResponse object containing the audio data and metadata
         """
         self.validate_parameters(text, "multi-speaker")
+        for config in speaker_configs:
+            self.validate_parameters(text, config["voice"])
         # Create speaker mapping
         speaker_to_voice = {config["speaker"]: config["voice"] for config in speaker_configs}
         

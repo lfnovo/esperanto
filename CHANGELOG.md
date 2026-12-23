@@ -63,7 +63,9 @@ after a minor release with migration guidance.
   does not close that pair. (#379)
 - Every text-to-speech provider now checks `text` and `voice` before sending a
   request and raises `ValueError` when either is not a non-empty string, in
-  `generate_speech`, `agenerate_speech` and the multi-speaker methods. Before,
+  `generate_speech`, `agenerate_speech` and the multi-speaker methods (every
+  speaker's voice). Deepgram and OpenRouter still use their default voice when
+  `voice` is `None` or empty. Before,
   only MiniMax and OpenAI's Realtime models did; Mistral raised `RuntimeError`
   and the others sent the request and surfaced the API's error. Code that
   catches `RuntimeError` for empty text should catch `ValueError`. (#387)
@@ -228,8 +230,8 @@ The following APIs are targeted for removal in 3.0. See the
 - Replace `OpenAICompatibleProfile(default_model=...)` with `default_models`.
 - Replace `DeepSeekLanguageModel` and `XAILanguageModel` with `AIFactory.create_language`.
 - `LanguageModel.clean_config()` warns. Read the model's attributes directly. (#387)
-- `AVAILABLE_VOICES` on the OpenAI, Azure and xAI text-to-speech classes warns.
-  Use the `available_voices` property. (#387)
+- `AVAILABLE_VOICES` on the OpenAI, OpenAI-compatible, OpenRouter, Azure and xAI
+  text-to-speech classes warns. Use the `available_voices` property. (#387)
 - `TextToSpeechModel.get_supported_tags()` and `COMMON_SSML_TAGS` warn. They have
   no replacement: Esperanto never read them. (#387)
 

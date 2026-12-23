@@ -156,6 +156,12 @@ async def test_multi_speaker_validates_and_saves(provider, method, tmp_path):
     speakers = [{"speaker": "Joe", "voice": voice}]
     with pytest.raises(ValueError, match="Text must be a non-empty string"):
         await _generate(model, method, "", speakers)
+    with pytest.raises(ValueError, match="Text must be a non-empty string"):
+        await _generate(model, method, "", [])
+    with pytest.raises(ValueError, match="Voice must be a non-empty string"):
+        await _generate(
+            model, method, "Joe: Hello", [*speakers, {"speaker": "Jane", "voice": ""}]
+        )
     assert requests == []
 
     output = tmp_path / "missing" / "speech.bin"
