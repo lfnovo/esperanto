@@ -11,14 +11,14 @@ from esperanto.providers.llm import profiles
 
 ROOT = Path(__file__).parents[2]
 
-# In the order of the matrix columns. JSON mode is not in the registry.
-MODEL_TYPES = (
-    "language",
-    "embedding",
-    "reranker",
-    "speech_to_text",
-    "text_to_speech",
-)
+# Column header (without " Support") to model type. JSON mode is not in the registry.
+COLUMNS = {
+    "LLM": "language",
+    "Embedding": "embedding",
+    "Reranking": "reranker",
+    "Speech-to-Text": "speech_to_text",
+    "Text-to-Speech": "text_to_speech",
+}
 
 # README labels that are not just the provider name in another case.
 README_LABELS = {
@@ -44,17 +44,23 @@ def read(path):
 def matrix_rows(path):
     section = read(path).split("## Provider Support Matrix\n")[1].split("\n## ")[0]
     rows = [line for line in section.splitlines() if line.startswith("|")]
-    for row in rows[2:]:
-        label, *cells = [cell.strip() for cell in row.strip("|").split("|")]
+    header, _, *body = [
+        [cell.strip() for cell in row.strip("|").split("|")] for row in rows
+    ]
+    assert [h.removesuffix(" Support") for h in header[1:6]] == list(COLUMNS)
+    for label, *cells in body:
         link = re.match(r"\[.+\]\(\./(.+)\.md\)", label)
         provider = link[1] if link else README_LABELS.get(label, label.lower())
-        yield provider, *cells[: len(MODEL_TYPES)]
+        yield provider, *cells[: len(COLUMNS)]
 
 
 @pytest.mark.parametrize("path", ["README.md", "docs/providers/README.md"])
 def test_matrix_matches_registry(path, available):
     expected = [
-        (provider, *("✅" if provider in available[t] else "❌" for t in MODEL_TYPES))
+        (
+            provider,
+            *("✅" if provider in available[t] else "❌" for t in COLUMNS.values()),
+        )
         for provider in set().union(*available.values())
     ]
     assert sorted(matrix_rows(path)) == sorted(expected)
@@ -70,6 +76,7 @@ def test_readme_sample_output(available):
 def test_docs_index_links_every_provider(available):
     pages = set(re.findall(r"\]\(\./providers/(.+?)\.md\)", read("docs/README.md")))
     assert set().union(*available.values()) <= pages
+    assert pages <= {page.stem for page in (ROOT / "docs/providers").glob("*.md")}
 
 
 def test_env_example_lists_profile_api_keys():

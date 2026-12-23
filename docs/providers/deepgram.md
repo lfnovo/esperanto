@@ -14,13 +14,13 @@ Deepgram provides speech-to-text via its Nova models and high-quality text-to-sp
 | Speech-to-Text | ✅ | nova-3 (default), nova-2 and Whisper models |
 | Text-to-Speech | ✅ | Aura-2 and Aura-1 voice families |
 
-**Official Documentation:** https://developers.deepgram.com/docs/tts-overview
+**Official Documentation:** https://developers.deepgram.com/docs/tts-overview / https://developers.deepgram.com/docs/pre-recorded-audio
 
 ## Prerequisites
 
 ### Account Requirements
 - Deepgram account (sign up at https://deepgram.com)
-- API key with TTS access
+- API key
 
 ### Getting API Keys
 1. Visit https://console.deepgram.com
@@ -41,6 +41,7 @@ DEEPGRAM_API_KEY="your-api-key"
 ```python
 from esperanto.factory import AIFactory
 
+# Text-to-speech
 model = AIFactory.create_text_to_speech("deepgram", "aura-2-thalia-en")
 response = model.generate_speech(
     text="Hello from Deepgram!",
@@ -48,6 +49,11 @@ response = model.generate_speech(
 )
 with open("output.mp3", "wb") as f:
     f.write(response.audio_data)
+
+# Speech-to-text
+transcriber = AIFactory.create_speech_to_text("deepgram", "nova-3")
+transcript = transcriber.transcribe("meeting.mp3")
+print(transcript.text)
 ```
 
 ### Direct Instantiation
@@ -173,5 +179,6 @@ Voices are available as the `DEEPGRAM_VOICES` constant in `esperanto.providers.t
 ## See Also
 
 - [Text-to-Speech Guide](../capabilities/text-to-speech.md)
+- [Speech-to-Text Guide](../capabilities/speech-to-text.md)
 - [OpenAI Provider](./openai.md)
 - [ElevenLabs Provider](./elevenlabs.md)

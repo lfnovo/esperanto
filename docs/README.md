@@ -30,7 +30,7 @@ Complete setup guides for each provider:
 **Cloud API Providers:**
 - [OpenAI](./providers/openai.md) - GPT-6 family, GPT-4, Embeddings, Whisper, TTS
 - [Anthropic](./providers/anthropic.md) - Claude models
-- [Google (GenAI)](./providers/google.md) - Gemini, Embeddings, TTS
+- [Google (GenAI)](./providers/google.md) - Gemini, Embeddings, STT, TTS
 - [Groq](./providers/groq.md) - Fastest inference
 - [Mistral](./providers/mistral.md) - European AI
 - [DeepSeek](./providers/deepseek.md) - Cost-effective reasoning
