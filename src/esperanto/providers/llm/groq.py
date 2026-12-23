@@ -600,17 +600,18 @@ class GroqLanguageModel(LanguageModel):
             "model_kwargs": {},
         }
 
-        base_url = self.base_url
+        # Always explicit, default included: otherwise ChatGroq falls back to
+        # GROQ_API_BASE, which chat_complete() does not read.
+        base_url = self.base_url or _DEFAULT_BASE_URL
         rewrite_base_url: Optional[str] = None
-        if base_url and base_url != _DEFAULT_BASE_URL:
-            if base_url.endswith(_SDK_PATH_SUFFIX):
-                # The Groq SDK appends /openai/v1 itself.
-                langchain_kwargs["base_url"] = base_url[: -len(_SDK_PATH_SUFFIX)]
-            else:
-                # Any other prefix: let the SDK append /openai/v1, then drop
-                # it on the wire so requests match chat_complete().
-                langchain_kwargs["base_url"] = base_url
-                rewrite_base_url = base_url
+        if base_url.endswith(_SDK_PATH_SUFFIX):
+            # The Groq SDK appends /openai/v1 itself.
+            langchain_kwargs["base_url"] = base_url[: -len(_SDK_PATH_SUFFIX)]
+        else:
+            # Any other prefix: let the SDK append /openai/v1, then drop
+            # it on the wire so requests match chat_complete().
+            langchain_kwargs["base_url"] = base_url
+            rewrite_base_url = base_url
 
         resolved_structured = resolve_structured_output(
             self.structured,

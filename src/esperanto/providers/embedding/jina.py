@@ -7,6 +7,7 @@ import httpx
 
 from esperanto.common_types import Model
 from esperanto.common_types.task_type import EmbeddingTaskType
+from esperanto.utils.connect import _warn_deprecated_config
 from esperanto.utils.embedding import decode_embedding_batch
 
 from .base import EmbeddingModel
@@ -39,7 +40,7 @@ class JinaEmbeddingModel(EmbeddingModel):
             **kwargs: Configuration parameters including:
                 - api_key: Jina API key (or set JINA_API_KEY env var)
                 - model_name: Model to use (default: jina-embeddings-v3)
-                - base_url: API base URL (default: https://api.jina.ai/v1/embeddings)
+                - base_url: API base URL (default: https://api.jina.ai/v1); /embeddings is appended
                 - config: Dict with task_type, late_chunking, output_dimensions, etc.
         """
         super().__init__(**kwargs)
@@ -52,10 +53,16 @@ class JinaEmbeddingModel(EmbeddingModel):
                 "Jina API key not found. Please set the JINA_API_KEY environment "
                 "variable or pass it as 'api_key' parameter."
             )
-        self.base_url = (
-            self.base_url
-            or "https://api.jina.ai/v1/embeddings"
-        ).rstrip("/")
+        self.base_url = (self.base_url or "https://api.jina.ai/v1").rstrip("/")
+        if self.base_url.endswith("/embeddings"):
+            # base_url used to be the full endpoint; accept that form during 2.x.
+            self.base_url = self.base_url[: -len("/embeddings")].rstrip("/")
+            _warn_deprecated_config(
+                "Passing the full endpoint as base_url to the Jina embedding "
+                "provider is deprecated and will be removed in 3.0. Drop the "
+                "/embeddings suffix and pass the prefix, such as "
+                "base_url='https://api.jina.ai/v1'."
+            )
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -157,7 +164,7 @@ class JinaEmbeddingModel(EmbeddingModel):
 
             try:
                 response = self.client.post(
-                    self.base_url or "",
+                    f"{self.base_url}/embeddings",
                     json=payload,
                     headers=self._get_headers()
                 )
@@ -197,7 +204,7 @@ class JinaEmbeddingModel(EmbeddingModel):
 
             try:
                 response = await self.async_client.post(
-                    self.base_url or "",
+                    f"{self.base_url}/embeddings",
                     json=payload,
                     headers=self._get_headers()
                 )

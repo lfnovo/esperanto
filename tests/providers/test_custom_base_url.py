@@ -167,10 +167,55 @@ async def test_custom_base_url_reaches_the_wire(
 
     assert requests, f"{service}/{provider} sent no request"
     url = str(requests[0].url)
-    # Jina embedding takes base_url as the full endpoint URL.
-    assert url == CUSTOM_BASE_URL or url.startswith(CUSTOM_BASE_URL + "/"), url
+    assert url.startswith(CUSTOM_BASE_URL + "/"), url
     if provider == "vertex" and service != "text_to_speech":
         assert "/projects/my-project/locations/europe-west4/" in url
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("via", ["config", "argument"])
+async def test_jina_embedding_accepts_the_deprecated_full_endpoint(
+    via: str, asynchronous: bool, provider_env: None, wire: List[str]
+) -> None:
+    endpoint = CUSTOM_BASE_URL + "/embeddings"
+    with pytest.warns(DeprecationWarning, match="/embeddings suffix") as caught:
+        if via == "config":
+            model = AIFactory.create_embedding(
+                "jina", "jina-embeddings-v3", config={"base_url": endpoint}
+            )
+        else:
+            cls = AIFactory._import_provider_class("embedding", "jina")
+            model = cls(base_url=endpoint + "/")
+    assert [w.filename for w in caught] == [__file__]
+    assert model.base_url == CUSTOM_BASE_URL
+
+    with pytest.raises(Exception):
+        await _call(model, "embedding", asynchronous)
+    assert wire == [endpoint]
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+async def test_azure_stt_api_key_argument_reaches_the_wire(
+    asynchronous: bool, provider_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("AZURE_OPENAI_API_KEY")
+    requests: List[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        raise _Captured
+
+    cls = AIFactory._import_provider_class("speech_to_text", "azure")
+    model = cls(
+        model_name="deployment", api_key="argument-key", base_url=CUSTOM_BASE_URL
+    )
+    transport = httpx.MockTransport(handle)
+    with httpx.Client(transport=transport) as client:
+        async with httpx.AsyncClient(transport=transport) as async_client:
+            model.client, model.async_client = client, async_client
+            with pytest.raises(Exception):
+                await _call(model, "speech_to_text", asynchronous)
+    assert requests[0].headers["api-key"] == "argument-key"
 
 
 GOOGLE_SERVICES = ["embedding", "language", "speech_to_text", "text_to_speech"]
@@ -344,15 +389,25 @@ def test_groq_to_langchain_rewrite_clients_belong_to_the_adapter(
     assert all(ref() is None for ref in refs)
 
 
-def test_groq_to_langchain_default_leaves_base_url_unset(
-    provider_env: None, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+async def test_groq_to_langchain_ignores_groq_api_base(
+    asynchronous: bool,
+    provider_env: None,
+    wire: List[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pytest.importorskip("langchain_groq")
     from esperanto.providers.llm.groq import GroqLanguageModel
 
-    captured = _langchain_kwargs(monkeypatch, "langchain_groq.ChatGroq")
-    GroqLanguageModel().to_langchain()
-    assert "base_url" not in captured
+    monkeypatch.setenv("GROQ_API_BASE", "https://ambient.example.test")
+    model = GroqLanguageModel()
+    with pytest.raises(Exception):
+        await _call(model, "language", asynchronous)
+    native = wire.pop()
+    assert native == "https://api.groq.com/openai/v1/chat/completions"
+
+    await _invoke(model.to_langchain(), asynchronous)
+    assert set(wire) == {native}
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])

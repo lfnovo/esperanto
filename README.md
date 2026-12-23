@@ -144,7 +144,7 @@ pip install "langchain-core>=1.2.7,<2.0.0"
 # Provider-specific LangChain packages (install only what you need)
 pip install "langchain-openai>=1.1.7,<2.0.0"
 pip install "langchain-anthropic>=1.3.1,<2.0.0"
-pip install "langchain-google-genai>=4.2.0,<5.0.0"
+pip install "langchain-google-genai>=4.3.0,<5.0.0"
 pip install "langchain-ollama>=1.0.1,<2.0.0"
 pip install "langchain-groq>=1.1.1,<2.0.0"
 pip install "langchain-mistralai>=1.1.1,<2.0.0"

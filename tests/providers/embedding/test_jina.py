@@ -17,7 +17,7 @@ class TestJinaEmbeddingModel:
         """Test initialization with API key."""
         model = JinaEmbeddingModel(api_key="test-key")
         assert model.api_key == "test-key"
-        assert model.base_url == "https://api.jina.ai/v1/embeddings"
+        assert model.base_url == "https://api.jina.ai/v1"
         assert model.provider == "jina"
 
     def test_init_with_env_var(self):

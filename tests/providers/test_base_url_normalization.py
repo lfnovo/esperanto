@@ -152,8 +152,8 @@ def test_jina_embedding_base_url_trailing_slash_stripped(monkeypatch):
     monkeypatch.setenv("JINA_API_KEY", "test-key")
     from esperanto.providers.embedding.jina import JinaEmbeddingModel
 
-    model = JinaEmbeddingModel(base_url="https://api.jina.ai/v1/embeddings/")
-    assert model.base_url == "https://api.jina.ai/v1/embeddings"
+    model = JinaEmbeddingModel(base_url="https://api.jina.ai/v1/")
+    assert model.base_url == "https://api.jina.ai/v1"
 
 
 def test_mistral_embedding_base_url_default_has_no_trailing_slash(monkeypatch):

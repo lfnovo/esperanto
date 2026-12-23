@@ -303,7 +303,7 @@ def test_jina_embedding_config_propagates(monkeypatch):
     _scrub_provider_env(monkeypatch)
     from esperanto.providers.embedding.jina import JinaEmbeddingModel
 
-    config = {"api_key": "config-jina-key", "base_url": "https://jina.example.com/v1/embeddings"}
+    config = {"api_key": "config-jina-key", "base_url": "https://jina.example.com/v1"}
     _check_propagation(
         direct_factory=lambda: JinaEmbeddingModel(model_name="jina-embeddings-v3", config=dict(config)),
         factory_factory=lambda: AIFactory.create_embedding(
@@ -311,7 +311,7 @@ def test_jina_embedding_config_propagates(monkeypatch):
         ),
         expected={
             "api_key": "config-jina-key",
-            "base_url": "https://jina.example.com/v1/embeddings",
+            "base_url": "https://jina.example.com/v1",
         },
     )
 

@@ -15,6 +15,14 @@ after a minor release with migration guidance.
 
 ### Changed
 
+- **`to_langchain()` for Google and Vertex requires
+  `langchain-google-genai>=4.3.0`.** The adapters set `api_version`, a field
+  that 4.2.x silently ignores, which would send requests to the wrong path.
+  Upgrade with `pip install "langchain-google-genai>=4.3.0,<5.0.0"`. (#374)
+- Jina embedding: `base_url` is now a prefix, as in every other provider. It
+  defaults to `https://api.jina.ai/v1` and `/embeddings` is appended. See
+  Deprecated for URLs that already end in `/embeddings`; any other full
+  endpoint URL needs to become a prefix. (#374)
 - **`websockets` is now a base dependency.** OpenAI's Realtime API is served
   over a WebSocket and is the only way to reach OpenAI text-to-speech after
   2027-01-06, so `pip install esperanto` now installs `websockets>=15.0`
@@ -117,6 +125,12 @@ after a minor release with migration guidance.
   endpoint, as Azure LLM, embedding and TTS already did. `to_langchain()` for
   Groq, Google and Vertex now sends requests to the same URL as the native
   calls when a custom `base_url` is set. (#374)
+- Groq `to_langchain()` always passes the model's `base_url` to `ChatGroq`, the
+  default included. `GROQ_API_BASE`, which the native calls never read, no
+  longer redirects only the converted model. To use another endpoint, set
+  `base_url`. (#374)
+- Azure STT honours the `api_key=` constructor argument, as Azure LLM and TTS
+  do. It was ignored in favour of `config` and the environment. (#374)
 - Google and Vertex AI: thought summaries (parts marked `"thought": true`) no
   longer leak into `Message.content`. `content` and `cleaned_content` now hold
   only the answer, schema-mode structured output parses it, and a streamed
@@ -209,6 +223,9 @@ after a minor release with migration guidance.
   scaling or `config={"normalize_scores": False}` to use provider scores.
   The default stays unchanged in 2.x. The switch to provider scores is
   planned for 3.0. (#377)
+- Jina embedding warns when `base_url` is the full endpoint, ending in
+  `/embeddings`. It keeps working in 2.x; pass the prefix instead, such as
+  `https://api.jina.ai/v1`. (#374)
 
 Field deprecation warnings require Pydantic 2.7 or later.
 The following APIs are targeted for removal in 3.0. See the
