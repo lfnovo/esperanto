@@ -204,8 +204,11 @@ clamps to 1.0 is not reported. Claude 4.x and older keep the temperature-wins
 mutual-exclusivity rule: when both are set, `top_p` is dropped and
 `_warn_dropped_top_p()` warns, unless `top_p` is Esperanto's default (0.9),
 which is dropped on every call with the default temperature. Dropping a
-value the caller chose always warns, never just logs
-([D-003](../../../../decisions/D-003-model-quirks-vs-unsupported.md)).
+value the caller chose must warn, never just log
+([D-003](../../../../decisions/D-003-model-quirks-vs-unsupported.md)). Known gap:
+on Claude 5 and newer, a `top_p` dropped while `temperature` is also set
+(including the default 1.0) is not reported yet
+([#482](https://github.com/lfnovo/esperanto/issues/482)).
 
 **Provider implementations must:**
 
