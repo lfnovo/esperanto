@@ -1,6 +1,7 @@
 """Base speech-to-text model interface."""
 
 import mimetypes
+import os
 import pathlib
 import warnings
 from abc import ABC, abstractmethod
@@ -58,6 +59,18 @@ def _resolve_transcription_response_format(
     if override:
         return override
     return "verbose_json" if "whisper" in model_name.lower() else "json"
+
+
+def _audio_filename(audio_file: BinaryIO, default: str = "audio.mp3") -> str:
+    """Return the name of a file object, or ``default`` when it has no usable one.
+
+    Temporary files, such as the ``.file`` of a FastAPI/Starlette ``UploadFile``,
+    report ``None`` or an integer file descriptor as their name.
+    """
+    name = getattr(audio_file, "name", None)
+    if name and isinstance(name, (str, bytes, os.PathLike)):
+        return os.fsdecode(name)
+    return default
 
 
 def _guess_audio_content_type(filename: Optional[str]) -> str:

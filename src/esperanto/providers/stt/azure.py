@@ -13,6 +13,7 @@ from esperanto.common_types import (
 from esperanto.providers.stt.base import (
     _WHISPER_SEGMENT_METADATA_KEYS,
     SpeechToTextModel,
+    _audio_filename,
     _build_transcription_response,
     _guess_audio_content_type,
     _resolve_transcription_response_format,
@@ -203,7 +204,7 @@ class AzureSpeechToTextModel(SpeechToTextModel):
                 )
         else:
             # For BinaryIO, send the file object directly
-            filename = getattr(audio_file, 'name', 'audio.mp3')
+            filename = _audio_filename(audio_file)
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = self.client.post(
                 url,
@@ -242,7 +243,7 @@ class AzureSpeechToTextModel(SpeechToTextModel):
                 )
         else:
             # For BinaryIO, send the file object directly
-            filename = getattr(audio_file, 'name', 'audio.mp3')
+            filename = _audio_filename(audio_file)
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = await self.async_client.post(
                 url,

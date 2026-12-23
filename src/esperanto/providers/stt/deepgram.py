@@ -10,6 +10,7 @@ from esperanto.common_types import TranscriptionResponse, TranscriptionSegment
 from esperanto.providers.stt.base import (
     Model,
     SpeechToTextModel,
+    _audio_filename,
     _guess_audio_content_type,
 )
 
@@ -135,7 +136,7 @@ class DeepgramSpeechToTextModel(SpeechToTextModel):
             content_type = _guess_audio_content_type(audio_file)
         else:
             audio_data = audio_file.read()
-            filename = getattr(audio_file, "name", None)
+            filename = _audio_filename(audio_file)
             content_type = _guess_audio_content_type(filename)
 
         params = self._build_params(language)
@@ -161,7 +162,7 @@ class DeepgramSpeechToTextModel(SpeechToTextModel):
             content_type = _guess_audio_content_type(audio_file)
         else:
             audio_data = audio_file.read()
-            filename = getattr(audio_file, "name", None)
+            filename = _audio_filename(audio_file)
             content_type = _guess_audio_content_type(filename)
 
         params = self._build_params(language)

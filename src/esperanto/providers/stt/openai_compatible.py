@@ -11,7 +11,7 @@ from esperanto.providers.llm.profiles import OpenAICompatibleProfile
 from esperanto.providers.profile_mixin import ProfileAwareMixin
 from esperanto.utils.logging import logger
 
-from .base import SpeechToTextModel
+from .base import SpeechToTextModel, _audio_filename
 
 
 class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
@@ -265,7 +265,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
                     )
             else:
                 # For BinaryIO, send the file object directly
-                filename = getattr(audio_file, 'name', 'audio.mp3')
+                filename = _audio_filename(audio_file)
                 mime_type = self._get_audio_mime_type(filename)
                 files = {"file": (filename, audio_file, mime_type)}
                 response = self.client.post(
@@ -323,7 +323,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
                     )
             else:
                 # For BinaryIO, send the file object directly
-                filename = getattr(audio_file, 'name', 'audio.mp3')
+                filename = _audio_filename(audio_file)
                 mime_type = self._get_audio_mime_type(filename)
                 files = {"file": (filename, audio_file, mime_type)}
                 response = await self.async_client.post(
