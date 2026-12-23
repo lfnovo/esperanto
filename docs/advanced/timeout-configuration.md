@@ -128,6 +128,8 @@ AIFactory.create_language("openai", "gpt-4", config={"timeout": 4000})    # too 
 ### Error Messages
 
 ```python
+messages = [{"role": "user", "content": "Hello!"}]
+
 # ValueError for non-numeric values
 try:
     model = AIFactory.create_language("openai", "gpt-4", config={"timeout": "invalid"})

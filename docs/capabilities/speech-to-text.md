@@ -101,7 +101,6 @@ response.segments    # Timestamped segments (None if not reported)
 response.usage       # Usage statistics (None if not reported)
 response.model       # Model name used
 response.provider    # Provider name
-response.metadata    # Additional provider metadata
 ```
 
 ### Verbose JSON Format
@@ -131,7 +130,8 @@ served through the same endpoints (`gpt-4o-transcribe`, `gpt-4o-mini-transcribe`
 `gpt-transcribe`, …) reject it, so Esperanto sends `response_format=json` for
 them: they transcribe normally, but `response.segments` and `response.duration`
 come back as `None`. Reach for a Whisper model when you need timestamps, or
-force the format explicitly:
+force the format explicitly. The factory doesn't accept `response_format` for
+speech-to-text yet, so create the model directly:
 
 ```python
 from esperanto.providers.stt.azure import AzureSpeechToTextModel
