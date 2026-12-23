@@ -42,6 +42,35 @@ if TYPE_CHECKING:
     from langchain_groq import ChatGroq
 
 
+_DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
+# The Groq SDK appends this to its base URL on every request.
+_SDK_PATH_SUFFIX = "/openai/v1"
+
+
+def _sdk_path_rewrite_hooks(base_url: str) -> tuple[Any, Any]:
+    """Return request hooks mapping the Groq SDK's paths onto ``base_url``.
+
+    The SDK requests ``{base_url}/openai/v1/chat/completions``, while the
+    native provider requests ``{base_url}/chat/completions``. The hooks drop
+    the ``/openai/v1`` the SDK added so both reach the same endpoint.
+    """
+    parsed = httpx.URL(base_url)
+    prefix = parsed.path.rstrip("/")
+    sdk_prefix = f"{prefix}{_SDK_PATH_SUFFIX}/"
+
+    def rewrite(request: httpx.Request) -> None:
+        url = request.url
+        if url.host == parsed.host and url.path.startswith(sdk_prefix):
+            request.url = url.copy_with(
+                path=f"{prefix}/{url.path[len(sdk_prefix):]}"
+            )
+
+    async def arewrite(request: httpx.Request) -> None:
+        rewrite(request)
+
+    return rewrite, arewrite
+
+
 class GroqLanguageModel(LanguageModel):
     """Groq language model implementation."""
 
@@ -56,10 +85,40 @@ class GroqLanguageModel(LanguageModel):
             raise ValueError("Groq API key not found")
 
         # Set base URL for Groq's OpenAI-compatible API
-        self.base_url = "https://api.groq.com/openai/v1".rstrip("/")
+        self.base_url = (self.base_url or _DEFAULT_BASE_URL).rstrip("/")
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
+
+    def _create_rewriting_http_clients(
+        self, base_url: str
+    ) -> tuple[httpx.Client, httpx.AsyncClient]:
+        """Return a new LangChain client pair that maps the SDK's paths onto ``base_url``.
+
+        The pair belongs to the adapter it is passed to: the model keeps no
+        reference, so the clients are released with that adapter instead of
+        accumulating on the model, and later conversions with another
+        ``base_url`` cannot change where an earlier adapter sends requests.
+        The shared LangChain pair never carries the rewrite.
+        """
+        sync_hook, async_hook = _sdk_path_rewrite_hooks(base_url)
+        timeout = self._get_timeout()
+        verify = self._get_ssl_verify()
+        sync_client = httpx.Client(
+            timeout=timeout,
+            verify=verify,
+            event_hooks={"request": [sync_hook]},
+        )
+        try:
+            async_client = httpx.AsyncClient(
+                timeout=timeout,
+                verify=verify,
+                event_hooks={"request": [async_hook]},
+            )
+        except BaseException:
+            sync_client.close()
+            raise
+        return sync_client, async_client
 
     def _get_headers(self) -> Dict[str, str]:
         """Get headers for Groq API requests."""
@@ -541,6 +600,19 @@ class GroqLanguageModel(LanguageModel):
             "model_kwargs": {},
         }
 
+        # Always explicit, default included: otherwise ChatGroq falls back to
+        # GROQ_API_BASE, which chat_complete() does not read.
+        base_url = self.base_url or _DEFAULT_BASE_URL
+        rewrite_base_url: Optional[str] = None
+        if base_url.endswith(_SDK_PATH_SUFFIX):
+            # The Groq SDK appends /openai/v1 itself.
+            langchain_kwargs["base_url"] = base_url[: -len(_SDK_PATH_SUFFIX)]
+        else:
+            # Any other prefix: let the SDK append /openai/v1, then drop
+            # it on the wire so requests match chat_complete().
+            langchain_kwargs["base_url"] = base_url
+            rewrite_base_url = base_url
+
         resolved_structured = resolve_structured_output(
             self.structured,
             allow_string_json_alias=True,
@@ -552,7 +624,12 @@ class GroqLanguageModel(LanguageModel):
 
         # Reuse a separate pair so LangChain can outlive this provider.
         try:
-            sync_client, async_client = self._create_langchain_http_clients()
+            if rewrite_base_url is None:
+                sync_client, async_client = self._create_langchain_http_clients()
+            else:
+                sync_client, async_client = self._create_rewriting_http_clients(
+                    rewrite_base_url
+                )
             langchain_kwargs["http_client"] = sync_client
             langchain_kwargs["http_async_client"] = async_client
         except (TypeError, AttributeError):

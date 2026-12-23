@@ -28,14 +28,16 @@ class AzureSpeechToTextModel(SpeechToTextModel):
         # Call parent's post_init to handle config initialization
         super().__post_init__()
 
-        # Resolve configuration with priority: config dict → modality env var → generic env var
+        # Resolve configuration with priority: argument → config dict → modality env var → generic env var
         self.api_key = (
+            self.api_key or
             self._config.get("api_key") or
             os.getenv("AZURE_OPENAI_API_KEY_STT") or
             os.getenv("AZURE_OPENAI_API_KEY")
         )
 
         self.azure_endpoint = (
+            self.base_url or
             self._config.get("azure_endpoint") or
             os.getenv("AZURE_OPENAI_ENDPOINT_STT") or
             os.getenv("AZURE_OPENAI_ENDPOINT")

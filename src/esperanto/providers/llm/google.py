@@ -54,8 +54,13 @@ class GoogleLanguageModel(GeminiFormatMixin):
             )
 
         # Set base URL
-        base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
-        self.base_url = f"{base_host}/v1beta"
+        # An explicit base_url is the full prefix (version included);
+        # GEMINI_API_BASE_URL is a host and gets /v1beta appended.
+        if self.base_url:
+            self.base_url = self.base_url.rstrip("/")
+        else:
+            base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
+            self.base_url = f"{base_host}/v1beta"
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -167,8 +172,11 @@ class GoogleLanguageModel(GeminiFormatMixin):
 
             _DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
             if self.base_url != _DEFAULT_BASE_URL:
-                custom_host = self.base_url[:-len("/v1beta")] if self.base_url.endswith("/v1beta") else self.base_url
-                kwargs["base_url"] = custom_host
+                # The SDK inserts api_version (v1beta by default) after the
+                # base URL; an empty version makes it request
+                # {base_url}/models/..., the same URL chat_complete() uses.
+                kwargs["base_url"] = self.base_url
+                kwargs["api_version"] = ""
 
             self._langchain_model = ChatGoogleGenerativeAI(**kwargs)
         return self._langchain_model
