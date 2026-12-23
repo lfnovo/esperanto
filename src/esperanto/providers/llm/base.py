@@ -331,9 +331,17 @@ class LanguageModel(HttpConnectionMixin, ABC):
     def clean_config(self) -> Dict[str, Any]:
         """Clean the configuration dictionary.
 
+        Deprecated: will be removed in 3.0.
+
         Returns:
             Dict[str, Any]: The cleaned configuration.
         """
+        warnings.warn(
+            "clean_config() is deprecated and will be removed in 3.0. "
+            "Read the model's attributes directly instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         config = {}
         for key, value in self.__dict__.items():
             if not key.startswith("_") and value is not None:

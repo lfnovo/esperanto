@@ -2,7 +2,13 @@ from enum import Enum
 
 import pytest
 
-from esperanto.common_types import Choice, DeltaMessage, Message, StreamChoice
+from esperanto.common_types import (
+    ChatCompletion,
+    Choice,
+    DeltaMessage,
+    Message,
+    StreamChoice,
+)
 
 
 class FinishReason(Enum):
@@ -35,3 +41,30 @@ def test_finish_reason_fallback_when_string_conversion_fails():
     chunk = StreamChoice(index=0, delta=DeltaMessage(), finish_reason=InvalidReason())
     assert choice.finish_reason == "stop"
     assert chunk.finish_reason is None
+
+
+@pytest.mark.parametrize(
+    "content, expected",
+    [
+        ("text", "text"),
+        ("", ""),
+        (None, None),
+        (42, "42"),
+        ([{"type": "text", "text": "hi"}], "[{'type': 'text', 'text': 'hi'}]"),
+    ],
+)
+def test_message_content_coercion_is_stable_in_2x(content, expected):
+    """Strict validation is a 3.0 change (#417); 2.x output must not move."""
+    data = {"role": "assistant", "content": content}
+    nested = ChatCompletion.model_validate(
+        {
+            "id": "1",
+            "created": 0,
+            "model": "m",
+            "provider": "p",
+            "choices": [{"index": 0, "message": dict(data), "finish_reason": "stop"}],
+        }
+    ).choices[0].message
+    for message in (Message(**data), nested):
+        assert message.content == expected
+        assert message.model_dump()["content"] == expected

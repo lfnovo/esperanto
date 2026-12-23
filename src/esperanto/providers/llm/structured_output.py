@@ -143,23 +143,19 @@ def _prepare_schema(schema_dict: Dict[str, Any], strict: bool, name: str) -> Tup
     return prepared, strict
 
 
-def resolve_structured_output(
-    structured: Any,
-    *,
-    allow_string_json_alias: bool = False,
-) -> Optional[ResolvedStructuredOutput]:
+def resolve_structured_output(structured: Any) -> Optional[ResolvedStructuredOutput]:
     """Normalize structured output configuration.
 
     Supports:
       - {"type": "json"} / {"type": "json_object"}
       - {"type": "json_schema", "schema": <Pydantic model class | JSON schema dict>}
-      - "json" (optional alias, when allow_string_json_alias=True)
+      - "json" (alias of {"type": "json"})
     """
     if structured is None:
         return None
 
     if isinstance(structured, str):
-        if allow_string_json_alias and structured == "json":
+        if structured == "json":
             return ResolvedStructuredOutput(
                 mode="json_object",
                 response_format={"type": "json_object"},

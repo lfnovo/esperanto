@@ -609,38 +609,6 @@ class AnthropicLanguageModel(LanguageModel):
         # Ignore other event types (message_start, content_block_stop, message_stop, ping)
         return None
 
-    # Removed the faulty _prepare_api_kwargs method
-
-    def _get_api_kwargs(self, exclude_stream: bool = False) -> Dict[str, Any]:
-        """Get kwargs for API calls, filtering out provider-specific args."""
-        kwargs = self.get_completion_kwargs()
-
-        # Remove provider-specific kwargs that Anthropic doesn't expect
-        kwargs.pop("model_name", None)
-        kwargs.pop("api_key", None)
-        kwargs.pop("base_url", None)
-        kwargs.pop("organization", None)
-
-        # Handle streaming
-        if exclude_stream:
-            kwargs.pop("streaming", None)
-        elif "streaming" in kwargs:
-            kwargs["stream"] = kwargs.pop("streaming")
-
-        # Handle temperature - Anthropic expects 0-1 range
-        if "temperature" in kwargs:
-            temp = kwargs["temperature"]
-            if temp is not None:
-                kwargs["temperature"] = max(0.0, min(1.0, float(temp)))
-
-        # Handle max_tokens - required by Anthropic
-        if "max_tokens" in kwargs:
-            max_tokens = kwargs["max_tokens"]
-            if max_tokens is not None:
-                kwargs["max_tokens"] = int(max_tokens)
-
-        return kwargs
-
     def get_model_name(self) -> str:
         """Get the model name to use."""
         return self.model_name or self._get_default_model()
@@ -802,10 +770,7 @@ class AnthropicLanguageModel(LanguageModel):
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         _warn_if_json_mode(resolved_structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
@@ -924,10 +889,7 @@ class AnthropicLanguageModel(LanguageModel):
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         _warn_if_json_mode(resolved_structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
@@ -1016,10 +978,7 @@ class AnthropicLanguageModel(LanguageModel):
         }
 
         model_kwargs: Dict[str, Any] = {}
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         _warn_if_json_mode(resolved_structured)
         if resolved_structured and resolved_structured.is_schema_mode:
             schema_payload = (

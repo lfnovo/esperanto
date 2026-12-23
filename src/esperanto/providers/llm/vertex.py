@@ -164,10 +164,7 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
         effective_top_p = self._resolve_top_p(top_p)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
@@ -294,10 +291,7 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
         effective_top_p = self._resolve_top_p(top_p)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
@@ -402,10 +396,7 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
                 top_p=self.top_p,
                 timeout=self._get_timeout(),
             )
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
             if resolved_structured:
                 kwargs["response_mime_type"] = "application/json"
                 if resolved_structured.is_schema_mode:

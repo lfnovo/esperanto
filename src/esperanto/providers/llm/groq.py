@@ -226,7 +226,6 @@ class GroqLanguageModel(LanguageModel):
 
     def _get_api_kwargs(
         self,
-        exclude_stream: bool = False,
         resolved_structured: Optional[ResolvedStructuredOutput] = None,
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
@@ -266,18 +265,12 @@ class GroqLanguageModel(LanguageModel):
                     continue
                 kwargs[key] = value
 
-        # Handle streaming parameter
-        if exclude_stream:
-            kwargs.pop("streaming", None)
-        elif "streaming" in kwargs:
-            kwargs["stream"] = kwargs.pop("streaming")
+        # The payload sets "stream" itself
+        kwargs.pop("streaming", None)
 
         # Handle structured output
         if resolved_structured is None:
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             kwargs["response_format"] = resolved_structured.response_format
 
@@ -328,10 +321,7 @@ class GroqLanguageModel(LanguageModel):
         # explicit-ness for the magic-default skip (issue #102 + cubic feedback).
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -350,7 +340,6 @@ class GroqLanguageModel(LanguageModel):
             "messages": messages,
             "stream": should_stream,
             **self._get_api_kwargs(
-                exclude_stream=True,
                 resolved_structured=resolved_structured,
                 max_tokens=max_tokens,
                 temperature=temperature,
@@ -435,10 +424,7 @@ class GroqLanguageModel(LanguageModel):
         # explicit-ness for the magic-default skip (issue #102 + cubic feedback).
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -457,7 +443,6 @@ class GroqLanguageModel(LanguageModel):
             "messages": messages,
             "stream": should_stream,
             **self._get_api_kwargs(
-                exclude_stream=True,
                 resolved_structured=resolved_structured,
                 max_tokens=max_tokens,
                 temperature=temperature,
@@ -541,22 +526,15 @@ class GroqLanguageModel(LanguageModel):
             "model_kwargs": {},
         }
 
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             langchain_kwargs["model_kwargs"]["response_format"] = (
                 resolved_structured.response_format
             )
 
         # Reuse a separate pair so LangChain can outlive this provider.
-        try:
-            sync_client, async_client = self._create_langchain_http_clients()
-            langchain_kwargs["http_client"] = sync_client
-            langchain_kwargs["http_async_client"] = async_client
-        except (TypeError, AttributeError):
-            # httpx types might be mocked in tests, skip passing clients
-            pass
+        sync_client, async_client = self._create_langchain_http_clients()
+        langchain_kwargs["http_client"] = sync_client
+        langchain_kwargs["http_async_client"] = async_client
 
         return ChatGroq(**self._clean_config(langchain_kwargs))

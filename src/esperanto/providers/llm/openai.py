@@ -241,16 +241,14 @@ class OpenAILanguageModel(LanguageModel):
 
     def _get_api_kwargs(
         self,
-        exclude_stream: bool = False,
         resolved_structured: Optional[ResolvedStructuredOutput] = None,
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         top_p: Optional[float] = None,
     ) -> Dict[str, Any]:
-        """Get kwargs for API calls, filtering out provider-specific args.
+        """Get kwargs for API calls.
 
         Args:
-            exclude_stream: If True, excludes streaming-related parameters.
             resolved_structured: Pre-resolved structured output configuration.
             max_tokens: Per-call override for max_tokens.
             temperature: Per-call override for temperature.
@@ -269,24 +267,12 @@ class OpenAILanguageModel(LanguageModel):
         # does not silently drop them (issue #102 + cubic feedback).
         max_tokens_explicit = max_tokens is not None
 
-        # Only include non-provider-specific args that were explicitly set
         for key, value in config.items():
-            if key not in [
-                "model_name",
-                "api_key",
-                "base_url",
-                "organization",
-                "structured",
-                # Tool-related fields are handled separately in chat_complete()
-                "tools",
-                "tool_choice",
-                "parallel_tool_calls",
-            ]:
-                # Skip max_tokens if it's the instance default (850) on a reasoning
-                # model AND was not explicitly supplied as a per-call override.
-                if key == "max_tokens" and value == 850 and is_reasoning_model and not max_tokens_explicit:
-                    continue
-                kwargs[key] = value
+            # Skip max_tokens if it's the instance default (850) on a reasoning
+            # model AND was not explicitly supplied as a per-call override.
+            if key == "max_tokens" and value == 850 and is_reasoning_model and not max_tokens_explicit:
+                continue
+            kwargs[key] = value
 
         # Special handling for o1 models
         if is_reasoning_model:
@@ -296,18 +282,12 @@ class OpenAILanguageModel(LanguageModel):
             kwargs.pop("temperature", None)
             kwargs.pop("top_p", None)
 
-        # Handle streaming parameter
-        if exclude_stream:
-            kwargs.pop("streaming", None)
-        elif "streaming" in kwargs:
-            kwargs["stream"] = kwargs.pop("streaming")
+        # The payload sets "stream" itself
+        kwargs.pop("streaming", None)
 
         # Handle structured output
         if resolved_structured is None:
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             kwargs["response_format"] = resolved_structured.response_format
 
@@ -370,10 +350,7 @@ class OpenAILanguageModel(LanguageModel):
         should_stream = stream if stream is not None else self.streaming
         model_name = self.get_model_name()
         is_reasoning_model = self._is_reasoning_model()
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -392,9 +369,7 @@ class OpenAILanguageModel(LanguageModel):
 
         # Preserve GPT-6 roles; the legacy reasoning path rewrites system messages.
         if is_reasoning_model and not self._is_gpt6_model():
-            messages = self._transform_messages_for_o1(
-                [{**msg} for msg in messages]
-            )  # Deep copy each message dict
+            messages = self._transform_messages_for_o1(messages)
 
         # Prepare request payload
         payload: Dict[str, Any] = {
@@ -402,7 +377,6 @@ class OpenAILanguageModel(LanguageModel):
             "messages": messages,
             "stream": should_stream,
             **self._get_api_kwargs(
-                exclude_stream=True,
                 resolved_structured=resolved_structured,
                 max_tokens=max_tokens,
                 temperature=temperature,
@@ -492,10 +466,7 @@ class OpenAILanguageModel(LanguageModel):
         should_stream = stream if stream is not None else self.streaming
         model_name = self.get_model_name()
         is_reasoning_model = self._is_reasoning_model()
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -514,9 +485,7 @@ class OpenAILanguageModel(LanguageModel):
 
         # Preserve GPT-6 roles; the legacy reasoning path rewrites system messages.
         if is_reasoning_model and not self._is_gpt6_model():
-            messages = self._transform_messages_for_o1(
-                [{**msg} for msg in messages]
-            )  # Deep copy each message dict
+            messages = self._transform_messages_for_o1(messages)
 
         # Prepare request payload
         payload: Dict[str, Any] = {
@@ -524,7 +493,6 @@ class OpenAILanguageModel(LanguageModel):
             "messages": messages,
             "stream": should_stream,
             **self._get_api_kwargs(
-                exclude_stream=True,
                 resolved_structured=resolved_structured,
                 max_tokens=max_tokens,
                 temperature=temperature,
@@ -592,10 +560,7 @@ class OpenAILanguageModel(LanguageModel):
             ) from e
 
         model_kwargs: Dict[str, Any] = {}
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             model_kwargs["response_format"] = resolved_structured.response_format
 
@@ -612,13 +577,9 @@ class OpenAILanguageModel(LanguageModel):
         }
 
         # Reuse a separate pair so LangChain can outlive this provider.
-        try:
-            sync_client, async_client = self._create_langchain_http_clients()
-            langchain_kwargs["http_client"] = sync_client
-            langchain_kwargs["http_async_client"] = async_client
-        except (TypeError, AttributeError):
-            # httpx types might be mocked in tests, skip passing clients
-            pass
+        sync_client, async_client = self._create_langchain_http_clients()
+        langchain_kwargs["http_client"] = sync_client
+        langchain_kwargs["http_async_client"] = async_client
 
         is_reasoning_model = self._is_reasoning_model()
 

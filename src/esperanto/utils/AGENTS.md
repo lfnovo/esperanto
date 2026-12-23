@@ -8,6 +8,7 @@ Utility modules providing cross-cutting functionality for all providers.
 - **`timeout.py`**: `TimeoutMixin` for configurable HTTP request timeouts
 - **`ssl.py`**: `SSLMixin` for configurable SSL verification
 - **`model_cache.py`**: `ModelCache` for caching provider model lists with TTL
+- **`deprecation.py`**: `DeprecatedClassAttribute`, a descriptor that emits a `DeprecationWarning` when a class attribute is read (on the class or an instance); library code reads `.value` through `inspect.getattr_static` to avoid the warning
 - **`logging.py`**: Logger configuration for Esperanto
 
 ## Patterns

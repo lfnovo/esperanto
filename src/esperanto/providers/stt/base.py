@@ -278,7 +278,3 @@ class SpeechToTextModel(HttpConnectionMixin, ABC):
 
         # If not in config, use default
         return self._get_default_model()
-
-    def _clean_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
-        """Remove None values from config dictionary."""
-        return {k: v for k, v in config.items() if v is not None}

@@ -140,7 +140,6 @@ class PerplexityLanguageModel(LanguageModel):
 
     def _get_api_kwargs(
         self,
-        exclude_stream: bool = False,
         resolved_structured: Optional[ResolvedStructuredOutput] = None,
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
@@ -180,17 +179,11 @@ class PerplexityLanguageModel(LanguageModel):
                     continue
                 kwargs[key] = value
 
-        # Handle streaming parameter
-        if exclude_stream:
-            kwargs.pop("streaming", None)
-        elif "streaming" in kwargs:
-            kwargs["stream"] = kwargs.pop("streaming")
+        # The payload sets "stream" itself
+        kwargs.pop("streaming", None)
 
         if resolved_structured is None:
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
         # Preserve legacy behavior for json/json_object, add schema mode support.
         if resolved_structured:
             if resolved_structured.is_schema_mode:
@@ -360,10 +353,7 @@ class PerplexityLanguageModel(LanguageModel):
 
         should_stream = stream if stream is not None else self.streaming
         model_name = self.get_model_name()
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
@@ -371,7 +361,6 @@ class PerplexityLanguageModel(LanguageModel):
             )
 
         api_kwargs = self._get_api_kwargs(
-            exclude_stream=True,
             resolved_structured=resolved_structured,
             max_tokens=max_tokens,
             temperature=temperature,
@@ -474,10 +463,7 @@ class PerplexityLanguageModel(LanguageModel):
 
         should_stream = stream if stream is not None else self.streaming
         model_name = self.get_model_name()
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
@@ -485,7 +471,6 @@ class PerplexityLanguageModel(LanguageModel):
             )
 
         api_kwargs = self._get_api_kwargs(
-            exclude_stream=True,
             resolved_structured=resolved_structured,
             max_tokens=max_tokens,
             temperature=temperature,
@@ -577,10 +562,7 @@ class PerplexityLanguageModel(LanguageModel):
             ) from e
 
         model_kwargs: Dict[str, Any] = {}
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             if resolved_structured.is_schema_mode:
                 model_kwargs["response_format"] = resolved_structured.response_format
@@ -612,13 +594,9 @@ class PerplexityLanguageModel(LanguageModel):
         }
 
         # Reuse a separate pair so LangChain can outlive this provider.
-        try:
-            sync_client, async_client = self._create_langchain_http_clients()
-            langchain_kwargs["http_client"] = sync_client
-            langchain_kwargs["http_async_client"] = async_client
-        except (TypeError, AttributeError):
-            # httpx types might be mocked in tests, skip passing clients
-            pass
+        sync_client, async_client = self._create_langchain_http_clients()
+        langchain_kwargs["http_client"] = sync_client
+        langchain_kwargs["http_async_client"] = async_client
 
         # Ensure model name is set
         model_name = self.get_model_name()

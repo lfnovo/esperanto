@@ -451,34 +451,6 @@ async def test_achat_complete_streaming():
     assert chunks[2].choices[0].finish_reason == "stop"
 
 
-def test_api_kwargs_handling(anthropic_model):
-    """Test API kwargs handling."""
-    # Test temperature clamping
-    kwargs = anthropic_model._get_api_kwargs()
-    assert kwargs["temperature"] == 0.7  # Default
-
-    anthropic_model.temperature = 1.5
-    kwargs = anthropic_model._get_api_kwargs()
-    assert kwargs["temperature"] == 1.0  # Clamped to max
-
-    anthropic_model.temperature = -0.5
-    kwargs = anthropic_model._get_api_kwargs()
-    assert kwargs["temperature"] == 0.0  # Clamped to min
-
-    # Test max_tokens conversion
-    anthropic_model.max_tokens = "1000"
-    kwargs = anthropic_model._get_api_kwargs()
-    assert kwargs["max_tokens"] == 1000  # Converted to int
-
-    # Test streaming parameter
-    anthropic_model.streaming = True
-    kwargs = anthropic_model._get_api_kwargs()
-    assert kwargs["stream"] is True
-
-    kwargs = anthropic_model._get_api_kwargs(exclude_stream=True)
-    assert "stream" not in kwargs
-
-
 def test_to_langchain_with_custom_params():
     """Test LangChain conversion with custom parameters."""
     model = AnthropicLanguageModel(

@@ -225,15 +225,6 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
 
         return chunked
 
-    def _log_unsupported_feature(self, feature: str) -> None:
-        """Log when a feature isn't supported by this provider.
-
-        Args:
-            feature: Name of the unsupported feature.
-        """
-        # Silent logging - providers can override if they want to log
-        pass
-
     def _serialize_config_for_api(self, config: Dict[str, Any]) -> Dict[str, Any]:
         """Serialize config values for API calls.
 
