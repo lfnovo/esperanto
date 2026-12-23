@@ -220,6 +220,15 @@ The following APIs are targeted for removal in 3.0. See the
   queue a `Claude Code` run for approval. `cubic-dev-ai` covers automated PR
   review since #138. (#452)
 
+### Documentation
+
+- **Provider matrices match the factory registry.** The matrices in `README.md`
+  and `docs/providers/README.md` listed Mistral, xAI, Deepgram, Google and
+  OpenRouter capabilities as missing and left out some providers. Novita and
+  oMLX now have their own pages, every provider page is linked, and
+  `.env.example` and the configuration guide cover the providers they lacked.
+  (#391)
+
 ## [2.28.0] - 2026-10-03
 
 ### Added

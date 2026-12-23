@@ -165,19 +165,21 @@ pip install "langchain-mistralai>=1.1.1,<2.0.0"
 | Perplexity   | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | Transformers | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | ElevenLabs   | ❌          | ❌               | ❌                | ✅             | ✅             | ❌        |
-| Deepgram     | ❌          | ❌               | ❌                | ❌             | ✅             | ❌        |
+| Deepgram     | ❌          | ❌               | ❌                | ✅             | ✅             | ❌        |
 | Azure OpenAI | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
-| Mistral      | ✅          | ✅               | ❌                | ❌             | ❌             | ✅        |
+| Mistral      | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | DeepSeek     | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | SiliconFlow  | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | Voyage       | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | Jina         | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | Cohere       | ✅          | ✅               | ✅                | ❌             | ❌             | ✅        |
-| xAI          | ✅          | ❌               | ❌                | ❌             | ❌             | ❌        |
+| xAI          | ✅          | ❌               | ❌                | ❌             | ✅             | ❌        |
 | DashScope    | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | MiniMax      | ✅          | ❌               | ❌                | ❌             | ✅             | ✅        |
+| Novita       | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | Z.ai         | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
-| OpenRouter   | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
+| oMLX         | ✅          | ✅               | ❌                | ❌             | ❌             | ⚠️*       |
+| OpenRouter   | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | PayPerQ (PPQ)| ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | Eden AI      | ✅          | ✅               | ❌                | ❌             | ❌             | ✅        |
 

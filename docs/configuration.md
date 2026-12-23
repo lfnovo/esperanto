@@ -221,6 +221,13 @@ MINIMAX_BASE_URL=https://api.minimax.cn/v1
 
 → **[Full MiniMax Setup Guide](./providers/minimax.md)**
 
+#### Novita
+```bash
+NOVITA_API_KEY=...
+```
+
+→ **[Full Novita Setup Guide](./providers/novita.md)**
+
 #### Z.ai
 ```bash
 ZAI_API_KEY=...
@@ -234,6 +241,13 @@ OPENROUTER_API_KEY=...
 ```
 
 → **[Full OpenRouter Setup Guide](./providers/openrouter.md)**
+
+#### PayPerQ (PPQ)
+```bash
+PPQ_API_KEY=...
+```
+
+→ **[Full PayPerQ Setup Guide](./providers/ppq.md)**
 
 #### Jina
 ```bash
@@ -249,12 +263,26 @@ VOYAGE_API_KEY=...
 
 → **[Full Voyage Setup Guide](./providers/voyage.md)**
 
+#### Cohere
+```bash
+COHERE_API_KEY=...
+```
+
+→ **[Full Cohere Setup Guide](./providers/cohere.md)**
+
 #### ElevenLabs
 ```bash
 ELEVENLABS_API_KEY=...
 ```
 
 → **[Full ElevenLabs Setup Guide](./providers/elevenlabs.md)**
+
+#### Deepgram
+```bash
+DEEPGRAM_API_KEY=...
+```
+
+→ **[Full Deepgram Setup Guide](./providers/deepgram.md)**
 
 ### Enterprise Providers
 
@@ -335,6 +363,16 @@ HF_TOKEN=...
 No API key needed. Models downloaded from HuggingFace.
 
 → **[Full Transformers Setup Guide](./providers/transformers.md)**
+
+#### oMLX
+
+```bash
+OMLX_API_BASE=http://localhost:11435/v1
+```
+
+No API key needed. Requires a running oMLX server.
+
+→ **[Full oMLX Setup Guide](./providers/omlx.md)**
 
 #### OpenAI-Compatible
 

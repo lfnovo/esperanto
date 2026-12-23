@@ -2,7 +2,7 @@
 
 ## Overview
 
-Deepgram provides high-quality text-to-speech via its Aura model family. Aura-2 supports English, Spanish, French, German, Italian, Japanese, and Dutch voices; legacy Aura-1 voices are also available for English.
+Deepgram provides speech-to-text via its Nova models and high-quality text-to-speech via its Aura model family. Aura-2 supports English, Spanish, French, German, Italian, Japanese, and Dutch voices; legacy Aura-1 voices are also available for English.
 
 **Supported Capabilities:**
 
@@ -11,7 +11,7 @@ Deepgram provides high-quality text-to-speech via its Aura model family. Aura-2 
 | Language Models (LLM) | ❌ | Not available |
 | Embeddings | ❌ | Not available |
 | Reranking | ❌ | Not available |
-| Speech-to-Text | ❌ | Not available |
+| Speech-to-Text | ✅ | nova-3 (default), nova-2 and Whisper models |
 | Text-to-Speech | ✅ | Aura-2 and Aura-1 voice families |
 
 **Official Documentation:** https://developers.deepgram.com/docs/tts-overview
