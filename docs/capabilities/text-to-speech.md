@@ -29,36 +29,35 @@ speaker = AIFactory.create_text_to_speech(
     provider="elevenlabs",
     model_name="eleven_multilingual_v2",
     config={
-        "timeout": 300.0,
-        "voice": "default"
+        "timeout": 300.0
     }
 )
 ```
 
 ### Core Methods
 
-#### `generate_speech(text, voice=None, **kwargs)`
+#### `generate_speech(text, voice, output_file=None, **kwargs)`
 
-Synchronous speech generation returning audio bytes.
+Synchronous speech generation returning an `AudioResponse`.
 
 ```python
-# Generate audio bytes
-audio_bytes = speaker.generate_speech(
+# Generate audio
+response = speaker.generate_speech(
     text="Hello, this is a test of text to speech.",
     voice="alloy"  # Provider-specific voice
 )
 
 # Save to file
 with open("output.mp3", "wb") as f:
-    f.write(audio_bytes)
+    f.write(response.audio_data)
 ```
 
-#### `agenerate_speech(text, voice=None, **kwargs)`
+#### `agenerate_speech(text, voice, output_file=None, **kwargs)`
 
 Asynchronous speech generation (identical interface to `generate_speech`).
 
 ```python
-audio_bytes = await speaker.agenerate_speech(
+response = await speaker.agenerate_speech(
     text="Async speech generation",
     voice="shimmer"
 )
@@ -71,7 +70,6 @@ audio_bytes = await speaker.agenerate_speech(
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `timeout` | float | 300.0 | Request timeout in seconds (TTS can take longer) |
-| `voice` | str | Provider default | Default voice for speech generation |
 | `speed` | float | 1.0 | Speech rate (0.25 to 4.0, 1.0 = normal) |
 | `response_format` | str | "mp3" | Audio format: "mp3", "opus", "aac", "flac", "wav", "pcm" |
 
@@ -80,7 +78,8 @@ audio_bytes = await speaker.agenerate_speech(
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `text` | str | Required | Text to convert to speech (max length varies by provider) |
-| `voice` | str | Config default | Voice identifier (overrides config) |
+| `voice` | str | Required | Voice identifier |
+| `output_file` | str or Path | None | Also save the audio to this path |
 
 ## Available Voices
 
@@ -117,20 +116,28 @@ documentation. See the [OpenAI guide](../providers/openai.md#realtime-models).
 
 ## Response Structure
 
-All TTS providers return audio bytes directly:
+All TTS providers return standardized `AudioResponse` objects:
 
 ```python
 speaker = AIFactory.create_text_to_speech("openai", "tts-1")
 
-# Returns bytes object containing audio data
-audio_bytes = speaker.generate_speech("Hello world", voice="alloy")
+response = speaker.generate_speech("Hello world", voice="alloy")
 
-# Save directly to file
+response.audio_data      # Audio bytes
+response.content_type    # MIME type of the audio
+response.duration        # Duration in seconds (None if not reported)
+response.usage           # Usage statistics (None if not reported)
+response.model           # Model name used
+response.voice           # Voice used
+response.provider        # Provider name
+response.metadata        # Additional provider metadata
+
+# Save to file
 with open("speech.mp3", "wb") as f:
-    f.write(audio_bytes)
+    f.write(response.audio_data)
 
-# Or process in memory
-# ... audio processing libraries can use audio_bytes directly
+# Or let Esperanto save it
+speaker.generate_speech("Hello world", voice="alloy", output_file="speech.mp3")
 ```
 
 ## Audio Formats
@@ -182,7 +189,7 @@ text = "Welcome to Esperanto text to speech."
 audio = speaker.generate_speech(text, voice="nova")
 
 with open("welcome.mp3", "wb") as f:
-    f.write(audio)
+    f.write(audio.audio_data)
 
 print("Audio saved to welcome.mp3")
 ```
@@ -198,7 +205,7 @@ voices = ["alloy", "echo", "fable", "onyx", "nova", "shimmer"]
 for voice in voices:
     audio = speaker.generate_speech(text, voice=voice)
     with open(f"sample_{voice}.mp3", "wb") as f:
-        f.write(audio)
+        f.write(audio.audio_data)
 
 print(f"Generated {len(voices)} audio samples")
 ```
@@ -215,7 +222,7 @@ text = "This speech will be generated at 1.5 times normal speed."
 audio = speaker.generate_speech(text, voice="alloy")
 
 with open("fast_speech.mp3", "wb") as f:
-    f.write(audio)
+    f.write(audio.audio_data)
 ```
 
 ### Different Audio Formats
@@ -241,10 +248,10 @@ audio_opus = speaker_opus.generate_speech(text, voice="alloy")
 
 # Save both
 with open("high_quality.flac", "wb") as f:
-    f.write(audio_flac)
+    f.write(audio_flac.audio_data)
 
 with open("compressed.opus", "wb") as f:
-    f.write(audio_opus)
+    f.write(audio_opus.audio_data)
 ```
 
 ### Async Batch Generation
@@ -270,7 +277,7 @@ audio_files = await generate_all()
 # Save each chapter
 for i, audio in enumerate(audio_files, 1):
     with open(f"chapter_{i}.mp3", "wb") as f:
-        f.write(audio)
+        f.write(audio.audio_data)
 ```
 
 ### Long Text Processing
@@ -307,7 +314,7 @@ audio_chunks = []
 for i, chunk in enumerate(chunks):
     print(f"Processing chunk {i+1}/{len(chunks)}")
     audio = speaker.generate_speech(chunk, voice="alloy")
-    audio_chunks.append(audio)
+    audio_chunks.append(audio.audio_data)
 
 # Combine audio chunks (requires audio processing library)
 # Example with pydub:
@@ -328,7 +335,7 @@ from esperanto.factory import AIFactory
 speaker = AIFactory.create_text_to_speech("openai", "tts-1")
 
 text = "This audio will be played directly."
-audio_bytes = speaker.generate_speech(text, voice="nova")
+audio_bytes = speaker.generate_speech(text, voice="nova").audio_data
 
 # Play using pygame (example)
 # import pygame
@@ -356,7 +363,7 @@ try:
         voice="alloy"
     )
     with open("output.mp3", "wb") as f:
-        f.write(audio)
+        f.write(audio.audio_data)
 except ValueError as e:
     print(f"Invalid parameter: {e}")
 except Exception as e:

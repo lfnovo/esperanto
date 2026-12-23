@@ -157,8 +157,8 @@ speaker = AIFactory.create_text_to_speech("azure", "your-tts-deployment")
 ```python
 from esperanto.providers.llm.azure import AzureLanguageModel
 from esperanto.providers.embedding.azure import AzureEmbeddingModel
-from esperanto.providers.speech_to_text.azure import AzureSpeechToText
-from esperanto.providers.text_to_speech.azure import AzureTextToSpeech
+from esperanto.providers.stt.azure import AzureSpeechToTextModel
+from esperanto.providers.tts.azure import AzureTextToSpeechModel
 
 # Language model
 llm = AzureLanguageModel(
@@ -177,7 +177,7 @@ embedder = AzureEmbeddingModel(
 )
 
 # Speech-to-text
-stt = AzureSpeechToText(
+stt = AzureSpeechToTextModel(
     api_key="your-azure-key",
     azure_endpoint="https://your-resource.openai.azure.com/",
     api_version="2024-10-21",
@@ -185,7 +185,7 @@ stt = AzureSpeechToText(
 )
 
 # Text-to-speech
-tts = AzureTextToSpeech(
+tts = AzureTextToSpeechModel(
     api_key="your-azure-key",
     azure_endpoint="https://your-resource.openai.azure.com/",
     api_version="2024-10-21",

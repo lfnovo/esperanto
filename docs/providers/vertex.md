@@ -76,7 +76,7 @@ speaker = AIFactory.create_text_to_speech("vertex", "default")
 ```python
 from esperanto.providers.llm.vertex import VertexLanguageModel
 from esperanto.providers.embedding.vertex import VertexEmbeddingModel
-from esperanto.providers.text_to_speech.vertex import VertexTextToSpeech
+from esperanto.providers.tts.vertex import VertexTextToSpeechModel
 
 # Language model
 llm = VertexLanguageModel(
@@ -98,7 +98,7 @@ embedder = VertexEmbeddingModel(
 )
 
 # Text-to-speech
-tts = VertexTextToSpeech(
+tts = VertexTextToSpeechModel(
     model_name="default",
     config={
         "project": "your-project-id",
