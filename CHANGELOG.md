@@ -105,6 +105,11 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Jina, Voyage and Mistral: API errors keep the reason the provider gave. Only
+  bodies shaped like `{"error": {"message": ...}}` were read, so any other error,
+  such as Jina's and Voyage's `{"detail": "..."}` or Mistral's top-level
+  `message`, was reported as `Unknown error` or a bare `HTTP 400`. The response
+  body is now shown in that case.
 - Mistral: Magistral models return `message.content` as a list of `thinking`
   and `text` chunks. Esperanto stored the Python repr of that list in
   `content`, which broke `cleaned_content` and schema-mode structured output.
