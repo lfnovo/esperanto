@@ -344,6 +344,7 @@ class TestGoogleDiscovery:
         first, second = (call.kwargs["params"] for call in mock_get.call_args_list)
         assert "pageToken" not in first
         assert second["pageToken"] == "tok2"
+        assert first["pageSize"] == second["pageSize"] == 1000
         assert second["key"] == "test-key"
 
     def test_get_google_models_no_api_key(self):
@@ -1220,13 +1221,45 @@ class TestInstanceModelListing:
     def test_lists_more_than_the_default_page(
         self, create, provider, rows_key, size_param, default_size
     ):
-        rows = [{"id": f"m{i}", "name": f"m{i}"} for i in range(60)]
+        rows = [
+            {
+                "id": f"m{i}",
+                "name": f"m{i}",
+                "supportedGenerationMethods": ["generateContent", "embedContent"],
+            }
+            for i in range(60)
+        ]
+        sizes = []
 
         def handler(request: httpx.Request) -> httpx.Response:
             size = int(request.url.params.get(size_param, default_size))
+            sizes.append(size)
             return httpx.Response(200, json={rows_key: rows[:size]})
 
         model = create(provider, "some-model", config={"api_key": "test-key"})
         model.client = httpx.Client(transport=httpx.MockTransport(handler))
 
         assert [m.id for m in model._get_models()] == [row["id"] for row in rows]
+        assert sizes == [1000]
+
+    def test_google_language_model_lists_only_generative_models(self):
+        """The same rule as `get_google_models()`: no embedding or image models."""
+        rows = [
+            {
+                "name": "models/gemini-2.5-flash",
+                "supportedGenerationMethods": ["generateContent", "countTokens"],
+            },
+            {
+                "name": "models/gemini-embedding-001",
+                "supportedGenerationMethods": ["embedContent"],
+            },
+            {"name": "models/imagen-4.0-generate-001", "supportedGenerationMethods": ["predict"]},
+        ]
+        model = AIFactory.create_language(
+            "google", "gemini-2.5-flash", config={"api_key": "test-key"}
+        )
+        model.client = httpx.Client(
+            transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"models": rows}))
+        )
+
+        assert [m.id for m in model._get_models()] == ["gemini-2.5-flash"]

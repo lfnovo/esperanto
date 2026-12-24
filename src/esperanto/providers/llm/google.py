@@ -95,6 +95,7 @@ class GoogleLanguageModel(GeminiFormatMixin):
                     context_window=model.get("inputTokenLimit"),
                 )
                 for model in models_data.get("models", [])
+                if "generateContent" in model.get("supportedGenerationMethods", [])
             ]
         except Exception:
             # Fallback to known models if API call fails
