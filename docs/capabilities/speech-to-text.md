@@ -70,7 +70,7 @@ print(transcript)
 |-----------|------|---------|-------------|
 | `timeout` | float | 300.0 | Request timeout in seconds (STT operations take longer) |
 | `language` | str | None | Source language (ISO-639-1 code, e.g., "en", "es") |
-| `response_format` | str | "verbose_json" for Whisper models, otherwise "json" | Output format: "json", "text", "srt", "vtt", "verbose_json" |
+| `response_format` | str | "verbose_json" for Whisper models, otherwise "json" | Output format: "json", "text", "srt", "vtt", "verbose_json" (OpenAI, Azure, Groq and OpenAI-compatible only) |
 | `temperature` | float | 0.0 | Sampling temperature (0.0 = deterministic) |
 
 ### Method Parameters
