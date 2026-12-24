@@ -1,10 +1,11 @@
 """Voyage AI embedding model provider."""
 
 import os
-from typing import ClassVar, Dict, List
+from typing import Any, ClassVar, Dict, List
 
 import httpx
 
+from esperanto.common_types.task_type import EmbeddingTaskType
 from esperanto.providers.embedding.base import EmbeddingModel, Model
 from esperanto.utils.embedding import decode_embedding_batch
 
@@ -14,6 +15,15 @@ class VoyageEmbeddingModel(EmbeddingModel):
 
     # Voyage accepts up to 1000 inputs per embeddings request.
     MAX_BATCH_SIZE: ClassVar[int] = 1000
+
+    SUPPORTED_FEATURES = ["task_type", "output_dimensions"]
+    OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "output_dimension"
+
+    # Voyage only distinguishes queries from documents.
+    TASK_MAPPING = {
+        EmbeddingTaskType.RETRIEVAL_QUERY: "query",
+        EmbeddingTaskType.RETRIEVAL_DOCUMENT: "document",
+    }
 
     def __init__(self, **kwargs):
         """Initialize the model.
@@ -54,8 +64,14 @@ class VoyageEmbeddingModel(EmbeddingModel):
                 error_message = f"HTTP {response.status_code}: {response.text}"
             raise RuntimeError(f"Voyage API error: {error_message}")
 
-    # Voyage doesn't support advanced features, so we can use the base implementation
-    # which will automatically filter them out
+    def _get_api_kwargs(self) -> Dict[str, Any]:
+        """Get kwargs for API calls, with task_type sent as Voyage's input_type."""
+        kwargs = super()._get_api_kwargs()
+        kwargs.pop("task_type", None)
+        input_type = self.TASK_MAPPING.get(self.task_type)
+        if input_type:
+            kwargs.setdefault("input_type", input_type)
+        return kwargs
 
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts.

@@ -26,6 +26,9 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
     # base class uses it to auto-batch large inputs so switching providers never
     # breaks otherwise-correct user code (ARCHITECTURE.md "Hot-Swap-First Defaults").
     MAX_BATCH_SIZE: ClassVar[int] = 0
+    # Name of the provider's request field for ``output_dimensions``. Used by
+    # ``_get_api_kwargs`` when "output_dimensions" is in SUPPORTED_FEATURES.
+    OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "output_dimensions"
     CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = HttpConnectionMixin.CLIENT_CONFIG_KEYS | frozenset(
         {"model_name", "api_key", "base_url", "organization", "embed_batch_size", "_profile_name", "_config"}
     )
@@ -56,18 +59,23 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         self.output_dimensions = self._config.get("output_dimensions")
         self.truncate_at_max_length = self._config.get("truncate_at_max_length", True)
 
-        # Convert string task_type to enum if needed
-        if self.task_type and isinstance(self.task_type, str):
+        if self.task_type is not None:
+            self.task_type = self._parse_task_type(self.task_type)
+
+    @staticmethod
+    def _parse_task_type(task_type: Any) -> EmbeddingTaskType:
+        """Convert a configured task_type to the enum, or raise ``ValueError``."""
+        candidates = [task_type]
+        if isinstance(task_type, str):
+            # Accept underscores instead of dots for backward compatibility
+            candidates.append(task_type.replace("_", "."))
+        for candidate in candidates:
             try:
-                self.task_type = EmbeddingTaskType(self.task_type)
+                return EmbeddingTaskType(candidate)
             except ValueError:
-                # Try with underscore to dot conversion for backward compatibility
-                try:
-                    normalized_task = self.task_type.replace("_", ".")
-                    self.task_type = EmbeddingTaskType(normalized_task)
-                except ValueError:
-                    # Invalid task type, use default behavior
-                    self.task_type = None
+                continue
+        valid = ", ".join(repr(task.value) for task in EmbeddingTaskType)
+        raise ValueError(f"Invalid task_type {task_type!r}. Valid values: {valid}")
 
     @abstractmethod
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
@@ -285,42 +293,53 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         # Filter out unsupported advanced features
         kwargs = self._filter_unsupported_params(kwargs)
 
+        # Send output_dimensions under the provider's own field name. A field
+        # already set by its native name in the config wins.
+        output_dimensions = kwargs.pop("output_dimensions", None)
+        if output_dimensions is not None:
+            kwargs.setdefault(self.OUTPUT_DIMENSIONS_PARAM, output_dimensions)
+
         # Serialize enums to string values
         kwargs = self._serialize_config_for_api(kwargs)
 
         return kwargs
+
+    def _max_embed_batch_size(self) -> int:
+        """Return the provider's ceiling, or zero when it has no ceiling."""
+        return self.MAX_BATCH_SIZE
 
     def _get_embed_batch_size(self) -> Optional[int]:
         """Resolve the effective number of texts to send per embedding request.
 
         Returns the batch size, or ``None`` when no chunking should be applied
         (the whole input goes in a single request). The provider ceiling comes
-        from ``MAX_BATCH_SIZE`` (0 = no cap); users may lower it via
+        from ``_max_embed_batch_size()`` (0 = no cap); users may lower it via
         ``config={"embed_batch_size": N}``.
 
         Resolution rules:
-        - unset → ``MAX_BATCH_SIZE`` (or ``None`` when that is 0);
-        - ``N > MAX_BATCH_SIZE`` → silently clamped to ``MAX_BATCH_SIZE`` with a
-          ``logging.debug`` message (a request-shape sanitize, not a feature drop);
-        - ``N <= 0`` → ``ValueError``.
+        - unset → the ceiling from ``_max_embed_batch_size()`` (or ``None`` if zero);
+        - ``N`` above the ceiling → clamped to the ceiling with a
+          ``logging.debug`` message;
+        - ``N`` not a positive integer → ``ValueError``.
         """
+        ceiling = self._max_embed_batch_size()
         override = self._config.get("embed_batch_size")
         if override is not None:
             if not isinstance(override, int) or isinstance(override, bool) or override <= 0:
                 raise ValueError(
                     f"embed_batch_size must be a positive integer, got {override!r}"
                 )
-            if 0 < self.MAX_BATCH_SIZE < override:
+            if 0 < ceiling < override:
                 logging.debug(
-                    "embed_batch_size=%s exceeds %s MAX_BATCH_SIZE=%s; clamping to %s",
+                    "embed_batch_size=%s exceeds %s batch ceiling=%s; clamping to %s",
                     override,
                     type(self).__name__,
-                    self.MAX_BATCH_SIZE,
-                    self.MAX_BATCH_SIZE,
+                    ceiling,
+                    ceiling,
                 )
-                return self.MAX_BATCH_SIZE
+                return ceiling
             return override
-        return self.MAX_BATCH_SIZE if self.MAX_BATCH_SIZE > 0 else None
+        return ceiling if ceiling > 0 else None
 
     def _iter_embed_batches(self, texts: List[str]) -> Iterator[List[str]]:
         """Yield successive slices of ``texts`` respecting the resolved batch size.

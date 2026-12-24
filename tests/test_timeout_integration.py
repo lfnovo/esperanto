@@ -393,10 +393,11 @@ class TestRealProviderTimeoutIntegration:
 
             # Mock environment variable for API key
             with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}):
-                OpenAILanguageModel(
+                model = OpenAILanguageModel(
                     model_name="gpt-3.5-turbo",
                     config={"timeout": 150.0}
                 )
+                _ = model.client, model.async_client
 
                 # Verify httpx clients were called with correct timeout and SSL verify
                 mock_client.assert_called_once_with(timeout=150.0, verify=True)
@@ -413,10 +414,11 @@ class TestRealProviderTimeoutIntegration:
             from esperanto.providers.embedding.openai import OpenAIEmbeddingModel
 
             with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}):
-                OpenAIEmbeddingModel(
+                model = OpenAIEmbeddingModel(
                     model_name="text-embedding-3-small",
                     config={"timeout": 180.0}
                 )
+                _ = model.client, model.async_client
 
                 mock_client.assert_called_once_with(timeout=180.0, verify=True)
                 mock_async_client.assert_called_once_with(timeout=180.0, verify=True)
@@ -432,10 +434,11 @@ class TestRealProviderTimeoutIntegration:
             from esperanto.providers.stt.openai import OpenAISpeechToTextModel
 
             with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}):
-                OpenAISpeechToTextModel(
+                model = OpenAISpeechToTextModel(
                     model_name="whisper-1",
                     timeout=450.0  # STT uses direct parameter
                 )
+                _ = model.client, model.async_client
 
                 mock_client.assert_called_once_with(timeout=450.0, verify=True)
                 mock_async_client.assert_called_once_with(timeout=450.0, verify=True)

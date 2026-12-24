@@ -129,6 +129,17 @@ Some keys are stripped from `extra_body` before being sent to vLLM and must be p
 
 If you include any of these inside `extra_body`, they are dropped with a debug log; everything else passes through unchanged.
 
+## LangChain
+
+`to_langchain()` forwards the instance-level `extra_body` to `ChatOpenAI(extra_body=...)`, with the same reserved keys stripped, so vLLM receives the same extra fields through LangChain:
+
+```python
+langchain_model = model.to_langchain()
+response = langchain_model.invoke("Hello!")  # sends top_k, repetition_penalty, ...
+```
+
+Per-call `extra_body` only applies to `chat_complete` / `achat_complete`.
+
 ## See Also
 
 - [OpenAI-Compatible Provider](./openai-compatible.md) — full `extra_body` docs and other advanced features

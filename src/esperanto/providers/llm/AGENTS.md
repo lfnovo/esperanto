@@ -41,7 +41,7 @@ All providers inherit from `LanguageModel` (`base.py`) and must:
    - Call `super().__post_init__()` first
    - Set `api_key` from parameter or environment variable
    - Set `base_url` (use default if not provided)
-   - Call `self._create_http_clients()` last to initialize httpx clients with timeout/SSL settings
+   - Call `self._create_http_clients()` last to initialize client state
 
 3. **Error Handling**:
    - Implement `_handle_error()` to parse provider-specific error responses
@@ -70,10 +70,10 @@ def __post_init__(self):
     super().__post_init__()
     self.api_key = self.api_key or os.getenv("PROVIDER_API_KEY")
     self.base_url = self.base_url or "https://api.provider.com/v1"
-    self._create_http_clients()  # Creates self.client and self.async_client
+    self._create_http_clients()  # Initializes state; default clients are created on first use
 ```
 
-`_create_http_clients()` (from `HttpConnectionMixin`, `utils/connect.py`) handles timeout and SSL configuration.
+`HttpConnectionMixin` (`utils/connect.py`) applies timeout and SSL configuration when it creates a default client. Injected clients retain their caller-provided settings.
 
 ### Streaming Implementation
 
@@ -190,9 +190,18 @@ Anthropic `none` disables tools even when parallel calls are
 disabled. A parallel restriction alone uses `auto`.
 
 Anthropic forced tool choice: models matching `_NO_FORCED_TOOL_CHOICE_PREFIXES`
-(Opus 5.5, Sonnet 5.5, Fable 5.1, Mythos 5.1) reject `tool_choice` "any"/"tool"
+(Opus 5.5, Sonnet 5.5, Fable 5.1, Mythos 5.1, Fable 5.2, Mythos 5.2) reject `tool_choice` "any"/"tool"
 with a 400; `_convert_tool_choice_to_anthropic()` sends "auto" instead and warns.
 Add new model ids there when Anthropic ships more models with this restriction.
+
+Anthropic sampling parameters: Claude 5 and newer (every family, matched by
+generation in `_rejects_sampling_params()`, not by a prefix list) reject
+`temperature` (any value other than 1.0) and `top_p` with a 400.
+`_create_request_payload()` and `to_langchain()` send neither and call `_warn_dropped_sampling_params()`, which
+warns about the value an older model would have received (`temperature`
+clamped to 0-1, or `top_p` when `temperature` is `None`). A temperature that
+clamps to 1.0 is not reported. Claude 4.x and older keep the temperature-wins
+mutual-exclusivity rule.
 
 **Provider implementations must:**
 
@@ -264,3 +273,10 @@ system-to-user rewrite. In `to_langchain()`, keep explicit `None` sampling
 values after `_clean_config()` so LangChain cannot fill sampling defaults.
 The native default-850 omission and LangChain's configured-limit behavior remain
 distinct. Offline regression coverage lives in `tests/providers/llm/test_openai_gpt6.py`.
+
+Azure uses the same GPT-6 name boundaries on `deployment_name`, ignoring case.
+Keep explicit `None` sampling values after cleaning LangChain kwargs for GPT-6
+and preserve `temperature=1` for older reasoning deployments. For GPT-6,
+LangChain prioritizes explicit `max_completion_tokens` over `max_tokens`,
+then falls back to the non-default instance limit. See
+`tests/providers/llm/test_azure_gpt6.py`.

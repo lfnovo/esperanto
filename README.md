@@ -11,7 +11,7 @@ Esperanto is a powerful Python library that provides a unified interface for int
 ## Why Esperanto? 🚀
 
 **🪶 Ultra-Lightweight Architecture**
-- **Direct HTTP Communication**: All providers communicate directly via HTTP APIs using `httpx` - no bulky vendor SDKs required
+- **Direct API Communication**: API-backed providers talk to their APIs directly, over HTTP with `httpx` or, where an API requires it (OpenAI's Realtime text-to-speech), over a WebSocket with `websockets` - no bulky vendor SDKs required
 - **Minimal Dependencies**: Unlike LangChain and similar frameworks, Esperanto has a tiny footprint with zero overhead layers
 - **Production-Ready Performance**: Direct API calls mean faster response times and lower memory usage
 
@@ -119,6 +119,19 @@ This installs:
 - `scikit-learn` - Advanced embedding features
 - `numpy` - Numerical computations
 - `mxbai-rerank` - Mixedbread v2 reranking
+
+**MP3 from OpenAI's Realtime models**
+
+OpenAI's Realtime text-to-speech models (for example `gpt-realtime-2.1-mini`,
+used through the `openai` provider) return raw audio. MP3, the default format,
+needs the mp3 extra; WAV and PCM work without it:
+
+```bash
+pip install "esperanto[mp3]"
+```
+
+This installs:
+- `lameenc` - A small MP3 encoder
 
 **LangChain Integration**
 
@@ -245,6 +258,7 @@ for model in claude_models:
 # Example output:
 # claude-opus-5-5 - Context: 1000000 tokens
 # claude-sonnet-5-5 - Context: 1000000 tokens
+# claude-fable-5-2 - Context: 1000000 tokens
 # claude-fable-5-1 - Context: 1000000 tokens
 # ...
 
@@ -394,22 +408,21 @@ documents = [
 # All reranking responses follow this structure
 response = reranker.rerank(query, documents, top_k=2)
 print(response.results[0].document)          # Highest ranked document
-print(response.results[0].relevance_score)   # Normalized 0-1 relevance score
+print(response.results[0].relevance_score)   # 0-1; scaling depends on the provider (docs/capabilities/reranking.md)
 print(response.results[0].index)             # Original document index
 print(response.model)                        # The model used
 ```
 
 ### Task-Aware Embeddings 🎯
 
-Esperanto supports advanced task-aware embeddings that optimize vector representations for specific use cases. This works across **all embedding providers** through a universal interface:
+Esperanto supports advanced task-aware embeddings that optimize vector representations for specific use cases. Providers that support them share one interface:
 
 ```python
 from esperanto.factory import AIFactory
 from esperanto.common_types.task_type import EmbeddingTaskType
 
-# Task-optimized embeddings work with ANY provider
 model = AIFactory.create_embedding(
-    provider="jina",  # Also works with: "openai", "google", "transformers", etc.
+    provider="jina",  # Also works with: "google", "vertex", "voyage", "cohere", "transformers"
     model_name="jina-embeddings-v3",
     config={
         "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Optimize for search queries
@@ -436,9 +449,10 @@ embeddings = model.embed([query])
 **Provider Support:**
 - **Jina**: Native API support for all features
 - **Google**: Native task type translation to Gemini API
-- **OpenAI**: Task optimization via intelligent text prefixes
+- **Vertex**: Same native task types as Google
+- **Voyage**, **Cohere**: Native `input_type` for the task types they support
 - **Transformers**: Local emulation with task-specific processing
-- **Others**: Graceful degradation with consistent interface
+- **Others**: Accept `task_type` but do not use it
 
 The standardized response objects ensure consistency across different providers, making it easy to:
 - Switch between providers without changing your application code

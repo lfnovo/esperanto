@@ -16,6 +16,9 @@ class OllamaEmbeddingModel(EmbeddingModel):
     # request by default (users may still lower it via embed_batch_size).
     MAX_BATCH_SIZE: ClassVar[int] = 0
 
+    SUPPORTED_FEATURES = ["output_dimensions"]
+    OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "dimensions"
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 

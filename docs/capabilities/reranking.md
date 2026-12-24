@@ -21,7 +21,8 @@ from esperanto.factory import AIFactory
 # Basic usage
 reranker = AIFactory.create_reranker(
     provider="jina",
-    model_name="jina-reranker-v2-base-multilingual"
+    model_name="jina-reranker-v2-base-multilingual",
+    config={"normalize_scores": False},
 )
 
 # With configuration
@@ -77,6 +78,7 @@ response = await reranker.arerank(query, documents, top_k=2)
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
+| `normalize_scores` | bool | True in 2.x | Cohere, Jina and Voyage only. Set explicitly to avoid a deprecation warning. |
 | `timeout` | float | 60.0 | Request timeout in seconds |
 
 ## Response Structure
@@ -88,7 +90,7 @@ response = reranker.rerank(query, documents, top_k=3)
 
 # Results are pre-sorted by relevance score (highest first)
 response.results[0].document           # Most relevant document text
-response.results[0].relevance_score    # Normalized score (0-1)
+response.results[0].relevance_score    # Relevance score (0-1)
 response.results[0].index              # Original position in input list
 
 # Metadata
@@ -102,10 +104,23 @@ for result in response.results:
 
 ### Relevance Scores
 
-- **Range**: 0.0 to 1.0 (normalized across providers)
-- **Interpretation**: Higher scores indicate greater relevance
-- **Ordering**: Results are always sorted by score (descending)
-- **Comparison**: Scores are relative within a single rerank call
+Scores range from 0 to 1. Higher scores indicate greater relevance.
+Results are ordered from highest to lowest. The same score can mean different things across providers.
+
+For Cohere, Jina and Voyage, choose a policy when creating the reranker.
+
+- `config={"normalize_scores": False}` keeps the provider's score. For example,
+  a score of 0.90 stays 0.90 even if the provider returns fewer results.
+  Tune thresholds for the provider and model.
+- `config={"normalize_scores": True}` rescales the returned scores within
+  each call. Scores of 0.91, 0.90 and 0.89 become 1, 0.5 and 0. With only
+  the top two, they become 1 and 0. If all scores are equal or there is
+  only one result, each result receives 0.5.
+
+Omitting the option in 2.x keeps per-call scaling and emits a
+`DeprecationWarning` at construction. The default changes to `False` in 3.0.
+Transformers always rescales scores within a call because its raw scores can
+be unbounded.
 
 ## Provider Selection
 
@@ -124,7 +139,7 @@ for result in response.results:
 ```python
 from esperanto.factory import AIFactory
 
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual")
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 
 query = "How to train neural networks?"
 documents = [
@@ -155,7 +170,7 @@ query = "What causes climate change?"
 candidates = [...]  # Initial retrieval results
 
 # Step 2: Rerank to get best matches
-reranker = AIFactory.create_reranker("voyage", "rerank-1")
+reranker = AIFactory.create_reranker("voyage", "rerank-1", config={"normalize_scores": False})
 reranked = reranker.rerank(query, candidates, top_k=5)
 
 # Step 3: Use top results as context for LLM
@@ -205,7 +220,9 @@ results = await rerank_all()
 ### Score Filtering
 
 ```python
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual")
+reranker = AIFactory.create_reranker(
+    "jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False}
+)
 
 query = "Python web frameworks"
 documents = [
@@ -218,7 +235,7 @@ documents = [
 
 response = reranker.rerank(query, documents)
 
-# Filter by relevance threshold
+# Choose a threshold using representative queries for this model
 threshold = 0.5
 relevant_docs = [
     r for r in response.results
@@ -249,7 +266,8 @@ providers = [
 ]
 
 for provider, model in providers:
-    reranker = AIFactory.create_reranker(provider, model)
+    config = {"normalize_scores": True} if provider != "transformers" else {}
+    reranker = AIFactory.create_reranker(provider, model, config=config)
     response = reranker.rerank(query, documents)
 
     print(f"\n{provider} ({model}):")
@@ -279,7 +297,7 @@ embedder = AIFactory.create_embedding("openai", "text-embedding-3-small")
 # ... retrieve top 50-100 candidates
 
 # 2. Refine with reranker (slower, accurate)
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual")
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 final_results = reranker.rerank(query, candidates, top_k=5)
 
 # 3. Use top results

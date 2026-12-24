@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 import time
 import uuid
 import warnings
@@ -54,6 +55,7 @@ if TYPE_CHECKING:
 ANTHROPIC_MODELS = (
     ("claude-opus-5-5", 1_000_000),
     ("claude-sonnet-5-5", 1_000_000),
+    ("claude-fable-5-2", 1_000_000),
     ("claude-fable-5-1", 1_000_000),
     ("claude-opus-5", 1_000_000),
     ("claude-sonnet-5", 1_000_000),
@@ -69,12 +71,57 @@ _NO_FORCED_TOOL_CHOICE_PREFIXES = (
     "claude-sonnet-5-5",
     "claude-fable-5-1",
     "claude-mythos-5-1",
+    "claude-fable-5-2",
+    "claude-mythos-5-2",
 )
 
 
 def _rejects_forced_tool_choice(model_name: str) -> bool:
     """Whether the model rejects tool_choice "any" / "tool"."""
     return bool(model_name) and model_name.startswith(_NO_FORCED_TOOL_CHOICE_PREFIXES)
+
+
+# Claude model generation, from current ids ("claude-sonnet-5-5",
+# "claude-haiku-4-5-20251001") and legacy ones ("claude-3-5-sonnet-20241022").
+_CLAUDE_GENERATION = re.compile(r"^claude-(?:[a-z]+-)?(\d{1,2})(?!\d)")
+
+# Claude 5 and newer reject temperature (other than 1.0) and top_p with a 400.
+# Matched by generation so new 5.x releases are covered without a code change.
+_FIRST_GENERATION_WITHOUT_SAMPLING = 5
+
+
+def _rejects_sampling_params(model_name: str) -> bool:
+    """Whether the model rejects the temperature and top_p sampling parameters."""
+    match = _CLAUDE_GENERATION.match(model_name or "")
+    return match is not None and int(match.group(1)) >= _FIRST_GENERATION_WITHOUT_SAMPLING
+
+
+def _warn_dropped_sampling_params(
+    model_name: str,
+    temperature: Optional[float],
+    top_p: Optional[float],
+    stacklevel: int,
+) -> None:
+    """Warn that a sampling value was dropped for a model that rejects them.
+
+    Reports the value an older model would have received: ``temperature`` when
+    set (clamped to 0-1, as the request builder does), otherwise ``top_p`` (the
+    two are never sent together). A temperature that clamps to 1.0 is the
+    model's own default, so dropping it changes nothing and is not reported,
+    and neither is a ``top_p`` that the temperature-wins rule already dropped.
+    """
+    if temperature is not None:
+        clamped = max(0.0, min(1.0, float(temperature)))
+        dropped = f"temperature={clamped}" if clamped != 1.0 else None
+    else:
+        dropped = f"top_p={top_p}" if top_p is not None else None
+    if dropped:
+        warnings.warn(
+            f"Anthropic model '{model_name}' does not accept temperature or top_p; "
+            f"dropping {dropped} and using the model's default sampling.",
+            UserWarning,
+            stacklevel=stacklevel + 1,
+        )
 
 
 # Anthropic stop_reason values mapped to the OpenAI finish_reason vocabulary
@@ -650,9 +697,14 @@ class AnthropicLanguageModel(LanguageModel):
         if system_message:
             payload["system"] = system_message
 
-        # Anthropic does not allow both temperature and top_p to be set
-        # Prioritize temperature if both are provided
-        if effective_temperature is not None:
+        # Claude 5+ rejects sampling parameters: send neither.
+        # Older models do not allow both temperature and top_p: prioritize
+        # temperature if both are provided.
+        if _rejects_sampling_params(payload["model"]):
+            _warn_dropped_sampling_params(
+                payload["model"], effective_temperature, effective_top_p, stacklevel=3
+            )
+        elif effective_temperature is not None:
             if effective_top_p is not None:
                 logger.debug(
                     "Dropping top_p — Anthropic recommends setting only temperature OR top_p, not both."
@@ -735,6 +787,11 @@ class AnthropicLanguageModel(LanguageModel):
                 to use ``top_p`` exclusively, construct the model without
                 ``temperature`` (or set ``model.temperature = None``) before
                 calling chat_complete.
+
+                Claude 5 and newer models reject both parameters, so neither
+                is sent to them. A ``UserWarning`` names the dropped values,
+                except the default ``temperature=1.0``, which is the model's
+                own default.
 
         Returns:
             Either a ChatCompletion or a Generator yielding ChatCompletionChunks
@@ -852,6 +909,11 @@ class AnthropicLanguageModel(LanguageModel):
                 to use ``top_p`` exclusively, construct the model without
                 ``temperature`` (or set ``model.temperature = None``) before
                 calling chat_complete.
+
+                Claude 5 and newer models reject both parameters, so neither
+                is sent to them. A ``UserWarning`` names the dropped values,
+                except the default ``temperature=1.0``, which is the model's
+                own default.
 
         Returns:
             Either a ChatCompletion or an AsyncGenerator yielding ChatCompletionChunks
@@ -981,7 +1043,11 @@ class AnthropicLanguageModel(LanguageModel):
         if model_kwargs:
             kwargs["model_kwargs"] = model_kwargs
 
-        if self.temperature is not None:
+        if _rejects_sampling_params(model_name):
+            _warn_dropped_sampling_params(
+                model_name, self.temperature, self.top_p, stacklevel=2
+            )
+        elif self.temperature is not None:
             kwargs["temperature"] = self.temperature
         elif self.top_p is not None:
             kwargs["top_p"] = self.top_p

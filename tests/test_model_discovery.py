@@ -102,6 +102,24 @@ class TestOpenAIDiscovery:
 
         assert len(models) == 4
 
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_get_openai_tts_models_include_realtime(self, mock_get):
+        """Realtime models are served by the `openai` TTS provider (#365)."""
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "data": [
+                {"id": "gpt-4", "owned_by": "openai"},
+                {"id": "tts-1", "owned_by": "openai"},
+                {"id": "gpt-realtime-2.1-mini", "owned_by": "openai"},
+            ]
+        }
+        mock_get.return_value = mock_response
+
+        models = get_openai_models(api_key="test-key", model_type="text_to_speech")
+
+        assert [m.id for m in models] == ["tts-1", "gpt-realtime-2.1-mini"]
+
     def test_get_openai_models_no_api_key(self):
         """Test that ValueError is raised when API key is missing."""
         with patch.dict(os.environ, {}, clear=True):
@@ -227,6 +245,7 @@ class TestAnthropicDiscovery:
         assert windows == {
             "claude-opus-5-5": 1_000_000,
             "claude-sonnet-5-5": 1_000_000,
+            "claude-fable-5-2": 1_000_000,
             "claude-fable-5-1": 1_000_000,
             "claude-opus-5": 1_000_000,
             "claude-sonnet-5": 1_000_000,

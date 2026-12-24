@@ -324,7 +324,7 @@ This is the most common type of contribution. To keep Esperanto maintainable, we
 
 | Scenario | What to do |
 |----------|------------|
-| **OpenAI-compatible, no extra dependency** (just a different base_url and API key) | Add a profile in `src/esperanto/providers/llm/profiles.py`. We accept these for providers with demonstrated adoption (public docs, active pricing page, presence in LLM benchmarks/rankings). Profiles are ~6 lines of config, so the maintenance cost is minimal. |
+| **OpenAI-compatible, no extra dependency** (just a different base_url and API key) | Add a profile in `src/esperanto/providers/llm/profiles.py`. We accept these for providers that meet the [notability bar](decisions/D-009-provider-notability-bar.md) (supported by other major libraries, public evidence of adoption, public docs, and a commitment to maintain the code). Profiles are ~6 lines of config, so the maintenance cost is minimal. |
 | **Requires a new SDK dependency** (e.g., a provider-specific Python package) | The SDK must have **>500k monthly downloads on PyPI** consistently over 3+ months. This ensures we're not taking on maintenance burden for niche dependencies. |
 | **OpenAI-compatible but needs custom behavior** (custom headers, special error handling, unique parameters) | Open an issue first. May justify a class extending `OpenAICompatibleLanguageModel`, but we'll evaluate case by case. |
 | **Fundamentally different API** (non-OpenAI message format, unique auth) | Open an issue first. Needs a first-class provider class. Must meet the SDK download threshold if it adds a dependency. |

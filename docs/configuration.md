@@ -82,7 +82,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 ```python
 model = AIFactory.create_language("anthropic", "claude-sonnet-5", config={
     "api_key": "sk-ant-...",  # Or from env var
-    "temperature": 0.7,
+    "temperature": 0.7,  # Not sent to Claude 5+ (dropped with a warning)
     "max_tokens": 1000,
     "timeout": 60.0
 })
@@ -639,9 +639,9 @@ embedder = AIFactory.create_embedding(
         "embed_batch_size": 32, # Texts per request (clamped to the provider max)
 
         # Advanced (provider-specific)
-        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Jina, Google
+        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Jina, Google, Vertex, Voyage, Cohere, Transformers
         "late_chunking": True,  # Jina only
-        "output_dimensions": 512,  # Jina, OpenAI (some models)
+        "output_dimensions": 512,  # All providers (the model must support it)
 
         # Authentication
         "api_key": "...",
@@ -656,6 +656,7 @@ reranker = AIFactory.create_reranker(
     provider="jina",
     model_name="jina-reranker-v2-base-multilingual",
     config={
+        "normalize_scores": False,
         "timeout": 60.0,
         "api_key": "...",
     }

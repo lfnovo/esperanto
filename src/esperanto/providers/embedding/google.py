@@ -15,8 +15,8 @@ class GoogleEmbeddingModel(EmbeddingModel):
     # Gemini's :batchEmbedContents endpoint accepts up to 250 requests per call.
     MAX_BATCH_SIZE: ClassVar[int] = 250
 
-    # Google supports native task types
-    SUPPORTED_FEATURES = ["task_type"]
+    # Google supports native task types and output dimensions
+    SUPPORTED_FEATURES = ["task_type", "output_dimensions"]
 
     # Task type mapping from universal enum to Gemini API values
     GEMINI_TASK_MAPPING = {
@@ -183,6 +183,8 @@ class GoogleEmbeddingModel(EmbeddingModel):
         }
         if gemini_task_type:
             request["task_type"] = gemini_task_type
+        if self.output_dimensions is not None:
+            request["output_dimensionality"] = self.output_dimensions
         return request
 
     def _get_default_model(self) -> str:

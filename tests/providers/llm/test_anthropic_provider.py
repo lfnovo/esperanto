@@ -574,6 +574,7 @@ def test_temperature_takes_precedence_over_top_p():
     # Create model with both temperature and top_p
     model = AnthropicLanguageModel(
         api_key="test-key",
+        model_name="claude-haiku-4-5-20251001",
         temperature=0.8,
         top_p=0.95
     )
@@ -597,6 +598,7 @@ def test_top_p_used_when_temperature_not_set():
     # Note: We need to explicitly set temperature to None to avoid the default value
     model = AnthropicLanguageModel(
         api_key="test-key",
+        model_name="claude-haiku-4-5-20251001",
         temperature=None,
         top_p=0.95
     )
@@ -1326,6 +1328,7 @@ def test_fallback_model_list_includes_current_generation():
 
     assert windows["claude-opus-5-5"] == 1_000_000
     assert windows["claude-sonnet-5-5"] == 1_000_000
+    assert windows["claude-fable-5-2"] == 1_000_000
     assert windows["claude-fable-5-1"] == 1_000_000
     assert windows["claude-haiku-4-5-20251001"] == 200_000
     assert model._get_default_model() in windows
@@ -1530,6 +1533,8 @@ NO_FORCED_TOOL_CHOICE_MODELS = [
     "claude-sonnet-5-5",
     "claude-fable-5-1",
     "claude-mythos-5-1",
+    "claude-fable-5-2",
+    "claude-mythos-5-2",
 ]
 FORCED_TOOL_CHOICES = [
     "required",
@@ -1683,3 +1688,257 @@ def test_older_models_keep_forced_tool_choice(model_name, tool_choice, expected,
         model.chat_complete([{"role": "user", "content": "Hi"}], tools=sample_tools, tool_choice=tool_choice)
 
     assert model.client.post.call_args[1]["json"]["tool_choice"] == expected
+
+
+# ---------------------------------------------------------------------------
+# Sampling parameters on Claude 5+ (#459)
+#
+# Claude 5 and newer reject temperature (other than 1.0) and top_p with a 400,
+# so Esperanto sends neither and warns when it drops a value the caller chose.
+# ---------------------------------------------------------------------------
+
+NO_SAMPLING_MODELS = [
+    "claude-sonnet-5",
+    "claude-opus-5",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+    "claude-fable-5-1",
+    "claude-fable-5-2",
+    "claude-mythos-5-2",
+    "claude-opus-5-6",
+    "claude-sonnet-5-6-20261201",
+    "claude-opus-6",
+]
+SAMPLING_MODELS = [
+    "claude-haiku-4-5-20251001",
+    "claude-sonnet-4-5-20250929",
+    "claude-opus-4-5-20251101",
+    "claude-3-5-sonnet-20241022",
+    "claude-3-opus-20240229",
+]
+MESSAGES = [{"role": "user", "content": "Hi"}]
+
+
+def _sampling_model(model_name, **params):
+    model = _tool_model(model_name, _text_response())
+    for name, value in params.items():
+        setattr(model, name, value)
+    return model
+
+
+@pytest.mark.parametrize("model_name", NO_SAMPLING_MODELS)
+def test_claude_5_payload_omits_sampling_params(model_name):
+    model = _sampling_model(model_name, temperature=0.2, top_p=0.9)
+
+    with pytest.warns(UserWarning, match="does not accept temperature or top_p") as record:
+        model.chat_complete(MESSAGES)
+
+    payload = model.client.post.call_args.kwargs["json"]
+    assert "temperature" not in payload
+    assert "top_p" not in payload
+    message = str(record[0].message)
+    assert model_name in message
+    # top_p was never sent alongside temperature, so only temperature is reported
+    assert "dropping temperature=0.2 and" in message
+    assert "top_p=0.9" not in message
+    # stacklevel points at the caller, not at Esperanto internals
+    assert record[0].filename == __file__
+
+
+@pytest.mark.asyncio
+async def test_claude_5_async_payload_omits_sampling_params():
+    model = _sampling_model("claude-sonnet-5", temperature=0.2)
+
+    with pytest.warns(UserWarning, match="temperature=0.2") as record:
+        await model.achat_complete(MESSAGES)
+
+    payload = model.async_client.post.call_args.kwargs["json"]
+    assert "temperature" not in payload
+    assert "top_p" not in payload
+    assert record[0].filename == __file__
+
+
+@pytest.mark.parametrize("async_call", [False, True])
+async def test_claude_5_per_call_temperature_is_dropped(async_call):
+    model = _sampling_model("claude-opus-5-5")
+
+    with pytest.warns(UserWarning, match="temperature=0.3"):
+        if async_call:
+            await model.achat_complete(MESSAGES, temperature=0.3)
+        else:
+            model.chat_complete(MESSAGES, temperature=0.3)
+
+    client = model.async_client if async_call else model.client
+    assert "temperature" not in client.post.call_args.kwargs["json"]
+
+
+def test_claude_5_top_p_alone_warns():
+    model = _sampling_model("claude-sonnet-5", temperature=None, top_p=0.9)
+
+    with pytest.warns(UserWarning, match="dropping top_p=0.9 and") as record:
+        model.chat_complete(MESSAGES)
+
+    assert "temperature=" not in str(record[0].message)
+    payload = model.client.post.call_args.kwargs["json"]
+    assert "temperature" not in payload
+    assert "top_p" not in payload
+
+
+@pytest.mark.parametrize("async_call", [False, True])
+@pytest.mark.parametrize(
+    "temperature,top_p", [(1.0, 0.9), (1, None), (None, None)]
+)
+async def test_claude_5_default_temperature_does_not_warn(async_call, temperature, top_p):
+    model = _sampling_model("claude-sonnet-5", temperature=temperature, top_p=top_p)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        if async_call:
+            await model.achat_complete(MESSAGES)
+        else:
+            model.chat_complete(MESSAGES)
+
+    client = model.async_client if async_call else model.client
+    payload = client.post.call_args.kwargs["json"]
+    assert "temperature" not in payload
+    assert "top_p" not in payload
+
+
+def test_claude_5_constructed_without_sampling_config_does_not_warn():
+    model = _tool_model("claude-sonnet-5", _text_response())
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        model.chat_complete(MESSAGES)
+
+    assert "temperature" not in model.client.post.call_args.kwargs["json"]
+
+
+@pytest.mark.parametrize("model_name", SAMPLING_MODELS)
+def test_older_models_keep_sampling_params(model_name):
+    model = _sampling_model(model_name, temperature=0.2)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        model.chat_complete(MESSAGES)
+
+    assert model.client.post.call_args.kwargs["json"]["temperature"] == 0.2
+
+
+@pytest.mark.parametrize("async_call", [False, True])
+async def test_haiku_4_5_keeps_top_p(async_call):
+    model = _sampling_model("claude-haiku-4-5-20251001", temperature=None, top_p=0.9)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        if async_call:
+            await model.achat_complete(MESSAGES)
+        else:
+            model.chat_complete(MESSAGES)
+
+    client = model.async_client if async_call else model.client
+    payload = client.post.call_args.kwargs["json"]
+    assert payload["top_p"] == 0.9
+    assert "temperature" not in payload
+
+
+def test_claude_5_to_langchain_omits_sampling_params():
+    model = _sampling_model("claude-sonnet-5", temperature=0.2, top_p=0.9)
+
+    with patch("langchain_anthropic.ChatAnthropic") as MockChat:
+        with pytest.warns(UserWarning, match="dropping temperature=0.2 and") as record:
+            model.to_langchain()
+
+    kwargs = MockChat.call_args.kwargs
+    assert "temperature" not in kwargs
+    assert "top_p" not in kwargs
+    assert record[0].filename == __file__
+
+
+def test_claude_5_to_langchain_top_p_alone_warns():
+    model = _sampling_model("claude-opus-5-5", temperature=None, top_p=0.9)
+
+    with patch("langchain_anthropic.ChatAnthropic") as MockChat:
+        with pytest.warns(UserWarning, match="dropping top_p=0.9 and"):
+            model.to_langchain()
+
+    assert "top_p" not in MockChat.call_args.kwargs
+
+
+def test_claude_5_to_langchain_default_temperature_does_not_warn():
+    model = _sampling_model("claude-sonnet-5", temperature=1.0)
+
+    with patch("langchain_anthropic.ChatAnthropic") as MockChat:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            model.to_langchain()
+
+    assert "temperature" not in MockChat.call_args.kwargs
+
+
+def test_claude_5_to_langchain_real_model_has_no_sampling():
+    model = _sampling_model("claude-sonnet-5", temperature=0.2)
+
+    with pytest.warns(UserWarning):
+        langchain_model = model.to_langchain()
+
+    assert langchain_model.temperature is None
+    assert langchain_model.top_p is None
+
+
+def test_haiku_4_5_to_langchain_keeps_sampling_params():
+    model = _sampling_model("claude-haiku-4-5-20251001", temperature=0.2)
+
+    with patch("langchain_anthropic.ChatAnthropic") as MockChat:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            model.to_langchain()
+
+    assert MockChat.call_args.kwargs["temperature"] == 0.2
+
+
+# The warning reports what an older model would have received, and older
+# models get temperature clamped to 0-1: 1.5 becomes the 1.0 default (no
+# warning) and -0.5 becomes 0.0.
+
+
+@pytest.mark.parametrize("async_call", [False, True])
+async def test_claude_5_temperature_clamping_to_default_does_not_warn(async_call):
+    model = _sampling_model("claude-sonnet-5", temperature=1.5)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        if async_call:
+            await model.achat_complete(MESSAGES)
+        else:
+            model.chat_complete(MESSAGES)
+
+    client = model.async_client if async_call else model.client
+    assert "temperature" not in client.post.call_args.kwargs["json"]
+
+
+@pytest.mark.parametrize("async_call", [False, True])
+async def test_claude_5_warning_reports_clamped_temperature(async_call):
+    model = _sampling_model("claude-sonnet-5", temperature=-0.5)
+
+    with pytest.warns(UserWarning, match=r"dropping temperature=0\.0 and") as record:
+        if async_call:
+            await model.achat_complete(MESSAGES)
+        else:
+            model.chat_complete(MESSAGES)
+
+    assert "-0.5" not in str(record[0].message)
+
+
+def test_claude_5_to_langchain_reports_clamped_temperature():
+    clamped_to_default = _sampling_model("claude-sonnet-5", temperature=1.5)
+    with patch("langchain_anthropic.ChatAnthropic"):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            clamped_to_default.to_langchain()
+
+    clamped_to_zero = _sampling_model("claude-sonnet-5", temperature=-0.5)
+    with patch("langchain_anthropic.ChatAnthropic"):
+        with pytest.warns(UserWarning, match=r"dropping temperature=0\.0 and"):
+            clamped_to_zero.to_langchain()

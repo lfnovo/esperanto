@@ -15,11 +15,68 @@ after a minor release with migration guidance.
 
 ### Changed
 
+- **`websockets` is now a base dependency.** OpenAI's Realtime API is served
+  over a WebSocket and is the only way to reach OpenAI text-to-speech after
+  2027-01-06, so `pip install esperanto` now installs `websockets>=15.0`
+  alongside `pydantic` and `httpx`. Decision D-025 supersedes D-015. (#365)
+- **The `openai` TTS provider warns about OpenAI's retirement.** OpenAI retires
+  every model served by `/audio/speech` (`tts-1`, `tts-1-hd`, `gpt-4o-mini-tts`)
+  on 2027-01-06. Every call that goes to `/audio/speech` now emits a
+  `FutureWarning` that names the date and a Realtime model to use with the same
+  provider. Models passed by name are sent as before; once OpenAI turns one off,
+  OpenAI's own error is surfaced. Realtime models, OpenRouter and
+  OpenAI-compatible TTS emit no warning. To silence it while you migrate, use
+  `warnings.filterwarnings("ignore", message="OpenAI retires", category=FutureWarning)`.
+  (#365)
+- **`AIFactory.create_text_to_speech("openai")` needs a model.** Without one it
+  now raises a `ValueError` asking for a model, before any request, instead of
+  OpenAI's raw 400. `OpenAITextToSpeechModel()` created directly with no model
+  still uses `tts-1`. (#365)
+- **OpenAI `/audio/speech` code moved to `OpenAILegacyTextToSpeechModel`.**
+  `OpenAITextToSpeechModel`, `OpenRouterTextToSpeechModel` and
+  `OpenAICompatibleTextToSpeechModel` all inherit from it.
+  `OpenRouterTextToSpeechModel` and `OpenAICompatibleTextToSpeechModel` are no
+  longer subclasses of `OpenAITextToSpeechModel`, so
+  `isinstance(x, OpenAITextToSpeechModel)` is now false for them; their calls
+  behave as before. Code that uses that check to find services speaking
+  OpenAI's `/audio/speech` format can check `OpenAILegacyTextToSpeechModel`
+  instead. (#365)
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
+- Providers create their HTTP clients on first use instead of at
+  construction, so sync-only code never opens an async client. Code that
+  patched `httpx.Client` / `httpx.AsyncClient` only around construction no
+  longer captures them; assign `model.client` / `model.async_client` instead.
+  (#379)
+- `aclose()` and `async with model:` now close both clients that were
+  created. `close()` and `with model:` close the sync client and emit a
+  `ResourceWarning` if an async client is still open; use `await
+  model.aclose()` or `async with` to close it. (#379)
+- Explicit `close()` and `aclose()` now raise cleanup errors instead of
+  silently ignoring them; garbage-collection cleanup still suppresses them.
+  To keep the old behaviour, wrap the call in `contextlib.suppress(Exception)`.
+  (#379)
+- On the providers that pass HTTP clients to LangChain (OpenAI, Azure
+  OpenAI, Groq, OpenRouter, Perplexity and OpenAI-compatible endpoints),
+  repeated `to_langchain()` calls on the same model reuse one HTTP client
+  pair instead of creating a new one each time. Closing the Esperanto model
+  does not close that pair. (#379)
 
 ### Added
 
+- **Realtime models under the `openai` TTS provider.**
+  `AIFactory.create_text_to_speech("openai", "gpt-realtime-2.1-mini")` generates
+  speech with OpenAI's Realtime API, OpenAI's recommended replacement for the
+  `/audio/speech` models, through the same `generate_speech` /
+  `agenerate_speech` interface and `AudioResponse`. The model decides the
+  endpoint: model names containing `realtime` go through one Realtime session per
+  call, which asks the model to read the text word for word; other models keep
+  using `/audio/speech`. `response_format` (mp3, wav, pcm), `speed` (0.25 to
+  1.5) and `instructions` are mapped onto the session; other `/audio/speech`
+  parameters raise a `ValueError`. Esperanto keeps no list of Realtime voices:
+  the voice name is sent as given. MP3 output needs the new optional `mp3` extra
+  (`pip install "esperanto[mp3]"`, which installs `lameenc`); WAV and PCM work
+  with the base install. (#365)
 - **Eden AI built-in profile.** Eden AI is now available as an
   OpenAI-compatible profile serving language and embedding, via
   `AIFactory.create_language("edenai", "gpt-5.5")` and
@@ -40,13 +97,61 @@ after a minor release with migration guidance.
   unchanged and still require `api_version`; the error message now points to
   the `/openai/v1` alternative. `to_langchain()` is not adapted for v1
   endpoints. (#262)
+- **Provider reranker scores.** Cohere, Jina and Voyage rerankers accept
+  `config={"normalize_scores": False}` to return `relevance_score` as sent by
+  the provider. A document keeps its score regardless of `top_k` or the other
+  documents in the call, so thresholds can be tuned per provider and model.
+  (#377)
 
 ### Fixed
 
+- Mistral: Magistral models return `message.content` as a list of `thinking`
+  and `text` chunks. Esperanto stored the Python repr of that list in
+  `content`, which broke `cleaned_content` and schema-mode structured output.
+  The `text` chunks are now joined into `content` for complete responses and
+  streaming deltas, sync and async; `thinking` chunks are left out of
+  `content` (#470).
+- Google and Vertex AI: thought summaries (parts marked `"thought": true`) no
+  longer leak into `Message.content`. `content` and `cleaned_content` now hold
+  only the answer, schema-mode structured output parses it, and a streamed
+  chunk that carries only thoughts emits no text. This applies to complete and
+  streamed responses, sync and async. Responses without thought parts are
+  unchanged. (#471)
+- Anthropic: Claude 5 and newer models (`claude-sonnet-5`, the default, and
+  every later Sonnet, Opus, Haiku, Fable and Mythos model) reject `temperature`
+  and `top_p`. Esperanto no longer sends either parameter to these models, in
+  `chat_complete()`, `achat_complete()` and `to_langchain()`, and emits a
+  `UserWarning` naming the dropped value instead of failing with a 400. The
+  implicit `temperature=1.0` is dropped silently. Claude 4.x and older models
+  are unchanged. (#459)
+- Anthropic: the static model list used for offline fallback and
+  `AIFactory.get_provider_models("anthropic")` now includes Claude Fable 5.2
+  (`claude-fable-5-2`) with its 1M-token context window.
+- Anthropic: Claude Fable 5.2 (`claude-fable-5-2`) and Claude Mythos 5.2
+  (`claude-mythos-5-2`) reject forced tool choice like Fable 5.1 and Mythos 5.1.
+  `tool_choice="required"` or a specific tool now falls back to `"auto"` with a
+  `UserWarning` instead of failing with a 400. (#369)
+- OpenAI-compatible `to_langchain()` now forwards the instance `extra_body`
+  to `ChatOpenAI(extra_body=...)`, with the same reserved keys stripped as the
+  native calls, so fields such as `chat_template_kwargs` reach vLLM and
+  similar servers through LangChain. (#333)
+- **Embedding `task_type` and `output_dimensions` (#385).** Several providers
+  silently dropped these settings although their APIs support them.
+  `output_dimensions` now reaches OpenAI, Azure, OpenRouter, OpenAI-compatible,
+  Ollama, Voyage, Mistral, Google and Vertex. `task_type` now reaches Voyage,
+  Cohere and Vertex. If you already set `output_dimensions` for one of these
+  providers, new vectors will have that size, so re-embed stored vectors or
+  remove the setting. An unknown `task_type`, or an unknown Cohere
+  `input_type`, now raises `ValueError`.
 - Google and Vertex share Gemini mapping, omit unset sampling options, reject
   unsupported roles and match tool results by call ID. Safety stops report
   `content_filter`. Blocked prompts raise `RuntimeError` with the reason.
   Both providers and Anthropic preserve all system instructions. (#383, #384)
+- Vertex async calls share one credential refresh without blocking the event
+  loop or tying up a worker per caller. Embeddings recheck credentials per batch.
+  When ADC cannot load `GOOGLE_APPLICATION_CREDENTIALS`, construction now raises
+  instead of silently switching identities. Correct the credentials file or
+  unset the variable to use the default credential search. (#395)
 
 - **Transformers reranking (#376).** A failed scorer could return fabricated
   scores of `0.5`. This data correctness fix ships in 2.x because callers
@@ -66,6 +171,16 @@ after a minor release with migration guidance.
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
+- Azure deployments named `gpt-6`, `gpt-6-*`, or `gpt-6.*` now omit sampling
+  parameters and use `max_completion_tokens` for explicit token limits. (#411)
+- Azure `o1`, `o3`, `o4` and `gpt-5` deployments now pass the model's token
+  limit to LangChain as `max_completion_tokens`, so `to_langchain()` no longer
+  triggers LangChain's `model_kwargs` warning. A `max_tokens` or
+  `max_completion_tokens` passed to `to_langchain()` now overrides the model's
+  limit, even when it is `850`. (#447)
+- ElevenLabs sync and async transcription now send `language` as `language_code`
+  and return the provider's language code unchanged, falling back to the hint
+  if the response omits the code. (#397)
 - `Choice` and `StreamChoice` now preserve a null `finish_reason` as `None`.
   This prevents callers from mistaking the string `"None"` for an early
   end to a stream. (#371)
@@ -90,6 +205,12 @@ after a minor release with migration guidance.
 
 ### Deprecated
 
+- Cohere, Jina and Voyage rerankers warn when `normalize_scores` is omitted.
+  Set `config={"normalize_scores": True}` to keep the current per-call
+  scaling or `config={"normalize_scores": False}` to use provider scores.
+  The default stays unchanged in 2.x. The switch to provider scores is
+  planned for 3.0. (#377)
+
 Field deprecation warnings require Pydantic 2.7 or later.
 The following APIs are targeted for removal in 3.0. See the
 [migration guide](docs/migrating-to-3.0.md) for replacements and prerequisites.
@@ -105,9 +226,12 @@ The following APIs are targeted for removal in 3.0. See the
 - Replace `OpenAICompatibleProfile(default_model=...)` with `default_models`.
 - Replace `DeepSeekLanguageModel` and `XAILanguageModel` with `AIFactory.create_language`.
 
-**Pending separately.** The proposed 3.0 change to the default for score
-normalization in Cohere, Jina and Voyage depends on the 2.x opt-in and warning
-in #377. No score behaviour changes in this release.
+### Removed
+
+- **CI: `claude.yml` workflow** removed. The workflow that answered `@claude`
+  mentions in issues and PRs is deleted, and reviews on fork PRs no longer
+  queue a `Claude Code` run for approval. `cubic-dev-ai` covers automated PR
+  review since #138. (#452)
 
 ## [2.28.0] - 2026-10-03
 
