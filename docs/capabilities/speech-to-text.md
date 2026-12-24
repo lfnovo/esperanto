@@ -60,7 +60,8 @@ file name receive `audio.mp3`. For another format, set the name yourself:
 ```python
 import io
 
-audio = io.BytesIO(upload.file.read())
+with open("/path/to/meeting.wav", "rb") as f:
+    audio = io.BytesIO(f.read())
 audio.name = "meeting.wav"
 transcript = transcriber.transcribe(audio)
 ```
