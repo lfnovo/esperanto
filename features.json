@@ -197,7 +197,8 @@
       "purpose": "Turn text into audio and choose among the provider's voices with the same code.",
       "governed_by": [
         "D-002",
-        "D-014"
+        "D-014",
+        "D-026"
       ],
       "paths": [
         "src/esperanto/providers/tts/**",
