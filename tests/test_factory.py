@@ -333,7 +333,7 @@ class TestOpenAITextToSpeechModelRequired:
 
         AIFactory.create_text_to_speech("openai", "tts-1")
 
-        mock_cls.assert_called_once_with(model_name="tts-1")
+        mock_cls.assert_called_once_with(model_name="tts-1", config={})
 
     @patch.object(AIFactory, "_import_provider_class")
     def test_other_providers_keep_their_defaults(self, mock_import):
@@ -342,7 +342,7 @@ class TestOpenAITextToSpeechModelRequired:
 
         AIFactory.create_text_to_speech("openrouter")
 
-        mock_cls.assert_called_once_with(model_name=None)
+        mock_cls.assert_called_once_with(model_name=None, config={})
 
     def test_realtime_models_stay_under_openai(self):
         """Realtime is how OpenAI serves a model, not a provider name (#365)."""
