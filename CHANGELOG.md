@@ -111,6 +111,12 @@ after a minor release with migration guidance.
   The `text` chunks are now joined into `content` for complete responses and
   streaming deltas, sync and async; `thinking` chunks are left out of
   `content` (#470).
+- Speech-to-text: `transcribe()` and `atranscribe()` accept file objects without
+  a usable name, such as `tempfile.TemporaryFile()` or the `.file` of a FastAPI
+  `UploadFile`. They raised a `TypeError`, or uploaded the audio without a file
+  name. They now get the same default as `io.BytesIO`: the file name `audio.mp3`,
+  or an MP3 content type or format for Deepgram, Google and OpenRouter, which
+  receive no file name.
 - Google and Vertex AI: thought summaries (parts marked `"thought": true`) no
   longer leak into `Message.content`. `content` and `cleaned_content` now hold
   only the answer, schema-mode structured output parses it, and a streamed

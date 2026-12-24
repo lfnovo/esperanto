@@ -13,6 +13,7 @@ from esperanto.common_types import (
 from esperanto.providers.stt.base import (
     Model,
     SpeechToTextModel,
+    _audio_filename,
     _build_transcription_response,
     _guess_audio_content_type,
 )
@@ -126,7 +127,7 @@ class MistralSpeechToTextModel(SpeechToTextModel):
                     data=data,
                 )
         else:
-            filename = getattr(audio_file, "name", "audio.mp3")
+            filename = _audio_filename(audio_file)
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = self.client.post(
                 f"{self.base_url}/audio/transcriptions",
@@ -159,7 +160,7 @@ class MistralSpeechToTextModel(SpeechToTextModel):
                     data=data,
                 )
         else:
-            filename = getattr(audio_file, "name", "audio.mp3")
+            filename = _audio_filename(audio_file)
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = await self.async_client.post(
                 f"{self.base_url}/audio/transcriptions",

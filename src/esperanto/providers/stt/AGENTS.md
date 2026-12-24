@@ -283,6 +283,10 @@ the provider's real capabilities.
 ### Handling File Uploads
 
 ```python
+from pathlib import Path
+
+from esperanto.providers.stt.base import _audio_filename, _guess_audio_content_type
+
 def transcribe(self, audio_file: Union[str, BinaryIO], language: Optional[str] = None, prompt: Optional[str] = None):
     # Read file
     if isinstance(audio_file, str):
@@ -291,7 +295,7 @@ def transcribe(self, audio_file: Union[str, BinaryIO], language: Optional[str] =
         filename = Path(audio_file).name
     else:
         file_content = audio_file.read()
-        filename = "audio.mp3"
+        filename = _audio_filename(audio_file)
 
     # Create multipart request
     files = {"file": (filename, file_content, _guess_audio_content_type(filename))}
@@ -322,6 +326,10 @@ except Exception as e:
 ### Async Implementation
 
 ```python
+from pathlib import Path
+
+from esperanto.providers.stt.base import _audio_filename, _guess_audio_content_type
+
 async def atranscribe(self, audio_file: Union[str, BinaryIO], language: Optional[str] = None, prompt: Optional[str] = None):
     # Same file handling as sync version
     if isinstance(audio_file, str):
@@ -330,7 +338,7 @@ async def atranscribe(self, audio_file: Union[str, BinaryIO], language: Optional
         filename = Path(audio_file).name
     else:
         file_content = audio_file.read()
-        filename = "audio.mp3"
+        filename = _audio_filename(audio_file)
 
     files = {"file": (filename, file_content, _guess_audio_content_type(filename))}
     data = {"model": self.get_model_name()}
