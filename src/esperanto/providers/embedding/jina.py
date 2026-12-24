@@ -131,12 +131,13 @@ class JinaEmbeddingModel(EmbeddingModel):
             RuntimeError: With details from the error response.
         """
         try:
-            error_data = response.json()
-            error_message = error_data.get("error", {}).get("message", "Unknown error")
-            error_type = error_data.get("error", {}).get("type", "Unknown")
-            raise RuntimeError(f"Jina API error ({error_type}): {error_message}")
-        except (KeyError, ValueError):
+            error = response.json()["error"]
+            error_message = error["message"]
+            error_type = error.get("type", "Unknown")
+        except (AttributeError, KeyError, TypeError, ValueError):
+            # Other shapes, like {"detail": "..."}: show the body as it is.
             raise RuntimeError(f"Jina API error: {response.status_code} - {response.text}")
+        raise RuntimeError(f"Jina API error ({error_type}): {error_message}")
 
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts.

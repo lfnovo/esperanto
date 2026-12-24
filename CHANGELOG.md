@@ -105,6 +105,12 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Jina, Voyage and Mistral: API errors keep the reason the provider gave. A JSON
+  body without `error.message`, such as Jina's and Voyage's `{"detail": "..."}`
+  or Mistral's top-level `message`, was reported as `Unknown error` or a bare
+  `HTTP 400`. An `error` that is not an object, such as `{"error": "boom"}`,
+  raised an `AttributeError` in the Jina models and the Voyage reranker. The
+  response body is now shown in both cases.
 - Mistral: Magistral models return `message.content` as a list of `thinking`
   and `text` chunks. Esperanto stored the Python repr of that list in
   `content`, which broke `cleaned_content` and schema-mode structured output.
