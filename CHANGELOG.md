@@ -109,6 +109,12 @@ after a minor release with migration guidance.
   deployment as `model`, needs no `api_version`, and sends a configured one as
   the `api-version` query parameter. Classic endpoints still return
   `AzureChatOpenAI`, unchanged. (#413)
+- Mistral: Magistral models return `message.content` as a list of `thinking`
+  and `text` chunks. Esperanto stored the Python repr of that list in
+  `content`, which broke `cleaned_content` and schema-mode structured output.
+  The `text` chunks are now joined into `content` for complete responses and
+  streaming deltas, sync and async; `thinking` chunks are left out of
+  `content` (#470).
 - Google and Vertex AI: thought summaries (parts marked `"thought": true`) no
   longer leak into `Message.content`. `content` and `cleaned_content` now hold
   only the answer, schema-mode structured output parses it, and a streamed
