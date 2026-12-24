@@ -17,6 +17,8 @@ from esperanto.providers.embedding.base import EmbeddingModel, Model
 
 # Optional dependencies for advanced features
 try:
+    # Imported only to check availability: without it, late chunking uses the base
+    # class splitter, so dropping this import would change vectors for some installs.
     from sentence_transformers import SentenceTransformer
     from sklearn.decomposition import PCA  # type: ignore[import-untyped]
     ADVANCED_FEATURES_AVAILABLE = True
@@ -39,7 +41,7 @@ class PoolingConfig:
 class TransformersEmbeddingModel(EmbeddingModel):
     """Transformers embedding model implementation with advanced local emulation features.
     
-    Supports task-specific optimization, semantic late chunking, and output dimension control
+    Supports task-specific optimization, late chunking, and output dimension control
     through local emulation techniques, providing privacy-first alternatives to cloud-based
     advanced embedding features.
     """
@@ -90,7 +92,6 @@ class TransformersEmbeddingModel(EmbeddingModel):
 
         # Initialize advanced features state
         self._pca_model = None
-        self._chunker = None
         
         # Initialize model and tokenizer
         self._initialize_model(quantize)
@@ -98,7 +99,7 @@ class TransformersEmbeddingModel(EmbeddingModel):
         # Configure max chunk size based on model (always do this)
         self._configure_model_specific_settings()
         
-        # Initialize advanced features if available
+        # Warn about missing dependencies for advanced features
         self._initialize_advanced_features()
         
         # Track if resources are cleaned up
@@ -157,13 +158,6 @@ class TransformersEmbeddingModel(EmbeddingModel):
                 del self.tokenizer
                 self.tokenizer = None
                 
-            # Clean up chunker if exists
-            if hasattr(self, '_chunker') and self._chunker is not None:
-                if hasattr(self._chunker, 'to'):
-                    self._chunker.cpu()
-                del self._chunker
-                self._chunker = None
-                
             # Clean up PCA model
             if hasattr(self, '_pca_model') and self._pca_model is not None:
                 del self._pca_model
@@ -199,33 +193,13 @@ class TransformersEmbeddingModel(EmbeddingModel):
             self._max_chunk_tokens = 512  # Default/BERT-like models
 
     def _initialize_advanced_features(self):
-        """Initialize advanced features if dependencies are available."""
+        """Warn if advanced features are requested without their dependencies."""
         if not ADVANCED_FEATURES_AVAILABLE:
             if any([self.task_type, self.late_chunking, self.output_dimensions]):
                 logger.warning(
                     "Advanced features requested but dependencies not available. "
                     "Install with: pip install esperanto[transformers]"
                 )
-            return
-
-        # Initialize semantic chunker for late chunking
-        if self.late_chunking:
-            self._initialize_chunker()
-
-    def _initialize_chunker(self):
-        """Initialize semantic chunker for intelligent text segmentation."""
-        if not ADVANCED_FEATURES_AVAILABLE or not self.late_chunking:
-            return
-
-        try:
-            # Use a lightweight sentence transformer for chunking
-            # This is separate from the main model for semantic boundaries
-            self._chunker = SentenceTransformer('all-MiniLM-L6-v2')
-            self._chunker.to(self.device)
-            logger.info("Initialized semantic chunker for late chunking")
-        except Exception as e:
-            logger.warning(f"Failed to initialize semantic chunker: {e}")
-            self._chunker = None
 
     def _apply_task_optimization(self, texts: List[str]) -> List[str]:
         """Apply advanced task-specific optimization with sophisticated prefixes.
@@ -261,17 +235,14 @@ class TransformersEmbeddingModel(EmbeddingModel):
         return texts
 
     def _apply_late_chunking(self, texts: List[str], max_chunk_size: int = 8192) -> List[str]:
-        """Apply semantic late chunking with intelligent text segmentation.
-
-        Uses sentence-transformers for semantic boundary detection and creates
-        chunks that respect both semantic coherence and token limits.
+        """Split texts that exceed the token limit into chunks of whole sentences.
 
         Args:
             texts: List of texts to chunk.
             max_chunk_size: Maximum tokens per chunk (uses provider default when not set).
 
         Returns:
-            List of semantically chunked texts.
+            List of chunked texts.
         """
         if not self.late_chunking:
             return texts
@@ -290,13 +261,13 @@ class TransformersEmbeddingModel(EmbeddingModel):
         return chunked_texts
 
     def _semantic_chunk_text(self, text: str) -> List[str]:
-        """Chunk text using semantic boundaries.
+        """Chunk text at sentence boundaries.
         
         Args:
             text: Text to chunk.
             
         Returns:
-            List of semantic chunks.
+            List of chunks.
         """
         # Estimate token count (rough approximation: 1 token ≈ 4 characters)
         estimated_tokens = len(text) // 4
@@ -310,12 +281,7 @@ class TransformersEmbeddingModel(EmbeddingModel):
         if not sentences:
             return [text]
 
-        # If we have a semantic chunker, use it for better boundaries
-        if self._chunker is not None:
-            return self._create_semantic_chunks(sentences)
-        else:
-            # Fallback to simple sentence-based chunking
-            return self._create_simple_chunks(sentences)
+        return self._create_simple_chunks(sentences)
 
     def _split_into_sentences(self, text: str) -> List[str]:
         """Split text into sentences using advanced regex patterns."""
@@ -326,51 +292,6 @@ class TransformersEmbeddingModel(EmbeddingModel):
         # Clean and filter sentences
         sentences = [s.strip() for s in sentences if s.strip()]
         return sentences
-
-    def _create_semantic_chunks(self, sentences: List[str]) -> List[str]:
-        """Create chunks using semantic similarity for better boundaries."""
-        if not sentences:
-            return []
-
-        try:
-            # Get embeddings for sentences to find semantic boundaries
-            assert self._chunker is not None
-            self._chunker.encode(sentences)
-
-            chunks = []
-            current_chunk: List[str] = []
-            current_tokens = 0
-            
-            for i, sentence in enumerate(sentences):
-                sentence_tokens = len(sentence) // 4  # Rough token estimate
-                
-                # Check if adding this sentence would exceed token limit
-                if current_tokens + sentence_tokens > self._max_chunk_tokens and current_chunk:
-                    # Find the best breaking point using semantic similarity
-                    if len(current_chunk) > 1:
-                        # For now, just break at the current point
-                        # Future enhancement: use embedding similarity to find better breaks
-                        chunks.append(" ".join(current_chunk))
-                        current_chunk = [sentence]
-                        current_tokens = sentence_tokens
-                    else:
-                        # Single long sentence, just add it
-                        chunks.append(" ".join(current_chunk))
-                        current_chunk = [sentence]
-                        current_tokens = sentence_tokens
-                else:
-                    current_chunk.append(sentence)
-                    current_tokens += sentence_tokens
-            
-            # Add the last chunk
-            if current_chunk:
-                chunks.append(" ".join(current_chunk))
-            
-            return chunks
-            
-        except Exception as e:
-            logger.warning(f"Semantic chunking failed, falling back to simple chunking: {e}")
-            return self._create_simple_chunks(sentences)
 
     def _create_simple_chunks(self, sentences: List[str]) -> List[str]:
         """Create chunks using simple token counting."""

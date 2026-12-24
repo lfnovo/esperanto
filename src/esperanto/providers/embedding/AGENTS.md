@@ -103,7 +103,7 @@ def __post_init__(self):
 
 - **API providers** (OpenAI, Jina, Voyage): Use httpx clients, make HTTP requests
 - **Local providers** (Transformers, Ollama local): May use local libraries instead
-  - Transformers: Uses HuggingFace `sentence-transformers` library
+  - Transformers: Uses HuggingFace `transformers` library
   - Ollama: Can use HTTP (if remote) or local client
 
 ### Batch Processing (standardized)
@@ -193,9 +193,9 @@ input position even in a short final batch.
 
 ### Transformers Provider
 
-- Uses HuggingFace `sentence-transformers` library
+- Uses HuggingFace `transformers` library. `sentence-transformers` is imported only as an availability check that selects the late chunking splitter
 - Downloads models to cache on first use
-- Supports advanced features like late chunking natively
+- Supports advanced features like late chunking natively. Late chunking splits on sentences and loads no extra model
 - Can run on GPU if available (check `device` parameter)
 - Model names are HuggingFace model IDs (e.g., "sentence-transformers/all-MiniLM-L6-v2")
 
