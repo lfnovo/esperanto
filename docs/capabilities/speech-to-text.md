@@ -53,6 +53,18 @@ with open("/path/to/audio.mp3", "rb") as f:
 print(transcript)
 ```
 
+File objects without a name, such as `io.BytesIO`, `tempfile.TemporaryFile()` or
+the `.file` of a FastAPI `UploadFile`, are treated as MP3. Providers that take a
+file name receive `audio.mp3`. For another format, set the name yourself:
+
+```python
+import io
+
+audio = io.BytesIO(upload.file.read())
+audio.name = "meeting.wav"
+transcript = transcriber.transcribe(audio)
+```
+
 #### `atranscribe(audio_file, **kwargs)`
 
 Asynchronous transcription (identical interface to `transcribe`).

@@ -83,14 +83,18 @@ async def test_temporary_files_are_transcribed(provider, make_file, transport, r
             assert b'name="file"; filename="audio.mp3"' in request.content
 
 
-def test_file_name_is_kept(transport, requests_sent):
+async def test_file_name_is_kept(transport, requests_sent):
     model = _create("openai")
     model.client = httpx.Client(transport=transport)
+    model.async_client = httpx.AsyncClient(transport=transport)
     audio = io.BytesIO(_AUDIO)
     audio.name = "meeting.wav"
 
     model.transcribe(audio)
+    audio.seek(0)
+    await model.atranscribe(audio)
 
-    body = requests_sent[0].content
-    assert b'filename="meeting.wav"' in body
-    assert b"audio/mpeg" not in body
+    assert len(requests_sent) == 2
+    for request in requests_sent:
+        assert b'filename="meeting.wav"' in request.content
+        assert b"audio/mpeg" not in request.content
