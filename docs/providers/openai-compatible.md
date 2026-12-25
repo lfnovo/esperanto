@@ -129,7 +129,7 @@ AIFactory.register_openai_compatible_profile(
 )
 
 llm = AIFactory.create_language("my-gateway", "llama-3-70b")
-emb = AIFactory.create_embedding("my-gateway")   # uses the embedding default
+emb = AIFactory.create_embedding("my-gateway", "bge-large-en")
 ```
 
 Notes:
@@ -201,8 +201,8 @@ speaker = AIFactory.create_text_to_speech(
 ```python
 from esperanto.providers.llm.openai_compatible import OpenAICompatibleLanguageModel
 from esperanto.providers.embedding.openai_compatible import OpenAICompatibleEmbeddingModel
-from esperanto.providers.speech_to_text.openai_compatible import OpenAICompatibleSpeechToText
-from esperanto.providers.text_to_speech.openai_compatible import OpenAICompatibleTextToSpeech
+from esperanto.providers.stt.openai_compatible import OpenAICompatibleSpeechToTextModel
+from esperanto.providers.tts.openai_compatible import OpenAICompatibleTextToSpeechModel
 
 # Language model
 llm = OpenAICompatibleLanguageModel(
@@ -218,13 +218,13 @@ embedder = OpenAICompatibleEmbeddingModel(
 )
 
 # Speech-to-text
-stt = OpenAICompatibleSpeechToText(
+stt = OpenAICompatibleSpeechToTextModel(
     base_url="http://localhost:8000",
     model_name="faster-whisper-large-v3"
 )
 
 # Text-to-speech
-tts = OpenAICompatibleTextToSpeech(
+tts = OpenAICompatibleTextToSpeechModel(
     base_url="http://localhost:8000",
     model_name="piper-tts"
 )

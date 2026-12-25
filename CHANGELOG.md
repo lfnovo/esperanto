@@ -15,6 +15,13 @@ after a minor release with migration guidance.
 
 ### Changed
 
+- **Claude 4.x warns when it drops `top_p`.** Claude 4.x and older models
+  reject `temperature` and `top_p` together, so Esperanto sends `temperature`
+  only. Dropping a `top_p` other than Esperanto's default (`0.9`) now emits a
+  `UserWarning` naming it, in `chat_complete()`, `achat_complete()` and
+  `to_langchain()`, instead of a debug log (or nothing, in `to_langchain()`),
+  as D-003 requires. `ARCHITECTURE.md` now states the D-003 rule and links to
+  it. (#472)
 - **`websockets` is now a base dependency.** OpenAI's Realtime API is served
   over a WebSocket and is the only way to reach OpenAI text-to-speech after
   2027-01-06, so `pip install esperanto` now installs `websockets>=15.0`
@@ -105,6 +112,12 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Mistral: Magistral models return `message.content` as a list of `thinking`
+  and `text` chunks. Esperanto stored the Python repr of that list in
+  `content`, which broke `cleaned_content` and schema-mode structured output.
+  The `text` chunks are now joined into `content` for complete responses and
+  streaming deltas, sync and async; `thinking` chunks are left out of
+  `content` (#470).
 - Google and Vertex AI: thought summaries (parts marked `"thought": true`) no
   longer leak into `Message.content`. `content` and `cleaned_content` now hold
   only the answer, schema-mode structured output parses it, and a streamed
@@ -228,6 +241,12 @@ The following APIs are targeted for removal in 3.0. See the
   oMLX now have their own pages, every provider page is linked, and
   `.env.example` and the configuration guide cover the providers they lacked.
   (#391)
+- **Examples match the API.** Embedding, speech-to-text and text-to-speech
+  examples now use the values the methods return (`List[List[float]]`,
+  `TranscriptionResponse`, `AudioResponse`), and direct instantiation examples
+  import the `stt` and `tts` classes that exist. Subtitle output (`srt`, `vtt`)
+  and `together` model discovery are no longer documented, since neither works.
+  LLM defaults and timeout validation are corrected too. (#390)
 
 ## [2.28.0] - 2026-10-03
 

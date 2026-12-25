@@ -299,17 +299,6 @@ for model in models:
     print(f"{model.id}")
 ```
 
-### Together
-
-Fetches models via API:
-
-```python
-models = AIFactory.get_provider_models("together", api_key="your-api-key")
-
-for model in models:
-    print(f"{model.id}")
-```
-
 ## Provider Support Matrix
 
 | Provider | Discovery Method | Type Filtering | Authentication Required |
@@ -324,7 +313,6 @@ for model in models:
 | **Jina** | Hardcoded | ❌ No | ❌ No |
 | **Voyage** | Hardcoded | ❌ No | ❌ No |
 | **Cohere** | API | ❌ No | ✅ API Key |
-| **Together** | API | ❌ No | ✅ API Key |
 
 ## Use Cases
 

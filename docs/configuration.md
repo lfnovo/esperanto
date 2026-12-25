@@ -442,9 +442,9 @@ model = AIFactory.create_language(
     config={"timeout": 120.0}  # 2 minutes
 )
 
-# For STT/TTS, also via direct parameter
-transcriber = AIFactory.create_speech_to_text(
-    "openai",
+# For TTS, also via direct parameter
+speaker = AIFactory.create_text_to_speech(
+    "elevenlabs",
     timeout=600.0  # 10 minutes
 )
 ```
@@ -709,9 +709,6 @@ transcriber = AIFactory.create_speech_to_text(
     model_name="whisper-1",
     config={
         "timeout": 300.0,       # Longer for audio processing
-        "language": "en",       # ISO-639-1 code
-        "response_format": "json",  # "json", "text", "srt", "vtt", "verbose_json"
-        "temperature": 0.0,     # Sampling (0.0 = deterministic)
         "api_key": "...",
     }
 )
@@ -725,7 +722,6 @@ speaker = AIFactory.create_text_to_speech(
     model_name="tts-1",
     config={
         "timeout": 300.0,       # Longer for audio generation
-        "voice": "nova",        # Default voice
         "speed": 1.0,           # 0.25-4.0, speech rate
         "response_format": "mp3",  # "mp3", "opus", "aac", "flac", "wav", "pcm"
         "api_key": "...",
@@ -873,7 +869,7 @@ def llm():
 
 Esperanto validates configuration parameters:
 
-- **Timeout:** Must be 1-3600 seconds
+- **Timeout:** Must be greater than 0 and at most 3600 seconds
 - **Temperature:** Must be 0.0-2.0 (LLM)
 - **API Keys:** Must be provided (via env var or config)
 - **Model Names:** Validated against available models (where possible)

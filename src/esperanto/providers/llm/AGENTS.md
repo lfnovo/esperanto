@@ -55,6 +55,20 @@ Providers convert API responses to Esperanto's common types:
 - **Streaming**: Yield `ChatCompletionChunk` objects
 - Use helper methods like `_normalize_response()` and `_normalize_stream_chunk()`
 
+When a provider returns content as a list of parts, `content` holds the answer
+text only:
+
+- Join the text parts in order, with no separator, for complete responses and
+  streaming deltas, sync and async.
+- Keep reasoning parts (`thinking` chunks, `thought` parts, thinking blocks) and
+  any other non-text part out of `content`. Where reasoning goes is still open in
+  [#469](https://github.com/lfnovo/esperanto/issues/469).
+- A response or delta without a text part must never put the repr of the list in
+  `content`: it has no text (`None` or an empty string).
+
+Reference implementations: `anthropic.py`, `cohere.py`, `gemini_format.py`
+(Google and Vertex AI) and `mistral.py`.
+
 ### Configuration Management
 
 - Providers use `self._config` dict (initialized in base class)
@@ -201,7 +215,14 @@ generation in `_rejects_sampling_params()`, not by a prefix list) reject
 warns about the value an older model would have received (`temperature`
 clamped to 0-1, or `top_p` when `temperature` is `None`). A temperature that
 clamps to 1.0 is not reported. Claude 4.x and older keep the temperature-wins
-mutual-exclusivity rule.
+mutual-exclusivity rule: when both are set, `top_p` is dropped and
+`_warn_dropped_top_p()` warns, unless `top_p` is Esperanto's default (0.9),
+which is dropped on every call with the default temperature. Dropping a
+value the caller chose must warn, never just log
+([D-003](../../../../decisions/D-003-model-quirks-vs-unsupported.md)). Known gap:
+on Claude 5 and newer, a `top_p` dropped while `temperature` is also set
+(including the default 1.0) is not reported yet
+([#482](https://github.com/lfnovo/esperanto/issues/482)).
 
 **Provider implementations must:**
 
