@@ -6,12 +6,16 @@ models from providers without instantiating provider classes.
 
 import hashlib
 import os
-from typing import Any, Callable, Dict, List, Literal, Optional
+import re
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Literal, Optional
 
 import httpx
 
 from esperanto.common_types import Model
 from esperanto.utils import ModelCache
+
+if TYPE_CHECKING:
+    from esperanto.providers.llm.profiles import OpenAICompatibleProfile
 
 # Global cache instance for model discovery
 _model_cache = ModelCache()
@@ -1018,6 +1022,35 @@ def get_azure_models(
     return []
 
 
+_OPENAI_COMPATIBLE_MODEL_TYPES = frozenset(
+    {"language", "embedding", "speech_to_text", "text_to_speech"}
+)
+_TTS_TOKEN_RE = re.compile(r"(^|[-_/.])tts($|[-_/.0-9])")
+
+
+def _infer_openai_compatible_model_type(model_id: str) -> Optional[str]:
+    """Infer modality only when a model ID unmistakably names one, else None.
+
+    Returning None for unfamiliar or multimodal names ensures ``model_type``
+    filtering in OpenAI-compatible discovery never hides models simply because
+    their ID does not follow single-modality OpenAI naming conventions (e.g.
+    ``glm-5.2``, ``qwen-plus``, ``nova-3``, ``deepgram_aura_2``, ``bge-m3``,
+    ``gpt-realtime-2.1-mini``, ``gpt-4o-audio-preview``).
+    """
+    lower_id = model_id.lower()
+    if "embedding" in lower_id:
+        return "embedding"
+    if "whisper" in lower_id or "transcribe" in lower_id:
+        return "speech_to_text"
+    if _TTS_TOKEN_RE.search(lower_id):
+        return "text_to_speech"
+    if "realtime" in lower_id or "audio" in lower_id:
+        return None
+    if any(marker in lower_id for marker in ("gpt", "chat", "instruct")):
+        return "language"
+    return None
+
+
 def get_openai_compatible_models(
     base_url: Optional[str] = None,
     api_key: Optional[str] = None,
@@ -1040,6 +1073,7 @@ def get_openai_compatible_models(
         ValueError: If base_url is not provided
         RuntimeError: If API request fails
     """
+    base_url = (base_url or "").strip().rstrip("/")
     if not base_url:
         raise ValueError(
             "base_url is required for OpenAI-compatible model discovery. "
@@ -1047,9 +1081,18 @@ def get_openai_compatible_models(
             "(e.g., 'http://localhost:1234/v1' for LM Studio)."
         )
 
+    api_key = (api_key or "").strip() or None
+
+    effective_model_type = (
+        model_type if model_type in _OPENAI_COMPATIBLE_MODEL_TYPES else None
+    )
+
     # Check cache
     cache_key = _create_cache_key(
-        "openai-compatible", api_key=api_key or None, base_url=base_url, model_type=model_type
+        "openai-compatible",
+        api_key=api_key,
+        base_url=base_url,
+        model_type=effective_model_type,
     )
     cached_models = _model_cache.get(cache_key)
     if cached_models is not None:
@@ -1064,9 +1107,6 @@ def get_openai_compatible_models(
 
     # Make request
     try:
-        # Ensure base_url doesn't have trailing slash
-        base_url = base_url.rstrip("/")
-
         response = httpx.get(
             f"{base_url}/models",
             headers=headers,
@@ -1082,33 +1122,41 @@ def get_openai_compatible_models(
             raise RuntimeError(f"OpenAI-compatible API error: {error_message}")
 
         models_data = response.json()
+        if not isinstance(models_data, dict):
+            raise RuntimeError(
+                "OpenAI-compatible API error: expected JSON object from /models endpoint"
+            )
 
         # Parse models - try to handle both OpenAI format and variations
         all_models = []
         models_list = models_data.get("data", [])
+        if not isinstance(models_list, list):
+            models_list = []
+
+        filter_known_type = model_type in _OPENAI_COMPATIBLE_MODEL_TYPES
 
         for model in models_list:
-            model_id = model.get("id", "")
+            if not isinstance(model, dict):
+                continue
+            model_id = model.get("id")
+            if not isinstance(model_id, str) or not model_id:
+                continue
 
-            # Optional type filtering (if provided)
-            if model_type is not None:
-                include = False
-                if model_type == "language" and ("gpt" in model_id.lower() or "chat" in model_id.lower() or "instruct" in model_id.lower()):
-                    include = True
-                elif model_type == "embedding" and "embedding" in model_id.lower():
-                    include = True
-                elif model_type == "speech_to_text" and "whisper" in model_id.lower():
-                    include = True
-                elif model_type == "text_to_speech" and "tts" in model_id.lower():
-                    include = True
-
-                if not include:
+            # Optional type filtering: exclude only models whose ID unmistakably
+            # matches a *different* modality; unfamiliar names always pass through.
+            if filter_known_type:
+                inferred = _infer_openai_compatible_model_type(model_id)
+                if inferred is not None and inferred != model_type:
                     continue
+
+            context_window = model.get("context_window")
+            if context_window is None:
+                context_window = model.get("context_length")
 
             all_models.append(Model(
                 id=model_id,
-                owned_by=model.get("owned_by", "unknown"),
-                context_window=model.get("context_window", None),
+                owned_by=model.get("owned_by") or "unknown",
+                context_window=context_window,
             ))
 
         # Cache results
@@ -1118,6 +1166,86 @@ def get_openai_compatible_models(
 
     except httpx.HTTPError as e:
         raise RuntimeError(f"Failed to fetch OpenAI-compatible models: {e}")
+
+
+def get_profile_models(
+    profile: "OpenAICompatibleProfile",
+    api_key: Optional[str] = None,
+    base_url: Optional[str] = None,
+    model_type: Optional[str] = None,
+) -> List[Model]:
+    """Get available models for an OpenAI-compatible provider profile.
+
+    Resolves credentials and endpoint URL from explicit arguments, profile
+    environment variables, and profile defaults, then queries the endpoint via
+    ``get_openai_compatible_models()`` and applies profile-specific filtering
+    (``model_prefix_filter``) and ``owned_by`` defaults.
+
+    Args:
+        profile: Registered built-in or user ``OpenAICompatibleProfile``
+        api_key: Optional API key override (falls back to ``profile.api_key_env``)
+        base_url: Optional base URL override (falls back to ``profile.base_url_env``
+            then ``profile.base_url``)
+        model_type: Optional modality filter forwarded to
+            ``get_openai_compatible_models()``. Excludes only models whose ID
+            unmistakably belongs to another modality; unfamiliar names are kept.
+
+    Returns:
+        List of available models
+
+    Raises:
+        ProviderCapabilityError: If ``model_type`` is not declared in
+            ``profile.capabilities``
+        ValueError: If a required API key or base URL is missing
+        RuntimeError: If the API request fails
+    """
+    display = profile.display_name or profile.name
+    if model_type is not None and model_type not in profile.capabilities:
+        from esperanto.common_types import ProviderCapabilityError
+
+        raise ProviderCapabilityError(
+            f"Provider '{profile.name}' ({display}) does not support {model_type}. "
+            f"Declared capabilities: {sorted(profile.capabilities)}."
+        )
+
+    explicit_key = (api_key or "").strip()
+    env_key = (os.getenv(profile.api_key_env) or "").strip() if profile.api_key_env else ""
+    resolved_api_key: Optional[str] = explicit_key or env_key or None
+    if not resolved_api_key and profile.requires_api_key:
+        raise ValueError(
+            f"{display} API key not found. Provide api_key or set "
+            f"{profile.api_key_env} environment variable."
+        )
+
+    explicit_url = (base_url or "").strip()
+    env_url = (os.getenv(profile.base_url_env) or "").strip() if profile.base_url_env else ""
+    profile_url = (profile.base_url or "").strip()
+    resolved_base_url = (explicit_url or env_url or profile_url).rstrip("/")
+    if not resolved_base_url:
+        raise ValueError(
+            f"{display} base URL not found. Provide base_url or configure the profile."
+        )
+
+    discovered = get_openai_compatible_models(
+        base_url=resolved_base_url,
+        api_key=resolved_api_key,
+        model_type=model_type,
+    )
+
+    if profile.model_prefix_filter:
+        prefix = profile.model_prefix_filter
+        discovered = [m for m in discovered if m.id.startswith(prefix)]
+
+    default_owner = profile.owned_by or profile.name
+    return [
+        Model(
+            id=m.id,
+            owned_by=m.owned_by if (m.owned_by and m.owned_by != "unknown") else default_owner,
+            context_window=m.context_window,
+            type=m.type,
+        )
+        for m in discovered
+    ]
 
 
 _MINIMAX_CONTEXT_WINDOWS = {
