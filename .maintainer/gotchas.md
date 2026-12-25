@@ -10,7 +10,8 @@
 - make test delegates to the default pytest suite. pyproject.toml excludes the
   release marker, but new tests must still mock external calls. Never run the
   release marker as ordinary validation.
-- CI runs the offline suite on every supported Python version, with all extras.
+- CI runs the offline suite on every supported Python version, with all extras,
+  except on documentation-only pull requests, where it skips the suite.
   Record which environments actually ran; do not claim the full supported range
   from one local run.
 - make ruff uses --fix; the release check is the non-mutating command from

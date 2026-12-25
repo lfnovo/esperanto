@@ -43,4 +43,4 @@ What blocks a merge, for people and bots alike. Judge by the active [decisions](
 
 ## Changelog
 
-A missing entry is a P2. Ask for **Breaking** only when working code has to change; a fix that restores the documented behaviour is not breaking.
+A missing entry for a change users can notice is a P2. Ask for **Breaking** only when working code has to change; a fix that restores the documented behaviour is not breaking.

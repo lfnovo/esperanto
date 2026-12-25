@@ -32,10 +32,10 @@ An old bug found on the way: fix it here if it is small and of the same kind, ot
 
 ## A provider change is also done when
 
-- Sync, async, streaming and `to_langchain()` agree, and so do the sibling providers. Inheritance does not reach all of them: see "What your change reaches" in ARCHITECTURE.md.
+- Sync and async agree, with streaming and `to_langchain()` where the model type has them, and so do the sibling providers. Inheritance does not reach all of them: see "What your change reaches" in ARCHITECTURE.md.
 - Shared behaviour is in the base class or a mixin; the provider declares only its limits and quirks ([D-024](decisions/D-024-shared-behaviour-in-base-class.md)).
-- An OpenAI-compatible provider is a profile, not a class ([D-007](decisions/D-007-provider-tiers.md)), and no provider SDK is added ([D-025](decisions/D-025-base-install-reaches-provider-apis.md)).
-- Transport, options and model differences follow [ARCHITECTURE.md](ARCHITECTURE.md), and a test checks the request that is sent, natively and through LangChain.
+- An OpenAI-compatible provider is a profile, unless it needs behaviour a profile cannot express ([D-007](decisions/D-007-provider-tiers.md)), and no provider SDK is added ([D-025](decisions/D-025-base-install-reaches-provider-apis.md)).
+- Transport, options and model differences follow [ARCHITECTURE.md](ARCHITECTURE.md), and a test checks the request that is sent, natively and, where it exists, through LangChain.
 - Bad input raises `ValueError` before the request; an API failure raises `RuntimeError`. No key appears in a message or log.
 - A public name, signature or default is deprecated before it changes ([D-023](decisions/D-023-deprecate-before-removing.md)).
 

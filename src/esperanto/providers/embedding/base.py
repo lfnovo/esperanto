@@ -353,8 +353,8 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         Empty input yields nothing, so callers make zero API calls. When batching
         is disabled or the input already fits, the whole list is yielded once.
 
-        Every provider sends its requests through this loop instead of writing
-        its own. Moving the loop itself into the base class, as decision D-024
+        Every provider that calls an API sends its requests through this loop
+        instead of writing its own. Moving the loop itself into the base class, as decision D-024
         asks, is discussed in #398.
         """
         if not texts:

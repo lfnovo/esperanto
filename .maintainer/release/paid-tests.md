@@ -9,8 +9,8 @@ uv run pytest -m release
 ```
 
 **Important:**
-- These tests cost real money — they make live API calls to provider endpoints.
-- They require provider API keys to be set in a `.env` file at the repo root.
+- Tests that call a hosted provider cost real money. Only the local ones (Ollama, Transformers) are free.
+- Set the credentials of the providers you want to exercise in a `.env` file at the repo root.
 - They are deliberately excluded from CI. Running them is a local-only ritual, intended for maintainers to verify everything works end-to-end before publishing a release.
 - Do not add release tests to the default test scope, and do not run them in automated pipelines.
 
@@ -27,7 +27,7 @@ Each release-gated test class is `skipif`-gated on the env vars its provider nee
 | OpenAI | `OPENAI_API_KEY` |
 | Anthropic | `ANTHROPIC_API_KEY` |
 | Google (Gemini) | `GOOGLE_API_KEY` or `GEMINI_API_KEY` |
-| Vertex AI | `VERTEX_PROJECT` or `GOOGLE_CLOUD_PROJECT` (auth auto-discovered: ADC, `GOOGLE_APPLICATION_CREDENTIALS`, or `gcloud auth application-default login`) |
+| Vertex AI | `VERTEX_PROJECT` or `GOOGLE_CLOUD_PROJECT` (auth auto-discovered: ADC, `GOOGLE_APPLICATION_CREDENTIALS`, or `gcloud auth application-default login`). TTS tests also need `GOOGLE_APPLICATION_CREDENTIALS` and skip without it |
 | Azure OpenAI | `AZURE_OPENAI_API_KEY[_LLM/_EMBEDDING/_STT/_TTS]` + `AZURE_OPENAI_ENDPOINT[_*]` + `AZURE_OPENAI_API_VERSION[_*]`; for TTS also `AZURE_OPENAI_DEPLOYMENT_NAME_TTS` |
 | Ollama | none — auto-probes `http://localhost:11434`. Override with `OLLAMA_BASE_URL` or `OLLAMA_API_BASE` for remote/non-default. |
 | Mistral | `MISTRAL_API_KEY` |
@@ -45,8 +45,9 @@ Each release-gated test class is `skipif`-gated on the env vars its provider nee
 | Voyage | `VOYAGE_API_KEY` |
 | ElevenLabs | `ELEVENLABS_API_KEY` |
 | Deepgram | `DEEPGRAM_API_KEY` |
+| Cohere | `COHERE_API_KEY` |
 | Transformers (local reranker) | none — gates on `sentence-transformers` package being installed |
-| OpenAI-compatible (LiteLLM, vLLM, Together, etc.) | `OPENAI_COMPATIBLE_BASE_URL[_LLM/_EMBEDDING/_STT/_TTS]` (required); `OPENAI_COMPATIBLE_API_KEY[_*]` (optional — local servers like LiteLLM may not need auth; cloud-hosted ones like Together do) |
+| OpenAI-compatible (LiteLLM, vLLM, Together, etc.) | `OPENAI_COMPATIBLE_BASE_URL[_LLM/_EMBEDDING/_STT/_TTS]` (required); `OPENAI_COMPATIBLE_API_KEY[_*]` (required by the embedding tests; optional in the others — local servers like LiteLLM may not need auth, cloud-hosted ones like Together do) |
 
 If a test fails with a "deployment not found" or similar provider-specific error rather than skipping, it usually means partial credentials are set (e.g., API key but no endpoint for Azure). The skipif gates require all the env vars the provider's `__post_init__` actually reads.
 
@@ -114,7 +115,7 @@ When something fails, distinguish:
 - **Test infrastructure bug**: the test gating, fixture, or assertion is wrong. Fix in `tests/integration/test_*_real.py`.
 - **Env mismatch**: partial credentials, wrong deployment name, expired token. Fix your `.env` or skip cleanly via skipif tightening.
 
-For non-trivial failures, file a follow-up issue rather than blocking the release. Mark the failing tests `@pytest.mark.xfail(reason="see #N")` so the suite stays green for the next maintainer.
+A regression introduced by the candidate blocks the release. For a failure you confirmed already existed before it, open an issue and mark the test `@pytest.mark.xfail(reason="see #N")`.
 
 **5. Where in the release process to run this**
 

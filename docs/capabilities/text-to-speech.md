@@ -382,6 +382,8 @@ Most providers limit input text length (typically 4096 characters for OpenAI). F
 ### Audio Quality vs File Size
 
 ```python
+text = "Welcome to the show."
+
 # Production/archival: Use HD models and lossless formats
 speaker = AIFactory.create_text_to_speech("openai", "tts-1-hd")
 audio = speaker.generate_speech(text, voice="alloy", response_format="flac")

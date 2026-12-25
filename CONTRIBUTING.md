@@ -13,7 +13,7 @@ Security problems go through [SECURITY.md](SECURITY.md), never a public issue.
 | A feature, a public interface change or a new provider | Propose it in a discussion. Once someone will implement it, it becomes an issue; wait for its `ready` label |
 | A question | Open a discussion |
 
-Search open issues **and open PRs** for the same work, then ask for the issue in a comment and wait to be assigned.
+Search open issues **and open PRs** for the same work first. To take an issue, ask for it in a comment and wait to be assigned.
 
 An issue is **ready** when it has:
 
@@ -51,7 +51,7 @@ make test                      # offline, no credentials
 **Review.** Answer each finding with the commit that fixes it or the reason it does not apply. Bots can be wrong; check before you change code.
 <!-- /shared -->
 
-A PR that changes only Markdown skips the Python jobs; the rule is in [`scripts/ci_scope.py`](scripts/ci_scope.py). To reproduce the coverage gate: `make test PYTEST_ARGS="--cov=esperanto --cov-fail-under=79"`. Tests that download Hugging Face weights run apart: `uv run pytest tests/providers -m hf_model`.
+A documentation-only PR skips the Python jobs; [`scripts/ci_scope.py`](scripts/ci_scope.py) says which files count. To reproduce the coverage gate: `make test PYTEST_ARGS="--cov=esperanto --cov-fail-under=79"`. Tests that download Hugging Face weights run apart: `uv run pytest tests/providers -m hf_model`.
 
 ## New provider
 
