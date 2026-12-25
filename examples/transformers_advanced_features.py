@@ -177,6 +177,6 @@ if __name__ == "__main__":
         print("\n💻 To enable advanced features, install with:")
         print("   pip install esperanto[transformers]")
         print("\n🔧 This will install:")
-        print("   • sentence-transformers (for CrossEncoder support)")
+        print("   • sentence-transformers (for CrossEncoder support and late chunking)")
         print("   • scikit-learn (for PCA dimension reduction)")
         print("   • Additional ML dependencies")

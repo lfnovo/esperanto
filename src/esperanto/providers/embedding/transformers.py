@@ -17,8 +17,9 @@ from esperanto.providers.embedding.base import EmbeddingModel, Model
 
 # Optional dependencies for advanced features
 try:
-    # Imported only to check availability: without it, late chunking uses the base
-    # class splitter, so dropping this import would change vectors for some installs.
+    # SentenceTransformer is imported only to check availability: if either package is
+    # missing, late chunking uses the base class splitter. Dropping this import would
+    # change vectors for some installs.
     from sentence_transformers import SentenceTransformer
     from sklearn.decomposition import PCA  # type: ignore[import-untyped]
     ADVANCED_FEATURES_AVAILABLE = True

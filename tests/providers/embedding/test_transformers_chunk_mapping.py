@@ -54,7 +54,8 @@ def test_late_chunking_loads_only_the_requested_model():
     sentence_transformer.assert_not_called()
 
 
-def test_late_chunking_groups_sentences_within_token_budget(model):
+def test_late_chunking_groups_sentences_within_token_budget(model, monkeypatch):
+    monkeypatch.setattr(transformers, "ADVANCED_FEATURES_AVAILABLE", True)
     # The fixture allows 10 tokens per chunk, estimated as 4 characters each.
     first, second = "A" * 19 + ".", "B" * 19 + "!"
     too_long, last = "C" * 79 + "?", "D" * 19 + "."

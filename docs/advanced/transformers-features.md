@@ -25,7 +25,7 @@ pip install esperanto[transformers]
 This installs:
 - `transformers>=4.40.0` - Core transformer models
 - `torch>=2.2.2` - PyTorch backend
-- `sentence-transformers>=2.2.0` - CrossEncoder support
+- `sentence-transformers>=2.2.0` - CrossEncoder support and the late chunking splitter
 - `scikit-learn>=1.3.0` - PCA dimension reduction
 - `numpy>=1.21.0` - Numerical operations
 

@@ -193,7 +193,7 @@ input position even in a short final batch.
 
 ### Transformers Provider
 
-- Uses HuggingFace `transformers` library. `sentence-transformers` is imported only as an availability check that selects the late chunking splitter
+- Uses HuggingFace `transformers` library. `sentence-transformers` and `scikit-learn` are optional; the late chunking splitter is used only when both are installed, otherwise the base class splitter is used
 - Downloads models to cache on first use
 - Supports advanced features like late chunking natively. Late chunking splits on sentences and loads no extra model
 - Can run on GPU if available (check `device` parameter)
