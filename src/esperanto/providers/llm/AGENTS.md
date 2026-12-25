@@ -55,6 +55,20 @@ Providers convert API responses to Esperanto's common types:
 - **Streaming**: Yield `ChatCompletionChunk` objects
 - Use helper methods like `_normalize_response()` and `_normalize_stream_chunk()`
 
+When a provider returns content as a list of parts, `content` holds the answer
+text only:
+
+- Join the text parts in order, with no separator, for complete responses and
+  streaming deltas, sync and async.
+- Keep reasoning parts (`thinking` chunks, `thought` parts, thinking blocks) and
+  any other non-text part out of `content`. Where reasoning goes is still open in
+  [#469](https://github.com/lfnovo/esperanto/issues/469).
+- A response or delta without a text part must never put the repr of the list in
+  `content`: it has no text (`None` or an empty string).
+
+Reference implementations: `anthropic.py`, `cohere.py`, `gemini_format.py`
+(Google and Vertex AI) and `mistral.py`.
+
 ### Configuration Management
 
 - Providers use `self._config` dict (initialized in base class)
