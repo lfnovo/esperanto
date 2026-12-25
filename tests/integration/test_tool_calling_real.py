@@ -296,7 +296,9 @@ class TestAnthropicToolCalling:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(not os.getenv("COHERE_API_KEY"), reason="COHERE_API_KEY not configured")
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("COHERE_API_KEY"), reason="COHERE_API_KEY not configured"
+)
 def test_cohere_named_tool_choice():
     model = AIFactory.create_language("cohere", "command-a-03-2025")
     clock = Tool(function=ToolFunction(name="get_time", description="Get the current time"))

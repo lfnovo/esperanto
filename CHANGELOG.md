@@ -247,6 +247,15 @@ The following APIs are targeted for removal in 3.0. See the
   import the `stt` and `tts` classes that exist. Subtitle output (`srt`, `vtt`)
   and `together` model discovery are no longer documented, since neither works.
   LLM defaults and timeout validation are corrected too. (#390)
+- **Speech speed and format are shown where they work.** The text-to-speech
+  examples now pass `speed` and `response_format` to `generate_speech()`;
+  OpenAI, Azure and OpenAI-compatible providers ignore them in `config`. The
+  Jina page no longer shows `to_langchain()` on embeddings, which does not
+  exist. (#393)
+- **Shorter contributor guides.** `AGENTS.md`, `ARCHITECTURE.md` and
+  `CONTRIBUTING.md` are rewritten to match the code and the active decisions,
+  and replace the guides that were under `src/`. `REVIEW.md` says what blocks a
+  merge, and `decisions/INDEX.md` lists the decisions. (#392, #393)
 
 ## [2.28.0] - 2026-10-03
 
