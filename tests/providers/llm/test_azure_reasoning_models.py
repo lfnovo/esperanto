@@ -70,7 +70,6 @@ class TestAzureReasoningModels:
 
             model = AzureLanguageModel(
                 model_name="o1-preview",
-                max_tokens=850,  # Default value
                 **azure_config
             )
 
@@ -142,7 +141,6 @@ class TestAzureReasoningModels:
 
             model = AzureLanguageModel(
                 model_name="o1-preview",
-                max_tokens=850,  # Default value
                 temperature=0.7,
                 top_p=0.9,
                 **azure_config
@@ -217,7 +215,6 @@ class TestPerCallMaxTokens850:
         with patch('httpx.Client'), patch('httpx.AsyncClient'):
             model = AzureLanguageModel(
                 model_name="o1-preview",
-                max_tokens=850,
                 **azure_config
             )
             kwargs = model._get_api_kwargs()
@@ -229,7 +226,8 @@ class TestPerCallMaxTokens850:
 @pytest.mark.parametrize(
     "deployment, instance, overrides, limit",
     [
-        ("o1", 850, {}, None),
+        ("o1", None, {}, None),
+        ("o1", 850, {}, 850),
         ("o3-mini", 512, {}, 512),
         ("o3-mini", 512, {"max_tokens": 300}, 300),
         ("o4-mini", 512, {"max_tokens": 850}, 850),
@@ -240,8 +238,9 @@ class TestPerCallMaxTokens850:
 def test_langchain_legacy_reasoning_request_payload(
     azure_config, deployment, instance, overrides, limit
 ):
+    extra = {} if instance is None else {"max_tokens": instance}
     model = AzureLanguageModel(
-        model_name=deployment, max_tokens=instance, temperature=0.4, top_p=0.8, **azure_config
+        model_name=deployment, temperature=0.4, top_p=0.8, **extra, **azure_config
     )
     try:
         chat = model.to_langchain(**overrides)
