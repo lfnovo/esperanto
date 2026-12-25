@@ -217,7 +217,7 @@ model = AIFactory.create_embedding(
 )
 
 embeddings = model.embed(["Text"])
-print(len(embeddings.data[0].embedding))  # 128
+print(len(embeddings[0]))  # 128
 ```
 
 #### How PCA Reduction Works
@@ -245,7 +245,7 @@ model = AIFactory.create_embedding(
 )
 
 embeddings = model.embed(["Text"])
-print(len(embeddings.data[0].embedding))  # 512
+print(len(embeddings[0]))  # 512
 ```
 
 #### When to Use Expansion
@@ -476,8 +476,8 @@ documents = [
 # - Dimensions reduced to 512
 embeddings = model.embed(documents)
 
-print(f"Generated {len(embeddings.data)} embeddings")
-print(f"Dimensions: {len(embeddings.data[0].embedding)}")
+print(f"Generated {len(embeddings)} embeddings")
+print(f"Dimensions: {len(embeddings[0])}")
 ```
 
 ## Troubleshooting

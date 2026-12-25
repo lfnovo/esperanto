@@ -233,6 +233,15 @@ The following APIs are targeted for removal in 3.0. See the
   queue a `Claude Code` run for approval. `cubic-dev-ai` covers automated PR
   review since #138. (#452)
 
+### Documentation
+
+- **Examples match the API.** Embedding, speech-to-text and text-to-speech
+  examples now use the values the methods return (`List[List[float]]`,
+  `TranscriptionResponse`, `AudioResponse`), and direct instantiation examples
+  import the `stt` and `tts` classes that exist. Subtitle output (`srt`, `vtt`)
+  and `together` model discovery are no longer documented, since neither works.
+  LLM defaults and timeout validation are corrected too. (#390)
+
 ## [2.28.0] - 2026-10-03
 
 ### Added
