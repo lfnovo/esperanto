@@ -64,11 +64,10 @@ def available_voices(self) -> Dict[str, Voice]:
 
 ### SSML Support
 
-Base class defines `COMMON_SSML_TAGS` (base.py):
-
-- Standard SSML tags: speak, break, emphasis, prosody, say-as, voice, audio, p, s, phoneme, sub
-- Providers can override `get_supported_tags()` to return their specific tags
-- Not all providers support SSML - check docs
+`COMMON_SSML_TAGS` and `get_supported_tags()` (base.py) are deprecated and go
+away in 3.0: nothing in Esperanto reads them. Do not override them in new
+providers. The `AVAILABLE_VOICES` class attributes are deprecated too; use the
+`available_voices` property. Not all providers support SSML - check docs.
 
 Some providers support SSML natively, others need custom handling:
 
@@ -83,7 +82,10 @@ Base class provides `validate_parameters()` (base.py):
 - Checks text is non-empty string
 - Checks voice is non-empty string
 - Checks model is string (if provided)
-- Call before making API request
+- Call it before making the API request, and outside any `try` that wraps errors
+  in `RuntimeError`, so callers get the `ValueError` (sync, async and
+  multi-speaker methods). `tests/providers/tts/test_shared_behaviour.py` checks
+  this and `save_audio()` for every provider; add new providers to it
 
 ```python
 def generate_speech(self, text: str, voice: str, output_file: Optional[Union[str, Path]] = None, **kwargs):

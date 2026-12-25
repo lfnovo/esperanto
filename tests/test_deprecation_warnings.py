@@ -14,10 +14,19 @@ from esperanto.common_types import Message, Model
 from esperanto.providers.embedding.base import EmbeddingModel
 from esperanto.providers.llm.base import LanguageModel
 from esperanto.providers.llm.deepseek import DeepSeekLanguageModel
+from esperanto.providers.llm.openai import OpenAILanguageModel
 from esperanto.providers.llm.xai import XAILanguageModel
 from esperanto.providers.reranker.base import RerankerModel
 from esperanto.providers.stt.base import SpeechToTextModel
+from esperanto.providers.tts.azure import AzureTextToSpeechModel
 from esperanto.providers.tts.base import TextToSpeechModel
+from esperanto.providers.tts.elevenlabs import ElevenLabsTextToSpeechModel
+from esperanto.providers.tts.openai import (
+    OpenAILegacyTextToSpeechModel,
+    OpenAITextToSpeechModel,
+)
+from esperanto.providers.tts.openrouter import OpenRouterTextToSpeechModel
+from esperanto.providers.tts.xai import XAITextToSpeechModel
 
 
 def test_private_config_warning_visible_to_scripts(tmp_path):
@@ -419,6 +428,68 @@ class TestDeprecationMessage:
             message = str(w[0].message)
             assert "AIFactory.get_provider_models" in message
             assert "static" in message.lower() or "without creating provider instances" in message
+
+
+def _assert_one_warning(record, name):
+    assert len(record) == 1
+    assert record[0].category is DeprecationWarning
+    message = str(record[0].message)
+    assert name in message and "removed in 3.0" in message
+    assert record[0].filename == __file__
+
+
+def test_language_model_clean_config():
+    model = OpenAILanguageModel(model_name="gpt-4o", api_key="k", temperature=0.3)
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        assert model.clean_config()["temperature"] == 0.3
+    _assert_one_warning(record, "clean_config()")
+
+
+@pytest.mark.parametrize(
+    "model, first_tags",
+    [
+        (OpenAILegacyTextToSpeechModel(api_key="k"), ["speak", "break"]),
+        (ElevenLabsTextToSpeechModel(api_key="k"), ["speak", "break"]),
+    ],
+    ids=["base", "elevenlabs"],
+)
+def test_tts_get_supported_tags(model, first_tags):
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        assert model.get_supported_tags()[:2] == first_tags
+    _assert_one_warning(record, "get_supported_tags()")
+
+
+def test_tts_get_supported_tags_keeps_subclass_tags():
+    class CustomModel(OpenAILegacyTextToSpeechModel):
+        COMMON_SSML_TAGS = ["mine"]
+
+    with pytest.warns(DeprecationWarning, match="get_supported_tags"):
+        assert CustomModel(api_key="k").get_supported_tags() == ["mine"]
+
+
+@pytest.mark.parametrize(
+    "cls, attribute, value",
+    [
+        (TextToSpeechModel, "COMMON_SSML_TAGS", "speak"),
+        (OpenAITextToSpeechModel, "AVAILABLE_VOICES", "alloy"),
+        (OpenRouterTextToSpeechModel, "AVAILABLE_VOICES", "alloy"),
+        (AzureTextToSpeechModel, "AVAILABLE_VOICES", "alloy"),
+        (XAITextToSpeechModel, "AVAILABLE_VOICES", "eve"),
+    ],
+)
+def test_tts_class_attributes(cls, attribute, value):
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        assert value in getattr(cls, attribute)
+    _assert_one_warning(record, f"{cls.__name__}.{attribute}")
+
+
+def test_tts_class_attribute_warns_on_instances():
+    model = XAITextToSpeechModel(api_key="k")
+    with pytest.warns(DeprecationWarning, match="available_voices property"):
+        assert model.AVAILABLE_VOICES[0] == "eve"
 
 
 class TestBackwardCompatibility:

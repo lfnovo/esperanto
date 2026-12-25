@@ -89,6 +89,7 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
 
     def generate_speech(self, text: str, voice: str, output_file: Optional[Union[str, Path]] = None, **kwargs: Any) -> AudioResponse:
         """Generate speech synchronously."""
+        self.validate_parameters(text, voice)
         # Prepare request payload
         payload = {
             "text": text,
@@ -115,14 +116,13 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
         )
 
         if output_file:
-            output_path = Path(output_file)
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_bytes(audio_bytes)
+            self.save_audio(audio_bytes, output_file)
 
         return response_audio
 
     async def agenerate_speech(self, text: str, voice: str, output_file: Optional[Union[str, Path]] = None, **kwargs: Any) -> AudioResponse:
         """Generate speech asynchronously."""
+        self.validate_parameters(text, voice)
         # Prepare request payload
         payload = {
             "text": text,
@@ -149,9 +149,7 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
         )
 
         if output_file:
-            output_path = Path(output_file)
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_bytes(audio_bytes)
+            self.save_audio(audio_bytes, output_file)
 
         return response_audio
 
@@ -205,6 +203,9 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
                 {"speaker": "Jane", "voice": "Aw4FAjKCGjjNkVhN1Xmq"}
             ]
         """
+        self.validate_parameters(text, "multi-speaker")
+        for config in speaker_configs:
+            self.validate_parameters(text, config["voice"])
         # Create speaker mapping
         speaker_to_voice = {config["speaker"]: config["voice"] for config in speaker_configs}
         
@@ -262,9 +263,7 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
         )
 
         if output_file:
-            output_path = Path(output_file)
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_bytes(audio_bytes)
+            self.save_audio(audio_bytes, output_file)
 
         return response_audio
 
@@ -286,6 +285,9 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
         Returns:
             AudioResponse object containing the audio data and metadata
         """
+        self.validate_parameters(text, "multi-speaker")
+        for config in speaker_configs:
+            self.validate_parameters(text, config["voice"])
         # Create speaker mapping
         speaker_to_voice = {config["speaker"]: config["voice"] for config in speaker_configs}
         
@@ -343,9 +345,7 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
         )
 
         if output_file:
-            output_path = Path(output_file)
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_bytes(audio_bytes)
+            self.save_audio(audio_bytes, output_file)
 
         return response_audio
 
@@ -353,5 +353,8 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
         """Get list of supported SSML tags.
         
         ElevenLabs has limited SSML support compared to other providers.
+
+        Deprecated: will be removed in 3.0.
         """
+        self._warn_supported_tags_deprecated()
         return ["speak", "break", "emphasis", "prosody"]

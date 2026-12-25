@@ -425,3 +425,23 @@ def test_error_message_mentions_both_env_vars(monkeypatch):
     error_message = str(exc_info.value)
     assert "OPENAI_COMPATIBLE_BASE_URL_STT" in error_message
     assert "OPENAI_COMPATIBLE_BASE_URL" in error_message
+
+
+@pytest.mark.parametrize("extension", ["mp4", "m4a"])
+@pytest.mark.parametrize("as_path", [True, False])
+async def test_mp4_containers_are_sent_as_audio_mp4(stt_model, tmp_path, extension, as_path):
+    """The type does not depend on the host's MIME database (#387)."""
+    path = tmp_path / f"test.{extension}"
+    path.write_bytes(b"fake audio data")
+
+    def audio():
+        if as_path:
+            return str(path)
+        file = BytesIO(b"fake audio data")
+        file.name = path.name
+        return file
+
+    stt_model.transcribe(audio())
+    await stt_model.atranscribe(audio())
+    for client in (stt_model.client, stt_model.async_client):
+        assert client.post.call_args[1]["files"]["file"][2] == "audio/mp4"

@@ -66,22 +66,17 @@ def test_resolve_none_returns_none():
     assert resolve_structured_output(None) is None
 
 
-def test_resolve_json_string_alias_enabled():
-    resolved = resolve_structured_output("json", allow_string_json_alias=True)
+def test_resolve_json_string_alias():
+    resolved = resolve_structured_output("json")
     assert resolved is not None
     assert resolved.mode == "json_object"
     assert resolved.is_schema_mode is False
     assert resolved.response_format == {"type": "json_object"}
 
 
-def test_resolve_json_string_alias_disabled_raises():
-    with pytest.raises(TypeError):
-        resolve_structured_output("json")
-
-
 def test_resolve_arbitrary_string_raises():
     with pytest.raises(TypeError):
-        resolve_structured_output("nope", allow_string_json_alias=True)
+        resolve_structured_output("nope")
 
 
 def test_resolve_non_dict_raises():

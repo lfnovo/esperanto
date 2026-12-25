@@ -197,8 +197,9 @@ class DeepgramTextToSpeechModel(TextToSpeechModel):
         output_file: Optional[Union[str, Path]] = None,
         **kwargs: Any,
     ) -> AudioResponse:
+        voice = voice or self.model_name or self.DEFAULT_MODEL
+        self.validate_parameters(text, voice)
         try:
-            voice = voice or self.model_name
             encoding = kwargs.get("encoding", self.DEFAULT_ENCODING)
 
             params: Dict[str, Any] = {"model": voice, "encoding": encoding}
@@ -230,9 +231,7 @@ class DeepgramTextToSpeechModel(TextToSpeechModel):
             )
 
             if output_file:
-                output_path = Path(output_file)
-                output_path.parent.mkdir(parents=True, exist_ok=True)
-                output_path.write_bytes(audio_bytes)
+                self.save_audio(audio_bytes, output_file)
 
             return audio_response
         except RuntimeError:
@@ -251,8 +250,9 @@ class DeepgramTextToSpeechModel(TextToSpeechModel):
         output_file: Optional[Union[str, Path]] = None,
         **kwargs: Any,
     ) -> AudioResponse:
+        voice = voice or self.model_name or self.DEFAULT_MODEL
+        self.validate_parameters(text, voice)
         try:
-            voice = voice or self.model_name
             encoding = kwargs.get("encoding", self.DEFAULT_ENCODING)
 
             params: Dict[str, Any] = {"model": voice, "encoding": encoding}
@@ -284,9 +284,7 @@ class DeepgramTextToSpeechModel(TextToSpeechModel):
             )
 
             if output_file:
-                output_path = Path(output_file)
-                output_path.parent.mkdir(parents=True, exist_ok=True)
-                output_path.write_bytes(audio_bytes)
+                self.save_audio(audio_bytes, output_file)
 
             return audio_response
         except RuntimeError:
