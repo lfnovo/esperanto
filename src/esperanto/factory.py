@@ -238,7 +238,14 @@ class AIFactory:
             >>> models = AIFactory.get_provider_models('google', api_key='...')
         """
         # Import here to avoid circular imports
-        from esperanto.model_discovery import PROVIDER_MODELS_REGISTRY
+        from esperanto.model_discovery import (
+            PROVIDER_MODELS_REGISTRY,
+            get_profile_models,
+        )
+        from esperanto.providers.llm.profiles import (
+            get_all_profile_names,
+            get_profile,
+        )
 
         missing_config = object()
         nested_config = config.pop("config", missing_config)
@@ -250,13 +257,20 @@ class AIFactory:
         # Normalize provider name to lowercase
         provider = provider.lower().replace("_", "-")
 
-        # Check if provider is supported
+        # Check if provider is supported via static registry or OpenAI-compatible profile
         if provider not in PROVIDER_MODELS_REGISTRY:
-            available = list(PROVIDER_MODELS_REGISTRY.keys())
-            raise ValueError(
-                f"Provider '{provider}' not supported for model discovery. "
-                f"Supported providers: {available}"
-            )
+            profile = get_profile(provider)
+            if profile is None:
+                available = sorted(
+                    set(PROVIDER_MODELS_REGISTRY.keys()) | get_all_profile_names()
+                )
+                raise ValueError(
+                    f"Provider '{provider}' not supported for model discovery. "
+                    f"Supported providers: {available}"
+                )
+            if model_type is not None:
+                config["model_type"] = model_type
+            return get_profile_models(profile, **config)
 
         # Get the discovery function for this provider
         discovery_func = PROVIDER_MODELS_REGISTRY[provider]

@@ -105,6 +105,15 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Model discovery: `AIFactory.get_provider_models()` now resolves built-in and
+  user-registered OpenAI-compatible profiles (`dashscope`, `novita`, `zai`,
+  `ppq`, `omlx`, and custom profiles) via `get_profile_models()`, applying
+  `base_url_env`, `api_key_env`, `requires_api_key`, `model_prefix_filter`, and
+  `owned_by` defaults (`omlx` works without an API key). In
+  `get_openai_compatible_models()`, `model_type` filtering now excludes only
+  IDs that unmistakably indicate a different modality so unfamiliar model names
+  (such as `glm-5.2`, `qwen-plus`, `nova-3`, `deepgram_aura_2`, and `bge-m3`)
+  are no longer hidden. (#493)
 - Mistral: Magistral models return `message.content` as a list of `thinking`
   and `text` chunks. Esperanto stored the Python repr of that list in
   `content`, which broke `cleaned_content` and schema-mode structured output.

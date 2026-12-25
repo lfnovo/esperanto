@@ -1164,5 +1164,449 @@ class TestErrorHandling:
             get_openai_models(api_key="test-key")
 
 
+class TestProfileModelDiscovery:
+    """Test model discovery for built-in and user-registered OpenAI-compatible profiles (#493)."""
+
+    @pytest.fixture(autouse=True)
+    def isolate_cache_and_profiles(self, monkeypatch):
+        from esperanto.providers.llm.profiles import _USER_PROFILES
+        from esperanto.utils.model_cache import ModelCache
+
+        monkeypatch.setattr("esperanto.model_discovery._model_cache", ModelCache())
+        _USER_PROFILES.clear()
+        for var in (
+            "DASHSCOPE_API_KEY",
+            "DASHSCOPE_BASE_URL",
+            "NOVITA_API_KEY",
+            "NOVITA_BASE_URL",
+            "ZAI_API_KEY",
+            "ZAI_BASE_URL",
+            "PPQ_API_KEY",
+            "PPQ_BASE_URL",
+            "OMLX_API_KEY",
+            "OMLX_API_BASE",
+            "CUSTOM_PROFILE_KEY",
+            "CUSTOM_PROFILE_URL",
+        ):
+            monkeypatch.delenv(var, raising=False)
+        yield
+        _USER_PROFILES.clear()
+
+    @pytest.mark.parametrize(
+        "provider,expected_url,sample_id",
+        [
+            ("dashscope", "https://dashscope.aliyuncs.com/compatible-mode/v1/models", "qwen-plus"),
+            ("novita", "https://api.novita.ai/openai/models", "moonshotai/kimi-k2.5"),
+            ("zai", "https://api.z.ai/api/paas/v4/models", "glm-5.2"),
+            ("ppq", "https://api.ppq.ai/v1/models", "claude-sonnet-5"),
+            ("omlx", "http://localhost:11435/v1/models", "qwen3-8b-4bit"),
+        ],
+    )
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_five_builtin_profiles_discover_with_explicit_args(
+        self, mock_get, provider, expected_url, sample_id
+    ):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "data": [{"id": sample_id, "owned_by": None, "context_length": 131072}]
+        }
+        mock_get.return_value = mock_response
+
+        models = AIFactory.get_provider_models(provider, api_key="test-key")
+
+        assert len(models) == 1
+        assert models[0].id == sample_id
+        assert models[0].context_window == 131072
+        assert models[0].owned_by != "unknown"
+        assert mock_get.call_args.args[0] == expected_url
+        assert mock_get.call_args.kwargs["headers"]["Authorization"] == "Bearer test-key"
+
+    @pytest.mark.parametrize(
+        "provider,key_env,url_env,custom_url,sample_id",
+        [
+            ("dashscope", "DASHSCOPE_API_KEY", "DASHSCOPE_BASE_URL", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "qwen-plus"),
+            ("novita", "NOVITA_API_KEY", "NOVITA_BASE_URL", "https://custom.novita.test/openai/", "moonshotai/kimi-k2.5"),
+            ("zai", "ZAI_API_KEY", "ZAI_BASE_URL", "https://custom.z.ai/v4", "glm-5.2"),
+            ("ppq", "PPQ_API_KEY", "PPQ_BASE_URL", "https://custom.ppq.test/v1", "auto"),
+            ("omlx", "OMLX_API_KEY", "OMLX_API_BASE", "http://localhost:9999/v1", "mlx-llama"),
+        ],
+    )
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_profiles_read_key_and_url_from_env(
+        self, mock_get, monkeypatch, provider, key_env, url_env, custom_url, sample_id
+    ):
+        monkeypatch.setenv(key_env, "env-secret")
+        monkeypatch.setenv(url_env, custom_url)
+
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"data": [{"id": sample_id, "owned_by": "upstream"}]}
+        mock_get.return_value = mock_response
+
+        models = AIFactory.get_provider_models(provider)
+
+        assert [m.id for m in models] == [sample_id]
+        assert models[0].owned_by == "upstream"
+        assert mock_get.call_args.args[0] == f"{custom_url.rstrip('/')}/models"
+        assert mock_get.call_args.kwargs["headers"]["Authorization"] == "Bearer env-secret"
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_explicit_args_and_config_dict_override_env(self, mock_get, monkeypatch):
+        monkeypatch.setenv("DASHSCOPE_API_KEY", "env-key")
+        monkeypatch.setenv("DASHSCOPE_BASE_URL", "https://env.example/v1")
+
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"data": [{"id": "qwen-plus"}]}
+        mock_get.return_value = mock_response
+
+        models = AIFactory.get_provider_models(
+            "dashscope",
+            config={"api_key": "cfg-key", "base_url": "https://cfg.example/v1"},
+            base_url="https://direct.example/v1/",
+        )
+
+        assert [m.id for m in models] == ["qwen-plus"]
+        assert mock_get.call_args.args[0] == "https://direct.example/v1/models"
+        assert mock_get.call_args.kwargs["headers"]["Authorization"] == "Bearer cfg-key"
+
+    @pytest.mark.parametrize("provider", ["dashscope", "novita", "zai", "ppq"])
+    def test_hosted_profiles_require_api_key(self, provider):
+        with pytest.raises(ValueError, match="API key not found"):
+            AIFactory.get_provider_models(provider)
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_omlx_works_without_api_key(self, mock_get):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "data": [{"id": "qwen3-8b-4bit"}, {"id": "bge-m3"}]
+        }
+        mock_get.return_value = mock_response
+
+        models = AIFactory.get_provider_models("omlx")
+
+        assert [m.id for m in models] == ["qwen3-8b-4bit", "bge-m3"]
+        assert all(m.owned_by == "oMLX" for m in models)
+        assert mock_get.call_args.args[0] == "http://localhost:11435/v1/models"
+        assert "Authorization" not in mock_get.call_args.kwargs["headers"]
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_zai_applies_model_prefix_filter(self, mock_get):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "data": [
+                {"id": "glm-5.2", "owned_by": "zai"},
+                {"id": "glm-4.5-flash", "owned_by": "zai"},
+                {"id": "cogview-4", "owned_by": "zai"},
+            ]
+        }
+        mock_get.return_value = mock_response
+
+        models = AIFactory.get_provider_models("zai", api_key="test-key")
+
+        assert [m.id for m in models] == ["glm-5.2", "glm-4.5-flash"]
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_user_registered_profile_discovery_and_cache_isolation(self, mock_get):
+        from esperanto.providers.llm.profiles import OpenAICompatibleProfile
+
+        AIFactory.register_openai_compatible_profile(
+            OpenAICompatibleProfile(
+                name="my-unfiltered",
+                base_url="https://shared.example/v1",
+                api_key_env="CUSTOM_PROFILE_KEY",
+                requires_api_key=False,
+                owned_by="SharedHost",
+            )
+        )
+        AIFactory.register_openai_compatible_profile(
+            OpenAICompatibleProfile(
+                name="my-filtered",
+                base_url="https://shared.example/v1",
+                api_key_env="CUSTOM_PROFILE_KEY",
+                requires_api_key=False,
+                model_prefix_filter="alpha-",
+                owned_by="SharedHost",
+            )
+        )
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "data": [{"id": "alpha-1"}, {"id": "beta-1"}]
+        }
+        mock_get.return_value = mock_response
+
+        filtered = AIFactory.get_provider_models("my-filtered")
+        unfiltered = AIFactory.get_provider_models("my-unfiltered")
+
+        assert [m.id for m in filtered] == ["alpha-1"]
+        assert [m.id for m in unfiltered] == ["alpha-1", "beta-1"]
+        assert mock_get.call_count == 1
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_whitespace_and_empty_env_fallbacks(self, mock_get, monkeypatch):
+        from esperanto.providers.llm.profiles import OpenAICompatibleProfile
+
+        monkeypatch.setenv("DASHSCOPE_API_KEY", "   ")
+        monkeypatch.setenv("DASHSCOPE_BASE_URL", "")
+        with pytest.raises(ValueError, match="API key not found"):
+            AIFactory.get_provider_models("dashscope")
+
+        with pytest.raises(ValueError, match="API key not found"):
+            AIFactory.get_provider_models("dashscope", api_key="   ")
+
+        with pytest.raises(ValueError, match="base_url is required"):
+            get_openai_compatible_models(base_url="   ")
+
+        # Empty OMLX_API_KEY and empty DASHSCOPE_BASE_URL fall back cleanly.
+        monkeypatch.setenv("OMLX_API_KEY", "")
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {"data": [{"id": "qwen3-8b"}]}
+        mock_get.return_value = mock_response
+
+        models = AIFactory.get_provider_models("omlx", api_key="  ")
+        assert [m.id for m in models] == ["qwen3-8b"]
+        assert "Authorization" not in mock_get.call_args.kwargs["headers"]
+
+        models = AIFactory.get_provider_models("dashscope", api_key="valid-key", base_url="  ")
+        assert [m.id for m in models] == ["qwen3-8b"]
+        assert (
+            mock_get.call_args.args[0]
+            == "https://dashscope.aliyuncs.com/compatible-mode/v1/models"
+        )
+
+        # Profile with empty or None base_url raises ValueError (never AttributeError).
+        AIFactory.register_openai_compatible_profile(
+            OpenAICompatibleProfile(
+                name="no-url-profile",
+                base_url="",
+                api_key_env="CUSTOM_PROFILE_KEY",
+                requires_api_key=False,
+            )
+        )
+        with pytest.raises(ValueError, match="base URL not found"):
+            AIFactory.get_provider_models("no-url-profile")
+
+        bad_profile = OpenAICompatibleProfile(
+            name="none-url-profile",
+            base_url=None,  # type: ignore[arg-type]
+            api_key_env="CUSTOM_PROFILE_KEY",
+            requires_api_key=False,
+        )
+        AIFactory.register_openai_compatible_profile(bad_profile)
+        with pytest.raises(ValueError, match="base URL not found"):
+            AIFactory.get_provider_models("none-url-profile")
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_malformed_upstream_payloads_handled(self, mock_get):
+        bad_root = MagicMock()
+        bad_root.status_code = 200
+        bad_root.json.return_value = ["not-a-dict"]
+        mock_get.return_value = bad_root
+
+        with pytest.raises(RuntimeError, match="expected JSON object"):
+            AIFactory.get_provider_models("omlx")
+
+        mixed = MagicMock()
+        mixed.status_code = 200
+        mixed.json.return_value = {
+            "data": [
+                "bad-entry",
+                {"id": ""},
+                {"owned_by": "missing-id"},
+                {"id": "valid-model", "owned_by": None},
+            ]
+        }
+        mock_get.return_value = mixed
+
+        models = AIFactory.get_provider_models("omlx")
+        assert [m.id for m in models] == ["valid-model"]
+        assert models[0].owned_by == "oMLX"
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_model_type_never_hides_unfamiliar_names(self, mock_get):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "data": [
+                {"id": "glm-5.2", "owned_by": "zai"},
+                {"id": "qwen-plus", "owned_by": "dashscope"},
+                {"id": "claude-sonnet-5", "owned_by": "anthropic"},
+                {"id": "moonshotai/kimi-k2.5", "owned_by": "novita"},
+                {"id": "auto", "owned_by": "ppq"},
+                {"id": "my-butts-model", "owned_by": "custom"},
+                {"id": "nova-3", "owned_by": "deepgram"},
+                {"id": "deepgram_aura_2", "owned_by": "deepgram"},
+                {"id": "bge-m3", "owned_by": "omlx"},
+                {"id": "gpt-4o", "owned_by": "openai"},
+                {"id": "text-embedding-3-small", "owned_by": "openai"},
+                {"id": "whisper-1", "owned_by": "openai"},
+                {"id": "gpt-4o-transcribe", "owned_by": "openai"},
+                {"id": "tts-1", "owned_by": "openai"},
+                {"id": "gpt-4o-mini-tts", "owned_by": "openai"},
+                {"id": "gpt-realtime-2.1-mini", "owned_by": "openai"},
+                {"id": "gpt-4o-audio-preview", "owned_by": "openai"},
+            ]
+        }
+        mock_get.return_value = mock_response
+
+        # Direct get_openai_compatible_models: unfamiliar names pass through on EVERY model_type,
+        # while unmistakable opposite-modality IDs are filtered out.
+        compat_lang = {
+            m.id
+            for m in get_openai_compatible_models(
+                base_url="https://compat.example/v1", model_type="language"
+            )
+        }
+        assert {
+            "glm-5.2",
+            "qwen-plus",
+            "claude-sonnet-5",
+            "moonshotai/kimi-k2.5",
+            "auto",
+            "my-butts-model",
+            "gpt-4o",
+            "gpt-realtime-2.1-mini",
+            "gpt-4o-audio-preview",
+        } <= compat_lang
+        assert {
+            "text-embedding-3-small",
+            "whisper-1",
+            "gpt-4o-transcribe",
+            "tts-1",
+            "gpt-4o-mini-tts",
+        }.isdisjoint(compat_lang)
+
+        compat_emb = {
+            m.id
+            for m in get_openai_compatible_models(
+                base_url="https://compat.example/v1", model_type="embedding"
+            )
+        }
+        assert {"bge-m3", "text-embedding-3-small"} <= compat_emb
+        assert {
+            "gpt-4o",
+            "whisper-1",
+            "gpt-4o-transcribe",
+            "tts-1",
+            "gpt-4o-mini-tts",
+        }.isdisjoint(compat_emb)
+
+        compat_stt = {
+            m.id
+            for m in get_openai_compatible_models(
+                base_url="https://compat.example/v1", model_type="speech_to_text"
+            )
+        }
+        assert {
+            "nova-3",
+            "whisper-1",
+            "gpt-4o-transcribe",
+            "gpt-realtime-2.1-mini",
+            "gpt-4o-audio-preview",
+        } <= compat_stt
+        assert {"gpt-4o", "text-embedding-3-small", "tts-1", "gpt-4o-mini-tts"}.isdisjoint(
+            compat_stt
+        )
+
+        compat_tts = {
+            m.id
+            for m in get_openai_compatible_models(
+                base_url="https://compat.example/v1", model_type="text_to_speech"
+            )
+        }
+        assert {
+            "deepgram_aura_2",
+            "tts-1",
+            "gpt-4o-mini-tts",
+            "gpt-realtime-2.1-mini",
+            "gpt-4o-audio-preview",
+        } <= compat_tts
+        assert {"gpt-4o", "text-embedding-3-small", "whisper-1", "gpt-4o-transcribe"}.isdisjoint(
+            compat_tts
+        )
+
+        # Empty or unknown model_type must not drop all models.
+        for passthrough_type in ("", "image"):
+            all_ids = {
+                m.id
+                for m in get_openai_compatible_models(
+                    base_url="https://compat.example/v1", model_type=passthrough_type
+                )
+            }
+            assert len(all_ids) == 17
+
+        # Factory discovery on profiles forwards model_type with direct kwarg beating nested config.
+        ds = {m.id for m in AIFactory.get_provider_models("dashscope", api_key="k", model_type="language")}
+        assert "qwen-plus" in ds and "text-embedding-3-small" not in ds
+
+        zai = [m.id for m in AIFactory.get_provider_models("zai", api_key="k", model_type="language")]
+        assert zai == ["glm-5.2"]
+
+        ppq_stt = {
+            m.id
+            for m in AIFactory.get_provider_models("ppq", api_key="k", model_type="speech_to_text")
+        }
+        assert {"nova-3", "whisper-1"} <= ppq_stt and "gpt-4o" not in ppq_stt
+
+        ppq_tts = {
+            m.id
+            for m in AIFactory.get_provider_models("ppq", api_key="k", model_type="text_to_speech")
+        }
+        assert {"deepgram_aura_2", "tts-1"} <= ppq_tts and "gpt-4o" not in ppq_tts
+
+        omlx_emb = {
+            m.id
+            for m in AIFactory.get_provider_models(
+                "omlx",
+                config={"model_type": "language"},
+                model_type="embedding",
+            )
+        }
+        assert {"bge-m3", "text-embedding-3-small"} <= omlx_emb and "gpt-4o" not in omlx_emb
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_every_builtin_profile_has_model_discovery(self, mock_get, monkeypatch):
+        """Guardrail: every profile in BUILTIN_PROFILES must work with AIFactory.get_provider_models()."""
+        from esperanto.model_discovery import _model_cache
+        from esperanto.providers.llm.profiles import BUILTIN_PROFILES
+
+        for name, profile in BUILTIN_PROFILES.items():
+            _model_cache.clear()
+            monkeypatch.delenv(profile.api_key_env, raising=False)
+            if profile.base_url_env:
+                monkeypatch.delenv(profile.base_url_env, raising=False)
+
+            # Eden AI requires a key for inference (profile.requires_api_key=True),
+            # but its /v3/models and /v3/embeddings/models listings are public.
+            if profile.requires_api_key and name != "edenai":
+                with pytest.raises(ValueError, match="API key"):
+                    AIFactory.get_provider_models(name)
+
+            mock_get.reset_mock()
+            sample_id = f"{profile.model_prefix_filter or 'sample'}-model"
+            mock_response = MagicMock()
+            mock_response.status_code = 200
+            mock_response.json.return_value = {
+                "data": [{"id": sample_id, "owned_by": profile.owned_by or name}]
+            }
+            mock_get.return_value = mock_response
+
+            kwargs = {"api_key": "test-key"} if profile.requires_api_key else {}
+            models = AIFactory.get_provider_models(name, **kwargs)
+            assert mock_get.called, f"Built-in profile '{name}' never queried its models endpoint"
+            assert any(
+                call.args[0].startswith(profile.base_url.rstrip("/"))
+                for call in mock_get.call_args_list
+            ), f"Built-in profile '{name}' did not query {profile.base_url}"
+            assert any(m.id == sample_id for m in models), (
+                f"Built-in profile '{name}' did not discover sample model '{sample_id}'"
+            )
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
