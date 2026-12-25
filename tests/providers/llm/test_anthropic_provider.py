@@ -491,7 +491,8 @@ def test_to_langchain_with_custom_params():
         streaming=True,
     )
 
-    langchain_model = model.to_langchain()
+    with pytest.warns(UserWarning, match="dropping top_p=0.95"):
+        langchain_model = model.to_langchain()
 
     # assert langchain_model.lc_kwargs.get("max_tokens_to_sample") == 1000 # Removed failing assertion
     assert langchain_model.temperature == 0.8
@@ -556,7 +557,8 @@ def test_langchain_temperature_takes_precedence_over_top_p():
         top_p=0.95
     )
 
-    langchain_model = model.to_langchain()
+    with pytest.warns(UserWarning, match="dropping top_p=0.95"):
+        langchain_model = model.to_langchain()
 
     # Verify temperature is included
     assert langchain_model.temperature == 0.8
@@ -582,7 +584,8 @@ def test_temperature_takes_precedence_over_top_p():
     messages = [{"role": "user", "content": "Hello!"}]
 
     # Create the request payload
-    payload = model._create_request_payload(messages)
+    with pytest.warns(UserWarning, match="dropping top_p=0.95"):
+        payload = model._create_request_payload(messages)
 
     # Verify temperature is included
     assert "temperature" in payload
@@ -616,27 +619,91 @@ def test_top_p_used_when_temperature_not_set():
     assert "temperature" not in payload
 
 
-def test_temperature_drops_top_p_with_debug_log(anthropic_model, caplog):
-    """When both temperature and top_p are set, top_p is silently dropped with a DEBUG log."""
-    import logging
-
+def test_temperature_drops_top_p_with_warning(anthropic_model):
+    """On Claude 4.x, a configured top_p dropped in favour of temperature warns (D-003)."""
     anthropic_model.top_p = 0.95  # fixture already has temperature=0.7
 
     messages = [{"role": "user", "content": "Hello!"}]
 
-    with caplog.at_level(logging.DEBUG, logger="esperanto.providers.llm.anthropic"):
+    with pytest.warns(UserWarning, match="dropping top_p=0.95") as record:
         anthropic_model.chat_complete(messages)
 
-    call_args = anthropic_model.client.post.call_args
-    json_payload = call_args[1]["json"]
+    json_payload = anthropic_model.client.post.call_args[1]["json"]
     assert "temperature" in json_payload
     assert "top_p" not in json_payload
+    message = str(record[0].message)
+    assert "temperature=0.7" in message
+    assert "temperature=None" in message
+    # stacklevel points at the caller, not at Esperanto internals
+    assert record[0].filename == __file__
 
-    assert any(
-        "top_p" in record.message and "Anthropic" in record.message
-        for record in caplog.records
-        if record.levelno == logging.DEBUG
+
+@pytest.mark.asyncio
+async def test_temperature_drops_per_call_top_p_with_warning_async(anthropic_model):
+    """A per-call top_p dropped in favour of temperature warns too."""
+    messages = [{"role": "user", "content": "Hello!"}]
+
+    with pytest.warns(UserWarning, match="dropping top_p=0.4 ") as record:
+        await anthropic_model.achat_complete(messages, top_p=0.4)
+
+    json_payload = anthropic_model.async_client.post.call_args[1]["json"]
+    assert json_payload["temperature"] == 0.7
+    assert "top_p" not in json_payload
+    assert "temperature=0.7" in str(record[0].message)
+    assert record[0].filename == __file__
+
+
+def test_default_top_p_dropped_without_warning(anthropic_model):
+    """Esperanto's default top_p (0.9) is dropped on every call; it is not reported."""
+    import warnings
+
+    assert anthropic_model.top_p == 0.9
+    messages = [{"role": "user", "content": "Hello!"}]
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        anthropic_model.chat_complete(messages)
+        anthropic_model.chat_complete(messages, temperature=0.3)
+
+    assert "top_p" not in anthropic_model.client.post.call_args[1]["json"]
+
+
+def test_langchain_temperature_drops_top_p_with_warning():
+    """to_langchain() follows the same rule as the request builder."""
+    import warnings
+
+    model = AnthropicLanguageModel(
+        api_key="test-key", model_name="claude-3-sonnet", temperature=0.8, top_p=0.5
     )
+    with pytest.warns(UserWarning, match="dropping top_p=0.5") as record:
+        langchain_model = model.to_langchain()
+    assert langchain_model.top_p is None
+    assert langchain_model.temperature == 0.8
+    assert "temperature=0.8" in str(record[0].message)
+    assert record[0].filename == __file__
+
+    model.top_p = 0.9
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        model.to_langchain()
+
+
+def test_warning_reports_temperature_actually_sent():
+    """The warning names the temperature each path sends: clamped in the payload."""
+    model = AnthropicLanguageModel(
+        api_key="test-key",
+        model_name="claude-haiku-4-5-20251001",
+        temperature=1.5,
+        top_p=0.5,
+    )
+    with pytest.warns(UserWarning, match=r"sending temperature=1\.0\."):
+        payload = model._create_request_payload([{"role": "user", "content": "Hi"}])
+    assert payload["temperature"] == 1.0
+
+    # to_langchain() forwards temperature unclamped, and reports that value
+    with pytest.warns(UserWarning, match=r"sending temperature=1\.5\."):
+        langchain_model = model.to_langchain()
+    assert langchain_model.temperature == 1.5
 
 
 # =============================================================================

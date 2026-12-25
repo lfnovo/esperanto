@@ -201,7 +201,14 @@ generation in `_rejects_sampling_params()`, not by a prefix list) reject
 warns about the value an older model would have received (`temperature`
 clamped to 0-1, or `top_p` when `temperature` is `None`). A temperature that
 clamps to 1.0 is not reported. Claude 4.x and older keep the temperature-wins
-mutual-exclusivity rule.
+mutual-exclusivity rule: when both are set, `top_p` is dropped and
+`_warn_dropped_top_p()` warns, unless `top_p` is Esperanto's default (0.9),
+which is dropped on every call with the default temperature. Dropping a
+value the caller chose must warn, never just log
+([D-003](../../../../decisions/D-003-model-quirks-vs-unsupported.md)). Known gap:
+on Claude 5 and newer, a `top_p` dropped while `temperature` is also set
+(including the default 1.0) is not reported yet
+([#482](https://github.com/lfnovo/esperanto/issues/482)).
 
 **Provider implementations must:**
 

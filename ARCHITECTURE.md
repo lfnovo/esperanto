@@ -27,12 +27,12 @@ This means:
 
 ### Model Quirks vs Unsupported Features
 
-Distinguish **unsupported features** from **model-specific quirks**:
+The rule is [D-003](decisions/D-003-model-quirks-vs-unsupported.md), which refines [D-002](decisions/D-002-graceful-degradation.md). In short:
 
 - When a provider can't support a feature at all (e.g. no streaming), raise a clear error.
-- When a model has a request-shape quirk that breaks an otherwise-supported parameter (e.g. Claude 4.x rejecting `temperature` + `top_p` together), the provider's request-builder sanitizes the request silently with a debug log. Users should not need to know per-model quirks.
+- When a model has a request-shape quirk that breaks an otherwise-supported parameter, the provider's request-builder sanitizes the request and emits a warning naming the parameter it dropped and why. Users should not need to know per-model quirks, but they must learn that the request changed. Dropping a value the caller never chose (an Esperanto default, or the model's own default) changes nothing for them and stays quiet. Examples: some newer Claude models (e.g. Opus 5.5) reject forced `tool_choice`, so Esperanto sends `"auto"` and warns; Claude 5 and newer reject `temperature` and `top_p`, so Esperanto drops them and warns, except for the implicit `temperature=1.0` (known gap: a `top_p` dropped while a temperature is also set, including the default one, is not reported yet, see [#482](https://github.com/lfnovo/esperanto/issues/482)); Claude 4.x rejects `temperature` and `top_p` together, so Esperanto drops `top_p` and warns, except for the default `top_p=0.9`.
 
-**Why:** Raising forces users to know which model has which quirk, which defeats the parity promise. But silently dropping a *feature* the provider doesn't support would mislead users into thinking it ran. The split keeps both honest.
+**Why:** Raising forces users to know which model has which quirk, which defeats the parity promise. Sanitizing silently changes the answer without notice. And silently dropping a *feature* the provider doesn't support would mislead users into thinking it ran. The split keeps both honest.
 
 **Scope:** Provider request-builders (LLM, embedding, etc.). Refines the "graceful degradation" principle above.
 

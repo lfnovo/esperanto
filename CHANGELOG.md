@@ -15,6 +15,13 @@ after a minor release with migration guidance.
 
 ### Changed
 
+- **Claude 4.x warns when it drops `top_p`.** Claude 4.x and older models
+  reject `temperature` and `top_p` together, so Esperanto sends `temperature`
+  only. Dropping a `top_p` other than Esperanto's default (`0.9`) now emits a
+  `UserWarning` naming it, in `chat_complete()`, `achat_complete()` and
+  `to_langchain()`, instead of a debug log (or nothing, in `to_langchain()`),
+  as D-003 requires. `ARCHITECTURE.md` now states the D-003 rule and links to
+  it. (#472)
 - **`websockets` is now a base dependency.** OpenAI's Realtime API is served
   over a WebSocket and is the only way to reach OpenAI text-to-speech after
   2027-01-06, so `pip install esperanto` now installs `websockets>=15.0`
