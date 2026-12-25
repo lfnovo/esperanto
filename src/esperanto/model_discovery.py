@@ -1194,10 +1194,20 @@ def get_profile_models(
         List of available models
 
     Raises:
+        ProviderCapabilityError: If ``model_type`` is not declared in
+            ``profile.capabilities``
         ValueError: If a required API key or base URL is missing
         RuntimeError: If the API request fails
     """
     display = profile.display_name or profile.name
+    if model_type is not None and model_type not in profile.capabilities:
+        from esperanto.common_types import ProviderCapabilityError
+
+        raise ProviderCapabilityError(
+            f"Provider '{profile.name}' ({display}) does not support {model_type}. "
+            f"Declared capabilities: {sorted(profile.capabilities)}."
+        )
+
     explicit_key = (api_key or "").strip()
     env_key = (os.getenv(profile.api_key_env) or "").strip() if profile.api_key_env else ""
     resolved_api_key: Optional[str] = explicit_key or env_key or None

@@ -1347,6 +1347,63 @@ class TestProfileModelDiscovery:
         assert mock_get.call_count == 1
 
     @patch("esperanto.model_discovery.httpx.get")
+    def test_user_profile_overrides_static_registry_in_discovery(self, mock_get):
+        """User-registered profile takes precedence over PROVIDER_MODELS_REGISTRY."""
+        from esperanto.providers.llm.profiles import OpenAICompatibleProfile
+
+        AIFactory.register_openai_compatible_profile(
+            OpenAICompatibleProfile(
+                name="deepseek",
+                base_url="https://custom.deepseek.example/v1",
+                api_key_env="CUSTOM_PROFILE_KEY",
+                model_prefix_filter="custom-",
+                owned_by="CustomDeepSeek",
+            )
+        )
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.json.return_value = {
+            "data": [{"id": "custom-chat"}, {"id": "other-model"}]
+        }
+        mock_get.return_value = mock_response
+
+        models = AIFactory.get_provider_models("deepseek", api_key="custom-key")
+
+        assert [m.id for m in models] == ["custom-chat"]
+        assert models[0].owned_by == "CustomDeepSeek"
+        assert mock_get.call_args.args[0] == "https://custom.deepseek.example/v1/models"
+        assert mock_get.call_args.kwargs["headers"]["Authorization"] == "Bearer custom-key"
+
+    @pytest.mark.parametrize(
+        "provider,unsupported_type",
+        [
+            ("dashscope", "embedding"),
+            ("dashscope", "speech_to_text"),
+            ("novita", "text_to_speech"),
+            ("zai", "embedding"),
+            ("omlx", "speech_to_text"),
+            ("omlx", "text_to_speech"),
+            ("ppq", "reranker"),
+        ],
+    )
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_profile_discovery_rejects_unsupported_model_type(
+        self, mock_get, provider, unsupported_type
+    ):
+        """Unsupported modalities fail fast with ProviderCapabilityError before querying."""
+        from esperanto.common_types import ProviderCapabilityError
+
+        with pytest.raises(ProviderCapabilityError):
+            AIFactory.get_provider_models(provider, api_key="k", model_type=unsupported_type)
+
+        with pytest.raises(ProviderCapabilityError):
+            AIFactory.get_provider_models(
+                provider, config={"api_key": "k", "model_type": unsupported_type}
+            )
+
+        mock_get.assert_not_called()
+
+    @patch("esperanto.model_discovery.httpx.get")
     def test_whitespace_and_empty_env_fallbacks(self, mock_get, monkeypatch):
         from esperanto.providers.llm.profiles import OpenAICompatibleProfile
 
