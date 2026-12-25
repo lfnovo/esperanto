@@ -235,6 +235,12 @@ The following APIs are targeted for removal in 3.0. See the
 
 ### Documentation
 
+- **Provider matrices match the factory registry.** The matrices in `README.md`
+  and `docs/providers/README.md` listed Mistral, xAI, Deepgram, Google and
+  OpenRouter capabilities as missing and left out some providers. Novita and
+  oMLX now have their own pages, every provider page is linked, and
+  `.env.example` and the configuration guide cover the providers they lacked.
+  (#391)
 - **Examples match the API.** Embedding, speech-to-text and text-to-speech
   examples now use the values the methods return (`List[List[float]]`,
   `TranscriptionResponse`, `AudioResponse`), and direct instantiation examples

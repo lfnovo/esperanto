@@ -30,7 +30,7 @@ Complete setup guides for each provider:
 **Cloud API Providers:**
 - [OpenAI](./providers/openai.md) - GPT-6 family, GPT-4, Embeddings, Whisper, TTS
 - [Anthropic](./providers/anthropic.md) - Claude models
-- [Google (GenAI)](./providers/google.md) - Gemini, Embeddings, TTS
+- [Google (GenAI)](./providers/google.md) - Gemini, Embeddings, STT, TTS
 - [Groq](./providers/groq.md) - Fastest inference
 - [Mistral](./providers/mistral.md) - European AI
 - [DeepSeek](./providers/deepseek.md) - Cost-effective reasoning
@@ -38,11 +38,17 @@ Complete setup guides for each provider:
 - [Eden AI](./providers/edenai.md) - European gateway to many vendors, with an EU endpoint
 - [Perplexity](./providers/perplexity.md) - Web-search LLM
 - [xAI](./providers/xai.md) - Grok models
+- [DashScope (Qwen)](./providers/dashscope.md) - Qwen models
+- [MiniMax](./providers/minimax.md) - MiniMax models, TTS
+- [Novita](./providers/novita.md) - Open-source models, one API
+- [Z.ai](./providers/zai.md) - GLM models
 - [OpenRouter](./providers/openrouter.md) - 100+ models, one API
+- [PayPerQ (PPQ)](./providers/ppq.md) - Pay-as-you-go gateway to hundreds of models
 - [Jina](./providers/jina.md) - Advanced embeddings & reranking
 - [Voyage](./providers/voyage.md) - Specialized retrieval
+- [Cohere](./providers/cohere.md) - Command models, embeddings & reranking
 - [ElevenLabs](./providers/elevenlabs.md) - Premium voice quality
-- [Deepgram](./providers/deepgram.md) - Aura TTS voices
+- [Deepgram](./providers/deepgram.md) - Nova STT, Aura TTS voices
 
 **Enterprise Providers:**
 - [Azure OpenAI](./providers/azure.md) - Enterprise compliance
@@ -51,6 +57,7 @@ Complete setup guides for each provider:
 **Local/Self-Hosted:**
 - [Ollama](./providers/ollama.md) - Local model deployment
 - [Transformers](./providers/transformers.md) - HuggingFace models
+- [oMLX](./providers/omlx.md) - MLX models on Apple Silicon
 - [OpenAI-Compatible](./providers/openai-compatible.md) - LM Studio, vLLM, etc.
 
 **[📊 Provider Comparison Matrix](./providers/README.md)** - Compare all providers
