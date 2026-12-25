@@ -1,6 +1,6 @@
 # Release runbook
 
-The human release-test playbook remains in CONTRIBUTING.md. Commands are defined
+The paid API tests have their own playbook, [paid-tests.md](paid-tests.md). Commands are defined
 in AGENTS.md and Makefile and referenced through profile.toml. The oss-maintainer
 release skill supplies run records, gate evidence, notes and the GO decision.
 
@@ -10,11 +10,10 @@ Select the candidate revision and inspect its diff and working tree. Use the
 existing release-test playbook for a main-based release; never discard local work.
 Run commands.setup when dependencies need installation, then commands.validator,
 commands.ruff and commands.mypy. The validator references make test, whose pytest
-configuration excludes release tests. For an ordinary agent implementation task,
-use the narrower validator documented in AGENTS.md.
+configuration excludes release tests.
 
 Record the candidate SHA, interpreter, command, exit status and evidence. CI's
-extra mxbai-rerank install and its Python matrix are documented in test.yml.
+Python matrix is in test.yml.
 
 ## Package gate
 
@@ -32,8 +31,8 @@ to those exact locally built artifacts and candidate revision.
 
 ## Bucket C — maintainer-run integrations
 
-Use CONTRIBUTING.md's release-test playbook and the concrete suites listed in
-release/test-matrix.md. These calls require credentials and can cost money;
+Use [paid-tests.md](paid-tests.md) and the concrete suites listed in
+[test-matrix.md](test-matrix.md). These calls require credentials and can cost money;
 ordinary automated validation must not invoke them. Scope to changed providers
 plus representative unchanged modalities. Record skipped providers as unverified.
 Classify failures; real regressions block. Known tracked xfails need review and
@@ -43,7 +42,8 @@ must not conceal regressions introduced by this candidate.
 
 Choose the version from the consumer-visible diff. Update pyproject.toml and date
 the CHANGELOG.md release section, then use release.lock_command to regenerate
-uv.lock. Commit both version files together. Follow CONTRIBUTING.md for the PR.
+uv.lock. Commit both version files together. When the minor version changes,
+update the supported line in SECURITY.md. Follow CONTRIBUTING.md for the PR.
 Repeat gates against the final candidate after version or source changes.
 Prepare and approve release notes before any distribution trigger.
 

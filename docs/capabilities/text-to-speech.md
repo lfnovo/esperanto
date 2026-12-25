@@ -70,8 +70,6 @@ response = await speaker.agenerate_speech(
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `timeout` | float | 300.0 | Request timeout in seconds (TTS can take longer) |
-| `speed` | float | 1.0 | Speech rate (0.25 to 4.0, 1.0 = normal) |
-| `response_format` | str | "mp3" | Audio format: "mp3", "opus", "aac", "flac", "wav", "pcm" |
 
 ### Method Parameters
 
@@ -80,6 +78,11 @@ response = await speaker.agenerate_speech(
 | `text` | str | Required | Text to convert to speech (max length varies by provider) |
 | `voice` | str | Required | Voice identifier |
 | `output_file` | str or Path | None | Also save the audio to this path |
+
+Other arguments go to the provider: for example `response_format` (audio format)
+and `speed` (speech rate) on OpenAI, Azure and OpenAI-compatible endpoints. Pass
+them to `generate_speech()`, not in `config`. Accepted names and values are on
+each [provider page](../providers/README.md).
 
 ## Available Voices
 
@@ -154,13 +157,11 @@ speaker.generate_speech("Hello world", voice="alloy", output_file="speech.mp3")
 | `pcm` | Raw audio processing | Excellent | Largest |
 
 ```python
-# Specify format in config
-speaker = AIFactory.create_text_to_speech(
-    "openai", "tts-1",
-    config={"response_format": "opus"}
-)
+speaker = AIFactory.create_text_to_speech("openai", "tts-1")
 
-audio = speaker.generate_speech("Test audio", voice="alloy")
+audio = speaker.generate_speech(
+    "Test audio", voice="alloy", response_format="opus"
+)
 ```
 
 ## Provider Selection
@@ -213,13 +214,10 @@ print(f"Generated {len(voices)} audio samples")
 ### Adjust Speech Speed
 
 ```python
-speaker = AIFactory.create_text_to_speech(
-    "openai", "tts-1",
-    config={"speed": 1.5}  # 1.5x faster
-)
+speaker = AIFactory.create_text_to_speech("openai", "tts-1")
 
 text = "This speech will be generated at 1.5 times normal speed."
-audio = speaker.generate_speech(text, voice="alloy")
+audio = speaker.generate_speech(text, voice="alloy", speed=1.5)
 
 with open("fast_speech.mp3", "wb") as f:
     f.write(audio.audio_data)
@@ -233,18 +231,12 @@ from esperanto.factory import AIFactory
 text = "Testing different audio formats."
 
 # High quality for editing
-speaker_flac = AIFactory.create_text_to_speech(
-    "openai", "tts-1-hd",
-    config={"response_format": "flac"}
-)
-audio_flac = speaker_flac.generate_speech(text, voice="alloy")
+speaker_hd = AIFactory.create_text_to_speech("openai", "tts-1-hd")
+audio_flac = speaker_hd.generate_speech(text, voice="alloy", response_format="flac")
 
 # Compressed for streaming
-speaker_opus = AIFactory.create_text_to_speech(
-    "openai", "tts-1",
-    config={"response_format": "opus"}
-)
-audio_opus = speaker_opus.generate_speech(text, voice="alloy")
+speaker = AIFactory.create_text_to_speech("openai", "tts-1")
+audio_opus = speaker.generate_speech(text, voice="alloy", response_format="opus")
 
 # Save both
 with open("high_quality.flac", "wb") as f:
@@ -391,16 +383,12 @@ Most providers limit input text length (typically 4096 characters for OpenAI). F
 
 ```python
 # Production/archival: Use HD models and lossless formats
-speaker = AIFactory.create_text_to_speech(
-    "openai", "tts-1-hd",
-    config={"response_format": "flac"}
-)
+speaker = AIFactory.create_text_to_speech("openai", "tts-1-hd")
+audio = speaker.generate_speech(text, voice="alloy", response_format="flac")
 
 # Streaming/mobile: Use standard models and compressed formats
-speaker = AIFactory.create_text_to_speech(
-    "openai", "tts-1",
-    config={"response_format": "opus"}
-)
+speaker = AIFactory.create_text_to_speech("openai", "tts-1")
+audio = speaker.generate_speech(text, voice="alloy", response_format="opus")
 ```
 
 ### Performance Considerations

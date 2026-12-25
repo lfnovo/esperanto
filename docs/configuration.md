@@ -684,10 +684,13 @@ speaker = AIFactory.create_text_to_speech(
     model_name="tts-1",
     config={
         "timeout": 300.0,       # Longer for audio generation
-        "speed": 1.0,           # 0.25-4.0, speech rate
-        "response_format": "mp3",  # "mp3", "opus", "aac", "flac", "wav", "pcm"
         "api_key": "...",
     }
+)
+
+# Speed and audio format are arguments of the call
+audio = speaker.generate_speech(
+    "Hello", voice="alloy", speed=1.0, response_format="mp3"
 )
 ```
 

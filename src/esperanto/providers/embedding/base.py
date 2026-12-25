@@ -24,11 +24,13 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
     # contain. 0 means the provider imposes no cap (send the whole list in one
     # request). Providers override this with their API's documented limit; the
     # base class uses it to auto-batch large inputs so switching providers never
-    # breaks otherwise-correct user code (ARCHITECTURE.md "Hot-Swap-First Defaults").
+    # breaks otherwise-correct user code (decision D-004).
     MAX_BATCH_SIZE: ClassVar[int] = 0
     # Name of the provider's request field for ``output_dimensions``. Used by
     # ``_get_api_kwargs`` when "output_dimensions" is in SUPPORTED_FEATURES.
     OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "output_dimensions"
+    # Options consumed on our side. ``_get_api_kwargs`` keeps them out of the
+    # request body; a provider with local options of its own extends the set.
     CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = HttpConnectionMixin.CLIENT_CONFIG_KEYS | frozenset(
         {"model_name", "api_key", "base_url", "organization", "embed_batch_size", "_profile_name", "_config"}
     )
@@ -305,7 +307,11 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         return kwargs
 
     def _max_embed_batch_size(self) -> int:
-        """Return the provider's ceiling, or zero when it has no ceiling."""
+        """Return the provider's ceiling, or zero when it has no ceiling.
+
+        This is ``MAX_BATCH_SIZE`` unless a subclass overrides it: the
+        OpenAI-compatible provider returns its profile's value when set.
+        """
         return self.MAX_BATCH_SIZE
 
     def _get_embed_batch_size(self) -> Optional[int]:
@@ -346,6 +352,10 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
 
         Empty input yields nothing, so callers make zero API calls. When batching
         is disabled or the input already fits, the whole list is yielded once.
+
+        Every provider sends its requests through this loop instead of writing
+        its own. Moving the loop itself into the base class, as decision D-024
+        asks, is discussed in #398.
         """
         if not texts:
             return

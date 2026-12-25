@@ -19,6 +19,15 @@ jobs:
         id: scope
         run: python3 scripts/ci_scope.py >> "$GITHUB_OUTPUT"
 
+      # Runs on every PR, docs-only included: a PR that adds a decision file
+      # changes only markdown and must still regenerate the index.
+      - name: Check decisions, feature map and decisions/INDEX.md
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          python3 scripts/decisions.py check --base "origin/$BASE_REF"
+          python3 scripts/decisions.py index --check
+
       - name: Install uv
         if: steps.scope.outputs.docs_only != 'true'
         uses: astral-sh/setup-uv@v6
