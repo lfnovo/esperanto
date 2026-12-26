@@ -196,10 +196,11 @@ class AzureSpeechToTextModel(SpeechToTextModel):
         data = self._get_api_kwargs(language=language, prompt=prompt)
 
         # Handle file input
+        filename = _audio_filename(audio_file)
         if isinstance(audio_file, str):
             # For file path, open and send as multipart form data
             with open(audio_file, "rb") as f:
-                files: Dict[str, Any] = {"file": (audio_file, f, _guess_audio_content_type(audio_file))}
+                files: Dict[str, Any] = {"file": (filename, f, _guess_audio_content_type(filename))}
                 response = self.client.post(
                     url,
                     headers=self._get_headers(),
@@ -208,7 +209,6 @@ class AzureSpeechToTextModel(SpeechToTextModel):
                 )
         else:
             # For BinaryIO, send the file object directly
-            filename = _audio_filename(audio_file)
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = self.client.post(
                 url,
@@ -235,10 +235,11 @@ class AzureSpeechToTextModel(SpeechToTextModel):
         data = self._get_api_kwargs(language=language, prompt=prompt)
 
         # Handle file input
+        filename = _audio_filename(audio_file)
         if isinstance(audio_file, str):
             # For file path, open and send as multipart form data
             with open(audio_file, "rb") as f:
-                files: Dict[str, Any] = {"file": (audio_file, f, _guess_audio_content_type(audio_file))}
+                files: Dict[str, Any] = {"file": (filename, f, _guess_audio_content_type(filename))}
                 response = await self.async_client.post(
                     url,
                     headers=self._get_headers(),
@@ -247,7 +248,6 @@ class AzureSpeechToTextModel(SpeechToTextModel):
                 )
         else:
             # For BinaryIO, send the file object directly
-            filename = _audio_filename(audio_file)
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = await self.async_client.post(
                 url,

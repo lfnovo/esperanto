@@ -51,9 +51,13 @@ with open("/path/to/audio.mp3", "rb") as f:
 print(transcript.text)
 ```
 
-File objects without a name, such as `io.BytesIO`, `tempfile.TemporaryFile()` or
-the `.file` of a FastAPI `UploadFile`, are treated as MP3. Providers that take a
-file name receive `audio.mp3`. For another format, set the name yourself:
+Providers that take a file name receive only its last part, `audio.mp3` here,
+never your directories.
+
+The format comes from the extension. Paths and file objects without one, such as
+`io.BytesIO`, `tempfile.NamedTemporaryFile()` or the `.file` of a FastAPI
+`UploadFile`, are treated as MP3 and sent as `audio.mp3`. For another format, set
+the name yourself:
 
 ```python
 import io

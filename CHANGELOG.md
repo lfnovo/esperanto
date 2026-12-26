@@ -298,6 +298,11 @@ after a minor release with migration guidance.
   `late_chunking=True`; `esperanto[transformers]` installs have both and are
   unaffected. The missing packages warning now appears only when
   `output_dimensions` is set. (#500)
+- Speech-to-text uploads send only the file's base name instead of its full
+  local path, on OpenAI, Groq, Azure, Mistral, ElevenLabs and OpenAI-compatible.
+  A path or file object whose name has no extension, such as
+  `tempfile.NamedTemporaryFile()`, is now treated as MP3 on every provider, like
+  one without a name; Google used to raise `ValueError`. (#503)
 
 ### Deprecated
 
