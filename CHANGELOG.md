@@ -229,6 +229,14 @@ after a minor release with migration guidance.
   next to the requested model, or encodes every sentence of long texts with it.
   The result was never used, so chunks and vectors stay the same and nothing
   needs re-embedding. (#453)
+- Transformers late chunking now gives the same chunks whether or not
+  `sentence-transformers` and `scikit-learn` are installed. Without them, the
+  token limit was applied as characters and texts were split into much smaller
+  chunks. If your install lacked either package,
+  [re-embed long texts](docs/providers/transformers.md#late-chunking) built with
+  `late_chunking=True`; `esperanto[transformers]` installs have both and are
+  unaffected. The missing packages warning now appears only when
+  `output_dimensions` is set. (#500)
 
 ### Deprecated
 

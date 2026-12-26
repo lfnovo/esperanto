@@ -25,7 +25,7 @@ pip install esperanto[transformers]
 This installs:
 - `transformers>=4.40.0` - Core transformer models
 - `torch>=2.2.2` - PyTorch backend
-- `sentence-transformers>=2.2.0` - CrossEncoder support and the late chunking splitter
+- `sentence-transformers>=2.2.0` - CrossEncoder support; also required for PCA dimension reduction
 - `scikit-learn>=1.3.0` - PCA dimension reduction
 - `numpy>=1.21.0` - Numerical operations
 
@@ -118,7 +118,7 @@ Late chunking intelligently segments long texts that exceed the model's context 
 - **Sentence Boundaries**: Splits between sentences, without loading a second model
 - **Model-Aware Limits**: Automatically configures chunk sizes based on the model
 - **Mean Aggregation**: Combines chunk embeddings using mean pooling
-- **Fallback Support**: Simple sentence-based chunking when advanced features unavailable
+- **No Extra Packages**: Chunks are the same with or without `sentence-transformers` and `scikit-learn`
 
 ### Model-Specific Limits
 
@@ -366,9 +366,9 @@ The provider gracefully handles missing optional dependencies:
 
 ```python
 # When sentence-transformers is not available:
-# - Late chunking falls back to simple sentence splitting
-# - Task optimization still works with base class prefixes
-# - Warning is logged but processing continues
+# - Late chunking and task optimization work the same
+# - Dimension reduction falls back to simple truncation
+# - Warning is logged if output_dimensions is set
 ```
 
 ### Missing scikit-learn
