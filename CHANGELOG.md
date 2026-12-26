@@ -122,6 +122,11 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- OpenAI, OpenAI-compatible, Azure reasoning models, Groq, and Perplexity now
+  send an explicit `max_tokens=850` (passed to the constructor, via `config`,
+  assigned after creation, or passed per call) instead of treating it as the
+  inherited default and dropping it. An omitted default stays omitted, including
+  across `dataclasses.replace()`. (#490)
 - Azure: `to_langchain()` now works with v1 GA endpoints (ending in
   `/openai/v1`). It returns a `ChatOpenAI` pointed at the endpoint with the
   deployment as `model`, needs no `api_version`, and sends a configured one as

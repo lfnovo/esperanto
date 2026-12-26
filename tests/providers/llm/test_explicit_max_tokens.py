@@ -1,6 +1,7 @@
 """Regression tests for explicit max_tokens=850 across providers (issue #490)."""
 
 import asyncio
+import dataclasses
 import json
 from typing import Any, Dict, List, Optional, Tuple
 from unittest.mock import patch
@@ -200,3 +201,55 @@ def test_explicit_850_to_langchain(
         assert chat.max_tokens == 850
     else:
         assert payload.get(limit_key) == 850
+
+
+@pytest.mark.parametrize("provider_name,cls,model_name,limit_key,extra", PROVIDERS)
+def test_post_creation_max_tokens_850_is_sent(
+    provider_name: str,
+    cls: type,
+    model_name: str,
+    limit_key: str,
+    extra: Dict[str, Any],
+) -> None:
+    model = _build_model("omitted", provider_name, cls, model_name, extra, 850)
+    model.max_tokens = 850
+    captured: List[Dict[str, Any]] = []
+    _attach_transport(model, captured, model_name)
+    try:
+        model.chat_complete(MESSAGES)
+    finally:
+        model.close()
+        asyncio.run(model.aclose())
+
+    assert len(captured) == 1
+    assert captured[0].get(limit_key) == 850
+
+
+@pytest.mark.parametrize("provider_name,cls,model_name,limit_key,extra", PROVIDERS)
+@pytest.mark.parametrize("mode", ["omitted", "constructor"])
+def test_dataclasses_replace_preserves_max_tokens_explicitness(
+    provider_name: str,
+    cls: type,
+    model_name: str,
+    limit_key: str,
+    extra: Dict[str, Any],
+    mode: str,
+) -> None:
+    model = _build_model(mode, provider_name, cls, model_name, extra, 850)
+    replaced = dataclasses.replace(model, temperature=0.1)
+    captured: List[Dict[str, Any]] = []
+    _attach_transport(replaced, captured, model_name)
+    try:
+        replaced.chat_complete(MESSAGES)
+    finally:
+        replaced.close()
+        asyncio.run(replaced.aclose())
+        model.close()
+        asyncio.run(model.aclose())
+
+    assert len(captured) == 1
+    if mode == "omitted":
+        assert "max_tokens" not in captured[0]
+        assert "max_completion_tokens" not in captured[0]
+    else:
+        assert captured[0].get(limit_key) == 850

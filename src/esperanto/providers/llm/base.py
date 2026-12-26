@@ -55,7 +55,6 @@ class LanguageModel(HttpConnectionMixin, ABC):
     tool_choice: Optional[Union[str, Dict[str, Any]]] = None
     parallel_tool_calls: Optional[bool] = None
     _config: Dict[str, Any] = field(default_factory=_DefaultConfig, repr=False)
-    _max_tokens_explicit: bool = field(default=False, init=False, repr=False)
 
     @property
     def models(self) -> List[Model]:
@@ -93,15 +92,6 @@ class LanguageModel(HttpConnectionMixin, ABC):
     def __post_init__(self):
         """Initialize configuration after dataclass initialization."""
         _warn_private_config(self)
-        explicit_kwarg = not isinstance(self.max_tokens, _DefaultMaxTokens)
-        explicit_config = (
-            isinstance(getattr(self, "config", None), dict)
-            and "max_tokens" in self.config
-            and self.config["max_tokens"] is not None
-        )
-        self._max_tokens_explicit = explicit_kwarg or explicit_config
-        if isinstance(self.max_tokens, _DefaultMaxTokens):
-            self.max_tokens = int(self.max_tokens)
         # Initialize config with default values
         self._config = {
             "model_name": self.model_name,
@@ -178,10 +168,8 @@ class LanguageModel(HttpConnectionMixin, ABC):
 
     def _is_max_tokens_explicit(self, max_tokens: Optional[int] = None) -> bool:
         """Return True when max_tokens was explicitly supplied by the caller."""
-        return (
-            max_tokens is not None
-            or self._max_tokens_explicit
-            or self.max_tokens != 850
+        return max_tokens is not None or not isinstance(
+            self.max_tokens, _DefaultMaxTokens
         )
 
     def _resolve_max_tokens(self, max_tokens: Optional[int] = None) -> int:
