@@ -51,7 +51,7 @@ Order: call argument, model instance, environment, default ([D-013](decisions/D-
 | The model or provider | Do |
 |---|---|
 | Calls a parameter by another name | Rename it in the request, silently |
-| Rejects a parameter that others accept | Drop or adjust it and warn, naming the parameter ([D-003](decisions/D-003-model-quirks-vs-unsupported.md)) |
+| Rejects a parameter that others accept | Drop or adjust it and warn, naming each non-default parameter dropped ([D-003](decisions/D-003-model-quirks-vs-unsupported.md)) |
 | Cannot do what was asked | Raise ([D-002](decisions/D-002-graceful-degradation.md)) |
 | Does not return a common field | Leave `None` ([D-011](decisions/D-011-unsupported-fields-stay-none.md)) |
 | Returns more than the common fields | `metadata` on the item ([D-010](decisions/D-010-per-item-metadata.md)) |

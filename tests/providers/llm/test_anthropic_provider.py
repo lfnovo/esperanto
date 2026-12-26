@@ -2009,3 +2009,50 @@ def test_claude_5_to_langchain_reports_clamped_temperature():
     with patch("langchain_anthropic.ChatAnthropic"):
         with pytest.warns(UserWarning, match=r"dropping temperature=0\.0 and"):
             clamped_to_zero.to_langchain()
+
+
+@pytest.mark.parametrize("async_call", [False, True])
+async def test_claude_5_non_default_top_p_with_default_temperature_warns(async_call):
+    model = _sampling_model("claude-sonnet-5", top_p=0.5)
+
+    with pytest.warns(UserWarning, match="dropping top_p=0.5 and") as record:
+        if async_call:
+            await model.achat_complete(MESSAGES)
+        else:
+            model.chat_complete(MESSAGES)
+
+    assert "temperature=" not in str(record[0].message)
+    client = model.async_client if async_call else model.client
+    payload = client.post.call_args.kwargs["json"]
+    assert "temperature" not in payload
+    assert "top_p" not in payload
+
+
+@pytest.mark.parametrize("async_call", [False, True])
+async def test_claude_5_temperature_and_non_default_top_p_both_warn(async_call):
+    model = _sampling_model("claude-sonnet-5", temperature=0.3, top_p=0.5)
+
+    with pytest.warns(
+        UserWarning, match=r"dropping temperature=0\.3 and top_p=0\.5 and"
+    ) as record:
+        if async_call:
+            await model.achat_complete(MESSAGES)
+        else:
+            model.chat_complete(MESSAGES)
+
+    assert record[0].filename == __file__
+
+
+def test_claude_5_to_langchain_non_default_top_p_warnings():
+    only_top_p = _sampling_model("claude-sonnet-5", top_p=0.5)
+    with patch("langchain_anthropic.ChatAnthropic"):
+        with pytest.warns(UserWarning, match="dropping top_p=0.5 and") as record:
+            only_top_p.to_langchain()
+    assert "temperature=" not in str(record[0].message)
+
+    both = _sampling_model("claude-sonnet-5", temperature=0.3, top_p=0.5)
+    with patch("langchain_anthropic.ChatAnthropic"):
+        with pytest.warns(
+            UserWarning, match=r"dropping temperature=0\.3 and top_p=0\.5 and"
+        ):
+            both.to_langchain()
