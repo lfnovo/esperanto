@@ -4,8 +4,11 @@ import sys
 
 
 def setup_logging(level=logging.INFO):
-    """Configure logging for the esperanto package.
-    
+    """Print esperanto logs to stdout.
+
+    Esperanto does not call this on import. Applications that want its records
+    on stdout without configuring logging themselves can call it once.
+
     Args:
         level: The logging level to use. Defaults to INFO.
     """
@@ -29,5 +32,6 @@ def setup_logging(level=logging.INFO):
     return logger
 
 
-# Create and configure the default logger
-logger = setup_logging()
+# Libraries leave handlers and levels to the application.
+logger = logging.getLogger("esperanto")
+logger.addHandler(logging.NullHandler())

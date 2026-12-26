@@ -99,11 +99,7 @@ class TransformersRerankerModel(RerankerModel):
         
         # Set tokenizers parallelism to avoid fork warnings (especially in Jupyter)
         os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
-        
-        # Set cache directory if provided
-        if self.cache_dir:
-            os.environ["TRANSFORMERS_CACHE"] = self.cache_dir
-        
+
         # Validate model name for security
         self._validate_model_name()
         
@@ -159,7 +155,7 @@ class TransformersRerankerModel(RerankerModel):
     def _detect_strategy_from_config(self, model_name: str) -> str:
         """Detect strategy by inspecting model configuration."""
         try:
-            config = AutoConfig.from_pretrained(model_name)
+            config = AutoConfig.from_pretrained(model_name, cache_dir=self.cache_dir)
             
             # Map architectures to strategies
             if hasattr(config, 'architectures') and config.architectures:
@@ -206,7 +202,8 @@ class TransformersRerankerModel(RerankerModel):
             )
         
         try:
-            self.model = CrossEncoder(self.get_model_name(), device=self.device)
+            cache = {"cache_folder": self.cache_dir} if self.cache_dir else {}
+            self.model = CrossEncoder(self.get_model_name(), device=self.device, **cache)
         except Exception as e:
             raise RuntimeError(f"Failed to load CrossEncoder model {self.get_model_name()}: {str(e)}")
 
@@ -296,7 +293,13 @@ class TransformersRerankerModel(RerankerModel):
             )
         
         try:
-            self.model = MxbaiRerankV2(self.get_model_name())
+            # Its tokenizer only receives tokenizer_kwargs; other kwargs go to the model.
+            cache = (
+                {"cache_dir": self.cache_dir, "tokenizer_kwargs": {"cache_dir": self.cache_dir}}
+                if self.cache_dir
+                else {}
+            )
+            self.model = MxbaiRerankV2(self.get_model_name(), **cache)
         except Exception as e:
             raise RuntimeError(f"Failed to load Mixedbread v2 model {self.get_model_name()}: {str(e)}")
 
