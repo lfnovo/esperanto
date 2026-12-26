@@ -2,7 +2,6 @@
 
 [![PyPI version](https://badge.fury.io/py/esperanto.svg)](https://badge.fury.io/py/esperanto)
 [![PyPI Downloads](https://img.shields.io/pypi/dm/esperanto)](https://pypi.org/project/esperanto/)
-[![Coverage](https://img.shields.io/badge/coverage-87%25-brightgreen)](https://github.com/lfnovo/esperanto)
 [![Python Versions](https://img.shields.io/pypi/pyversions/esperanto)](https://pypi.org/project/esperanto/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -587,7 +586,7 @@ Esperanto provides flexible timeout configuration across all provider types with
 
 Different provider types have optimized default timeouts based on typical operation duration:
 
-- **LLM, Embedding, Reranking**: 60 seconds (text processing operations)
+- **LLM, Embedding, Reranking**: 60 seconds (text processing operations); 120 for `openai-compatible` embedding
 - **Speech-to-Text, Text-to-Speech**: 300 seconds (audio processing operations)
 
 ### Configuration Methods

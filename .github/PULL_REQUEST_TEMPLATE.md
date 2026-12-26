@@ -1,5 +1,5 @@
 <!--
-Thanks for contributing a pull request! Please ensure you have taken a look at CONTRIBUTING.md
+Thanks for contributing a pull request! CONTRIBUTING.md says what a PR needs, and REVIEW.md what blocks a merge.
 -->
 
 #### Reference Issues/PRs
@@ -12,6 +12,24 @@ is merged. See https://github.com/blog/1506-closing-issues-via-pull-requests
 
 
 #### What does this implement/fix? Explain your changes.
+
+
+#### Decisions
+<!--
+List the decisions in decisions/ this PR touches (see decisions/README.md, "How a PR uses this"):
+- follows D-NNN: link it; the reviewer checks that the change really does
+- contradicts D-NNN: the decision changes first, in a file of its own
+- new: a choice no decision covers; a maintainer decides whether to revert it, note it or write a decision
+Write "none" if the PR touches no design choice.
+-->
+
+
+#### Checks
+- [ ] Every acceptance criterion of the issue is done, or I say below which is not and why
+- [ ] `CHANGELOG.md` has an entry, or users will not notice the change
+- [ ] I read the whole diff again after the last change
+
+Tested against a real API (which provider and model, or "no"):
 
 
 #### Any other comments?

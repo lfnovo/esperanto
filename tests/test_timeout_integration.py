@@ -76,9 +76,8 @@ class TestAIFactoryTimeoutIntegration:
 
                 mock_class.assert_called_once()
                 call_args = mock_class.call_args
-                # STT uses kwargs pattern, so timeout should be in kwargs
-                assert "timeout" in call_args.kwargs
-                assert call_args.kwargs["timeout"] == 600.0
+                # STT passes config as a single kwarg
+                assert call_args.kwargs["config"]["timeout"] == 600.0
 
     def test_tts_model_timeout_config(self):
         """Test that timeout config is passed through to TTS models."""
@@ -97,9 +96,8 @@ class TestAIFactoryTimeoutIntegration:
 
                     mock_class.assert_called_once()
                     call_args = mock_class.call_args
-                    # TTS uses direct parameter pattern
-                    assert "timeout" in call_args.kwargs
-                    assert call_args.kwargs["timeout"] == 300.0
+                    # TTS merges **kwargs into config
+                    assert call_args.kwargs["config"]["timeout"] == 300.0
 
                 except ValueError as e:
                     if "API key" in str(e):

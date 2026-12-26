@@ -50,6 +50,17 @@ after a minor release with migration guidance.
   instead. (#365)
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
+- Importing Esperanto no longer configures logging. The `esperanto` logger
+  gets only a `NullHandler`, so its records follow the application's logging
+  setup instead of going to stdout at INFO. To see them, configure logging,
+  for example `logging.basicConfig(level=logging.INFO)`, or call
+  `esperanto.utils.logging.setup_logging()` for the old output. (#378)
+- `import esperanto` no longer imports torch, transformers and
+  sentence-transformers. `TransformersRerankerModel` is loaded on first use. (#378)
+- The Transformers embedding and reranker providers pass their cache
+  directory to the model loaders instead of setting `TRANSFORMERS_CACHE` for
+  the whole process. The embedding provider now also reads
+  `config={"model_cache_dir": ...}`. (#378)
 - Providers create their HTTP clients on first use instead of at
   construction, so sync-only code never opens an async client. Code that
   patched `httpx.Client` / `httpx.AsyncClient` only around construction no
@@ -102,8 +113,7 @@ after a minor release with migration guidance.
   `api-version`, the deployment name is sent as `model`, and `api_version` is
   optional (appended as `?api-version=` only when set). Classic endpoints are
   unchanged and still require `api_version`; the error message now points to
-  the `/openai/v1` alternative. `to_langchain()` is not adapted for v1
-  endpoints. (#262)
+  the `/openai/v1` alternative. (#262)
 - **Provider reranker scores.** Cohere, Jina and Voyage rerankers accept
   `config={"normalize_scores": False}` to return `relevance_score` as sent by
   the provider. A document keeps its score regardless of `top_k` or the other
@@ -112,6 +122,11 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Azure: `to_langchain()` now works with v1 GA endpoints (ending in
+  `/openai/v1`). It returns a `ChatOpenAI` pointed at the endpoint with the
+  deployment as `model`, needs no `api_version`, and sends a configured one as
+  the `api-version` query parameter. Classic endpoints still return
+  `AzureChatOpenAI`, unchanged. (#413)
 - Mistral: Magistral models return `message.content` as a list of `thinking`
   and `text` chunks. Esperanto stored the Python repr of that list in
   `content`, which broke `cleaned_content` and schema-mode structured output.
@@ -171,7 +186,7 @@ after a minor release with migration guidance.
   to `stop` without tool calls. A tool call anywhere in the stream takes
   precedence. Async requests now validate messages like sync requests. (#381)
 - Transformers embeddings now average only the chunks belonging to each input.
-  [Re-embed affected collections](docs/providers/transformers.md#semantic-late-chunking)
+  [Re-embed affected collections](docs/providers/transformers.md#late-chunking)
   built with `late_chunking=True` and multiple texts per call. (#380)
 - Assistant history accepts returned `ToolCall` objects directly across LLM
   providers and omits stream-only indices when replaying calls. (#396)
@@ -198,10 +213,30 @@ after a minor release with migration guidance.
   requires the selected function and rejects missing or unknown names. (#382)
 - Embedding providers keep HTTP client settings and Azure endpoint options
   out of request bodies. (#373)
+- `create_speech_to_text` and `create_text_to_speech` accept every config key,
+  including SSL settings, `response_format` and the Azure options, and no longer
+  modify the caller's dictionary. TTS providers read `config=` when constructed
+  directly, Google and Vertex TTS honor `base_url`, Vertex TTS honors
+  `vertex_project`, and Azure speech-to-text honors `api_key`. OpenAI-compatible
+  speech-to-text and embedding clients use the configured `timeout`; embedding
+  now defaults to the documented 120 seconds. `timeout: None` means "not given"
+  on every provider. (#372)
 - Config keys no longer invoke properties or overwrite provider methods or
   private state. (#375)
 - OpenAI-compatible discovery isolates catalogs by credential. Editing a returned
   model list no longer changes subsequent discovery results. (#407)
+- Transformers late chunking no longer downloads and loads `all-MiniLM-L6-v2`
+  next to the requested model, or encodes every sentence of long texts with it.
+  The result was never used, so chunks and vectors stay the same and nothing
+  needs re-embedding. (#453)
+- Transformers late chunking now gives the same chunks whether or not
+  `sentence-transformers` and `scikit-learn` are installed. Without them, the
+  token limit was applied as characters and texts were split into much smaller
+  chunks. If your install lacked either package,
+  [re-embed long texts](docs/providers/transformers.md#late-chunking) built with
+  `late_chunking=True`; `esperanto[transformers]` installs have both and are
+  unaffected. The missing packages warning now appears only when
+  `output_dimensions` is set. (#500)
 
 ### Deprecated
 
@@ -247,6 +282,15 @@ The following APIs are targeted for removal in 3.0. See the
   import the `stt` and `tts` classes that exist. Subtitle output (`srt`, `vtt`)
   and `together` model discovery are no longer documented, since neither works.
   LLM defaults and timeout validation are corrected too. (#390)
+- **Speech speed and format are shown where they work.** The text-to-speech
+  examples now pass `speed` and `response_format` to `generate_speech()`;
+  OpenAI, Azure and OpenAI-compatible providers ignore them in `config`. The
+  Jina page no longer shows `to_langchain()` on embeddings, which does not
+  exist. (#393)
+- **Shorter contributor guides.** `AGENTS.md`, `ARCHITECTURE.md` and
+  `CONTRIBUTING.md` are rewritten to match the code and the active decisions,
+  and replace the guides that were under `src/`. `REVIEW.md` says what blocks a
+  merge, and `decisions/INDEX.md` lists the decisions. (#392, #393)
 
 ## [2.28.0] - 2026-10-03
 

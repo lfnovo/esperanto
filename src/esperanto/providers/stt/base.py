@@ -25,7 +25,7 @@ _AUDIO_CONTAINER_EXTENSIONS = {
 
 # Whisper model-family per-segment fields surfaced via TranscriptionSegment.metadata
 # rather than promoted to first-class fields. Reused by OpenAI, Groq (inherited),
-# and Azure providers. See ARCHITECTURE.md ("Per-item Metadata Escape Hatch").
+# and Azure providers. See decision D-010 (per-item metadata).
 _WHISPER_SEGMENT_METADATA_KEYS = (
     "id",
     "seek",
@@ -94,7 +94,7 @@ def _build_transcription_response(
 
     - ``segments`` is mapped into a list of :class:`TranscriptionSegment` with
       provider-specific per-segment extras routed through ``segment.metadata``
-      per ARCHITECTURE.md ("Per-item Metadata Escape Hatch").
+      per decision D-010.
     - ``duration`` is cast to float when present, ``None`` otherwise.
     - ``language`` falls back to ``language_fallback`` (typically the
       caller-supplied input language) when the provider doesn't echo a
