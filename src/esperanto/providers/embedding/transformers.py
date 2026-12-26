@@ -17,8 +17,8 @@ from esperanto.providers.embedding.base import EmbeddingModel, Model
 # Optional dependencies for advanced features
 try:
     # SentenceTransformer is imported only to check availability: if either package is
-    # missing, late chunking uses the base class splitter. Dropping this import would
-    # change vectors for some installs.
+    # missing, dimension reduction truncates instead of using PCA. Dropping this import
+    # would change vectors for some installs.
     from sentence_transformers import SentenceTransformer
     from sklearn.decomposition import PCA  # type: ignore[import-untyped]
     ADVANCED_FEATURES_AVAILABLE = True
@@ -197,13 +197,14 @@ class TransformersEmbeddingModel(EmbeddingModel):
             self._max_chunk_tokens = 512  # Default/BERT-like models
 
     def _initialize_advanced_features(self):
-        """Warn if advanced features are requested without their dependencies."""
-        if not ADVANCED_FEATURES_AVAILABLE:
-            if any([self.task_type, self.late_chunking, self.output_dimensions]):
-                logger.warning(
-                    "Advanced features requested but dependencies not available. "
-                    "Install with: pip install esperanto[transformers]"
-                )
+        """Warn if output_dimensions is set without the packages PCA reduction needs."""
+        if not ADVANCED_FEATURES_AVAILABLE and self.output_dimensions is not None:
+            logger.warning(
+                "output_dimensions requested but PCA dependencies not available. "
+                "If the model's vectors are longer than output_dimensions, they will "
+                "be truncated instead of reduced with PCA. "
+                "Install with: pip install esperanto[transformers]"
+            )
 
     def _apply_task_optimization(self, texts: List[str]) -> List[str]:
         """Apply advanced task-specific optimization with sophisticated prefixes.
@@ -243,18 +244,13 @@ class TransformersEmbeddingModel(EmbeddingModel):
 
         Args:
             texts: List of texts to chunk.
-            max_chunk_size: Maximum tokens per chunk (uses provider default when not set).
+            max_chunk_size: Ignored; the limit is the model's `_max_chunk_tokens`.
 
         Returns:
             List of chunked texts.
         """
         if not self.late_chunking:
             return texts
-
-        if not ADVANCED_FEATURES_AVAILABLE:
-            # Fallback to base class simple chunking
-            logger.debug("Using base class chunking (advanced features not available)")
-            return super()._apply_late_chunking(texts, max_chunk_size=self._max_chunk_tokens)
 
         chunked_texts = []
         for text in texts:

@@ -4,8 +4,6 @@ from unittest.mock import patch
 
 import pytest
 
-from esperanto.providers.embedding.base import EmbeddingModel
-
 torch = pytest.importorskip("torch")
 pytest.importorskip("transformers")
 transformers = pytest.importorskip("esperanto.providers.embedding.transformers")
@@ -54,8 +52,13 @@ def test_late_chunking_loads_only_the_requested_model():
     sentence_transformer.assert_not_called()
 
 
-def test_late_chunking_groups_sentences_within_token_budget(model, monkeypatch):
-    monkeypatch.setattr(transformers, "ADVANCED_FEATURES_AVAILABLE", True)
+@pytest.mark.parametrize("packages_available", [True, False])
+def test_late_chunking_groups_sentences_within_token_budget(
+    model, monkeypatch, packages_available
+):
+    monkeypatch.setattr(
+        transformers, "ADVANCED_FEATURES_AVAILABLE", packages_available
+    )
     # The fixture allows 10 tokens per chunk, estimated as 4 characters each.
     first, second = "A" * 19 + ".", "B" * 19 + "!"
     too_long, last = "C" * 79 + "?", "D" * 19 + "."
@@ -66,22 +69,49 @@ def test_late_chunking_groups_sentences_within_token_budget(model, monkeypatch):
     assert chunks == [f"{first} {second}", too_long, last, "Short. Text."]
 
 
-@pytest.mark.parametrize("mode", ["semantic", "base", "disabled"])
+@pytest.mark.parametrize("packages_available", [True, False])
+@pytest.mark.parametrize("length, expected_chunks", [(0, 1), (43, 1), (48, 2)])
+def test_late_chunking_limit_is_in_tokens(
+    model, monkeypatch, packages_available, length, expected_chunks
+):
+    monkeypatch.setattr(
+        transformers, "ADVANCED_FEATURES_AVAILABLE", packages_available
+    )
+    # The fixture allows 10 tokens: 43 characters count as 10, two sentences of 24
+    # and 23 characters count as 6 + 5.
+    text = ("A" * 23 + ". " + "B" * 23)[:length]
+
+    assert len(model._apply_late_chunking([text])) == expected_chunks
+
+
+@pytest.mark.parametrize(
+    "config, warns",
+    [
+        ({"late_chunking": True}, False),
+        ({"task_type": "retrieval_query"}, False),
+        ({"output_dimensions": None}, False),
+        ({"output_dimensions": 0}, True),
+        ({"output_dimensions": 256}, True),
+    ],
+)
+def test_warns_only_when_missing_packages_change_the_result(
+    monkeypatch, caplog, config, warns
+):
+    monkeypatch.setattr(transformers, "ADVANCED_FEATURES_AVAILABLE", False)
+    cls = transformers.TransformersEmbeddingModel
+    with patch.object(cls, "_initialize_model"):
+        cls(model_name="local/test", device="cpu", config=config)
+    assert ("dependencies not available" in caplog.text) is warns
+
+
+@pytest.mark.parametrize("mode", ["enabled", "disabled"])
 @pytest.mark.parametrize("use_async", [False, True])
 async def test_preserves_mapping_across_batches(model, monkeypatch, mode, use_async):
     def split(text):
         return ["first", "second", "third"] if text == TEXTS[0] else [text]
 
     model.late_chunking = mode != "disabled"
-    monkeypatch.setattr(transformers, "ADVANCED_FEATURES_AVAILABLE", mode == "semantic")
     monkeypatch.setattr(model, "_semantic_chunk_text", split)
-    monkeypatch.setattr(
-        EmbeddingModel,
-        "_apply_late_chunking",
-        lambda self, texts, max_chunk_size: [
-            part for text in texts for part in split(text)
-        ],
-    )
     embed = model.aembed if use_async else model.embed
     result = embed(TEXTS, batch_size=2)
     if use_async:
