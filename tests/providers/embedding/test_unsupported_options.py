@@ -101,6 +101,7 @@ async def test_option_in_config_warns_and_is_not_sent(provider, option, use_asyn
     assert warning.category is UserWarning
     assert repr(provider) in str(warning.message)
     assert repr(option) in str(warning.message)
+    assert "3.0 will raise an error" in str(warning.message)
     assert warning.filename == __file__  # points at the caller of embed/aembed
     assert bodies == plain_bodies
 
@@ -153,6 +154,33 @@ async def test_supported_options_are_silent(use_async):
     assert caught == []
     assert bodies[0]["late_chunking"] is True
     assert bodies[0]["truncate"] is True
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.parametrize(
+    ("option", "field"), [("late_chunking", "late_chunking"), ("truncate_at_max_length", "truncate")]
+)
+@pytest.mark.parametrize(
+    ("config_value", "call_value", "sent"),
+    [
+        (False, True, True),
+        (True, False, False),
+        (True, None, True),
+        (False, None, False),
+    ],
+)
+async def test_supported_option_in_call_wins_over_config(
+    option, field, config_value, call_value, sent, use_async
+):
+    bodies, caught = await embed(
+        "jina",
+        {option: config_value, "embed_batch_size": 1},
+        use_async,
+        texts=("a", "b"),
+        **{option: call_value},
+    )
+    assert caught == []
+    assert [body.get(field, False) for body in bodies] == [sent, sent]
 
 
 class NewProvider(EmbeddingModel):

@@ -127,6 +127,10 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Jina and Transformers embeddings now honor `late_chunking` and
+  `truncate_at_max_length` given in the call, as in
+  `embed(texts, late_chunking=True)`. They were ignored without notice. The call
+  wins over `config`, in `embed()` and `aembed()`. (#492)
 - Azure: `to_langchain()` now works with v1 GA endpoints (ending in
   `/openai/v1`). It returns a `ChatOpenAI` pointed at the endpoint with the
   deployment as `model`, needs no `api_version`, and sends a configured one as

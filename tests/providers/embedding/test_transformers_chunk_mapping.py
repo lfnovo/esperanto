@@ -122,6 +122,67 @@ async def test_preserves_mapping_across_batches(model, monkeypatch, mode, use_as
     assert result == expected
 
 
+async def embed_with(model, use_async, **options):
+    if use_async:
+        return await model.aembed(TEXTS, **options)
+    return model.embed(TEXTS, **options)
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.parametrize(
+    "config_value, call_value, chunked",
+    [
+        (False, True, True),
+        (True, False, False),
+        (True, None, True),
+        (False, None, False),
+    ],
+)
+async def test_late_chunking_in_call_wins_over_config(
+    model, monkeypatch, config_value, call_value, chunked, use_async
+):
+    def split(text):
+        return ["first", "second", "third"] if text == TEXTS[0] else [text]
+
+    model.late_chunking = config_value
+    monkeypatch.setattr(model, "_semantic_chunk_text", split)
+
+    result = await embed_with(model, use_async, late_chunking=call_value)
+
+    assert result[0] == ([1.0, 1.0, 1.0] if chunked else VECTORS[TEXTS[0]])
+    assert result[1:] == [VECTORS[text] for text in TEXTS[1:]]
+    assert model.late_chunking is config_value
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.parametrize(
+    "config_value, call_value, truncated",
+    [
+        (False, True, True),
+        (True, False, False),
+        (True, None, True),
+        (False, None, False),
+    ],
+)
+async def test_truncation_in_call_wins_over_config(
+    model, config_value, call_value, truncated, use_async
+):
+    tokenize, seen = model.tokenizer, []
+
+    def record(batch, **kwargs):
+        seen.append(kwargs["truncation"])
+        return tokenize(batch, **kwargs)
+
+    model.tokenizer = record
+    model.late_chunking = False
+    model.truncate_at_max_length = config_value
+
+    await embed_with(model, use_async, truncate_at_max_length=call_value)
+
+    assert seen == [truncated]
+    assert model.truncate_at_max_length is config_value
+
+
 @pytest.mark.parametrize("use_async", [False, True])
 async def test_rejects_partial_batch_even_when_no_text_splits(
     model, monkeypatch, use_async

@@ -347,6 +347,14 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
             return override
         return ceiling if ceiling > 0 else None
 
+    def _resolve_option(self, option: str, call_options: Mapping[str, Any]) -> Any:
+        """Return the option given in the call, or the model's own value.
+
+        ``None`` in the call means "not given"; ``False`` turns the option off.
+        """
+        value = call_options.get(option)
+        return getattr(self, option) if value is None else value
+
     def _warn_unsupported_options(self, call_options: Mapping[str, Any]) -> None:
         """Warn about options the caller turned on and this provider lacks.
 
@@ -364,8 +372,8 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
                 warnings.warn(
                     f"The {self.provider!r} embedding provider does not support "
                     f"{option!r} in Esperanto, so the vectors may be computed "
-                    f"without it. Remove the option, or use a provider that "
-                    f"supports it.",
+                    f"without it. Esperanto 3.0 will raise an error. Remove the "
+                    f"option, or use a provider that supports it.",
                     UserWarning,
                     stacklevel=4,
                 )

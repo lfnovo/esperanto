@@ -199,6 +199,13 @@ late chunking enabled, earlier versions could mix chunks across documents.
 [Check existing indexes and re-embed affected documents](../providers/transformers.md#late-chunking)
 using the original texts, model and settings.
 
+With Jina and Transformers, `late_chunking` and `truncate_at_max_length` can also
+be given in one call, where they win over `config`:
+
+```python
+vectors = embedder.embed(texts, late_chunking=False)
+```
+
 ### Unsupported Options
 
 Only Jina and Transformers support `late_chunking` and
