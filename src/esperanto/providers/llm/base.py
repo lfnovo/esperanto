@@ -269,6 +269,27 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 stacklevel=3,
             )
 
+    def _warn_if_langchain_dropped_temperature(
+        self, model_name: str, chat_model: Any, temperature: Optional[float]
+    ) -> None:
+        """Warn when the LangChain model discarded the temperature it was given.
+
+        ChatOpenAI removes it by itself for some model names, such as gpt-5. The
+        rule has exceptions and belongs to LangChain, so compare the result
+        instead of copying it. Call this directly from ``to_langchain()``, so the
+        warning points at the caller.
+        """
+        if temperature is None or temperature == LanguageModel.temperature:
+            return
+        if getattr(chat_model, "temperature", temperature) is None:
+            warnings.warn(
+                f"LangChain sends no temperature to the reasoning model "
+                f"'{model_name}'; dropping temperature={temperature} and using the "
+                "model's default sampling.",
+                UserWarning,
+                stacklevel=3,
+            )
+
     @abstractmethod
     def chat_complete(
         self,

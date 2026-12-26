@@ -228,7 +228,8 @@ On all of these deployments, a `temperature` or `top_p` other than Esperanto's
 default (`1.0` and `0.9`) is dropped with a `UserWarning` that names it, in
 native calls and in `to_langchain()`. An override passed to `to_langchain()`
 itself, such as `to_langchain(temperature=0.2)`, is dropped the same way on GPT-6
-and passed on to LangChain on the others.
+and passed on to LangChain on the others. On the v1 endpoint, LangChain itself
+removes that `temperature` for `gpt-5` names; Esperanto warns when it does.
 
 **Configuration:**
 

@@ -505,4 +505,8 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
             # httpx types might be mocked in tests, skip passing clients
             pass
 
-        return ChatOpenAI(**self._clean_config(langchain_kwargs))
+        chat_model = ChatOpenAI(**self._clean_config(langchain_kwargs))
+        self._warn_if_langchain_dropped_temperature(
+            model_name, chat_model, self.temperature
+        )
+        return chat_model

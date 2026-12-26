@@ -84,7 +84,9 @@ after a minor release with migration guidance.
   default (`1.0` and `0.9`) now emits a `UserWarning` naming it, on the OpenAI,
   Azure and OpenAI-compatible providers, in native calls and in
   `to_langchain()`. OpenRouter warns in native calls that use these names
-  without the `openai/` prefix. The request itself does not change. (#489)
+  without the `openai/` prefix. OpenRouter and Azure also warn when LangChain
+  itself removes the `temperature` passed on by `to_langchain()`, as it does for
+  `gpt-5`. The request itself does not change. (#489)
 
 ### Added
 

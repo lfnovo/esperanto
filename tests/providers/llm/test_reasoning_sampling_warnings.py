@@ -18,7 +18,7 @@ from esperanto.providers.llm.openrouter import OpenRouterLanguageModel
 
 MESSAGES = [{"role": "user", "content": "Hi"}]
 NATIVE = ["sync", "async", "sync-stream", "async-stream"]
-# OpenRouter's to_langchain() sends sampling parameters for every model.
+# OpenRouter's to_langchain() hands sampling parameters to LangChain, tested at the end.
 CASES = [
     (provider, path)
     for provider in ("openai", "openai-compatible", "openrouter", "azure", "azure-v1")
@@ -208,8 +208,9 @@ async def test_response_format_retry_warns_once(path):
     assert len(messages) == 1
 
 
-async def test_openrouter_langchain_sends_sampling():
-    model = make_model("openrouter", "o3-mini", temperature=0.2, top_p=0.5)
+@pytest.mark.parametrize("name", ["o3-mini", "gpt-5-chat-latest", "openai/gpt-5"])
+async def test_openrouter_langchain_sends_sampling(name):
+    model = make_model("openrouter", name, temperature=0.2, top_p=0.5)
     payload, messages, _ = await dropped_by(model, "langchain")
     assert messages == []
     assert (payload["temperature"], payload["top_p"]) == (0.2, 0.5)
@@ -229,3 +230,54 @@ async def test_azure_langchain_override(provider):
     assert payload["temperature"] == 0.2
     assert len(messages) == 1
     assert "dropping top_p=0.5 and using" in messages[0]
+
+
+@pytest.mark.parametrize("temperature", [0.2, 0])
+async def test_openrouter_warns_when_langchain_drops_temperature(temperature):
+    """ChatOpenAI itself removes the temperature for a bare gpt-5 name."""
+    model = make_model("openrouter", "gpt-5", temperature=temperature, top_p=0.5)
+    payload, messages, files = await dropped_by(model, "langchain")
+    assert "temperature" not in payload
+    assert payload["top_p"] == 0.5
+    assert len(messages) == 1
+    assert f"dropping temperature={temperature} and using" in messages[0]
+    assert "'gpt-5'" in messages[0]
+    assert files == [__file__]
+
+
+@pytest.mark.parametrize("config", [{}, {"temperature": 1.0}, {"temperature": None}])
+async def test_openrouter_langchain_default_temperature_is_quiet(config):
+    model = make_model("openrouter", "gpt-5", config=config)
+    _, messages, _ = await dropped_by(model, "langchain")
+    assert messages == []
+
+
+async def test_azure_v1_warns_when_langchain_drops_the_override():
+    model = make_model("azure-v1", "gpt-5")
+    payload, messages, files = await dropped_by(model, "langchain", temperature=0.2)
+    assert "temperature" not in payload
+    assert len(messages) == 1
+    assert "dropping temperature=0.2 and using" in messages[0]
+    assert files == [__file__]
+
+
+@pytest.mark.parametrize(
+    "provider, name, overrides",
+    [
+        ("azure", "gpt-5", {"temperature": 0.2}),
+        ("azure-v1", "gpt-5-chat-latest", {"temperature": 0.2}),
+        ("azure-v1", "gpt-5", {"temperature": 0.2, "reasoning_effort": "none"}),
+    ],
+)
+async def test_azure_langchain_override_that_is_sent_is_quiet(provider, name, overrides):
+    model = make_model(provider, name)
+    payload, messages, _ = await dropped_by(model, "langchain", **overrides)
+    assert payload["temperature"] == 0.2
+    assert messages == []
+
+
+@pytest.mark.parametrize("temperature", [1, None])
+async def test_azure_v1_langchain_quiet_override(temperature):
+    model = make_model("azure-v1", "gpt-5", temperature=0.4)
+    _, messages, _ = await dropped_by(model, "langchain", temperature=temperature)
+    assert messages == []
