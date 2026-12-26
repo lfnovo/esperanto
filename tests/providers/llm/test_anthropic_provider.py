@@ -1965,9 +1965,8 @@ def test_haiku_4_5_to_langchain_keeps_sampling_params():
     assert MockChat.call_args.kwargs["temperature"] == 0.2
 
 
-# The warning reports what an older model would have received, and older
-# models get temperature clamped to 0-1: 1.5 becomes the 1.0 default (no
-# warning) and -0.5 becomes 0.0.
+# Temperature is clamped to 0-1 before checking against the default:
+# 1.5 clamps to the 1.0 default (no warning) and -0.5 clamps to 0.0.
 
 
 @pytest.mark.parametrize("async_call", [False, True])
