@@ -11,7 +11,7 @@ Different provider types have optimized default timeouts based on typical operat
 | Provider Type | Default Timeout | Typical Use Case |
 |--------------|-----------------|------------------|
 | **Language Models** | 60 seconds | Chat completions, text generation |
-| **Embedding** | 60 seconds | Text embeddings, semantic search |
+| **Embedding** | 60 seconds (`openai-compatible`: 120) | Text embeddings, semantic search |
 | **Reranking** | 60 seconds | Search result reranking |
 | **Speech-to-Text** | 300 seconds (5 min) | Audio transcription |
 | **Text-to-Speech** | 300 seconds (5 min) | Audio generation |

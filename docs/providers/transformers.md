@@ -53,7 +53,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cu118
 # HF_TOKEN="your-huggingface-token"
 
 # Optional: Custom model cache directory
-# TRANSFORMERS_CACHE="/path/to/model/cache"
+# HF_HUB_CACHE="/path/to/model/cache"
 
 # Optional: Disable tokenizer parallelism warnings in notebooks
 # TOKENIZERS_PARALLELISM="false"
@@ -445,7 +445,7 @@ model = AIFactory.create_embedding(
 )
 ```
 
-### Semantic Late Chunking
+### Late Chunking
 
 With `late_chunking=True`, Esperanto returns the mean of each input's own
 chunk vectors, in input order. A missing chunk or a mismatch between the
@@ -460,6 +460,14 @@ but mixed vectors can look valid. Re-embed affected calls from the original
 texts using the same model and settings, and replace the indexed vectors by
 document ID. If you cannot reconstruct call boundaries, rebuild the affected
 collection. Calls with late chunking disabled are unaffected.
+
+Earlier versions also split texts into much smaller chunks when
+`sentence-transformers` or `scikit-learn` was missing, because the token limit
+was applied as characters. If your install lacked either package, re-embed
+texts longer than 512 characters (1,024 for E5 and multilingual models, 8,192
+for Qwen3) that were embedded with late chunking. The prefix added by
+`task_type`, up to 56 characters, counts towards that length. Installs made with
+`esperanto[transformers]` include both packages and are unaffected.
 
 Intelligently segment long texts that exceed model context:
 
@@ -479,10 +487,10 @@ embeddings = model.embed([long_document])  # Single aggregated embedding
 ```
 
 **How it works:**
-- Uses sentence-transformers for semantic boundary detection
+- Splits at sentence boundaries, without loading a second model
 - Model-aware chunk sizing (512-8192 tokens based on model)
 - Mean aggregation of chunk embeddings
-- Fallback to simple sentence chunking if dependencies unavailable
+- Same chunks with or without `sentence-transformers` and `scikit-learn`
 
 ### Output Dimension Control
 
@@ -545,7 +553,7 @@ model = AIFactory.create_embedding(
 
 # Or use environment variable
 import os
-os.environ["TRANSFORMERS_CACHE"] = "/path/to/cache"
+os.environ["HF_HUB_CACHE"] = "/path/to/cache"  # set before transformers / huggingface_hub is imported
 ```
 
 ### Async Operations
