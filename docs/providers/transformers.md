@@ -445,7 +445,7 @@ model = AIFactory.create_embedding(
 )
 ```
 
-### Semantic Late Chunking
+### Late Chunking
 
 With `late_chunking=True`, Esperanto returns the mean of each input's own
 chunk vectors, in input order. A missing chunk or a mismatch between the
