@@ -1082,14 +1082,15 @@ class AnthropicLanguageModel(LanguageModel):
                 model_name, self.temperature, self.top_p, stacklevel=2
             )
         elif self.temperature is not None:
+            sent_temperature = max(0.0, min(1.0, float(self.temperature)))
             if self.top_p is not None:
                 _warn_dropped_top_p(
                     model_name,
-                    self.temperature,
+                    sent_temperature,
                     self.top_p,
                     stacklevel=2,
                 )
-            kwargs["temperature"] = self.temperature
+            kwargs["temperature"] = sent_temperature
         elif self.top_p is not None:
             kwargs["top_p"] = self.top_p
 

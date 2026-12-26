@@ -689,7 +689,7 @@ def test_langchain_temperature_drops_top_p_with_warning():
 
 
 def test_warning_reports_temperature_actually_sent():
-    """The warning names the temperature each path sends: clamped in the payload."""
+    """The warning names the temperature each path sends: clamped to 0-1 in both."""
     model = AnthropicLanguageModel(
         api_key="test-key",
         model_name="claude-haiku-4-5-20251001",
@@ -700,10 +700,49 @@ def test_warning_reports_temperature_actually_sent():
         payload = model._create_request_payload([{"role": "user", "content": "Hi"}])
     assert payload["temperature"] == 1.0
 
-    # to_langchain() forwards temperature unclamped, and reports that value
-    with pytest.warns(UserWarning, match=r"sending temperature=1\.5\."):
+    with pytest.warns(UserWarning, match=r"sending temperature=1\.0\."):
         langchain_model = model.to_langchain()
-    assert langchain_model.temperature == 1.5
+    assert langchain_model.temperature == 1.0
+
+
+@pytest.mark.parametrize(
+    ("raw_temperature", "expected_temperature"),
+    [
+        (1.5, 1.0),
+        (-0.5, 0.0),
+        (0.7, 0.7),
+        (0.0, 0.0),
+        (1.0, 1.0),
+    ],
+)
+def test_langchain_clamps_temperature_to_valid_range(
+    raw_temperature, expected_temperature
+):
+    """to_langchain() clamps temperature to 0-1 on Claude 4.x and older, matching native."""
+    model = AnthropicLanguageModel(
+        api_key="test-key",
+        model_name="claude-haiku-4-5-20251001",
+        temperature=raw_temperature,
+        top_p=0.5,
+    )
+    with pytest.warns(
+        UserWarning, match=rf"sending temperature={expected_temperature}\."
+    ):
+        langchain_model = model.to_langchain()
+    assert langchain_model.temperature == expected_temperature
+
+
+def test_langchain_none_temperature_forwards_top_p():
+    """temperature=None leaves temperature unset and forwards top_p as before."""
+    model = AnthropicLanguageModel(
+        api_key="test-key",
+        model_name="claude-haiku-4-5-20251001",
+        temperature=None,
+        top_p=0.5,
+    )
+    langchain_model = model.to_langchain()
+    assert langchain_model.temperature is None
+    assert langchain_model.top_p == 0.5
 
 
 # =============================================================================
