@@ -259,9 +259,9 @@ model = AIFactory.create_language(
 ```
 
 Model names that start with `o1`, `o3`, `o4` or `gpt-5`, and the GPT-6 family, are
-handled as reasoning models: `temperature` and `top_p` are not sent, and a value
-other than Esperanto's default is dropped with a `UserWarning` that names it (see
-the [OpenAI guide](openai.md)).
+handled as reasoning models: a `temperature` or `top_p` other than Esperanto's
+default is dropped with a `UserWarning` that names it (see the
+[OpenAI guide](openai.md)).
 
 **Example - LM Studio:**
 

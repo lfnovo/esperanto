@@ -226,7 +226,9 @@ reasoning models and follow the same token-limit rules. Native requests omit
 
 On all of these deployments, a `temperature` or `top_p` other than Esperanto's
 default (`1.0` and `0.9`) is dropped with a `UserWarning` that names it, in
-native calls and in `to_langchain()`.
+native calls and in `to_langchain()`. An override passed to `to_langchain()`
+itself, such as `to_langchain(temperature=0.2)`, is dropped the same way on GPT-6
+and passed on to LangChain on the others.
 
 **Configuration:**
 
