@@ -103,7 +103,7 @@ class GoogleEmbeddingModel(EmbeddingModel):
         # Get native task type parameter if available
         gemini_task_type = self._get_task_type_param()
 
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             requests_payload = [
                 self._build_content_request(text, model_name, gemini_task_type)
                 for text in batch
@@ -140,7 +140,7 @@ class GoogleEmbeddingModel(EmbeddingModel):
         # Get native task type parameter if available
         gemini_task_type = self._get_task_type_param()
 
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             requests_payload = [
                 self._build_content_request(text, model_name, gemini_task_type)
                 for text in batch

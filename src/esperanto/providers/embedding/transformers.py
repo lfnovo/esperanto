@@ -242,6 +242,9 @@ class TransformersEmbeddingModel(EmbeddingModel):
     def _apply_late_chunking(self, texts: List[str], max_chunk_size: int = 8192) -> List[str]:
         """Split texts that exceed the token limit into chunks of whole sentences.
 
+        The caller decides whether late chunking is on: the option may come from
+        the call, not only from the config.
+
         Args:
             texts: List of texts to chunk.
             max_chunk_size: Ignored; the limit is the model's `_max_chunk_tokens`.
@@ -249,9 +252,6 @@ class TransformersEmbeddingModel(EmbeddingModel):
         Returns:
             List of chunked texts.
         """
-        if not self.late_chunking:
-            return texts
-
         chunked_texts = []
         for text in texts:
             chunks = self._semantic_chunk_text(text)
@@ -412,7 +412,8 @@ class TransformersEmbeddingModel(EmbeddingModel):
         Args:
             texts: List of texts to create embeddings for
             batch_size: Batch size for processing
-            **kwargs: Additional arguments to pass to the model
+            **kwargs: ``late_chunking`` and ``truncate_at_max_length`` win over the
+                config; ``tokenizer_config`` is passed to the tokenizer
 
         Returns:
             List of embeddings, one for each input text
@@ -421,7 +422,9 @@ class TransformersEmbeddingModel(EmbeddingModel):
             raise ValueError("Texts cannot be empty")
 
         # Apply advanced preprocessing pipeline
-        processed_texts, counts = self._preprocess_texts(texts)
+        processed_texts, counts = self._preprocess_texts(
+            texts, bool(self._resolve_option("late_chunking", kwargs))
+        )
 
         results = []
         for i in range(0, len(processed_texts), batch_size):
@@ -431,7 +434,7 @@ class TransformersEmbeddingModel(EmbeddingModel):
             max_length = self._max_chunk_tokens if hasattr(self, '_max_chunk_tokens') else 512
             tokenizer_config = {
                 "padding": True,
-                "truncation": self.truncate_at_max_length,
+                "truncation": self._resolve_option("truncate_at_max_length", kwargs),
                 "max_length": max_length,
                 "return_tensors": "pt",
                 **kwargs.get("tokenizer_config", {}),
@@ -468,11 +471,13 @@ class TransformersEmbeddingModel(EmbeddingModel):
             return results
         return self._aggregate_chunked_embeddings(results, counts)
 
-    def _preprocess_texts(self, texts: List[str]) -> tuple[List[str], Optional[List[int]]]:
+    def _preprocess_texts(
+        self, texts: List[str], late_chunking: bool
+    ) -> tuple[List[str], Optional[List[int]]]:
         """Keep the actual chunk counts for this request, before batching."""
         cleaned = [self._clean_text(text) for text in texts]
         optimized = self._apply_task_optimization(cleaned)
-        if not self.late_chunking:
+        if not late_chunking:
             return optimized, None
 
         chunks = []
@@ -511,7 +516,8 @@ class TransformersEmbeddingModel(EmbeddingModel):
 
         Args:
             texts: List of texts to create embeddings for
-            **kwargs: Additional arguments to pass to the model
+            **kwargs: ``late_chunking`` and ``truncate_at_max_length`` win over the
+                config; ``tokenizer_config`` is passed to the tokenizer
 
         Returns:
             List of embeddings, one for each input text

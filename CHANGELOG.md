@@ -82,6 +82,11 @@ after a minor release with migration guidance.
   repeated `to_langchain()` calls on the same model reuse one HTTP client
   pair instead of creating a new one each time. Closing the Esperanto model
   does not close that pair. (#379)
+- **Embeddings warn about options the provider does not support.** Turning on
+  `late_chunking` or `truncate_at_max_length` with a provider other than Jina or
+  Transformers now emits a `UserWarning` naming the provider and the option, in
+  `embed()` and `aembed()`. In `config` they were dropped without notice. Remove
+  the option to silence it; 3.0 will raise an error. (#492)
 - **OpenAI reasoning models warn when they drop `temperature` or `top_p`.** On
   `o1`, `o3`, `o4`, `gpt-5` and GPT-6 models, a value other than Esperanto's
   default (`1.0` and `0.9`) now emits a `UserWarning` naming it, on the OpenAI,
@@ -133,6 +138,10 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Jina and Transformers embeddings now honor `late_chunking` and
+  `truncate_at_max_length` given in the call, as in
+  `embed(texts, late_chunking=True)`. They were ignored without notice. The call
+  wins over `config`, in `embed()` and `aembed()`. (#492)
 - Anthropic: on Claude 4.x and older, `to_langchain()` now clamps `temperature`
   to 0-1, like `chat_complete()` and `achat_complete()`. (#498)
 - OpenAI, OpenAI-compatible, Azure reasoning models, Groq, and Perplexity now
