@@ -251,9 +251,9 @@ class LanguageModel(HttpConnectionMixin, ABC):
         """Warn that sampling values are not sent to a reasoning model (D-003).
 
         Takes the resolved values. Esperanto's own defaults are dropped on every
-        call that sets nothing, so a value equal to one is not reported, even
-        when it is passed explicitly. Call this directly from the
-        public method, once per call, so the warning points at the caller.
+        call that sets nothing, so a value equal to its default is not reported,
+        even when it is passed explicitly. Call this directly from the public
+        method, once per call, so the warning points at the caller.
         """
         dropped = []
         if temperature is not None and temperature != LanguageModel.temperature:
