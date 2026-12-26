@@ -427,7 +427,7 @@ model = AIFactory.create_embedding(
     model_name="jina-embeddings-v3",
     config={
         "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Optimize for search queries
-        "late_chunking": True,                           # Better long-context handling
+        "late_chunking": True,                           # Better long-context handling (Jina, Transformers)
         "output_dimensions": 512                         # Control vector size
     }
 )

@@ -79,6 +79,11 @@ after a minor release with migration guidance.
   repeated `to_langchain()` calls on the same model reuse one HTTP client
   pair instead of creating a new one each time. Closing the Esperanto model
   does not close that pair. (#379)
+- **Embeddings warn about options the provider does not support.** Turning on
+  `late_chunking` or `truncate_at_max_length` with a provider other than Jina or
+  Transformers now emits a `UserWarning` naming the provider and the option, in
+  `embed()` and `aembed()`. In `config` they were dropped without notice. Remove
+  the option to silence it; 3.0 will raise an error. (#492)
 
 ### Added
 
