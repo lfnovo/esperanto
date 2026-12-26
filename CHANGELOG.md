@@ -119,6 +119,14 @@ after a minor release with migration guidance.
   the provider. A document keeps its score regardless of `top_k` or the other
   documents in the call, so thresholds can be tuned per provider and model.
   (#377)
+- **Speech-to-text segments on Mistral and OpenRouter.** Mistral calls now
+  request segment timestamps, and Whisper models on OpenRouter request
+  `verbose_json`, so `segments` is filled. On OpenRouter, `language` is then the
+  one the provider detected (for example `english`), as with OpenAI. Mistral
+  models before Voxtral Transcribe 3 do not accept timestamps together with
+  `language`, so passing `language` to them still returns `segments=None`.
+  Mistral responses now report the `language` you passed when the API returns
+  none. (#324)
 
 ### Fixed
 

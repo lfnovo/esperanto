@@ -427,8 +427,21 @@ if result.usage:
 
 The audio codec is inferred from the file extension (wav, mp3, flac, m4a, ogg, webm, aac).
 OpenRouter's transcription endpoint does not document a `prompt` parameter, so `prompt`
-is accepted for interface parity but not sent, and segment-level timestamps are not
-returned (`segments` stays `None`).
+is accepted for interface parity but not sent.
+
+**Segments:** Whisper models are requested with `response_format=verbose_json`, so
+`result.segments`, `result.duration` and the detected `result.language` are filled.
+OpenRouter sends such a request only to upstream providers that can return timestamps.
+Other models are requested with `json`, because some reject `verbose_json`, and
+`segments` stays `None`. If your model supports it, ask for it yourself:
+
+```python
+stt = AIFactory.create_speech_to_text(
+    "openrouter",
+    "deepgram/nova-3",
+    config={"response_format": "verbose_json"},
+)
+```
 
 ## Advanced Features
 
