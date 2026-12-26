@@ -111,6 +111,8 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Anthropic: on Claude 4.x and older, `to_langchain()` now clamps `temperature`
+  to 0-1, like `chat_complete()` and `achat_complete()`. (#498)
 - Azure: `to_langchain()` now works with v1 GA endpoints (ending in
   `/openai/v1`). It returns a `ChatOpenAI` pointed at the endpoint with the
   deployment as `model`, needs no `api_version`, and sends a configured one as
