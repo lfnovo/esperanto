@@ -105,9 +105,10 @@ response.provider    # Provider name
 
 ### Verbose JSON Format
 
-Whisper models on the OpenAI, Groq, Azure and OpenRouter providers auto-opt-in to verbose
-JSON so that segments and duration are available on the returned
-`TranscriptionResponse`. You don't need to pass any config:
+Whisper models on the OpenAI, Groq, Azure and OpenRouter providers auto-opt-in to
+verbose JSON so that segments and duration are available on the returned
+`TranscriptionResponse`. You don't need to pass any config. On OpenRouter this
+depends on the upstream provider ([details](../providers/openrouter.md#speech-to-text-stt)):
 
 ```python
 transcriber = AIFactory.create_speech_to_text("openai", "whisper-1")

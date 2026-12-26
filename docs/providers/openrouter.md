@@ -430,10 +430,13 @@ OpenRouter's transcription endpoint does not document a `prompt` parameter, so `
 is accepted for interface parity but not sent.
 
 **Segments:** Whisper models are requested with `response_format=verbose_json`, so
-`result.segments`, `result.duration` and the detected `result.language` are filled.
-OpenRouter sends such a request only to upstream providers that can return timestamps.
-Other models are requested with `json`, because some reject `verbose_json`, and
-`segments` stays `None`. If your model supports it, ask for it yourself:
+`result.segments`, `result.duration` and the detected `result.language` are filled when
+the upstream provider returns them. OpenRouter sends such a request only to providers
+that can return timestamps, and answers with a 400 if none is available; set
+`response_format` to `json` in `config` to transcribe without segments.
+
+By default, other models are requested with `json`, because some reject `verbose_json`,
+so `segments` is `None`. If your model supports it, ask for it yourself:
 
 ```python
 stt = AIFactory.create_speech_to_text(
