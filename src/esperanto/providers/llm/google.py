@@ -82,7 +82,7 @@ class GoogleLanguageModel(GeminiFormatMixin):
         """List all available models for this provider."""
         try:
             response = self.client.get(
-                f"{self.base_url}/models?key={self.api_key}",
+                f"{self.base_url}/models?key={self.api_key}&pageSize=1000",
                 headers=self._get_headers()
             )
             self._handle_error(response)
@@ -95,6 +95,7 @@ class GoogleLanguageModel(GeminiFormatMixin):
                     context_window=model.get("inputTokenLimit"),
                 )
                 for model in models_data.get("models", [])
+                if "generateContent" in model.get("supportedGenerationMethods", [])
             ]
         except Exception:
             # Fallback to known models if API call fails
