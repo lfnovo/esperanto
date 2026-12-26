@@ -297,10 +297,6 @@ class AzureLanguageModel(LanguageModel):
         """Get kwargs for Azure API calls, using current instance attributes and overrides."""
         is_reasoning_model = self._is_reasoning_model()
 
-        # Track per-call explicit overrides so the magic-default skip below
-        # does not silently drop them (issue #102 + cubic feedback).
-        max_tokens_explicit = max_tokens is not None
-
         effective_max_tokens = max_tokens if max_tokens is not None else self.max_tokens
         effective_temperature = temperature if temperature is not None else self.temperature
         effective_top_p = top_p if top_p is not None else self.top_p
@@ -311,9 +307,8 @@ class AzureLanguageModel(LanguageModel):
 
         # Handle token parameters
         if is_reasoning_model:
-            # Skip max_tokens if it's the instance default (850) on reasoning models
-            # AND was not explicitly supplied as a per-call override.
-            if effective_max_tokens != 850 or max_tokens_explicit:
+            # Skip max_tokens on reasoning models when left at the unset default.
+            if self._is_max_tokens_explicit(max_tokens):
                 effective_kwargs["max_completion_tokens"] = effective_max_tokens
         else:
             effective_kwargs["max_tokens"] = effective_max_tokens
@@ -672,7 +667,7 @@ class AzureLanguageModel(LanguageModel):
             if "max_tokens" in kwargs:
                 limit = kwargs.pop("max_tokens")
                 kwargs.setdefault("max_completion_tokens", limit)
-            elif "max_completion_tokens" not in kwargs and self.max_tokens != 850:
+            elif "max_completion_tokens" not in kwargs and self._is_max_tokens_explicit():
                 langchain_kwargs["max_completion_tokens"] = self.max_tokens
             if not is_gpt6:
                 langchain_kwargs["temperature"] = 1

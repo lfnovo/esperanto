@@ -22,6 +22,9 @@ after a minor release with migration guidance.
   `to_langchain()`, instead of a debug log (or nothing, in `to_langchain()`),
   as D-003 requires. `ARCHITECTURE.md` now states the D-003 rule and links to
   it. (#472)
+- **Claude 5+ warns when it drops `top_p`.** A `top_p` other than Esperanto's
+  default (`0.9`) is now named in the `UserWarning` even when a temperature is
+  set. The request itself does not change. (#482)
 - **`websockets` is now a base dependency.** OpenAI's Realtime API is served
   over a WebSocket and is the only way to reach OpenAI text-to-speech after
   2027-01-06, so `pip install esperanto` now installs `websockets>=15.0`
@@ -131,6 +134,11 @@ after a minor release with migration guidance.
   `truncate_at_max_length` given in the call, as in
   `embed(texts, late_chunking=True)`. They were ignored without notice. The call
   wins over `config`, in `embed()` and `aembed()`. (#492)
+- OpenAI, OpenAI-compatible, Azure reasoning models, Groq, and Perplexity now
+  send an explicit `max_tokens=850` (passed to the constructor, via `config`,
+  assigned after creation, or passed per call) instead of treating it as the
+  inherited default and dropping it. An omitted default stays omitted, including
+  across `dataclasses.replace()`. (#490)
 - Azure: `to_langchain()` now works with v1 GA endpoints (ending in
   `/openai/v1`). It returns a `ChatOpenAI` pointed at the endpoint with the
   deployment as `model`, needs no `api_version`, and sends a configured one as

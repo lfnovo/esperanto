@@ -13,6 +13,13 @@ from esperanto.utils.connect import (
 )
 
 
+class _DefaultMaxTokens(int):
+    """Sentinel int marking an omitted max_tokens default."""
+
+
+_DEFAULT_MAX_TOKENS: int = _DefaultMaxTokens(850)
+
+
 def _request_tool_call(tc: Any) -> Dict[str, Any]:
     if isinstance(tc, dict):
         return {key: value for key, value in tc.items() if key != "index"}
@@ -36,7 +43,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
     api_key: Optional[str] = field(default=None, repr=False)
     base_url: Optional[str] = None
     model_name: Optional[str] = None
-    max_tokens: int = 850
+    max_tokens: int = _DEFAULT_MAX_TOKENS
     temperature: float = 1.0
     streaming: bool = False
     top_p: float = 0.9
@@ -158,6 +165,12 @@ class LanguageModel(HttpConnectionMixin, ABC):
         if parallel_tool_calls is not None:
             return parallel_tool_calls
         return self.parallel_tool_calls
+
+    def _is_max_tokens_explicit(self, max_tokens: Optional[int] = None) -> bool:
+        """Return True when max_tokens was explicitly supplied by the caller."""
+        return max_tokens is not None or not isinstance(
+            self.max_tokens, _DefaultMaxTokens
+        )
 
     def _resolve_max_tokens(self, max_tokens: Optional[int] = None) -> int:
         """Resolve max_tokens from parameter or instance config.
