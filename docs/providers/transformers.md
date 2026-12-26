@@ -465,7 +465,8 @@ Earlier versions also split texts into much smaller chunks when
 `sentence-transformers` or `scikit-learn` was missing, because the token limit
 was applied as characters. If your install lacked either package, re-embed
 texts longer than 512 characters (1,024 for E5 and multilingual models, 8,192
-for Qwen3) that were embedded with late chunking. Installs made with
+for Qwen3) that were embedded with late chunking. The prefix added by
+`task_type`, up to 56 characters, counts towards that length. Installs made with
 `esperanto[transformers]` include both packages and are unaffected.
 
 Intelligently segment long texts that exceed model context:
@@ -489,7 +490,7 @@ embeddings = model.embed([long_document])  # Single aggregated embedding
 - Splits at sentence boundaries, without loading a second model
 - Model-aware chunk sizing (512-8192 tokens based on model)
 - Mean aggregation of chunk embeddings
-- Fallback to simple sentence chunking if dependencies unavailable
+- Same chunks with or without `sentence-transformers` and `scikit-learn`
 
 ### Output Dimension Control
 

@@ -89,6 +89,8 @@ def test_late_chunking_limit_is_in_tokens(
     [
         ({"late_chunking": True}, False),
         ({"task_type": "retrieval_query"}, False),
+        ({"output_dimensions": None}, False),
+        ({"output_dimensions": 0}, True),
         ({"output_dimensions": 256}, True),
     ],
 )

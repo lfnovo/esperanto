@@ -198,10 +198,11 @@ class TransformersEmbeddingModel(EmbeddingModel):
 
     def _initialize_advanced_features(self):
         """Warn if output_dimensions is set without the packages PCA reduction needs."""
-        if not ADVANCED_FEATURES_AVAILABLE and self.output_dimensions:
+        if not ADVANCED_FEATURES_AVAILABLE and self.output_dimensions is not None:
             logger.warning(
-                "output_dimensions requested but PCA dependencies not available; "
-                "larger vectors will be truncated. "
+                "output_dimensions requested but PCA dependencies not available. "
+                "If the model's vectors are longer than output_dimensions, they will "
+                "be truncated instead of reduced with PCA. "
                 "Install with: pip install esperanto[transformers]"
             )
 
