@@ -203,6 +203,8 @@ def _warn_if_json_mode(resolved_structured: Optional[ResolvedStructuredOutput]) 
 class AnthropicLanguageModel(LanguageModel):
     """Anthropic language model implementation."""
 
+    _ERROR_PREFIX = "Anthropic API error"
+
     def __post_init__(self):
         """Initialize HTTP clients."""
         super().__post_init__()
@@ -226,16 +228,6 @@ class AnthropicLanguageModel(LanguageModel):
             "anthropic-version": "2023-06-01",
             "content-type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Anthropic API error: {error_message}")
 
     def _convert_tools_to_anthropic(
         self, tools: Optional[List[Tool]]

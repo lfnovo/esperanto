@@ -26,6 +26,7 @@ Every public call has a sync and an async form with the same result ([D-022](dec
 The provider picks the transport from the model. The caller sees the same method, the same result and the same errors.
 
 - **HTTP is the default.** Send through `self.client` and `self.async_client`; never build a client in a provider. They are created on first use with the resolved timeout and SSL. A client the user injected keeps its own settings.
+- **`self._handle_error(response)` turns a failed response into the `RuntimeError`.** The mixin reads the reason; a provider only sets `_ERROR_PREFIX`.
 - **WebSocket only when the API offers nothing else** ([D-025](decisions/D-025-base-install-reaches-provider-apis.md)). One session per call, opened and closed inside it. `tts/openai_realtime.py` is the model to follow.
 - **A WebSocket does not go through `self.client`**, so it inherits nothing: take the timeout from `_get_timeout()`, SSL from `_get_ssl_verify()` and authentication from the provider's headers. The timeout covers the whole session; in HTTP it covers each phase of a request.
 - **Validate before connecting**, on either transport. A failure event, an early close or an empty result is an API error, never an empty success.

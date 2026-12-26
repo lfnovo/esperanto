@@ -336,6 +336,12 @@ after a minor release with migration guidance.
   A path or file object whose name has no extension, such as
   `tempfile.NamedTemporaryFile()`, is now treated as MP3 on every provider, like
   one without a name; Google used to raise `ValueError`. (#503)
+- All providers: API errors show the reason for any response format. Most
+  providers read a single JSON shape and reported any other as a bare
+  `HTTP 400`. Now the message field is shown when there is exactly one;
+  otherwise the response body is, up to 1,000 characters, which also limits HTML
+  error pages. OpenRouter chat and Groq speech-to-text errors no longer say
+  `OpenAI API error`. (#504)
 
 ### Deprecated
 

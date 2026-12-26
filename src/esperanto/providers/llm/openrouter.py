@@ -38,6 +38,8 @@ if TYPE_CHECKING:
 class OpenRouterLanguageModel(OpenAILanguageModel):
     """OpenRouter language model implementation using OpenAI-compatible API."""
 
+    _ERROR_PREFIX = "OpenRouter API error"
+
     base_url: Optional[str] = None  # Changed type hint
     api_key: Optional[str] = field(default=None, repr=False)
 
@@ -72,16 +74,6 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
             "X-Title": "Esperanto",
         })
         return headers
-
-    def _handle_error(self, response) -> None:
-        """Handle HTTP error responses with detailed OpenRouter logging."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenAI API error: {error_message}")
 
     def _make_http_request(self, payload: Dict[str, Any]) -> Any:
         """Make HTTP request in OpenRouter's expected format."""

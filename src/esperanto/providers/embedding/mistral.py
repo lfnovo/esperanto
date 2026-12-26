@@ -2,14 +2,14 @@
 import os
 from typing import ClassVar, Dict, List
 
-import httpx
-
 from esperanto.providers.embedding.base import EmbeddingModel, Model
 from esperanto.utils.embedding import decode_embedding_batch
 
 
 class MistralEmbeddingModel(EmbeddingModel):
     """Mistral embedding model implementation."""
+
+    _ERROR_PREFIX = "Mistral API error"
 
     # Mistral accepts up to 64 inputs per embeddings request.
     MAX_BATCH_SIZE: ClassVar[int] = 64
@@ -37,18 +37,6 @@ class MistralEmbeddingModel(EmbeddingModel):
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data["error"]["message"]
-                if not error_message:
-                    raise ValueError("empty error message")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Mistral API error: {error_message}")
 
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts."""

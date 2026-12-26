@@ -39,6 +39,8 @@ _JSON_OBJECT_RESPONSE_FORMAT_ERROR = "'response_format.type' must be 'json_schem
 class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
     """OpenAI-compatible language model implementation for custom endpoints."""
 
+    _ERROR_PREFIX = "OpenAI-compatible endpoint error"
+
     base_url: Optional[str] = None
     api_key: Optional[str] = field(default=None, repr=False)
 
@@ -110,20 +112,10 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         return ":1234/" in self.base_url or self.base_url.rstrip("/").endswith(":1234")
 
     def _handle_error(self, response) -> None:
-        """Handle HTTP error responses with graceful degradation."""
+        """Handle HTTP error responses, keeping the whole body in the debug log."""
         if response.status_code >= 400:
-            # Log original response for debugging
             logger.debug(f"OpenAI-compatible endpoint error: {response.text}")
-            
-            # Try to parse OpenAI-format error
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                # Fall back to HTTP status code
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            
-            raise RuntimeError(f"OpenAI-compatible endpoint error: {error_message}")
+        super()._handle_error(response)
     
     def _normalize_response(self, response_data: Dict[str, Any]) -> "ChatCompletion":
         """Normalize OpenAI-compatible response to our format with graceful fallback."""

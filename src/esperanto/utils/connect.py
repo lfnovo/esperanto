@@ -15,6 +15,59 @@ from .timeout import TimeoutMixin
 
 logger = logging.getLogger(__name__)
 
+# Where providers put the message in an error body.
+_ERROR_MESSAGE_PATHS = (
+    ("error", "message"),
+    ("detail", "message"),
+    ("message",),
+    ("detail",),
+    ("err_msg",),  # Deepgram
+    ("base_resp", "status_msg"),  # MiniMax
+)
+_MAX_ERROR_BODY_CHARS = 1000
+
+
+def read_error_reason(response: httpx.Response) -> str:
+    """Return the reason an API gave for an error response.
+
+    That is the body's message field when there is exactly one. Any other body
+    is returned as it is after the HTTP status, cut at ``_MAX_ERROR_BODY_CHARS``,
+    so an unknown or ambiguous format never hides the reason.
+    """
+    try:
+        body = response.json()
+    except Exception:  # an error handler must not fail on the body
+        body = None
+
+    if isinstance(body, dict):
+        error = body.get("error")
+        if isinstance(error, str):
+            # Beside other fields, a plain "error" is often only a code or a
+            # status phrase, and the reason is in one of the others.
+            messages = [error] if len(body) == 1 else []
+        else:
+            values = [_get_path(body, path) for path in _ERROR_MESSAGE_PATHS]
+            messages = [value for value in values if isinstance(value, str)]
+        messages = [message for message in messages if message.strip()]
+        if len(messages) == 1:
+            return messages[0]
+
+    status = f"HTTP {response.status_code}"
+    text = response.text
+    if not text.strip():
+        return status
+    if len(text) > _MAX_ERROR_BODY_CHARS:
+        text = f"{text[:_MAX_ERROR_BODY_CHARS]}... ({len(text)} characters in total)"
+    return f"{status}: {text}"
+
+
+def _get_path(body: Any, path: tuple[str, ...]) -> Any:
+    for key in path:
+        if not isinstance(body, dict):
+            return None
+        body = body.get(key)
+    return body
+
 
 class _DefaultConfig(dict[str, Any]):
     """Distinguish an omitted _config from an explicit empty dict during 2.x."""
@@ -62,6 +115,19 @@ class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):
     """
 
     CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = frozenset({"timeout", "verify_ssl", "ssl_ca_bundle"})
+
+    # What an API error message starts with, such as "OpenAI API error".
+    # A provider that does not set it gets its provider name.
+    _ERROR_PREFIX: ClassVar[str | None] = None
+
+    # Shared by every provider, so a new one cannot forget to show the reason.
+    _error_reason = staticmethod(read_error_reason)
+
+    def _handle_error(self, response: httpx.Response) -> None:
+        """Raise ``RuntimeError`` with the provider's reason for a 4xx or 5xx."""
+        if response.status_code >= 400:
+            prefix = self._ERROR_PREFIX or f"{getattr(self, 'provider', 'Provider')} API error"
+            raise RuntimeError(f"{prefix}: {self._error_reason(response)}")
 
     def _http_client_lock(self) -> threading.RLock:
         # setdefault also supports providers whose construction failed before

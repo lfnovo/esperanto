@@ -44,6 +44,8 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
         >>> response = stt.transcribe("audio.mp3")
     """
 
+    _ERROR_PREFIX = "OpenAI-compatible STT endpoint error"
+
     def __init__(
         self,
         model_name: Optional[str] = None,
@@ -127,26 +129,10 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
         }
 
     def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses with graceful degradation."""
+        """Handle HTTP error responses, keeping the whole body in the debug log."""
         if response.status_code >= 400:
-            # Log original response for debugging
             logger.debug(f"OpenAI-compatible endpoint error: {response.text}")
-
-            # Try to parse error message from multiple common formats
-            try:
-                error_data = response.json()
-                # Try multiple error message formats
-                error_message = (
-                    error_data.get("error", {}).get("message") or
-                    error_data.get("detail", {}).get("message") or  # Some APIs use this
-                    error_data.get("message") or  # Direct message field
-                    f"HTTP {response.status_code}"
-                )
-            except Exception:
-                # Fall back to HTTP status code
-                error_message = f"HTTP {response.status_code}: {response.text}"
-
-            raise RuntimeError(f"OpenAI-compatible STT endpoint error: {error_message}")
+        super()._handle_error(response)
 
     def _get_models(self) -> List[Model]:
         """List all available models for this provider.

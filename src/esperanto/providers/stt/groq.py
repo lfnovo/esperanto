@@ -12,6 +12,8 @@ from esperanto.providers.stt.openai import OpenAISpeechToTextModel
 class GroqSpeechToTextModel(OpenAISpeechToTextModel):
     """Groq speech-to-text model implementation using OpenAI-compatible API."""
 
+    _ERROR_PREFIX = "Groq API error"
+
     def __post_init__(self):
         """Initialize HTTP clients with Groq configuration."""
         # Extract api_key and base_url from config dict first (before parent sets OpenAI defaults)

@@ -2,8 +2,6 @@
 import os
 from typing import Any, ClassVar, Dict, List, Optional
 
-import httpx
-
 from esperanto.providers.embedding.base import EmbeddingModel, Model
 from esperanto.providers.embedding.google import GoogleEmbeddingModel
 from esperanto.providers.vertex_auth import VertexAuthMixin
@@ -11,6 +9,8 @@ from esperanto.providers.vertex_auth import VertexAuthMixin
 
 class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
     """Google Vertex AI embedding model implementation."""
+
+    _ERROR_PREFIX = "Vertex AI API error"
 
     # Vertex AI's :predict endpoint caps a request at 250 instances *and* 20,000
     # tokens. Since we don't count tokens, keep a conservative instance count so
@@ -58,16 +58,6 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
             "Authorization": f"Bearer {self._get_access_token()}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Vertex AI API error: {error_message}")
 
     def _get_model_path(self) -> str:
         """Get the full model path for Vertex AI."""

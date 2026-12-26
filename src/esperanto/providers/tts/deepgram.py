@@ -3,8 +3,6 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-import httpx
-
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
 
 DEEPGRAM_VOICES: Dict[str, Voice] = {
@@ -125,6 +123,8 @@ DEEPGRAM_VOICES: Dict[str, Voice] = {
 class DeepgramTextToSpeechModel(TextToSpeechModel):
     """Deepgram Text-to-Speech provider using the Aura model family."""
 
+    _ERROR_PREFIX = "Deepgram API error"
+
     PROVIDER = "deepgram"
     DEFAULT_MODEL = "aura-2-thalia-en"
     DEFAULT_ENCODING = "mp3"
@@ -183,18 +183,6 @@ class DeepgramTextToSpeechModel(TextToSpeechModel):
             "Authorization": f"Token {self.api_key}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get(
-                    "err_msg",
-                    error_data.get("message", f"HTTP {response.status_code}"),
-                )
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Deepgram API error: {error_message}")
 
     def generate_speech(
         self,

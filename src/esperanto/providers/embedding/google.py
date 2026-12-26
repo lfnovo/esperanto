@@ -3,14 +3,14 @@
 import os
 from typing import Any, ClassVar, Dict, List, Optional
 
-import httpx
-
 from esperanto.common_types.task_type import EmbeddingTaskType
 from esperanto.providers.embedding.base import EmbeddingModel, Model
 
 
 class GoogleEmbeddingModel(EmbeddingModel):
     """Google GenAI embedding model implementation with native task optimization support."""
+
+    _ERROR_PREFIX = "Google API error"
 
     # Gemini's :batchEmbedContents endpoint accepts up to 250 requests per call.
     MAX_BATCH_SIZE: ClassVar[int] = 250
@@ -64,16 +64,6 @@ class GoogleEmbeddingModel(EmbeddingModel):
         return {
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Google API error: {error_message}")
 
     def _get_model_path(self) -> str:
         """Get the full model path."""

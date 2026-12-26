@@ -12,8 +12,6 @@ from typing import (
     Union,
 )
 
-import httpx
-
 from esperanto.common_types import (
     ChatCompletion,
     ChatCompletionChunk,
@@ -35,6 +33,8 @@ if TYPE_CHECKING:
 
 class GoogleLanguageModel(GeminiFormatMixin):
     """Google GenAI language model implementation."""
+
+    _ERROR_PREFIX = "Google API error"
 
     # Preserve the original private converter names during migration.
     _convert_tools_to_google = GeminiFormatMixin._convert_tools_to_gemini
@@ -72,16 +72,6 @@ class GoogleLanguageModel(GeminiFormatMixin):
         return {
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Google API error: {error_message}")
 
     def _get_models(self) -> List[Model]:
         """List all available models for this provider."""

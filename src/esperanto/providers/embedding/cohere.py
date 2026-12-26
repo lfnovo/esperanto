@@ -3,8 +3,6 @@
 import os
 from typing import TYPE_CHECKING, Any, ClassVar, Dict, List
 
-import httpx
-
 from esperanto.common_types.task_type import EmbeddingTaskType
 from esperanto.providers.embedding.base import EmbeddingModel, Model
 from esperanto.utils import validate_and_decode_embedding
@@ -24,6 +22,8 @@ _VALID_INPUT_TYPES = (
 
 class CohereEmbeddingModel(EmbeddingModel):
     """Cohere embedding model implementation using the native v2 embed API."""
+
+    _ERROR_PREFIX = "Cohere API error"
 
     MAX_BATCH_SIZE: ClassVar[int] = 96
 
@@ -70,18 +70,6 @@ class CohereEmbeddingModel(EmbeddingModel):
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("message") or error_data.get(
-                    "error", f"HTTP {response.status_code}"
-                )
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Cohere API error: {error_message}")
 
     @staticmethod
     def _validate_input_type(input_type: str) -> str:
