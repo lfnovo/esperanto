@@ -150,6 +150,23 @@ class MistralLanguageModel(LanguageModel):
             result.append(tool_dict)
         return result
 
+    @staticmethod
+    def _extract_text_content(content: Any) -> Any:
+        """Return the answer text of a Mistral content field.
+
+        Magistral models return content as a list of chunks, for example
+        ``[{"type": "thinking", ...}, {"type": "text", "text": "Paris"}]``.
+        Only ``text`` chunks are joined; ``thinking`` chunks are left out of
+        the answer. Any other value (string, None) is returned unchanged.
+        """
+        if not isinstance(content, list):
+            return content
+        return "".join(
+            chunk.get("text") or ""
+            for chunk in content
+            if isinstance(chunk, dict) and chunk.get("type") == "text"
+        )
+
     def _normalize_response(self, response_data: Dict[str, Any]) -> ChatCompletion:
         """Normalize Mistral response to our format."""
         choices = []
@@ -175,7 +192,7 @@ class MistralLanguageModel(LanguageModel):
                 Choice(
                     index=choice["index"],
                     message=Message(
-                        content=message_data.get("content") or "",
+                        content=self._extract_text_content(message_data.get("content")) or "",
                         role=message_data.get("role", "assistant"),
                         tool_calls=tool_calls,
                     ),
@@ -204,7 +221,9 @@ class MistralLanguageModel(LanguageModel):
                 StreamChoice(
                     index=choice["index"],
                     delta=DeltaMessage(
-                        content=choice.get("delta", {}).get("content", ""),
+                        content=self._extract_text_content(
+                            choice.get("delta", {}).get("content", "")
+                        ),
                         role=choice.get("delta", {}).get("role", "assistant"),
                         function_call=choice.get("delta", {}).get("function_call"),
                         tool_calls=choice.get("delta", {}).get("tool_calls"),

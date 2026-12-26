@@ -349,7 +349,7 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
         # Make async HTTP request
         response = await self.async_client.post(
             url,
-            headers=self._get_headers(),
+            headers=await self._aget_headers(),
             json=payload
         )
         self._handle_error(response)

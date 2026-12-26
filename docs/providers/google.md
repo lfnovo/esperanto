@@ -72,7 +72,7 @@ speaker = AIFactory.create_text_to_speech("google", "gemini-3.1-flash-tts-previe
 ```python
 from esperanto.providers.llm.google import GoogleLanguageModel
 from esperanto.providers.embedding.google import GoogleEmbeddingModel
-from esperanto.providers.text_to_speech.google import GoogleTextToSpeech
+from esperanto.providers.tts.google import GoogleTextToSpeechModel
 
 # Language model
 llm = GoogleLanguageModel(
@@ -87,7 +87,7 @@ embedder = GoogleEmbeddingModel(
 )
 
 # Text-to-speech
-tts = GoogleTextToSpeech(
+tts = GoogleTextToSpeechModel(
     api_key="your-api-key",
     model_name="gemini-3.1-flash-tts-preview"
 )

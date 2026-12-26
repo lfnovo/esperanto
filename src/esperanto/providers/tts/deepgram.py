@@ -134,9 +134,15 @@ class DeepgramTextToSpeechModel(TextToSpeechModel):
         model_name: Optional[str] = None,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
+        config: Optional[Dict[str, Any]] = None,
         **kwargs: Any,
     ):
-        api_key = api_key or os.getenv("DEEPGRAM_API_KEY")
+        merged = {**(config or {}), **kwargs}
+        # Popped even when the argument is given: the base class would copy the
+        # config value over it.
+        config_api_key = merged.pop("api_key", None)
+        config_base_url = merged.pop("base_url", None)
+        api_key = api_key or config_api_key or os.getenv("DEEPGRAM_API_KEY")
         if not api_key:
             raise ValueError(
                 "Deepgram API key not found. Set DEEPGRAM_API_KEY environment variable."
@@ -145,8 +151,8 @@ class DeepgramTextToSpeechModel(TextToSpeechModel):
         super().__init__(
             model_name=model_name or self.DEFAULT_MODEL,
             api_key=api_key,
-            base_url=base_url or "https://api.deepgram.com",
-            config=kwargs,
+            base_url=base_url or config_base_url or "https://api.deepgram.com",
+            config=merged,
         )
 
         if self.base_url:

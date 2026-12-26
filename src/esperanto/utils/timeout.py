@@ -62,7 +62,7 @@ class TimeoutMixin(ABC):
             ValueError: If timeout value is invalid
         """
         # 1. Config dict (highest priority)
-        if hasattr(self, '_config') and "timeout" in self._config:
+        if hasattr(self, '_config') and self._config.get("timeout") is not None:
             return self._validate_timeout(self._config["timeout"])
 
         # 2. Environment variable

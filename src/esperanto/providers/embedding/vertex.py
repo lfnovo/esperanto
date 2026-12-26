@@ -143,14 +143,14 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
 
         results: List[List[float]] = []
         model_path = self._get_model_path()
-
         for batch in self._iter_embed_batches(texts):
             payload = self._build_payload(batch)
 
             # Make async HTTP request
+            headers = await self._aget_headers()
             response = await self.async_client.post(
                 f"{self.base_url}/{model_path}:predict",
-                headers=self._get_headers(),
+                headers=headers,
                 json=payload
             )
             self._handle_error(response)

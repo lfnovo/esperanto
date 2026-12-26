@@ -310,17 +310,6 @@ class AIFactory:
         )
 
     @classmethod
-    def _create_instance(
-        cls,
-        service_type: str,
-        provider: str,
-        model_name: Optional[str] = None,
-        **kwargs,
-    ):
-        provider_class = cls._import_provider_class(service_type, provider)
-        return provider_class(model_name=model_name, **kwargs)
-    
-    @classmethod
     def create_language(
         cls, provider: str, model_name: str, config: Optional[Dict[str, Any]] = None
     ) -> LanguageModel:
@@ -426,9 +415,8 @@ class AIFactory:
                 model_name=model_name, config=merged_config
             )
 
-        return cls._create_instance(
-            "speech_to_text", provider, model_name=model_name, **config
-        )
+        provider_class = cls._import_provider_class("speech_to_text", provider)
+        return provider_class(model_name=model_name, config=config)
 
     @classmethod
     def create_text_to_speech(
@@ -443,8 +431,11 @@ class AIFactory:
         """Create a text-to-speech model instance.
 
         Args:
-            provider: Provider name (openai, elevenlabs, google)
-            model_name: Name of the model to use
+            provider: Provider name (openai, elevenlabs, google, ...)
+            model_name: Name of the model to use. Required for "openai",
+                where a Realtime model such as "gpt-realtime-2.1-mini" goes
+                through OpenAI's Realtime API and other models through
+                /audio/speech.
             config: Optional configuration dict for the model
             api_key: Deprecated. Use config={"api_key": "..."} instead.
             base_url: Deprecated. Use config={"base_url": "..."} instead.
@@ -454,10 +445,14 @@ class AIFactory:
             TextToSpeechModel instance
 
         Raises:
-            ValueError: If provider is not supported
+            ValueError: If provider is not supported, or a provider that needs
+                a model gets none
             ImportError: If provider module is not installed
         """
-        config = config or {}
+        # Start from a fresh shallow copy so deprecated overrides below
+        # never mutate the caller's dict (reusing it across provider
+        # switches would carry the first call's overrides into the next).
+        config = dict(config) if config else {}
 
         if api_key is not None:
             warnings.warn(
@@ -488,9 +483,19 @@ class AIFactory:
                 model_name=model_name, config=merged_config
             )
 
-        return cls._create_instance(
-            "text_to_speech", provider, model_name=model_name, **config, **kwargs
-        )
+        if normalized == "openai" and not model_name:
+            # OpenAI retires every /audio/speech model on 2027-01-06, so the
+            # factory does not pick one (D-005). The direct constructor keeps
+            # tts-1 with its retirement warning (see #355).
+            raise ValueError(
+                "Provider 'openai' needs a model for text-to-speech. Pass "
+                "model_name explicitly, for example 'gpt-realtime-2.1-mini'. "
+                "OpenAI retires the /audio/speech models (tts-1, tts-1-hd, "
+                "gpt-4o-mini-tts) on 2027-01-06."
+            )
+
+        provider_class = cls._import_provider_class("text_to_speech", provider)
+        return provider_class(model_name=model_name, config={**config, **kwargs})
 
     @classmethod
     def create_stt(

@@ -419,6 +419,8 @@ class TestHTTPClientCreation:
                 warnings.simplefilter("always")
                 model = TestLanguageModel()
                 model._create_http_clients()
+                _ = model.client
+                _ = model.async_client
 
             # Verify httpx clients were called with verify=False
             mock_client.assert_called_once()
@@ -465,6 +467,8 @@ class TestHTTPClientCreation:
                  patch("httpx.AsyncClient") as mock_async_client:
                 model = TestEmbeddingModel(ca_bundle_path=ca_path)
                 model._create_http_clients()
+                _ = model.client
+                _ = model.async_client
 
                 # Verify httpx clients were called with the CA bundle path
                 mock_client.assert_called_once()
@@ -511,6 +515,8 @@ class TestHTTPClientCreation:
              patch("httpx.AsyncClient") as mock_async_client:
             model = TestRerankerModel()
             model._create_http_clients()
+            _ = model.client
+            _ = model.async_client
 
             # Verify httpx clients were called with verify=True (default)
             mock_client.assert_called_once()

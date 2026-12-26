@@ -13,7 +13,7 @@ from scripts.ci_scope import docs_only, is_documentation
     [
         "README.md",
         "docs/guide.md",
-        "src/esperanto/providers/AGENTS.md",
+        "src/esperanto/AGENTS.md",
         "CLAUDE.md",
         ".maintainer/profile.toml",
         ".maintainer/release/runbook.md",

@@ -2,7 +2,6 @@
 
 [![PyPI version](https://badge.fury.io/py/esperanto.svg)](https://badge.fury.io/py/esperanto)
 [![PyPI Downloads](https://img.shields.io/pypi/dm/esperanto)](https://pypi.org/project/esperanto/)
-[![Coverage](https://img.shields.io/badge/coverage-87%25-brightgreen)](https://github.com/lfnovo/esperanto)
 [![Python Versions](https://img.shields.io/pypi/pyversions/esperanto)](https://pypi.org/project/esperanto/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -11,7 +10,7 @@ Esperanto is a powerful Python library that provides a unified interface for int
 ## Why Esperanto? 🚀
 
 **🪶 Ultra-Lightweight Architecture**
-- **Direct HTTP Communication**: All providers communicate directly via HTTP APIs using `httpx` - no bulky vendor SDKs required
+- **Direct API Communication**: API-backed providers talk to their APIs directly, over HTTP with `httpx` or, where an API requires it (OpenAI's Realtime text-to-speech), over a WebSocket with `websockets` - no bulky vendor SDKs required
 - **Minimal Dependencies**: Unlike LangChain and similar frameworks, Esperanto has a tiny footprint with zero overhead layers
 - **Production-Ready Performance**: Direct API calls mean faster response times and lower memory usage
 
@@ -120,6 +119,19 @@ This installs:
 - `numpy` - Numerical computations
 - `mxbai-rerank` - Mixedbread v2 reranking
 
+**MP3 from OpenAI's Realtime models**
+
+OpenAI's Realtime text-to-speech models (for example `gpt-realtime-2.1-mini`,
+used through the `openai` provider) return raw audio. MP3, the default format,
+needs the mp3 extra; WAV and PCM work without it:
+
+```bash
+pip install "esperanto[mp3]"
+```
+
+This installs:
+- `lameenc` - A small MP3 encoder
+
 **LangChain Integration**
 
 If you plan to use any of the `.to_langchain()` methods, you need to install the correct LangChain SDKs manually:
@@ -152,19 +164,21 @@ pip install "langchain-mistralai>=1.1.1,<2.0.0"
 | Perplexity   | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | Transformers | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | ElevenLabs   | ❌          | ❌               | ❌                | ✅             | ✅             | ❌        |
-| Deepgram     | ❌          | ❌               | ❌                | ❌             | ✅             | ❌        |
+| Deepgram     | ❌          | ❌               | ❌                | ✅             | ✅             | ❌        |
 | Azure OpenAI | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
-| Mistral      | ✅          | ✅               | ❌                | ❌             | ❌             | ✅        |
+| Mistral      | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | DeepSeek     | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | SiliconFlow  | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | Voyage       | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | Jina         | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | Cohere       | ✅          | ✅               | ✅                | ❌             | ❌             | ✅        |
-| xAI          | ✅          | ❌               | ❌                | ❌             | ❌             | ❌        |
+| xAI          | ✅          | ❌               | ❌                | ❌             | ✅             | ❌        |
 | DashScope    | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | MiniMax      | ✅          | ❌               | ❌                | ❌             | ✅             | ✅        |
+| Novita       | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | Z.ai         | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
-| OpenRouter   | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
+| oMLX         | ✅          | ✅               | ❌                | ❌             | ❌             | ⚠️*       |
+| OpenRouter   | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | PayPerQ (PPQ)| ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | Eden AI      | ✅          | ✅               | ❌                | ❌             | ❌             | ✅        |
 
@@ -245,6 +259,7 @@ for model in claude_models:
 # Example output:
 # claude-opus-5-5 - Context: 1000000 tokens
 # claude-sonnet-5-5 - Context: 1000000 tokens
+# claude-fable-5-2 - Context: 1000000 tokens
 # claude-fable-5-1 - Context: 1000000 tokens
 # ...
 
@@ -289,7 +304,7 @@ from esperanto.providers.llm.anthropic import AnthropicLanguageModel
 # Initialize a provider with structured output
 model = OpenAILanguageModel(
     api_key="your-api-key",
-    model_name="gpt-4",  # Optional, defaults to gpt-4
+    model_name="gpt-4",  # Optional, defaults to gpt-4o-mini
     structured={"type": "json"}  # Optional, for JSON output
 )
 
@@ -571,7 +586,7 @@ Esperanto provides flexible timeout configuration across all provider types with
 
 Different provider types have optimized default timeouts based on typical operation duration:
 
-- **LLM, Embedding, Reranking**: 60 seconds (text processing operations)
+- **LLM, Embedding, Reranking**: 60 seconds (text processing operations); 120 for `openai-compatible` embedding
 - **Speech-to-Text, Text-to-Speech**: 300 seconds (audio processing operations)
 
 ### Configuration Methods
@@ -604,19 +619,13 @@ transcriber = AIFactory.create_speech_to_text(
 )
 ```
 
-#### 2. Direct Parameters (STT/TTS)
+#### 2. Direct Parameters (TTS)
 
 ```python
 # Text-to-Speech with direct timeout parameter
 speaker = AIFactory.create_text_to_speech(
     "elevenlabs",
     timeout=180.0  # 3 minutes
-)
-
-# Speech-to-Text with direct timeout parameter
-transcriber = AIFactory.create_speech_to_text(
-    "openai",
-    timeout=450.0  # 7.5 minutes
 )
 ```
 
@@ -662,11 +671,11 @@ model = AIFactory.create_language(
 All timeout values are validated with clear error messages:
 
 - **Type**: Must be a number (int or float)
-- **Range**: Must be between 1 and 3600 seconds (1 hour maximum)
+- **Range**: Must be greater than 0 and at most 3600 seconds (1 hour)
 
 ```python
-# These will raise ValueError with descriptive messages
-AIFactory.create_language("openai", "gpt-4", config={"timeout": "invalid"})  # TypeError
+# These will raise ValueError with descriptive messages on the first request
+AIFactory.create_language("openai", "gpt-4", config={"timeout": "invalid"})  # Not a number
 AIFactory.create_language("openai", "gpt-4", config={"timeout": -1})         # Out of range
 AIFactory.create_language("openai", "gpt-4", config={"timeout": 4000})       # Too large
 ```

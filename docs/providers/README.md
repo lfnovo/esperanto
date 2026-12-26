@@ -9,21 +9,21 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 | [OpenAI](./openai.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | [OpenAI-Compatible](./openai-compatible.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ⚠️* |
 | [Anthropic](./anthropic.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| [Google (GenAI)](./google.md) | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ |
+| [Google (GenAI)](./google.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | [Vertex AI](./vertex.md) | ✅ | ✅ | ❌ | ❌ | ✅ | ✅ |
 | [Azure OpenAI](./azure.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | [Groq](./groq.md) | ✅ | ❌ | ❌ | ✅ | ❌ | ✅ |
 | [Ollama](./ollama.md) | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
-| [Mistral](./mistral.md) | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
+| [Mistral](./mistral.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | [DeepSeek](./deepseek.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | [SiliconFlow](./siliconflow.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | [Perplexity](./perplexity.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| [xAI](./xai.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| [xAI](./xai.md) | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ |
 | [DashScope (Qwen)](./dashscope.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | [MiniMax](./minimax.md) | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ |
-| [Novita](./openai-compatible.md)* | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| [Novita](./novita.md)* | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | [Z.ai](./zai.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| [oMLX](./openai-compatible.md)* | ✅ | ✅ | ❌ | ❌ | ❌ | ⚠️* |
+| [oMLX](./omlx.md)* | ✅ | ✅ | ❌ | ❌ | ❌ | ⚠️* |
 | [OpenRouter](./openrouter.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | [PayPerQ (PPQ)](./ppq.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | [Eden AI](./edenai.md) | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
@@ -32,12 +32,13 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 | [Voyage](./voyage.md) | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | [Cohere](./cohere.md) | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
 | [ElevenLabs](./elevenlabs.md) | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
+| [Deepgram](./deepgram.md) | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
 
 *⚠️ OpenAI-Compatible: JSON mode support depends on the specific endpoint implementation
 
-*Novita is available as a built-in OpenAI-compatible LLM profile. Use `AIFactory.create_language("novita", "moonshotai/kimi-k2.5")` with `NOVITA_API_KEY`. See [OpenAI-Compatible](./openai-compatible.md) for the shared setup path.
+*Novita is available as a built-in OpenAI-compatible LLM profile. Use `AIFactory.create_language("novita", "moonshotai/kimi-k2.5")` with `NOVITA_API_KEY`. See [Novita](./novita.md).
 
-*oMLX is a built-in OpenAI-compatible profile for the local [oMLX](https://github.com/madroidmaq/omlx) MLX server (language + embedding, no API key). Use `AIFactory.create_language("omlx", "<your-model>")`; base URL defaults to `http://localhost:11435/v1` (override via `OMLX_API_BASE`). See [OpenAI-Compatible](./openai-compatible.md).
+*oMLX is a built-in OpenAI-compatible profile for the local oMLX MLX server (language + embedding, no API key). Use `AIFactory.create_language("omlx", "<your-model>")`; base URL defaults to `http://localhost:11435/v1` (override via `OMLX_API_BASE`). See [oMLX](./omlx.md).
 
 ## Quick Selection Guide
 
@@ -48,7 +49,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 **All-in-One Providers:**
 - **[OpenAI](./openai.md)**: LLM (including GPT-6 family) + Embedding + STT + TTS (industry standard)
 - **[Azure OpenAI](./azure.md)**: Same as OpenAI + enterprise compliance
-- **[Google GenAI](./google.md)**: LLM + Embedding + TTS (competitive pricing)
+- **[Google GenAI](./google.md)**: LLM + Embedding + STT + TTS (competitive pricing)
 - **[PayPerQ (PPQ)](./ppq.md)**: LLM + Embedding + STT + TTS (pay-as-you-go gateway, single key)
 - **[OpenAI-Compatible](./openai-compatible.md)**: Use different endpoints for different capabilities
 
@@ -61,7 +62,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 **Fully Local:**
 - **[Ollama](./ollama.md)**: LLM + Embedding (simple setup, no API costs)
 - **[Transformers](./transformers.md)**: Embedding + Reranking (100+ models, offline)
-- **[oMLX](./openai-compatible.md)**: LLM + Embedding on Apple Silicon (MLX, no API key)
+- **[oMLX](./omlx.md)**: LLM + Embedding on Apple Silicon (MLX, no API key)
 - **[OpenAI-Compatible](./openai-compatible.md)**: Connect to local LM Studio, vLLM, or Ollama
 
 **Self-Hosted Options:**
@@ -99,7 +100,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 - **[Anthropic](./anthropic.md)**: Claude Sonnet 5.5, Opus 5.5 (excellent reasoning, 1M-token context)
 
 **Best for Reasoning:**
-- **[Anthropic](./anthropic.md)**: Claude Opus 5.5, Fable 5.1 (complex reasoning)
+- **[Anthropic](./anthropic.md)**: Claude Opus 5.5, Fable 5.2 (complex reasoning)
 - **[DeepSeek](./deepseek.md)**: deepseek-reasoner (step-by-step reasoning)
 - **[SiliconFlow](./siliconflow.md)**: DeepSeek and Qwen model access through one OpenAI-compatible API
 - **[OpenAI](./openai.md)**: o1, o3, o4 series (advanced reasoning)
@@ -120,7 +121,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 
 **Multiple Models Access:**
 - **[OpenRouter](./openrouter.md)**: Hundreds of models from many providers
-- **[Novita](./openai-compatible.md)**: 200+ open-source models (OpenAI-compatible profile)
+- **[Novita](./novita.md)**: 200+ open-source models (OpenAI-compatible profile)
 - **[PayPerQ (PPQ)](./ppq.md)**: hundreds of models across LLM/embedding/STT/TTS, pay-as-you-go with one key
 - **[Eden AI](./edenai.md)**: LLM + Embedding through one European gateway, with a dedicated EU endpoint
 
@@ -223,7 +224,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 | [xAI](./xai.md) | ✅ | ❌ | ✅ | 128K |
 | [DashScope](./dashscope.md) | ✅ | ✅ | ✅ | 1M (qwen-max-longcontext) |
 | [MiniMax](./minimax.md) | ✅ | ✅ | ✅ | 1M |
-| [Novita](./openai-compatible.md) | ✅ | ✅ | ✅ | Model-dependent |
+| [Novita](./novita.md) | ✅ | ✅ | ✅ | Model-dependent |
 | [Z.ai](./zai.md) | ✅ | ✅ | ✅ | Model-dependent |
 | [OpenRouter](./openrouter.md) | ✅ | ✅ | ✅ | Varies |
 | [Ollama](./ollama.md) | ✅ | ❌ | ✅ | Model-dependent |
@@ -339,7 +340,7 @@ Require API keys, pay-per-use:
 - [Perplexity](./perplexity.md)
 - [xAI](./xai.md)
 - [OpenRouter](./openrouter.md)
-- [Novita](./openai-compatible.md) (OpenAI-compatible profile)
+- [Novita](./novita.md) (OpenAI-compatible profile)
 - [Z.ai](./zai.md)
 - [PayPerQ (PPQ)](./ppq.md) (OpenAI-compatible profile)
 - [Eden AI](./edenai.md) (OpenAI-compatible profile)
@@ -359,7 +360,7 @@ Enterprise features, private deployment:
 No API costs, privacy-focused:
 - [Ollama](./ollama.md)
 - [Transformers](./transformers.md)
-- [oMLX](./openai-compatible.md) (Apple Silicon MLX, OpenAI-compatible profile)
+- [oMLX](./omlx.md) (Apple Silicon MLX, OpenAI-compatible profile)
 - [OpenAI-Compatible](./openai-compatible.md)
 
 ## Next Steps

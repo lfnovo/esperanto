@@ -12,8 +12,8 @@ Record passed, failed, not-run and not-applicable checks with revision and evide
 | Types | commands.mypy -> AGENTS.md | src/esperanto, as in lint.yml |
 | Packaging | artifacts.pypi.gate -> make package-check | Fresh wheel/sdist, metadata, packaged runtime files, clean-room imports, extras and SHA-256 identities |
 
-The setup target installs all extras. CI additionally installs mxbai-rerank.
-CI tests 3.10/3.11/3.12; package metadata also supports 3.13. Track actual coverage.
+The setup target installs all extras, as CI does. CI tests every supported Python
+version; a local run covers only one. Track actual coverage.
 
 ## Regression probes to select by diff
 
@@ -24,13 +24,12 @@ Do not claim a provider was exercised merely because a shared base test passed.
 
 ## Bucket B — investment candidates
 
-- Add Python 3.13 CI coverage if the maintainer elects to cover the full declared range.
-- Reconcile the CI-specific mxbai-rerank setup with local validation documentation.
+None open.
 
 ## Bucket C — manual before publication
 
 Run only with the maintainer's configured credentials and authorization, using the
-release-marker commands already documented in CONTRIBUTING.md.
+release-marker commands in [paid-tests.md](paid-tests.md).
 
 | Surface | Existing suite |
 |---|---|

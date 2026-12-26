@@ -95,14 +95,13 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
         if self.base_url and self.base_url.endswith("/"):
             self.base_url = self.base_url.rstrip("/")
 
-        # Get timeout configuration (default to 120 seconds for embedding operations)
-        self.timeout = config.get("timeout", 120.0)
-
-        # Remove base_url, api_key, timeout, and profile marker from config to avoid duplication
+        # Remove base_url, api_key and profile marker from config to avoid duplication.
+        # timeout stays: the HTTP client reads it from there, and the request body
+        # leaves client settings out.
         clean_config = {
             k: v
             for k, v in config.items()
-            if k not in ["base_url", "api_key", "timeout", "_profile_name"]
+            if k not in ["base_url", "api_key", "_profile_name"]
         }
 
         # Initialize attributes for dataclass
@@ -117,6 +116,8 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
             config=self.config,
             _config=legacy_config,
         )
+
+        self.timeout = self._get_timeout()
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -179,6 +180,10 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
                 f"Models endpoint not supported by OpenAI-compatible embedding endpoint: {e}"
             )
             return []
+
+    def _get_default_timeout(self) -> float:
+        """Get the default timeout for OpenAI-compatible embedding requests."""
+        return 120.0
 
     def _get_default_model(self) -> str:
         """Get the default model name.
