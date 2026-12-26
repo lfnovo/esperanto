@@ -206,8 +206,8 @@ class TestGracefulDegradation:
     
     @patch('esperanto.providers.embedding.transformers.ADVANCED_FEATURES_AVAILABLE', False)
     @pytest.mark.hf_model
-    def test_fallback_chunking_behavior(self):
-        """Test fallback chunking when sentence-transformers not available."""
+    def test_late_chunking_without_optional_packages(self):
+        """Test that late chunking does not need sentence-transformers."""
         model = AIFactory.create_embedding(
             provider="transformers",
             model_name="sentence-transformers/all-MiniLM-L6-v2",
@@ -217,15 +217,10 @@ class TestGracefulDegradation:
             }
         )
         
-        # Long text that would normally be chunked
-        long_text = " ".join([f"Sentence {i}." for i in range(100)])
+        # Over 512 characters but under 512 tokens, so it fits in one chunk
+        text = " ".join([f"Sentence {i}." for i in range(100)])
         
-        # Should still work with fallback chunking
-        chunked = model._apply_late_chunking([long_text])
-        
-        # Fallback should use base class implementation
-        assert isinstance(chunked, list)
-        assert len(chunked) >= 1
+        assert model._apply_late_chunking([text]) == [text]
     
     @patch('esperanto.providers.embedding.transformers.ADVANCED_FEATURES_AVAILABLE', False)
     @pytest.mark.hf_model

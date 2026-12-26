@@ -461,6 +461,13 @@ texts using the same model and settings, and replace the indexed vectors by
 document ID. If you cannot reconstruct call boundaries, rebuild the affected
 collection. Calls with late chunking disabled are unaffected.
 
+Earlier versions also split texts into much smaller chunks when
+`sentence-transformers` or `scikit-learn` was missing, because the token limit
+was applied as characters. If your install lacked either package, re-embed
+texts longer than 512 characters (1,024 for E5 and multilingual models, 8,192
+for Qwen3) that were embedded with late chunking. Installs made with
+`esperanto[transformers]` include both packages and are unaffected.
+
 Intelligently segment long texts that exceed model context:
 
 ```python
