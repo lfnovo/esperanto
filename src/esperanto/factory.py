@@ -310,17 +310,6 @@ class AIFactory:
         )
 
     @classmethod
-    def _create_instance(
-        cls,
-        service_type: str,
-        provider: str,
-        model_name: Optional[str] = None,
-        **kwargs,
-    ):
-        provider_class = cls._import_provider_class(service_type, provider)
-        return provider_class(model_name=model_name, **kwargs)
-    
-    @classmethod
     def create_language(
         cls, provider: str, model_name: str, config: Optional[Dict[str, Any]] = None
     ) -> LanguageModel:
@@ -426,9 +415,8 @@ class AIFactory:
                 model_name=model_name, config=merged_config
             )
 
-        return cls._create_instance(
-            "speech_to_text", provider, model_name=model_name, **config
-        )
+        provider_class = cls._import_provider_class("speech_to_text", provider)
+        return provider_class(model_name=model_name, config=config)
 
     @classmethod
     def create_text_to_speech(
@@ -461,7 +449,10 @@ class AIFactory:
                 a model gets none
             ImportError: If provider module is not installed
         """
-        config = config or {}
+        # Start from a fresh shallow copy so deprecated overrides below
+        # never mutate the caller's dict (reusing it across provider
+        # switches would carry the first call's overrides into the next).
+        config = dict(config) if config else {}
 
         if api_key is not None:
             warnings.warn(
@@ -503,9 +494,8 @@ class AIFactory:
                 "gpt-4o-mini-tts) on 2027-01-06."
             )
 
-        return cls._create_instance(
-            "text_to_speech", provider, model_name=model_name, **config, **kwargs
-        )
+        provider_class = cls._import_provider_class("text_to_speech", provider)
+        return provider_class(model_name=model_name, config={**config, **kwargs})
 
     @classmethod
     def create_stt(

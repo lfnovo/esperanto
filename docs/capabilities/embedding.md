@@ -64,7 +64,7 @@ vectors = await embedder.aembed(texts)
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `timeout` | float | 60.0 | Request timeout in seconds |
+| `timeout` | float | 60.0 (`openai-compatible`: 120.0) | Request timeout in seconds |
 | `embed_batch_size` | int | Provider maximum | Texts to send per API request. Clamped to the provider's ceiling; values ≤ 0 raise `ValueError`. See [Automatic Batching](#automatic-batching). |
 
 ### Automatic Batching

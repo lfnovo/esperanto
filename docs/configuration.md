@@ -415,7 +415,7 @@ Control request timeouts globally or per-provider-type.
 
 ### Default Timeouts
 
-- **LLM, Embedding, Reranking:** 60 seconds
+- **LLM, Embedding, Reranking:** 60 seconds (`openai-compatible` embedding: 120)
 - **Speech-to-Text, Text-to-Speech:** 300 seconds (5 minutes)
 
 ### Global Timeout Configuration

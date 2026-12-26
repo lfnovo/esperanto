@@ -202,6 +202,14 @@ after a minor release with migration guidance.
   requires the selected function and rejects missing or unknown names. (#382)
 - Embedding providers keep HTTP client settings and Azure endpoint options
   out of request bodies. (#373)
+- `create_speech_to_text` and `create_text_to_speech` accept every config key,
+  including SSL settings, `response_format` and the Azure options, and no longer
+  modify the caller's dictionary. TTS providers read `config=` when constructed
+  directly, Google and Vertex TTS honor `base_url`, Vertex TTS honors
+  `vertex_project`, and Azure speech-to-text honors `api_key`. OpenAI-compatible
+  speech-to-text and embedding clients use the configured `timeout`; embedding
+  now defaults to the documented 120 seconds. `timeout: None` means "not given"
+  on every provider. (#372)
 - Config keys no longer invoke properties or overwrite provider methods or
   private state. (#375)
 - OpenAI-compatible discovery isolates catalogs by credential. Editing a returned
