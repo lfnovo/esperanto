@@ -1,0 +1,29 @@
+src/esperanto/providers/llm/azure.py
+  s_0e17ce6df0266f::t_7604e44694f632 689-690,717-722
+src/esperanto/providers/llm/openrouter.py
+  s_0e17ce6df0266f::t_7604e44694f632 508-512
+CHANGELOG.md
+  s_0e17ce6df0266f::t_7604e44694f632 87-89
+tests/providers/llm/test_reasoning_sampling_warnings.py
+  s_0e17ce6df0266f::t_7604e44694f632 21,211-213,233-283
+docs/providers/azure.md
+  s_0e17ce6df0266f::t_7604e44694f632 231-232
+src/esperanto/providers/llm/base.py
+  s_0e17ce6df0266f::t_7604e44694f632 272-292
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4ab5d8c3d282b774b0e1cd6b3b933588d1dd1e1d",
+  "prompts": {},
+  "sessions": {
+    "s_0e17ce6df0266f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e7e482a9-1dd1-4625-af6e-b9012d98ae52",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
