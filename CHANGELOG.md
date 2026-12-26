@@ -197,7 +197,8 @@ after a minor release with migration guidance.
   directly, Google and Vertex TTS honor `base_url`, Vertex TTS honors
   `vertex_project`, and Azure speech-to-text honors `api_key`. OpenAI-compatible
   speech-to-text and embedding clients use the configured `timeout`; embedding
-  now defaults to the documented 120 seconds. (#372)
+  now defaults to the documented 120 seconds. `timeout: None` means "not given"
+  on every provider. (#372)
 - Config keys no longer invoke properties or overwrite provider methods or
   private state. (#375)
 - OpenAI-compatible discovery isolates catalogs by credential. Editing a returned

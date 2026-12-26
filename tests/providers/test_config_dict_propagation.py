@@ -11,12 +11,16 @@ hermetic: clients are created but no requests are issued.
 
 from __future__ import annotations
 
+import asyncio
+import io
 from typing import Any, Callable, Dict, Tuple
 
 import certifi
+import httpx
 import pytest
 
 from esperanto.factory import AIFactory
+from esperanto.utils.timeout import TIMEOUT_ENV_VARS
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -1061,4 +1065,69 @@ def test_tts_factory_does_not_mutate_caller_config_for_profile(monkeypatch):
     model = AIFactory.create_text_to_speech("ppq", "deepgram_aura_2", config=config)
     assert model.api_key == "original-key"
     assert model.base_url == "https://original.example/v1"
+    assert config == snapshot
+
+
+@pytest.mark.parametrize(
+    ("service_type", "provider", "default"),
+    [
+        (service_type, provider, default)
+        for service_type, default in (("speech_to_text", 300), ("text_to_speech", 300))
+        for provider in sorted(AIFactory._provider_modules[service_type])
+    ]
+    + [("language", "openai", 60), ("embedding", "openai", 60)],
+)
+def test_timeout_none_means_not_given(monkeypatch, service_type, provider, default):
+    """``timeout: None`` falls back to the environment, then to the default."""
+    _scrub_provider_env(monkeypatch)
+    env_var = TIMEOUT_ENV_VARS[service_type]
+    monkeypatch.delenv(env_var, raising=False)
+    create = getattr(AIFactory, f"create_{service_type}")
+    config = {
+        **_config_for_372(provider, ("verify_ssl", True)),
+        "timeout": None,
+    }
+
+    assert create(provider, "test-model", config=config).client.timeout.read == default
+
+    monkeypatch.setenv(env_var, "77")
+    assert create(provider, "test-model", config=config).client.timeout.read == 77
+
+
+@pytest.mark.parametrize("via_factory", [True, False])
+@pytest.mark.parametrize("base_url", [None, ""])
+@pytest.mark.parametrize(
+    ("api_key", "expected_key"), [("config-key", "config-key"), (None, "env-groq-key")]
+)
+def test_groq_stt_empty_config_values_stay_on_groq(
+    monkeypatch, via_factory, base_url, api_key, expected_key
+):
+    """Groq inherits from OpenAI: an empty value must not pick OpenAI's key or URL."""
+    _scrub_provider_env(monkeypatch)
+    monkeypatch.setenv("GROQ_API_KEY", "env-groq-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "env-openai-key")
+    config = {"api_key": api_key, "base_url": base_url}
+    snapshot = dict(config)
+    if via_factory:
+        model = AIFactory.create_speech_to_text("groq", "whisper-large-v3", config=config)
+    else:
+        cls = AIFactory._import_provider_class("speech_to_text", "groq")
+        model = cls(model_name="whisper-large-v3", config=config)
+
+    requests = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"text": "hello"})
+
+    transport = httpx.MockTransport(respond)
+    model.client = httpx.Client(transport=transport)
+    model.async_client = httpx.AsyncClient(transport=transport)
+    model.transcribe(io.BytesIO(b"audio"))
+    asyncio.run(model.atranscribe(io.BytesIO(b"audio")))
+
+    assert len(requests) == 2
+    for request in requests:
+        assert str(request.url) == "https://api.groq.com/openai/v1/audio/transcriptions"
+        assert request.headers["Authorization"] == f"Bearer {expected_key}"
     assert config == snapshot

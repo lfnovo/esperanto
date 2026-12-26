@@ -58,9 +58,6 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
         """
         # Merge config and kwargs into a fresh dict (don't mutate caller's)
         config = {**(config or {}), **kwargs}
-        # timeout=None means the default, as in the base class
-        if config.get("timeout") is None:
-            config.pop("timeout", None)
 
         # Resolve provider profile (None when not profile-driven) and configuration
         # via the shared precedence chain (ProfileAwareMixin).
@@ -94,9 +91,6 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
         if self.base_url and self.base_url.endswith("/"):
             self.base_url = self.base_url.rstrip("/")
 
-        # Get timeout configuration (default to 300 seconds for STT operations)
-        self.timeout = config.get("timeout", 300.0)
-
         # Remove base_url, api_key and profile marker from config to avoid duplication.
         # timeout stays: the HTTP client reads it from there.
         clean_config = {k: v for k, v in config.items() if k not in ['base_url', 'api_key', '_profile_name']}
@@ -111,6 +105,8 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
         }
         if self.config:
             self._config.update(self.config)
+
+        self.timeout = self._get_timeout()
 
         # Initialize HTTP clients with configurable timeout
         # STT operations can take much longer than typical API calls

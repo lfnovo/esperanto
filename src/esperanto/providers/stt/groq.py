@@ -29,7 +29,9 @@ class GroqSpeechToTextModel(OpenAISpeechToTextModel):
         # Set Groq's OpenAI-compatible base URL
         self.base_url = (self.base_url or "https://api.groq.com/openai/v1").rstrip("/")
 
-        # Call parent's post_init (won't overwrite since values are already set)
+        # The base class copies config over the attributes: hand it the resolved values
+        self.config = {**(self.config or {}), "api_key": self.api_key, "base_url": self.base_url}
+
         super().__post_init__()
 
     def _get_default_model(self) -> str:
