@@ -35,7 +35,7 @@ The second provider that needs a WebSocket moves the shared part out of the firs
 
 ## Options
 
-Order: call argument, model instance, environment, default ([D-013](decisions/D-013-configuration-priority.md)). The environment holds only connection settings: keys, URLs, timeout, SSL.
+Order: call argument, constructor argument, `config`, environment, default ([D-027](decisions/D-027-most-specific-setting-wins.md)). Until 3.0, `config` still wins over a constructor argument in most classes. The environment holds only connection settings: keys, URLs, timeout, SSL.
 
 | Option | Rule |
 |---|---|
