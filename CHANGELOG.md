@@ -125,6 +125,8 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Anthropic: on Claude 4.x and older, `to_langchain()` now clamps `temperature`
+  to 0-1, like `chat_complete()` and `achat_complete()`. (#498)
 - OpenAI, OpenAI-compatible, Azure reasoning models, Groq, and Perplexity now
   send an explicit `max_tokens=850` (passed to the constructor, via `config`,
   assigned after creation, or passed per call) instead of treating it as the
