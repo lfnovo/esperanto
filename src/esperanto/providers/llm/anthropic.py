@@ -96,37 +96,44 @@ def _rejects_sampling_params(model_name: str) -> bool:
     return match is not None and int(match.group(1)) >= _FIRST_GENERATION_WITHOUT_SAMPLING
 
 
+# Esperanto's own top_p default. Dropping it alongside the default temperature
+# is not reported on Claude 4.x or Claude 5+; an explicit top_p=0.9 cannot be
+# told apart from it.
+_DEFAULT_TOP_P = LanguageModel.top_p
+
+
 def _warn_dropped_sampling_params(
     model_name: str,
     temperature: Optional[float],
     top_p: Optional[float],
     stacklevel: int,
 ) -> None:
-    """Warn that a sampling value was dropped for a model that rejects them.
+    """Warn about sampling values dropped for a model that rejects them.
 
-    Reports the value an older model would have received: ``temperature`` when
-    set (clamped to 0-1, as the request builder does), otherwise ``top_p`` (the
-    two are never sent together). A temperature that clamps to 1.0 is the
-    model's own default, so dropping it changes nothing and is not reported,
-    and neither is a ``top_p`` that the temperature-wins rule already dropped.
+    A temperature that clamps to 1.0 (the model's own default) is not reported.
+    When ``temperature`` is set, a non-default ``top_p`` is still named so a
+    caller's choice is not hidden behind the default ``temperature=1.0``; an
+    explicit ``top_p=0.9`` cannot be told apart from Esperanto's default and
+    stays quiet. When ``temperature`` is ``None``, any ``top_p`` (including
+    ``0.9``) is reported.
     """
+    dropped_parts: List[str] = []
     if temperature is not None:
         clamped = max(0.0, min(1.0, float(temperature)))
-        dropped = f"temperature={clamped}" if clamped != 1.0 else None
-    else:
-        dropped = f"top_p={top_p}" if top_p is not None else None
-    if dropped:
+        if clamped != 1.0:
+            dropped_parts.append(f"temperature={clamped}")
+        if top_p is not None and top_p != _DEFAULT_TOP_P:
+            dropped_parts.append(f"top_p={top_p}")
+    elif top_p is not None:
+        dropped_parts.append(f"top_p={top_p}")
+    if dropped_parts:
+        dropped = " and ".join(dropped_parts)
         warnings.warn(
             f"Anthropic model '{model_name}' does not accept temperature or top_p; "
             f"dropping {dropped} and using the model's default sampling.",
             UserWarning,
             stacklevel=stacklevel + 1,
         )
-
-
-# Esperanto's own top_p default. On Claude 4.x it is dropped on every call that
-# keeps the default temperature, so dropping it is not reported.
-_DEFAULT_TOP_P = LanguageModel.top_p
 
 
 def _warn_dropped_top_p(
