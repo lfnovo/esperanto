@@ -23,7 +23,7 @@ The OpenAI-Compatible provider enables you to use any service that implements th
 **Local Deployments:**
 - [LM Studio](https://lmstudio.ai/) - User-friendly local model server with GUI
 - [Ollama](https://ollama.ai/) - Simple local model deployment (via OpenAI-compatible mode)
-- [vLLM](https://docs.vllm.ai/) - High-performance inference server
+- [vLLM](https://docs.vllm.ai/) - High-performance inference server (see the [vLLM guide](./vllm.md))
 - [LocalAI](https://localai.io/) - Self-hosted OpenAI alternative
 - [text-generation-webui](https://github.com/oobabooga/text-generation-webui) - Popular WebUI for local LLMs
 
@@ -95,8 +95,18 @@ model = AIFactory.create_language("my-company", "llama-3-70b")
 response = model.chat_complete(messages)
 ```
 
-Several OpenAI-compatible providers are already registered as built-in profiles: **DeepSeek**, **xAI**, **DashScope** (Qwen), **MiniMax**, **Novita**, and **Z.ai**. Use `AIFactory.create_language("novita", "moonshotai/kimi-k2.5")` with `NOVITA_API_KEY` for the built-in Novita profile, or `AIFactory.create_language("zai", "glm-5.2")` with `ZAI_API_KEY` for the built-in Z.ai profile.
-Several OpenAI-compatible providers are already registered as built-in profiles: **DeepSeek**, **xAI**, **DashScope** (Qwen), **MiniMax**, **Novita**, **PayPerQ (PPQ)**, and **oMLX**. Use `AIFactory.create_language("novita", "moonshotai/kimi-k2.5")` with `NOVITA_API_KEY` for the built-in Novita profile.
+These OpenAI-compatible providers are already registered as built-in profiles. Pass the name to the factory, for example `AIFactory.create_language("novita", "moonshotai/kimi-k2.5")` with `NOVITA_API_KEY`:
+
+- [DashScope (Qwen)](./dashscope.md): `dashscope`
+- [DeepSeek](./deepseek.md): `deepseek`
+- [Eden AI](./edenai.md): `edenai`
+- [MiniMax](./minimax.md): `minimax`
+- [Novita](./novita.md): `novita`
+- [oMLX](./omlx.md): `omlx`
+- [PayPerQ (PPQ)](./ppq.md): `ppq`
+- [SiliconFlow](./siliconflow.md): `siliconflow`
+- [xAI](./xai.md): `xai`
+- [Z.ai](./zai.md): `zai`
 
 ### Multi-Modality Profiles
 
@@ -119,7 +129,7 @@ AIFactory.register_openai_compatible_profile(
 )
 
 llm = AIFactory.create_language("my-gateway", "llama-3-70b")
-emb = AIFactory.create_embedding("my-gateway")   # uses the embedding default
+emb = AIFactory.create_embedding("my-gateway", "bge-large-en")
 ```
 
 Notes:
@@ -143,7 +153,7 @@ Notes:
   `default_models={"language": "..."}`; it still works as a language alias and
   emits a `DeprecationWarning`.
 - **No-auth / local endpoints.** For a local server that needs no API key (e.g.
-  [oMLX](https://github.com/madroidmaq/omlx)), set `requires_api_key=False`; a
+  [oMLX](./omlx.md)), set `requires_api_key=False`; a
   missing key then falls back to `"not-required"` instead of raising. The
   built-in **oMLX** profile (`omlx`, `capabilities={"language", "embedding"}`,
   base URL `http://localhost:11435/v1`, override via `OMLX_API_BASE`) uses this.
@@ -191,8 +201,8 @@ speaker = AIFactory.create_text_to_speech(
 ```python
 from esperanto.providers.llm.openai_compatible import OpenAICompatibleLanguageModel
 from esperanto.providers.embedding.openai_compatible import OpenAICompatibleEmbeddingModel
-from esperanto.providers.speech_to_text.openai_compatible import OpenAICompatibleSpeechToText
-from esperanto.providers.text_to_speech.openai_compatible import OpenAICompatibleTextToSpeech
+from esperanto.providers.stt.openai_compatible import OpenAICompatibleSpeechToTextModel
+from esperanto.providers.tts.openai_compatible import OpenAICompatibleTextToSpeechModel
 
 # Language model
 llm = OpenAICompatibleLanguageModel(
@@ -208,13 +218,13 @@ embedder = OpenAICompatibleEmbeddingModel(
 )
 
 # Speech-to-text
-stt = OpenAICompatibleSpeechToText(
+stt = OpenAICompatibleSpeechToTextModel(
     base_url="http://localhost:8000",
     model_name="faster-whisper-large-v3"
 )
 
 # Text-to-speech
-tts = OpenAICompatibleTextToSpeech(
+tts = OpenAICompatibleTextToSpeechModel(
     base_url="http://localhost:8000",
     model_name="piper-tts"
 )

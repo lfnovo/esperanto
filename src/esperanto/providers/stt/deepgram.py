@@ -14,7 +14,7 @@ from esperanto.providers.stt.base import (
 )
 
 # Deepgram-specific per-utterance fields routed through TranscriptionSegment.metadata.
-# See ARCHITECTURE.md ("Per-item Metadata Escape Hatch").
+# See decision D-010 (per-item metadata).
 _DEEPGRAM_UTTERANCE_METADATA_KEYS = (
     "channel",
     "confidence",

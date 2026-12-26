@@ -15,6 +15,13 @@ after a minor release with migration guidance.
 
 ### Changed
 
+- **Claude 4.x warns when it drops `top_p`.** Claude 4.x and older models
+  reject `temperature` and `top_p` together, so Esperanto sends `temperature`
+  only. Dropping a `top_p` other than Esperanto's default (`0.9`) now emits a
+  `UserWarning` naming it, in `chat_complete()`, `achat_complete()` and
+  `to_langchain()`, instead of a debug log (or nothing, in `to_langchain()`),
+  as D-003 requires. `ARCHITECTURE.md` now states the D-003 rule and links to
+  it. (#472)
 - **`websockets` is now a base dependency.** OpenAI's Realtime API is served
   over a WebSocket and is the only way to reach OpenAI text-to-speech after
   2027-01-06, so `pip install esperanto` now installs `websockets>=15.0`
@@ -95,8 +102,7 @@ after a minor release with migration guidance.
   `api-version`, the deployment name is sent as `model`, and `api_version` is
   optional (appended as `?api-version=` only when set). Classic endpoints are
   unchanged and still require `api_version`; the error message now points to
-  the `/openai/v1` alternative. `to_langchain()` is not adapted for v1
-  endpoints. (#262)
+  the `/openai/v1` alternative. (#262)
 - **Provider reranker scores.** Cohere, Jina and Voyage rerankers accept
   `config={"normalize_scores": False}` to return `relevance_score` as sent by
   the provider. A document keeps its score regardless of `top_k` or the other
@@ -105,6 +111,11 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Azure: `to_langchain()` now works with v1 GA endpoints (ending in
+  `/openai/v1`). It returns a `ChatOpenAI` pointed at the endpoint with the
+  deployment as `model`, needs no `api_version`, and sends a configured one as
+  the `api-version` query parameter. Classic endpoints still return
+  `AzureChatOpenAI`, unchanged. (#413)
 - Mistral: Magistral models return `message.content` as a list of `thinking`
   and `text` chunks. Esperanto stored the Python repr of that list in
   `content`, which broke `cleaned_content` and schema-mode structured output.
@@ -229,6 +240,30 @@ The following APIs are targeted for removal in 3.0. See the
   mentions in issues and PRs is deleted, and reviews on fork PRs no longer
   queue a `Claude Code` run for approval. `cubic-dev-ai` covers automated PR
   review since #138. (#452)
+
+### Documentation
+
+- **Provider matrices match the factory registry.** The matrices in `README.md`
+  and `docs/providers/README.md` listed Mistral, xAI, Deepgram, Google and
+  OpenRouter capabilities as missing and left out some providers. Novita and
+  oMLX now have their own pages, every provider page is linked, and
+  `.env.example` and the configuration guide cover the providers they lacked.
+  (#391)
+- **Examples match the API.** Embedding, speech-to-text and text-to-speech
+  examples now use the values the methods return (`List[List[float]]`,
+  `TranscriptionResponse`, `AudioResponse`), and direct instantiation examples
+  import the `stt` and `tts` classes that exist. Subtitle output (`srt`, `vtt`)
+  and `together` model discovery are no longer documented, since neither works.
+  LLM defaults and timeout validation are corrected too. (#390)
+- **Speech speed and format are shown where they work.** The text-to-speech
+  examples now pass `speed` and `response_format` to `generate_speech()`;
+  OpenAI, Azure and OpenAI-compatible providers ignore them in `config`. The
+  Jina page no longer shows `to_langchain()` on embeddings, which does not
+  exist. (#393)
+- **Shorter contributor guides.** `AGENTS.md`, `ARCHITECTURE.md` and
+  `CONTRIBUTING.md` are rewritten to match the code and the active decisions,
+  and replace the guides that were under `src/`. `REVIEW.md` says what blocks a
+  merge, and `decisions/INDEX.md` lists the decisions. (#392, #393)
 
 ## [2.28.0] - 2026-10-03
 

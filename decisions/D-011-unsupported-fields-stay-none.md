@@ -24,5 +24,5 @@ This covers fields of a response that succeeded. A feature the caller *requests*
 - Heuristic fill (split on punctuation, fixed windows): rejected, fabricated data is type-indistinguishable from real data.
 
 ## Consequences
-- Per-provider AGENTS.md lists what is unsupported.
+- The provider's page in `docs/providers/` says what is unsupported.
 - When a provider's native endpoint starts returning the data, the field is populated then, never before.

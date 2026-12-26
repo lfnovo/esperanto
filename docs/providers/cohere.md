@@ -100,7 +100,7 @@ llm = AIFactory.create_language(
 response = llm.chat_complete([{"role": "user", "content": "What is the capital of France?"}])
 ```
 
-> **Note:** Citations returned by Cohere are **not** surfaced on the universal `ChatCompletion` response in this version (out of scope — see ARCHITECTURE.md). The `documents`/`citation_options`/`connectors` config fields only affect the request.
+> **Note:** Citations returned by Cohere are **not** surfaced on the universal `ChatCompletion` response in this version. The `documents`/`citation_options`/`connectors` config fields only affect the request.
 
 > Cohere uses `p` for nucleus sampling — Esperanto's `top_p` parameter is mapped to `p` automatically.
 
