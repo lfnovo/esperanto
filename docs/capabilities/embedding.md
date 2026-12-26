@@ -204,8 +204,9 @@ using the original texts, model and settings.
 Only Jina and Transformers support `late_chunking` and
 `truncate_at_max_length`. With any other provider, turning one on emits a
 `UserWarning` that names the provider and the option, because the vectors may be
-computed without it. `False` and `None` emit nothing. Esperanto 3.0 will raise an
-error instead, so remove the option or switch provider.
+computed without it. `False` emits nothing. `None` means "not given": in a call,
+the value in `config` still applies. Esperanto 3.0 will raise an error instead,
+so remove the option or switch provider.
 
 ## Provider Selection
 

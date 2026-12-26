@@ -66,8 +66,8 @@ representative queries for your provider and model.
 
 ## Unsupported embedding options
 
-`late_chunking` and `truncate_at_max_length` emit a `UserWarning` on every
-provider except Jina and Transformers. 3.0 will raise an error instead. Remove
+Turning on `late_chunking` or `truncate_at_max_length` emits a `UserWarning` on
+every provider except Jina and Transformers. 3.0 will raise an error instead. Remove
 the option or [switch provider](capabilities/embedding.md#unsupported-options).
 
 ## Changes still under consideration
