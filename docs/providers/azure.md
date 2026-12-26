@@ -224,6 +224,10 @@ reasoning models and follow the same token-limit rules. Native requests omit
 `temperature` and `top_p`; `to_langchain()` sends `temperature=1` and omits
 `top_p`.
 
+On all of these deployments, a `temperature` or `top_p` other than Esperanto's
+default (`1.0` and `0.9`) is dropped with a `UserWarning` that names it, in
+native calls and in `to_langchain()`.
+
 **Configuration:**
 
 ```python

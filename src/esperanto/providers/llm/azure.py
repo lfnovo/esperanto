@@ -403,6 +403,12 @@ class AzureLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.deployment_name,
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
         resolved_structured = resolve_structured_output(
             self.structured,
@@ -530,6 +536,12 @@ class AzureLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.deployment_name,
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
         resolved_structured = resolve_structured_output(
             self.structured,
@@ -674,6 +686,14 @@ class AzureLanguageModel(LanguageModel):
                 kwargs.setdefault("max_completion_tokens", limit)
             elif "max_completion_tokens" not in kwargs and self.max_tokens != 850:
                 langchain_kwargs["max_completion_tokens"] = self.max_tokens
+            # GPT-6 drops a sampling override too; the other models send it, so
+            # the instance value it replaces is not reported.
+            overrides = kwargs if is_gpt6 else dict.fromkeys(kwargs)
+            self._warn_dropped_sampling_params(
+                self.deployment_name,
+                overrides.get("temperature", self.temperature),
+                overrides.get("top_p", self.top_p),
+            )
             if not is_gpt6:
                 langchain_kwargs["temperature"] = 1
                 langchain_kwargs["top_p"] = None

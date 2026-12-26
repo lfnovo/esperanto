@@ -206,6 +206,12 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
 
         # Per-call values flow raw into _get_api_kwargs which tracks
@@ -321,6 +327,12 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
 
         # Per-call values flow raw into _get_api_kwargs which tracks

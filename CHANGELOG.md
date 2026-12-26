@@ -79,6 +79,12 @@ after a minor release with migration guidance.
   repeated `to_langchain()` calls on the same model reuse one HTTP client
   pair instead of creating a new one each time. Closing the Esperanto model
   does not close that pair. (#379)
+- **OpenAI reasoning models warn when they drop `temperature` or `top_p`.** On
+  `o1`, `o3`, `o4`, `gpt-5` and GPT-6 models, a value other than Esperanto's
+  default (`1.0` and `0.9`) now emits a `UserWarning` naming it, on the OpenAI,
+  Azure and OpenAI-compatible providers, in native calls and in
+  `to_langchain()`. OpenRouter warns in native calls that use these names
+  without the `openai/` prefix. The request itself does not change. (#489)
 
 ### Added
 

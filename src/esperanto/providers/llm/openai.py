@@ -365,6 +365,12 @@ class OpenAILanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
@@ -487,6 +493,12 @@ class OpenAILanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
@@ -628,6 +640,9 @@ class OpenAILanguageModel(LanguageModel):
                 langchain_kwargs["max_completion_tokens"] = langchain_kwargs.pop(
                     "max_tokens"
                 )
+            self._warn_dropped_sampling_params(
+                self.get_model_name(), self.temperature, self.top_p
+            )
             langchain_kwargs["temperature"] = 1
             langchain_kwargs["top_p"] = None
 

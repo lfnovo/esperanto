@@ -225,6 +225,8 @@ class TestPerCallMaxTokens850:
             assert "max_tokens" not in kwargs
 
 
+# The model sets sampling values, which Esperanto reports dropping (#489).
+@pytest.mark.filterwarnings("ignore:Model .* is handled as a reasoning model")
 @pytest.mark.filterwarnings("error::UserWarning")
 @pytest.mark.parametrize(
     "deployment, instance, overrides, limit",

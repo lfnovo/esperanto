@@ -242,6 +242,33 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 stacklevel=3,
             )
 
+    def _warn_dropped_sampling_params(
+        self,
+        model_name: str,
+        temperature: Optional[float],
+        top_p: Optional[float],
+    ) -> None:
+        """Warn that sampling values are not sent to a reasoning model (D-003).
+
+        Takes the resolved values. Esperanto's own defaults are dropped on every
+        call that sets nothing, so they are not reported; an explicit value equal
+        to the default cannot be told apart from it. Call it directly from the
+        public method, once per call, so the warning points at the caller.
+        """
+        dropped = []
+        if temperature is not None and temperature != LanguageModel.temperature:
+            dropped.append(f"temperature={temperature}")
+        if top_p is not None and top_p != LanguageModel.top_p:
+            dropped.append(f"top_p={top_p}")
+        if dropped:
+            warnings.warn(
+                f"Model '{model_name}' is handled as a reasoning model, which takes "
+                f"no temperature or top_p; dropping {' and '.join(dropped)} and "
+                "using the model's default sampling.",
+                UserWarning,
+                stacklevel=3,
+            )
+
     @abstractmethod
     def chat_complete(
         self,
