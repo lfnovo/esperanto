@@ -35,7 +35,7 @@ The second provider that needs a WebSocket moves the shared part out of the firs
 
 ## Options
 
-Order: call argument, model instance, environment, default ([D-013](decisions/D-013-configuration-priority.md)). The environment holds only connection settings: keys, URLs, timeout, SSL.
+Order: call argument, constructor argument, `config`, environment, default ([D-027](decisions/D-027-most-specific-setting-wins.md)). Until 3.0, `config` still wins over a constructor argument in most classes. The environment holds only connection settings: keys, URLs, timeout, SSL.
 
 | Option | Rule |
 |---|---|
@@ -51,7 +51,7 @@ Order: call argument, model instance, environment, default ([D-013](decisions/D-
 | The model or provider | Do |
 |---|---|
 | Calls a parameter by another name | Rename it in the request, silently |
-| Rejects a parameter that others accept | Drop or adjust it and warn, naming the parameter ([D-003](decisions/D-003-model-quirks-vs-unsupported.md)) |
+| Rejects a parameter that others accept | Drop or adjust it and warn, naming the parameter ([D-003](decisions/D-003-model-quirks-vs-unsupported.md)). A default the caller did not set is dropped without a warning |
 | Cannot do what was asked | Raise ([D-002](decisions/D-002-graceful-degradation.md)) |
 | Does not return a common field | Leave `None` ([D-011](decisions/D-011-unsupported-fields-stay-none.md)) |
 | Returns more than the common fields | `metadata` on the item ([D-010](decisions/D-010-per-item-metadata.md)) |

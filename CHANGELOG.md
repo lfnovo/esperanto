@@ -22,6 +22,9 @@ after a minor release with migration guidance.
   `to_langchain()`, instead of a debug log (or nothing, in `to_langchain()`),
   as D-003 requires. `ARCHITECTURE.md` now states the D-003 rule and links to
   it. (#472)
+- **Claude 5+ warns when it drops `top_p`.** A `top_p` other than Esperanto's
+  default (`0.9`) is now named in the `UserWarning` even when a temperature is
+  set. The request itself does not change. (#482)
 - **`websockets` is now a base dependency.** OpenAI's Realtime API is served
   over a WebSocket and is the only way to reach OpenAI text-to-speech after
   2027-01-06, so `pip install esperanto` now installs `websockets>=15.0`
@@ -50,6 +53,17 @@ after a minor release with migration guidance.
   instead. (#365)
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
+- Importing Esperanto no longer configures logging. The `esperanto` logger
+  gets only a `NullHandler`, so its records follow the application's logging
+  setup instead of going to stdout at INFO. To see them, configure logging,
+  for example `logging.basicConfig(level=logging.INFO)`, or call
+  `esperanto.utils.logging.setup_logging()` for the old output. (#378)
+- `import esperanto` no longer imports torch, transformers and
+  sentence-transformers. `TransformersRerankerModel` is loaded on first use. (#378)
+- The Transformers embedding and reranker providers pass their cache
+  directory to the model loaders instead of setting `TRANSFORMERS_CACHE` for
+  the whole process. The embedding provider now also reads
+  `config={"model_cache_dir": ...}`. (#378)
 - Providers create their HTTP clients on first use instead of at
   construction, so sync-only code never opens an async client. Code that
   patched `httpx.Client` / `httpx.AsyncClient` only around construction no
@@ -113,6 +127,11 @@ after a minor release with migration guidance.
 
 - Anthropic: on Claude 4.x and older, `to_langchain()` now clamps `temperature`
   to 0-1, like `chat_complete()` and `achat_complete()`. (#498)
+- OpenAI, OpenAI-compatible, Azure reasoning models, Groq, and Perplexity now
+  send an explicit `max_tokens=850` (passed to the constructor, via `config`,
+  assigned after creation, or passed per call) instead of treating it as the
+  inherited default and dropping it. An omitted default stays omitted, including
+  across `dataclasses.replace()`. (#490)
 - Azure: `to_langchain()` now works with v1 GA endpoints (ending in
   `/openai/v1`). It returns a `ChatOpenAI` pointed at the endpoint with the
   deployment as `model`, needs no `api_version`, and sends a configured one as
@@ -177,7 +196,7 @@ after a minor release with migration guidance.
   to `stop` without tool calls. A tool call anywhere in the stream takes
   precedence. Async requests now validate messages like sync requests. (#381)
 - Transformers embeddings now average only the chunks belonging to each input.
-  [Re-embed affected collections](docs/providers/transformers.md#semantic-late-chunking)
+  [Re-embed affected collections](docs/providers/transformers.md#late-chunking)
   built with `late_chunking=True` and multiple texts per call. (#380)
 - Assistant history accepts returned `ToolCall` objects directly across LLM
   providers and omits stream-only indices when replaying calls. (#396)
@@ -204,10 +223,30 @@ after a minor release with migration guidance.
   requires the selected function and rejects missing or unknown names. (#382)
 - Embedding providers keep HTTP client settings and Azure endpoint options
   out of request bodies. (#373)
+- `create_speech_to_text` and `create_text_to_speech` accept every config key,
+  including SSL settings, `response_format` and the Azure options, and no longer
+  modify the caller's dictionary. TTS providers read `config=` when constructed
+  directly, Google and Vertex TTS honor `base_url`, Vertex TTS honors
+  `vertex_project`, and Azure speech-to-text honors `api_key`. OpenAI-compatible
+  speech-to-text and embedding clients use the configured `timeout`; embedding
+  now defaults to the documented 120 seconds. `timeout: None` means "not given"
+  on every provider. (#372)
 - Config keys no longer invoke properties or overwrite provider methods or
   private state. (#375)
 - OpenAI-compatible discovery isolates catalogs by credential. Editing a returned
   model list no longer changes subsequent discovery results. (#407)
+- Transformers late chunking no longer downloads and loads `all-MiniLM-L6-v2`
+  next to the requested model, or encodes every sentence of long texts with it.
+  The result was never used, so chunks and vectors stay the same and nothing
+  needs re-embedding. (#453)
+- Transformers late chunking now gives the same chunks whether or not
+  `sentence-transformers` and `scikit-learn` are installed. Without them, the
+  token limit was applied as characters and texts were split into much smaller
+  chunks. If your install lacked either package,
+  [re-embed long texts](docs/providers/transformers.md#late-chunking) built with
+  `late_chunking=True`; `esperanto[transformers]` installs have both and are
+  unaffected. The missing packages warning now appears only when
+  `output_dimensions` is set. (#500)
 
 ### Deprecated
 

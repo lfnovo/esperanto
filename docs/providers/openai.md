@@ -133,8 +133,9 @@ This applies to native calls and `to_langchain()`, including the
 OpenAI-compatible provider. GPT-6 messages retain their original roles.
 
 Native calls omit the inherited default token limit of 850, as with the other
-reasoning models. A per-call `max_tokens=850` remains explicit and is preserved;
-other configured limits are preserved as well. The LangChain adapter keeps its
+reasoning models. An explicit `max_tokens=850` (set on the model or passed per
+call) is preserved and sent as `max_completion_tokens`; other configured limits
+are preserved as well. The LangChain adapter keeps its
 existing configured token limit, including the default of 850. Set `max_tokens`
 to the limit you want when using `to_langchain()`.
 

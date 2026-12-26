@@ -42,8 +42,7 @@ def advanced_model():
 
 @pytest.fixture
 @patch("esperanto.providers.embedding.transformers.TransformersEmbeddingModel._initialize_model")
-@patch("esperanto.providers.embedding.transformers.TransformersEmbeddingModel._initialize_chunker")
-def qwen_model(mock_chunker, mock_initialize):
+def qwen_model(mock_initialize):
     """Create a Qwen3 model instance for testing large context handling."""
     return AIFactory.create_embedding(
         provider="transformers",
@@ -200,12 +199,13 @@ class TestLateChunking:
     @pytest.mark.hf_model
     def test_fallback_chunking_without_dependencies(self, advanced_model):
         """Test that chunking works even without optional dependencies."""
-        long_text = " ".join([f"Sentence {i}." for i in range(50)])
+        long_text = " ".join([f"Sentence {i} with some content." for i in range(100)])
         
         chunked = advanced_model._apply_late_chunking([long_text])
         
-        # Should still chunk, just with simpler logic
-        assert len(chunked) >= 1
+        # Same splitter as with the packages installed
+        assert chunked == advanced_model._semantic_chunk_text(long_text)
+        assert len(chunked) > 1
 
 
 class TestDimensionControl:
@@ -374,8 +374,7 @@ class TestErrorHandling:
                     model_name="sentence-transformers/all-MiniLM-L6-v2",
                     config={
                         "device": "cpu",
-                        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,
-                        "late_chunking": True,
+                        "output_dimensions": 256,
                     },
                 )
                 
