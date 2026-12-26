@@ -445,7 +445,7 @@ model = AIFactory.create_embedding(
 )
 ```
 
-### Semantic Late Chunking
+### Late Chunking
 
 With `late_chunking=True`, Esperanto returns the mean of each input's own
 chunk vectors, in input order. A missing chunk or a mismatch between the
@@ -479,7 +479,7 @@ embeddings = model.embed([long_document])  # Single aggregated embedding
 ```
 
 **How it works:**
-- Uses sentence-transformers for semantic boundary detection
+- Splits at sentence boundaries, without loading a second model
 - Model-aware chunk sizing (512-8192 tokens based on model)
 - Mean aggregation of chunk embeddings
 - Fallback to simple sentence chunking if dependencies unavailable

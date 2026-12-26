@@ -7,7 +7,7 @@ The Esperanto Transformers provider brings advanced embedding features to local,
 This guide covers the Transformers provider's advanced capabilities:
 
 - **Task-Specific Optimization**: Advanced prefixes optimized for different use cases
-- **Semantic Late Chunking**: Intelligent text segmentation for long documents
+- **Late Chunking**: Sentence-based text segmentation for long documents
 - **Output Dimension Control**: PCA-based reduction and zero-padding expansion
 - **Model-Aware Configuration**: Optimized settings for different transformer models
 - **Graceful Degradation**: Fallback behavior when optional dependencies are missing
@@ -25,7 +25,7 @@ pip install esperanto[transformers]
 This installs:
 - `transformers>=4.40.0` - Core transformer models
 - `torch>=2.2.2` - PyTorch backend
-- `sentence-transformers>=2.2.0` - Semantic chunking support
+- `sentence-transformers>=2.2.0` - CrossEncoder support and the late chunking splitter
 - `scikit-learn>=1.3.0` - PCA dimension reduction
 - `numpy>=1.21.0` - Numerical operations
 
@@ -115,7 +115,7 @@ Late chunking intelligently segments long texts that exceed the model's context 
 
 ### Features
 
-- **Semantic Boundary Detection**: Uses sentence-transformers to find natural break points
+- **Sentence Boundaries**: Splits between sentences, without loading a second model
 - **Model-Aware Limits**: Automatically configures chunk sizes based on the model
 - **Mean Aggregation**: Combines chunk embeddings using mean pooling
 - **Fallback Support**: Simple sentence-based chunking when advanced features unavailable
@@ -151,7 +151,7 @@ embeddings = model.embed([long_document])  # Returns single aggregated embedding
 ### How It Works
 
 1. **Text Analysis**: Document is analyzed for length
-2. **Semantic Segmentation**: If too long, split at sentence boundaries
+2. **Sentence Segmentation**: If too long, split at sentence boundaries
 3. **Chunk Processing**: Each chunk is embedded independently
 4. **Aggregation**: Chunk embeddings are averaged into a single vector
 5. **Final Embedding**: Single vector representing entire document

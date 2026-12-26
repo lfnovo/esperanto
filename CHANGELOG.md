@@ -186,7 +186,7 @@ after a minor release with migration guidance.
   to `stop` without tool calls. A tool call anywhere in the stream takes
   precedence. Async requests now validate messages like sync requests. (#381)
 - Transformers embeddings now average only the chunks belonging to each input.
-  [Re-embed affected collections](docs/providers/transformers.md#semantic-late-chunking)
+  [Re-embed affected collections](docs/providers/transformers.md#late-chunking)
   built with `late_chunking=True` and multiple texts per call. (#380)
 - Assistant history accepts returned `ToolCall` objects directly across LLM
   providers and omits stream-only indices when replaying calls. (#396)
@@ -225,6 +225,10 @@ after a minor release with migration guidance.
   private state. (#375)
 - OpenAI-compatible discovery isolates catalogs by credential. Editing a returned
   model list no longer changes subsequent discovery results. (#407)
+- Transformers late chunking no longer downloads and loads `all-MiniLM-L6-v2`
+  next to the requested model, or encodes every sentence of long texts with it.
+  The result was never used, so chunks and vectors stay the same and nothing
+  needs re-embedding. (#453)
 
 ### Deprecated
 

@@ -14,10 +14,7 @@ transformers = pytest.importorskip("esperanto.providers.embedding.transformers")
 @pytest.fixture
 def model(monkeypatch):
     cls = transformers.TransformersEmbeddingModel
-    with (
-        patch.object(cls, "_initialize_model"),
-        patch.object(cls, "_initialize_chunker"),
-    ):
+    with patch.object(cls, "_initialize_model"):
         instance = cls(
             model_name="local/test", device="cpu", config={"late_chunking": True}
         )
@@ -39,6 +36,34 @@ VECTORS = {
     TEXTS[1]: [0.0, 5.0, 0.0],
     TEXTS[2]: [0.0, 0.0, 6.0],
 }
+
+
+def test_late_chunking_loads_only_the_requested_model():
+    # Patched where it is imported, so a load through this module is recorded.
+    with (
+        patch.object(transformers, "AutoTokenizer") as tokenizer,
+        patch.object(transformers, "AutoModel") as auto_model,
+        patch.object(transformers, "SentenceTransformer") as sentence_transformer,
+    ):
+        transformers.TransformersEmbeddingModel(
+            model_name="local/test", device="cpu", config={"late_chunking": True}
+        )
+    for loader in (tokenizer, auto_model):
+        calls = loader.from_pretrained.call_args_list
+        assert [call.args for call in calls] == [("local/test",)]
+    sentence_transformer.assert_not_called()
+
+
+def test_late_chunking_groups_sentences_within_token_budget(model, monkeypatch):
+    monkeypatch.setattr(transformers, "ADVANCED_FEATURES_AVAILABLE", True)
+    # The fixture allows 10 tokens per chunk, estimated as 4 characters each.
+    first, second = "A" * 19 + ".", "B" * 19 + "!"
+    too_long, last = "C" * 79 + "?", "D" * 19 + "."
+    text = " ".join([first, second, too_long, last])
+
+    chunks = model._apply_late_chunking([text, "Short. Text."])
+
+    assert chunks == [f"{first} {second}", too_long, last, "Short. Text."]
 
 
 @pytest.mark.parametrize("mode", ["semantic", "base", "disabled"])

@@ -195,7 +195,7 @@ per input in the original order. An inconsistent vector count raises
 
 If you previously embedded multiple texts at a time with Transformers and
 late chunking enabled, earlier versions could mix chunks across documents.
-[Check existing indexes and re-embed affected documents](../providers/transformers.md#semantic-late-chunking)
+[Check existing indexes and re-embed affected documents](../providers/transformers.md#late-chunking)
 using the original texts, model and settings.
 
 ## Provider Selection
