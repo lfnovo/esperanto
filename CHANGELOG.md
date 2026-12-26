@@ -87,6 +87,14 @@ after a minor release with migration guidance.
   Transformers now emits a `UserWarning` naming the provider and the option, in
   `embed()` and `aembed()`. In `config` they were dropped without notice. Remove
   the option to silence it; 3.0 will raise an error. (#492)
+- **OpenAI reasoning models warn when they drop `temperature` or `top_p`.** On
+  `o1`, `o3`, `o4`, `gpt-5` and GPT-6 models, a value other than Esperanto's
+  default (`1.0` and `0.9`) now emits a `UserWarning` naming it, on the OpenAI,
+  Azure and OpenAI-compatible providers, in native calls and in
+  `to_langchain()`. OpenRouter warns in native calls that use these names
+  without the `openai/` prefix. OpenRouter and Azure also warn when LangChain
+  itself removes the `temperature` passed on by `to_langchain()`, as it does for
+  `gpt-5`. The request itself does not change. (#489)
 
 ### Added
 
@@ -134,6 +142,8 @@ after a minor release with migration guidance.
   `truncate_at_max_length` given in the call, as in
   `embed(texts, late_chunking=True)`. They were ignored without notice. The call
   wins over `config`, in `embed()` and `aembed()`. (#492)
+- Anthropic: on Claude 4.x and older, `to_langchain()` now clamps `temperature`
+  to 0-1, like `chat_complete()` and `achat_complete()`. (#498)
 - OpenAI, OpenAI-compatible, Azure reasoning models, Groq, and Perplexity now
   send an explicit `max_tokens=850` (passed to the constructor, via `config`,
   assigned after creation, or passed per call) instead of treating it as the
