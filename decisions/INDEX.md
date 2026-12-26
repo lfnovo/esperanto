@@ -16,7 +16,7 @@
 | [D-010](D-010-per-item-metadata.md): Per-item metadata escape hatch | active | [D-001](D-001-provider-parity.md) |  |  | `chat`, `reranking`, `speech-to-text` |
 | [D-011](D-011-unsupported-fields-stay-none.md): Unsupported response fields stay None | active | [D-002](D-002-graceful-degradation.md) |  |  | `chat`, `reranking`, `speech-to-text` |
 | [D-012](D-012-opt-in-capability-declaration.md): Capabilities are declared opt-in | active | [D-001](D-001-provider-parity.md) |  |  | `register-provider` |
-| [D-013](D-013-configuration-priority.md): Configuration priority: arguments, then environment, then provider defaults | active |  |  |  | `esperanto` |
+| [D-013](D-013-configuration-priority.md): Configuration priority: arguments, then environment, then provider defaults | superseded |  |  | [D-027](D-027-most-specific-setting-wins.md) |  |
 | [D-014](D-014-common-response-types.md): All providers return Esperanto's common types | active | [D-001](D-001-provider-parity.md) |  |  | `chat`, `embeddings`, `reranking`, `speech-to-text`, `text-to-speech` |
 | [D-015](D-015-call-provider-apis-directly.md): Call provider APIs directly, without their SDKs | superseded |  |  | [D-025](D-025-base-install-reaches-provider-apis.md) |  |
 | [D-016](D-016-own-the-interface.md): Own the interface instead of wrapping LangChain or LiteLLM | active | [D-001](D-001-provider-parity.md) | [D-020](D-020-non-goals.md), [D-021](D-021-adapters-carry-configuration.md) |  | `esperanto`, `framework-integrations` |
@@ -27,3 +27,4 @@
 | [D-023](D-023-deprecate-before-removing.md): Deprecate before removing | active |  |  |  | `esperanto` |
 | [D-024](D-024-shared-behaviour-in-base-class.md): Shared behaviour lives in the base class; providers declare their limits | active | [D-001](D-001-provider-parity.md) |  |  | `esperanto` |
 | [D-025](D-025-base-install-reaches-provider-apis.md): The base install is what reaching provider APIs needs | active |  |  |  | `esperanto` |
+| [D-027](D-027-most-specific-setting-wins.md): The most specific setting wins: call, constructor argument, config, environment, default | active |  |  |  | `esperanto` |

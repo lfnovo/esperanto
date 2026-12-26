@@ -1,7 +1,7 @@
 ---
 id: D-013
 title: "Configuration priority: arguments, then environment, then provider defaults"
-status: active
+status: superseded
 ---
 
 # D-013: Configuration priority: arguments, then environment, then provider defaults
