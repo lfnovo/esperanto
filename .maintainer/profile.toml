@@ -82,8 +82,8 @@ rules = ".maintainer/triage.md"
 batch_approval = "one-at-a-time"
 
 [review]
-docs = ["AGENTS.md", "ARCHITECTURE.md", "CONTRIBUTING.md", "SECURITY.md"]
-reviewers = []
+docs = ["REVIEW.md", "AGENTS.md", "ARCHITECTURE.md", "CONTRIBUTING.md", "SECURITY.md"]
+reviewers = ["cubic", "codex"]
 
 [discussions]
 public_anchors = ["README.md", "docs/README.md", "ARCHITECTURE.md", "CONTRIBUTING.md", "SECURITY.md"]

@@ -48,9 +48,9 @@ transcriber = AIFactory.create_speech_to_text(
 )
 ```
 
-### 2. Direct Parameters (STT/TTS Only)
+### 2. Direct Parameters (TTS Only)
 
-For Speech-to-Text and Text-to-Speech providers, you can pass timeout as a direct parameter:
+For Text-to-Speech providers, you can pass timeout as a direct parameter:
 
 ```python
 # Text-to-Speech with direct timeout parameter
@@ -58,15 +58,9 @@ speaker = AIFactory.create_text_to_speech(
     "elevenlabs",
     timeout=180.0  # 3 minutes
 )
-
-# Speech-to-Text with direct timeout parameter
-transcriber = AIFactory.create_speech_to_text(
-    "openai",
-    timeout=450.0  # 7.5 minutes
-)
 ```
 
-**Note**: This method is only available for STT and TTS providers. For consistency, using the config dictionary is recommended for all provider types.
+**Note**: This method is only available for TTS providers. For consistency, using the config dictionary is recommended for all provider types.
 
 ### 3. Environment Variables
 
@@ -111,7 +105,7 @@ All timeout values are validated with clear error messages to prevent common mis
 
 ### Valid Range
 
-- **Minimum**: 1 second
+- **Minimum**: Greater than 0
 - **Maximum**: 3600 seconds (1 hour)
 
 ### Type Checking
@@ -124,7 +118,7 @@ AIFactory.create_language("openai", "gpt-4", config={"timeout": 30})      # int
 AIFactory.create_language("openai", "gpt-4", config={"timeout": 30.5})    # float
 AIFactory.create_language("openai", "gpt-4", config={"timeout": 120.0})   # float
 
-# ❌ Invalid timeouts - will raise ValueError
+# ❌ Invalid timeouts - will raise ValueError on the first request
 AIFactory.create_language("openai", "gpt-4", config={"timeout": "30"})    # string
 AIFactory.create_language("openai", "gpt-4", config={"timeout": -1})      # negative
 AIFactory.create_language("openai", "gpt-4", config={"timeout": 0})       # zero
@@ -134,17 +128,21 @@ AIFactory.create_language("openai", "gpt-4", config={"timeout": 4000})    # too 
 ### Error Messages
 
 ```python
-# TypeError for non-numeric values
+messages = [{"role": "user", "content": "Hello!"}]
+
+# ValueError for non-numeric values
 try:
     model = AIFactory.create_language("openai", "gpt-4", config={"timeout": "invalid"})
+    model.chat_complete(messages)
 except ValueError as e:
-    print(e)  # "Timeout must be a number (int or float), got str"
+    print(e)  # "Timeout must be a number, got str"
 
 # ValueError for out-of-range values
 try:
     model = AIFactory.create_language("openai", "gpt-4", config={"timeout": -1})
+    model.chat_complete(messages)
 except ValueError as e:
-    print(e)  # "Timeout must be between 1 and 3600 seconds, got -1"
+    print(e)  # "Timeout must be positive, got -1.0"
 ```
 
 ## Production Use Cases

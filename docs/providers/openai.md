@@ -63,8 +63,8 @@ speaker = AIFactory.create_text_to_speech("openai", "tts-1")
 ```python
 from esperanto.providers.llm.openai import OpenAILanguageModel
 from esperanto.providers.embedding.openai import OpenAIEmbeddingModel
-from esperanto.providers.speech_to_text.openai import OpenAISpeechToText
-from esperanto.providers.text_to_speech.openai import OpenAITextToSpeech
+from esperanto.providers.stt.openai import OpenAISpeechToTextModel
+from esperanto.providers.tts.openai import OpenAITextToSpeechModel
 
 # Language model
 llm = OpenAILanguageModel(
@@ -79,13 +79,13 @@ embedder = OpenAIEmbeddingModel(
 )
 
 # Speech-to-text
-stt = OpenAISpeechToText(
+stt = OpenAISpeechToTextModel(
     api_key="your-api-key",
     model_name="whisper-1"
 )
 
 # Text-to-speech
-tts = OpenAITextToSpeech(
+tts = OpenAITextToSpeechModel(
     api_key="your-api-key",
     model_name="tts-1"
 )

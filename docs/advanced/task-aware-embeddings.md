@@ -315,9 +315,9 @@ class MultiTaskSearchEngine:
     def index_content(self, items):
         for item in items:
             if item["type"] == "text":
-                embedding = self.text_model.embed([item["content"]]).data[0].embedding
+                embedding = self.text_model.embed([item["content"]])[0]
             elif item["type"] == "code":
-                embedding = self.code_model.embed([item["content"]]).data[0].embedding
+                embedding = self.code_model.embed([item["content"]])[0]
 
             item["embedding"] = embedding
 
@@ -343,13 +343,13 @@ categories = {
 }
 
 category_embeddings = {
-    name: classifier.embed([desc]).data[0].embedding
+    name: classifier.embed([desc])[0]
     for name, desc in categories.items()
 }
 
 # Classify incoming emails
 def classify_email(email_text):
-    email_emb = classifier.embed([email_text]).data[0].embedding
+    email_emb = classifier.embed([email_text])[0]
 
     # Find closest category
     best_category = max(
@@ -457,13 +457,13 @@ def benchmark_task_optimization():
         return similarities
 
     # Generic approach
-    generic_q_embs = [generic_model.embed([q]).data[0].embedding for q in queries]
-    generic_d_embs = [generic_model.embed([d]).data[0].embedding for d in documents]
+    generic_q_embs = [generic_model.embed([q])[0] for q in queries]
+    generic_d_embs = [generic_model.embed([d])[0] for d in documents]
     generic_sims = calculate_similarities(generic_q_embs, generic_d_embs)
 
     # Task-optimized approach
-    task_q_embs = [query_model.embed([q]).data[0].embedding for q in queries]
-    task_d_embs = [doc_model.embed([d]).data[0].embedding for d in documents]
+    task_q_embs = [query_model.embed([q])[0] for q in queries]
+    task_d_embs = [doc_model.embed([d])[0] for d in documents]
     task_sims = calculate_similarities(task_q_embs, task_d_embs)
 
     # Results

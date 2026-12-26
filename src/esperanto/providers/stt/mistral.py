@@ -18,8 +18,8 @@ from esperanto.providers.stt.base import (
 )
 
 # Mistral-specific per-segment fields routed through TranscriptionSegment.metadata
-# rather than promoted to first-class fields. See ARCHITECTURE.md
-# ("Per-item Metadata Escape Hatch").
+# rather than promoted to first-class fields. See decision D-010
+# (per-item metadata).
 _MISTRAL_SEGMENT_METADATA_KEYS = (
     "id",
     "confidence",
@@ -78,6 +78,8 @@ class MistralSpeechToTextModel(SpeechToTextModel):
     def _build_request_data(
         self, language: Optional[str], prompt: Optional[str]
     ) -> Dict[str, Any]:
+        # No response_format: the endpoint has no such field and already returns
+        # segments and usage.
         data: Dict[str, Any] = {"model": self.get_model_name()}
         if language:
             data["language"] = language

@@ -125,6 +125,9 @@ class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):
     def _create_http_clients(self) -> None:
         """Initialize client state; clients are built with current settings on use.
 
+        The timeout and SSL settings apply only to clients created here. A client
+        the user assigns to ``client`` or ``async_client`` keeps its own.
+
         Proxy configuration is handled automatically by httpx via
         HTTP_PROXY, HTTPS_PROXY, and NO_PROXY environment variables.
 

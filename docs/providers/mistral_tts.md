@@ -11,7 +11,7 @@ Mistral's Voxtral model provides high-quality text-to-speech generation with mul
 | Language Models (LLM) | ✅ | See [mistral.md](mistral.md) |
 | Embeddings | ✅ | See [mistral.md](mistral.md) |
 | Reranking | ❌ | Not available |
-| Speech-to-Text | ❌ | Not available |
+| Speech-to-Text | ✅ | See [mistral_stt.md](mistral_stt.md) |
 | Text-to-Speech | ✅ | Voxtral model |
 
 **Official Documentation:** https://docs.mistral.ai/capabilities/audio/
