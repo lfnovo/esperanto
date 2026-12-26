@@ -873,7 +873,7 @@ def llm():
 Esperanto validates configuration parameters:
 
 - **Timeout:** Must be greater than 0 and at most 3600 seconds
-- **Temperature:** Must be 0.0-2.0 (LLM)
+- **Temperature:** Must be 0.0-2.0 (LLM). Claude 4.x and older take 0.0-1.0; a value outside that range is adjusted with a warning
 - **API Keys:** Must be provided (via env var or config)
 - **Model Names:** Validated against available models (where possible)
 

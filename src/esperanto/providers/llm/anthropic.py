@@ -136,6 +136,22 @@ def _warn_dropped_sampling_params(
         )
 
 
+def _clamp_temperature(model_name: str, temperature: float, stacklevel: int) -> float:
+    """Return the temperature to send to Claude 4.x and older, which take 0-1.
+
+    Warns with the original and the sent value when they differ.
+    """
+    sent = max(0.0, min(1.0, float(temperature)))
+    if sent != temperature:
+        warnings.warn(
+            f"Anthropic model '{model_name}' accepts a temperature from 0.0 to 1.0; "
+            f"changing temperature={temperature} to {sent}.",
+            UserWarning,
+            stacklevel=stacklevel + 1,
+        )
+    return sent
+
+
 def _warn_dropped_top_p(
     model_name: str,
     sent_temperature: float,
@@ -742,7 +758,9 @@ class AnthropicLanguageModel(LanguageModel):
                 payload["model"], effective_temperature, effective_top_p, stacklevel=3
             )
         elif effective_temperature is not None:
-            sent_temperature = max(0.0, min(1.0, float(effective_temperature)))
+            sent_temperature = _clamp_temperature(
+                payload["model"], effective_temperature, stacklevel=3
+            )
             if effective_top_p is not None:
                 _warn_dropped_top_p(
                     payload["model"],
@@ -1089,7 +1107,9 @@ class AnthropicLanguageModel(LanguageModel):
                 model_name, self.temperature, self.top_p, stacklevel=2
             )
         elif self.temperature is not None:
-            sent_temperature = max(0.0, min(1.0, float(self.temperature)))
+            sent_temperature = _clamp_temperature(
+                model_name, self.temperature, stacklevel=2
+            )
             if self.top_p is not None:
                 _warn_dropped_top_p(
                     model_name,
