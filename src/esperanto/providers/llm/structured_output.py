@@ -127,8 +127,7 @@ def _prepare_schema(schema_dict: Dict[str, Any], strict: bool, name: str) -> Tup
 
     Downgrading costs nothing in correctness: the response is still validated
     against the schema on our side by ``parse_structured_output_content``.
-    Follows ARCHITECTURE.md, "Model Quirks vs Unsupported Features" — sanitize
-    the request with a debug log rather than make users learn the quirk.
+    Only a debug log records the downgrade.
     """
     prepared = copy.deepcopy(schema_dict)
     fully_strict = _normalize_schema_for_strict(prepared)

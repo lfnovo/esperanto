@@ -44,8 +44,13 @@ class GoogleEmbeddingModel(EmbeddingModel):
             raise ValueError("Google API key not found")
 
         # Set base URL
-        base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
-        self.base_url = f"{base_host}/v1beta"
+        # An explicit base_url is the full prefix (version included);
+        # GEMINI_API_BASE_URL is a host and gets /v1beta appended.
+        if self.base_url:
+            self.base_url = self.base_url.rstrip("/")
+        else:
+            base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
+            self.base_url = f"{base_host}/v1beta"
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -103,7 +108,7 @@ class GoogleEmbeddingModel(EmbeddingModel):
         # Get native task type parameter if available
         gemini_task_type = self._get_task_type_param()
 
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             requests_payload = [
                 self._build_content_request(text, model_name, gemini_task_type)
                 for text in batch
@@ -140,7 +145,7 @@ class GoogleEmbeddingModel(EmbeddingModel):
         # Get native task type parameter if available
         gemini_task_type = self._get_task_type_param()
 
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             requests_payload = [
                 self._build_content_request(text, model_name, gemini_task_type)
                 for text in batch

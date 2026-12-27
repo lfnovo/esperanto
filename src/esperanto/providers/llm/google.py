@@ -54,8 +54,13 @@ class GoogleLanguageModel(GeminiFormatMixin):
             )
 
         # Set base URL
-        base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
-        self.base_url = f"{base_host}/v1beta"
+        # An explicit base_url is the full prefix (version included);
+        # GEMINI_API_BASE_URL is a host and gets /v1beta appended.
+        if self.base_url:
+            self.base_url = self.base_url.rstrip("/")
+        else:
+            base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
+            self.base_url = f"{base_host}/v1beta"
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -150,6 +155,12 @@ class GoogleLanguageModel(GeminiFormatMixin):
                 "top_p": self.top_p,
                 "google_api_key": self.api_key,
                 "timeout": self._get_timeout(),
+                # Always explicit: without it the SDK reads
+                # GOOGLE_GEMINI_BASE_URL, and it inserts its own version
+                # (v1beta) unless given an empty one. This way it requests
+                # {base_url}/models/..., the same URL chat_complete() uses.
+                "base_url": self.base_url,
+                "api_version": "",
             }
             resolved_structured = resolve_structured_output(
                 self.structured,
@@ -165,11 +176,6 @@ class GoogleLanguageModel(GeminiFormatMixin):
                     )
                     if isinstance(schema_payload, dict):
                         kwargs["response_schema"] = schema_payload
-
-            _DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
-            if self.base_url != _DEFAULT_BASE_URL:
-                custom_host = self.base_url[:-len("/v1beta")] if self.base_url.endswith("/v1beta") else self.base_url
-                kwargs["base_url"] = custom_host
 
             self._langchain_model = ChatGoogleGenerativeAI(**kwargs)
         return self._langchain_model

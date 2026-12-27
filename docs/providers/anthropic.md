@@ -107,10 +107,13 @@ guaranteed. Name the tool in the prompt to steer the model, or use
 
 Claude 5 and newer models (every family: Sonnet, Opus, Haiku, Fable, Mythos)
 reject `temperature` and `top_p`. Esperanto sends neither to these models and
-emits a `UserWarning` naming the value it dropped, so the request succeeds with
-the model's default sampling. The implicit `temperature=1.0` is the model's own
-default and is dropped without a warning. Claude 4.x and older models still
-receive them, with the existing rule: `temperature` wins when both are set (see
+emits a `UserWarning` naming each dropped value, so the request succeeds with
+the model's default sampling. The implicit `temperature=1.0` and default
+`top_p=0.9` (when paired with a temperature) are dropped without a warning; a
+non-default `top_p` is reported even when `temperature` is left at `1.0`, and
+with `temperature=None` any `top_p` (including `0.9`) is reported. Claude 4.x
+and older models still receive them, with the existing rule: `temperature` wins
+when both are set (see
 [Temperature and Top-P Priority](#temperature-and-top-p-priority)).
 
 **Configuration:**
@@ -349,6 +352,13 @@ Notes:
 - A response with empty content and no tool calls raises `EmptyCompletionError` (see [Empty Structured Responses](#empty-structured-responses-and-thinking-budgets)).
 - Anthropic strict tool-use schema enforcement (`tools[].strict`) is a separate feature and is not part of this v1 schema-output path.
 
+### Temperature Range
+Claude 4.x and older models accept a `temperature` from `0.0` to `1.0`, while
+some other providers go up to `2.0`. Esperanto sends the nearest accepted value, so
+`1.5` becomes `1.0` and `-0.5` becomes `0.0`, and emits a `UserWarning` with the
+original and the sent value. This applies to `chat_complete()`,
+`achat_complete()` and `to_langchain()`.
+
 ### Temperature and Top-P Priority
 Claude 4.x and older models reject requests that set both `temperature`
 and `top_p`, so Esperanto sends `temperature` when both are specified:
@@ -360,10 +370,14 @@ model = AIFactory.create_language(
     "claude-haiku-4-5-20251001",
     config={
         "temperature": 0.7,  # This will be used
-        "top_p": 0.9         # This will be ignored
+        "top_p": 0.5         # This will be dropped, with a UserWarning
     }
 )
 ```
+
+Esperanto emits a `UserWarning` naming the dropped `top_p`, unless it is
+Esperanto's default (`0.9`): the default is dropped without a warning, so a
+model created with only a `temperature` stays quiet.
 
 To send only `top_p` to these models, set `model.temperature = None` (or pass
 `"temperature": None` in the config).

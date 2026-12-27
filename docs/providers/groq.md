@@ -38,6 +38,21 @@ GROQ_API_KEY="gsk_..."
 1. Direct parameter in code (`api_key="..."`)
 2. Environment variable (`GROQ_API_KEY`)
 
+**Custom Base URL:**
+To send requests through a proxy or gateway, pass `base_url` as an argument or in `config`. It replaces the default `https://api.groq.com/openai/v1`, and Esperanto appends the endpoint path to it (for example `{base_url}/chat/completions`):
+
+```python
+from esperanto import AIFactory
+
+model = AIFactory.create_language(
+    "groq",
+    "openai/gpt-oss-120b",
+    config={"base_url": "https://your-gateway.example.com/openai/v1"},
+)
+```
+
+`to_langchain()` sends the converted model's requests to the same URL.
+
 ## Quick Start
 
 ### Via Factory (Recommended)
@@ -56,7 +71,7 @@ transcriber = AIFactory.create_speech_to_text("groq", "whisper-large-v3")
 
 ```python
 from esperanto.providers.llm.groq import GroqLanguageModel
-from esperanto.providers.speech_to_text.groq import GroqSpeechToText
+from esperanto.providers.stt.groq import GroqSpeechToTextModel
 
 # Language model
 llm = GroqLanguageModel(
@@ -65,7 +80,7 @@ llm = GroqLanguageModel(
 )
 
 # Speech-to-text
-stt = GroqSpeechToText(
+stt = GroqSpeechToTextModel(
     api_key="your-api-key",
     model_name="whisper-large-v3"
 )

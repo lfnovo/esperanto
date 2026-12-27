@@ -48,6 +48,10 @@ VERTEX_LOCATION="us-east5"  # or us-central1, europe-west1, etc.
 2. Environment variables (`GOOGLE_APPLICATION_CREDENTIALS`, `VERTEX_PROJECT`, `VERTEX_LOCATION`)
 3. Application Default Credentials, then the `gcloud` CLI as a last resort
 
+For embeddings and text-to-speech, the factory reads the project only from
+`VERTEX_PROJECT` or `GOOGLE_CLOUD_PROJECT`, and the embedding location only from
+`VERTEX_LOCATION` (defaulting to `us-central1`).
+
 When `google-auth` is installed, an invalid `GOOGLE_APPLICATION_CREDENTIALS`
 setting raises an ADC error. Correct the file path or its contents to keep using
 those credentials. To use the default ADC search instead, unset the variable;
@@ -76,14 +80,14 @@ speaker = AIFactory.create_text_to_speech("vertex", "default")
 ```python
 from esperanto.providers.llm.vertex import VertexLanguageModel
 from esperanto.providers.embedding.vertex import VertexEmbeddingModel
-from esperanto.providers.text_to_speech.vertex import VertexTextToSpeech
+from esperanto.providers.tts.vertex import VertexTextToSpeechModel
 
 # Language model
 llm = VertexLanguageModel(
     model_name="gemini-1.5-pro",
     config={
-        "project": "your-project-id",
-        "location": "us-east5",
+        "vertex_project": "your-project-id",
+        "vertex_location": "us-east5",
         "credentials_file": "/path/to/service-account-key.json"
     }
 )
@@ -91,20 +95,12 @@ llm = VertexLanguageModel(
 # Embedding model
 embedder = VertexEmbeddingModel(
     model_name="text-embedding-004",
-    config={
-        "project": "your-project-id",
-        "location": "us-east5"
-    }
+    vertex_project="your-project-id",
+    vertex_location="us-east5"
 )
 
-# Text-to-speech
-tts = VertexTextToSpeech(
-    model_name="default",
-    config={
-        "project": "your-project-id",
-        "location": "us-east5"
-    }
-)
+# Text-to-speech (the project is read from VERTEX_PROJECT)
+tts = VertexTextToSpeechModel(model_name="default")
 ```
 
 ## Capabilities
@@ -140,8 +136,8 @@ model = AIFactory.create_language(
         "top_p": 0.9,                 # Nucleus sampling
         "streaming": True,            # Enable streaming
         "structured": {"type": "json"}, # JSON mode
-        "project": "your-project-id",
-        "location": "us-east5"
+        "vertex_project": "your-project-id",
+        "vertex_location": "us-east5"
     }
 )
 ```
@@ -243,8 +239,6 @@ model = AIFactory.create_embedding(
     "vertex",
     "text-embedding-004",
     config={
-        "project": "your-project-id",
-        "location": "us-east5",
         "timeout": 60.0
     }
 )
@@ -325,8 +319,6 @@ speaker = AIFactory.create_text_to_speech(
     "vertex",
     "default",
     config={
-        "project": "your-project-id",
-        "location": "us-east5",
         "timeout": 300.0  # 5 minutes timeout
     }
 )
@@ -448,8 +440,8 @@ model = AIFactory.create_language(
     "vertex",
     "gemini-1.5-pro",
     config={
-        "project": "production-project",
-        "location": "us-central1",
+        "vertex_project": "production-project",
+        "vertex_location": "us-central1",
         "credentials_file": "/secure/path/service-account.json"
     }
 )
@@ -468,8 +460,8 @@ eu_model = AIFactory.create_language(
     "vertex",
     "gemini-1.5-pro",
     config={
-        "project": "eu-project",
-        "location": "europe-west1"  # Data stays in EU
+        "vertex_project": "eu-project",
+        "vertex_location": "europe-west1"  # Data stays in EU
     }
 )
 
@@ -478,8 +470,8 @@ us_model = AIFactory.create_language(
     "vertex",
     "gemini-2.5-flash",
     config={
-        "project": "us-project",
-        "location": "us-central1"  # US region
+        "vertex_project": "us-project",
+        "vertex_location": "us-central1"  # US region
     }
 )
 ```
@@ -668,8 +660,8 @@ eu_llm = AIFactory.create_language(
     "vertex",
     "gemini-1.5-pro",
     config={
-        "project": "eu-compliant-project",
-        "location": "europe-west1"  # Data stays in EU
+        "vertex_project": "eu-compliant-project",
+        "vertex_location": "europe-west1"  # Data stays in EU
     }
 )
 

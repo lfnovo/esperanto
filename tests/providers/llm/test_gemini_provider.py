@@ -281,6 +281,8 @@ def test_to_langchain():
             top_p=model.top_p,
             google_api_key="test-key",
             timeout=model._get_timeout(),
+            base_url="https://generativelanguage.googleapis.com/v1beta",
+            api_version="",
         )
     assert langchain_model.temperature == 1.0
     assert langchain_model.top_p == 0.9
