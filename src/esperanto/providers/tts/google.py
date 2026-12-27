@@ -5,7 +5,7 @@ import os
 import re
 import wave
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
 import httpx
 
@@ -38,16 +38,20 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
         self,
         model_name: str = DEFAULT_MODEL,
         base_url: Optional[str] = None,
-        **kwargs
+        config: Optional[Dict[str, Any]] = None,
+        **kwargs,
     ) -> None:
         """Initialize Google GenAI TTS model.
 
         Args:
             model_name: Model name to use
             base_url: Base URL for the API
+            config: Additional configuration options
             **kwargs: Additional arguments passed to the provider
         """
-        super().__init__(model_name=model_name, **kwargs)
+        # As in the base class, config wins over an argument naming the same option.
+        merged = {**kwargs, **(config or {})}
+        super().__init__(model_name=model_name, base_url=base_url, config=merged)
         
     def __post_init__(self):
         """Initialize HTTP clients."""
@@ -62,9 +66,12 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
                 "Google API key not found. Please set GOOGLE_API_KEY environment variable."
             )
 
-        # Set base URL
-        base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
-        self.base_url = f"{base_host}/v1beta"
+        # Set base URL, honouring an explicit base_url (argument or config).
+        if self.base_url:
+            self.base_url = self.base_url.rstrip("/")
+        else:
+            base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
+            self.base_url = f"{base_host}/v1beta"
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()

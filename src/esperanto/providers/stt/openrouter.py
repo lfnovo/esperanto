@@ -13,7 +13,13 @@ from esperanto.common_types import (
     TranscriptionResponse,
     TranscriptionUsage,
 )
-from esperanto.providers.stt.base import SpeechToTextModel
+from esperanto.providers.stt.base import (
+    _WHISPER_SEGMENT_METADATA_KEYS,
+    SpeechToTextModel,
+    _audio_filename,
+    _build_transcription_response,
+    _resolve_transcription_response_format,
+)
 
 # OpenRouter's transcription endpoint takes a base64 payload with an explicit
 # codec token (NOT OpenAI's multipart file upload). Map common audio file
@@ -33,6 +39,13 @@ _EXTENSION_TO_FORMAT = {
 }
 _DEFAULT_FORMAT = "mp3"
 
+# Per-segment fields kept in TranscriptionSegment.metadata (decision D-010).
+_OPENROUTER_SEGMENT_METADATA_KEYS = (
+    *_WHISPER_SEGMENT_METADATA_KEYS,
+    "speaker",
+    "channel",
+)
+
 
 @dataclass
 class OpenRouterSpeechToTextModel(SpeechToTextModel):
@@ -40,7 +53,8 @@ class OpenRouterSpeechToTextModel(SpeechToTextModel):
 
     Unlike OpenAI's multipart transcription API, OpenRouter's
     ``POST /api/v1/audio/transcriptions`` endpoint accepts a JSON body with a
-    base64-encoded ``input_audio`` object and returns ``{"text", "usage"}``.
+    base64-encoded ``input_audio`` object. It returns ``{"text", "usage"}``, plus
+    segments, duration and language when ``verbose_json`` is requested.
     This provider builds that request shape while returning Esperanto's standard
     :class:`TranscriptionResponse`.
 
@@ -119,18 +133,27 @@ class OpenRouterSpeechToTextModel(SpeechToTextModel):
         if isinstance(audio_file, str):
             with open(audio_file, "rb") as f:
                 return f.read(), audio_file
-        filename = getattr(audio_file, "name", None) or "audio.mp3"
+        filename = _audio_filename(audio_file)
         return audio_file.read(), filename
 
     def _build_payload(
         self,
         audio_file: Union[str, BinaryIO],
         language: Optional[str],
+        prompt: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Build the OpenRouter transcription request payload."""
+        """Build the OpenRouter transcription request payload.
+
+        Whisper models get ``verbose_json``; other models may reject it with a
+        400, so they get ``json``. ``config["response_format"]`` overrides both.
+        """
         audio_bytes, filename = self._read_audio(audio_file)
+        model_name = self.get_model_name()
         payload: Dict[str, Any] = {
-            "model": self.get_model_name(),
+            "model": model_name,
+            "response_format": _resolve_transcription_response_format(
+                model_name, self._config.get("response_format")
+            ),
             "input_audio": {
                 "data": base64.b64encode(audio_bytes).decode("ascii"),
                 "format": self._detect_format(filename),
@@ -138,6 +161,8 @@ class OpenRouterSpeechToTextModel(SpeechToTextModel):
         }
         if language:
             payload["language"] = language
+        if prompt is not None:
+            payload["prompt"] = prompt
         return payload
 
     def _build_response(
@@ -158,13 +183,16 @@ class OpenRouterSpeechToTextModel(SpeechToTextModel):
             if usage_data
             else None
         )
-        return TranscriptionResponse(
-            text=response_data["text"],
-            language=response_data.get("language") or language,
-            duration=float(seconds) if seconds is not None else None,
-            usage=usage,
+        if response_data.get("duration") is None:
+            # Only verbose_json carries a duration of its own.
+            response_data = {**response_data, "duration": seconds}
+        return _build_transcription_response(
+            response_data,
             model=self.get_model_name(),
             provider=self.provider,
+            metadata_keys=_OPENROUTER_SEGMENT_METADATA_KEYS,
+            usage=usage,
+            language_fallback=language,
         )
 
     def transcribe(
@@ -175,10 +203,10 @@ class OpenRouterSpeechToTextModel(SpeechToTextModel):
     ) -> TranscriptionResponse:
         """Transcribe audio to text using OpenRouter's transcription API.
 
-        Note: OpenRouter's transcription endpoint does not document a ``prompt``
-        parameter, so ``prompt`` is accepted for interface parity but not sent.
+        Note: ``prompt`` is sent when given, but OpenRouter forwards it only to some
+        upstream providers; the others ignore it.
         """
-        payload = self._build_payload(audio_file, language)
+        payload = self._build_payload(audio_file, language, prompt)
         response = self.client.post(
             f"{self.base_url}/audio/transcriptions",
             headers=self._get_headers(),
@@ -195,10 +223,10 @@ class OpenRouterSpeechToTextModel(SpeechToTextModel):
     ) -> TranscriptionResponse:
         """Async transcribe audio to text using OpenRouter's transcription API.
 
-        Note: OpenRouter's transcription endpoint does not document a ``prompt``
-        parameter, so ``prompt`` is accepted for interface parity but not sent.
+        Note: ``prompt`` is sent when given, but OpenRouter forwards it only to some
+        upstream providers; the others ignore it.
         """
-        payload = self._build_payload(audio_file, language)
+        payload = self._build_payload(audio_file, language, prompt)
         response = await self.async_client.post(
             f"{self.base_url}/audio/transcriptions",
             headers=self._get_headers(),

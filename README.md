@@ -2,7 +2,6 @@
 
 [![PyPI version](https://badge.fury.io/py/esperanto.svg)](https://badge.fury.io/py/esperanto)
 [![PyPI Downloads](https://img.shields.io/pypi/dm/esperanto)](https://pypi.org/project/esperanto/)
-[![Coverage](https://img.shields.io/badge/coverage-87%25-brightgreen)](https://github.com/lfnovo/esperanto)
 [![Python Versions](https://img.shields.io/pypi/pyversions/esperanto)](https://pypi.org/project/esperanto/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -165,19 +164,21 @@ pip install "langchain-mistralai>=1.1.1,<2.0.0"
 | Perplexity   | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | Transformers | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | ElevenLabs   | ❌          | ❌               | ❌                | ✅             | ✅             | ❌        |
-| Deepgram     | ❌          | ❌               | ❌                | ❌             | ✅             | ❌        |
+| Deepgram     | ❌          | ❌               | ❌                | ✅             | ✅             | ❌        |
 | Azure OpenAI | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
-| Mistral      | ✅          | ✅               | ❌                | ❌             | ❌             | ✅        |
+| Mistral      | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | DeepSeek     | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | SiliconFlow  | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | Voyage       | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | Jina         | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | Cohere       | ✅          | ✅               | ✅                | ❌             | ❌             | ✅        |
-| xAI          | ✅          | ❌               | ❌                | ❌             | ❌             | ❌        |
+| xAI          | ✅          | ❌               | ❌                | ❌             | ✅             | ❌        |
 | DashScope    | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | MiniMax      | ✅          | ❌               | ❌                | ❌             | ✅             | ✅        |
+| Novita       | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | Z.ai         | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
-| OpenRouter   | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
+| oMLX         | ✅          | ✅               | ❌                | ❌             | ❌             | ⚠️*       |
+| OpenRouter   | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | PayPerQ (PPQ)| ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | Eden AI      | ✅          | ✅               | ❌                | ❌             | ❌             | ✅        |
 
@@ -303,7 +304,7 @@ from esperanto.providers.llm.anthropic import AnthropicLanguageModel
 # Initialize a provider with structured output
 model = OpenAILanguageModel(
     api_key="your-api-key",
-    model_name="gpt-4",  # Optional, defaults to gpt-4
+    model_name="gpt-4",  # Optional, defaults to gpt-4o-mini
     structured={"type": "json"}  # Optional, for JSON output
 )
 
@@ -426,7 +427,7 @@ model = AIFactory.create_embedding(
     model_name="jina-embeddings-v3",
     config={
         "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Optimize for search queries
-        "late_chunking": True,                           # Better long-context handling
+        "late_chunking": True,                           # Better long-context handling (Jina, Transformers)
         "output_dimensions": 512                         # Control vector size
     }
 )
@@ -585,7 +586,7 @@ Esperanto provides flexible timeout configuration across all provider types with
 
 Different provider types have optimized default timeouts based on typical operation duration:
 
-- **LLM, Embedding, Reranking**: 60 seconds (text processing operations)
+- **LLM, Embedding, Reranking**: 60 seconds (text processing operations); 120 for `openai-compatible` embedding
 - **Speech-to-Text, Text-to-Speech**: 300 seconds (audio processing operations)
 
 ### Configuration Methods
@@ -618,19 +619,13 @@ transcriber = AIFactory.create_speech_to_text(
 )
 ```
 
-#### 2. Direct Parameters (STT/TTS)
+#### 2. Direct Parameters (TTS)
 
 ```python
 # Text-to-Speech with direct timeout parameter
 speaker = AIFactory.create_text_to_speech(
     "elevenlabs",
     timeout=180.0  # 3 minutes
-)
-
-# Speech-to-Text with direct timeout parameter
-transcriber = AIFactory.create_speech_to_text(
-    "openai",
-    timeout=450.0  # 7.5 minutes
 )
 ```
 
@@ -676,11 +671,11 @@ model = AIFactory.create_language(
 All timeout values are validated with clear error messages:
 
 - **Type**: Must be a number (int or float)
-- **Range**: Must be between 1 and 3600 seconds (1 hour maximum)
+- **Range**: Must be greater than 0 and at most 3600 seconds (1 hour)
 
 ```python
-# These will raise ValueError with descriptive messages
-AIFactory.create_language("openai", "gpt-4", config={"timeout": "invalid"})  # TypeError
+# These will raise ValueError with descriptive messages on the first request
+AIFactory.create_language("openai", "gpt-4", config={"timeout": "invalid"})  # Not a number
 AIFactory.create_language("openai", "gpt-4", config={"timeout": -1})         # Out of range
 AIFactory.create_language("openai", "gpt-4", config={"timeout": 4000})       # Too large
 ```

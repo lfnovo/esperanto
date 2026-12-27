@@ -1,7 +1,7 @@
 """Jina AI embedding model implementation."""
 
 import os
-from typing import Any, ClassVar, Dict, List, Optional
+from typing import Any, ClassVar, Dict, List, Mapping, Optional
 
 import httpx
 
@@ -83,15 +83,20 @@ class JinaEmbeddingModel(EmbeddingModel):
             return None
         return self.TASK_MAPPING.get(self.task_type)
 
-    def _build_request_payload(self, texts: List[str]) -> Dict[str, Any]:
+    def _build_request_payload(
+        self, texts: List[str], call_options: Optional[Mapping[str, Any]] = None
+    ) -> Dict[str, Any]:
         """Build request payload for Jina API.
 
         Args:
             texts: List of texts to embed.
+            call_options: Options given in the call; they win over the config.
 
         Returns:
             Request payload dict.
         """
+        call_options = call_options or {}
+
         # Clean texts using base class method
         cleaned_texts = [self._clean_text(text) for text in texts]
 
@@ -110,10 +115,10 @@ class JinaEmbeddingModel(EmbeddingModel):
                 payload["task"] = jina_task
 
         # Add other advanced features - all natively supported
-        if self.late_chunking:
+        if self._resolve_option("late_chunking", call_options):
             payload["late_chunking"] = True  # type: ignore[assignment]
 
-        if self.truncate_at_max_length:
+        if self._resolve_option("truncate_at_max_length", call_options):
             payload["truncate"] = True  # type: ignore[assignment]
 
         if self.output_dimensions:
@@ -144,7 +149,8 @@ class JinaEmbeddingModel(EmbeddingModel):
 
         Args:
             texts: List of texts to create embeddings for.
-            **kwargs: Additional arguments (not used for Jina).
+            **kwargs: ``late_chunking`` and ``truncate_at_max_length`` win over the
+                config. Other arguments are not used.
 
         Returns:
             List of embeddings, one for each input text.
@@ -153,8 +159,8 @@ class JinaEmbeddingModel(EmbeddingModel):
             return []
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
-            payload = self._build_request_payload(batch)
+        for batch in self._iter_embed_batches(texts, kwargs):
+            payload = self._build_request_payload(batch, kwargs)
 
             try:
                 response = self.client.post(
@@ -184,7 +190,8 @@ class JinaEmbeddingModel(EmbeddingModel):
 
         Args:
             texts: List of texts to create embeddings for.
-            **kwargs: Additional arguments (not used for Jina).
+            **kwargs: ``late_chunking`` and ``truncate_at_max_length`` win over the
+                config. Other arguments are not used.
 
         Returns:
             List of embeddings, one for each input text.
@@ -193,8 +200,8 @@ class JinaEmbeddingModel(EmbeddingModel):
             return []
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
-            payload = self._build_request_payload(batch)
+        for batch in self._iter_embed_batches(texts, kwargs):
+            payload = self._build_request_payload(batch, kwargs)
 
             try:
                 response = await self.async_client.post(

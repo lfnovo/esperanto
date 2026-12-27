@@ -125,9 +125,14 @@ The mode follows the endpoint of each modality, so you can mix them, for example
 a v1 endpoint in `AZURE_OPENAI_ENDPOINT_LLM` and a classic one in
 `AZURE_OPENAI_ENDPOINT_STT`.
 
-> **Note:** `to_langchain()` on the Azure language model still builds an
-> `AzureChatOpenAI` client from the endpoint and deployment, which targets the
-> classic API. It is not adapted for v1 endpoints.
+`to_langchain()` on the Azure language model follows the same mode. With a classic
+endpoint it returns an `AzureChatOpenAI` bound to the deployment. With a v1 endpoint
+it returns a `ChatOpenAI` pointed at the endpoint, with the deployment as `model`,
+which is the client setup Microsoft documents for the v1 API. A configured
+`api_version` is sent as the `api-version` query parameter, as in the native calls.
+A per-call override such as `to_langchain(api_version="preview")` works in both modes;
+in v1 mode it replaces the configured version in the query string.
+See [LangChain Integration](#langchain-integration).
 
 See Microsoft's [API version lifecycle](https://learn.microsoft.com/en-us/azure/ai-services/openai/api-version-lifecycle)
 for details on the v1 GA API.
@@ -157,15 +162,17 @@ speaker = AIFactory.create_text_to_speech("azure", "your-tts-deployment")
 ```python
 from esperanto.providers.llm.azure import AzureLanguageModel
 from esperanto.providers.embedding.azure import AzureEmbeddingModel
-from esperanto.providers.speech_to_text.azure import AzureSpeechToText
-from esperanto.providers.text_to_speech.azure import AzureTextToSpeech
+from esperanto.providers.stt.azure import AzureSpeechToTextModel
+from esperanto.providers.tts.azure import AzureTextToSpeechModel
 
 # Language model
 llm = AzureLanguageModel(
-    api_key="your-azure-key",
-    azure_endpoint="https://your-resource.openai.azure.com/",
-    api_version="2024-10-21",
-    model_name="your-deployment-name"
+    model_name="your-deployment-name",
+    config={
+        "api_key": "your-azure-key",
+        "azure_endpoint": "https://your-resource.openai.azure.com/",
+        "api_version": "2024-10-21"
+    }
 )
 
 # Embedding model
@@ -177,15 +184,17 @@ embedder = AzureEmbeddingModel(
 )
 
 # Speech-to-text
-stt = AzureSpeechToText(
-    api_key="your-azure-key",
-    azure_endpoint="https://your-resource.openai.azure.com/",
-    api_version="2024-10-21",
-    model_name="your-whisper-deployment"
+stt = AzureSpeechToTextModel(
+    model_name="your-whisper-deployment",
+    config={
+        "api_key": "your-azure-key",
+        "azure_endpoint": "https://your-resource.openai.azure.com/",
+        "api_version": "2024-10-21"
+    }
 )
 
 # Text-to-speech
-tts = AzureTextToSpeech(
+tts = AzureTextToSpeechModel(
     api_key="your-azure-key",
     azure_endpoint="https://your-resource.openai.azure.com/",
     api_version="2024-10-21",
@@ -205,8 +214,9 @@ Same models as OpenAI, deployed through Azure:
 For GPT-6, use a deployment name such as `gpt-6`, `gpt-6-luna`, or `gpt-6.1`.
 Esperanto checks the deployment name case-insensitively, so a custom name like
 `prod-chat` won't trigger GPT-6 handling. Native and LangChain requests omit
-`temperature` and `top_p`. Native calls omit the inherited 850-token limit but
-send an explicit per-call `max_tokens` as `max_completion_tokens`, even for 850.
+`temperature` and `top_p`. Native calls omit the inherited default 850-token
+limit but send an explicit `max_tokens` (set on the model or passed per call) as
+`max_completion_tokens`, even for 850.
 In `to_langchain()`, either token limit overrides the instance setting. If you
 pass both, `max_completion_tokens` takes precedence over `max_tokens`.
 
@@ -214,6 +224,13 @@ Deployments whose names start with `o1`, `o3`, `o4`, or `gpt-5` are also
 reasoning models and follow the same token-limit rules. Native requests omit
 `temperature` and `top_p`; `to_langchain()` sends `temperature=1` and omits
 `top_p`.
+
+On all of these deployments, a `temperature` or `top_p` other than Esperanto's
+default (`1.0` and `0.9`) is dropped with a `UserWarning` that names it, in
+native calls and in `to_langchain()`. An override passed to `to_langchain()`
+itself, such as `to_langchain(temperature=0.2)`, is dropped the same way on GPT-6
+and passed on to LangChain on the others. On the v1 endpoint, LangChain itself
+removes that `temperature` for `gpt-5` names; Esperanto warns when it does.
 
 **Configuration:**
 
@@ -571,6 +588,11 @@ langchain_model = model.to_langchain()
 response = langchain_model.invoke("Hello!")
 print(response.content)
 ```
+
+The returned class depends on the endpoint: `AzureChatOpenAI` for a classic
+endpoint, `ChatOpenAI` for a v1 endpoint (ending in `/openai/v1`). Both carry the
+model's sampling settings, reasoning-model handling, structured output, timeout
+and SSL configuration. See [API Modes](#api-modes-classic-and-v1).
 
 ## Troubleshooting
 

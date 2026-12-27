@@ -384,7 +384,7 @@ def mock_verbose_httpx_clients(mock_mistral_verbose_response):
 
 
 def test_mistral_transcribe_does_not_request_verbose_json(audio_file, mock_httpx_clients):
-    """Mistral natively returns segments; we must NOT set response_format."""
+    """The endpoint has no response_format field."""
     model = MistralSpeechToTextModel(api_key="test-key")
     model.client, model.async_client = mock_httpx_clients
 
@@ -468,3 +468,91 @@ async def test_mistral_atranscribe_maps_segments_and_usage(
     # Negative: still no response_format override on the async path.
     call_args = model.async_client.post.call_args
     assert "response_format" not in call_args[1]["data"]
+
+
+# ---------------------------------------------------------------------------
+# timestamp_granularities
+# ---------------------------------------------------------------------------
+
+
+async def _sent_data(model, audio_file, use_async, **kwargs):
+    if use_async:
+        response = await model.atranscribe(audio_file, **kwargs)
+        return response, model.async_client.post.call_args[1]["data"]
+    response = model.transcribe(audio_file, **kwargs)
+    return response, model.client.post.call_args[1]["data"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.parametrize("language", [None, ""])
+async def test_mistral_requests_segment_timestamps(
+    audio_file, mock_verbose_httpx_clients, use_async, language
+):
+    model = MistralSpeechToTextModel(api_key="test-key")
+    model.client, model.async_client = mock_verbose_httpx_clients
+
+    response, data = await _sent_data(model, audio_file, use_async, language=language)
+
+    assert data["timestamp_granularities"] == "segment"
+    assert "language" not in data
+    assert len(response.segments) == 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.parametrize(
+    "model_name, both",
+    [
+        ("voxtral-mini-latest", False),
+        ("voxtral-small-latest", False),
+        ("voxtral-mini-2507", False),
+        ("voxtral-mini-2602", False),
+        ("voxtral-mini-transcribe-26-02", False),
+        ("some-future-model", False),
+        ("voxtral-mini-transcribe-3", True),
+        ("voxtral-mini-transcribe-3-0", True),
+        ("voxtral-small-transcribe-3", True),
+        ("voxtral-mini-transcribe-latest", True),
+        ("voxtral-mini-transcribe-4", True),
+    ],
+)
+async def test_mistral_timestamps_with_language(
+    audio_file, mock_httpx_clients, use_async, model_name, both
+):
+    """Before Transcribe 3, Mistral takes either timestamps or language, not both."""
+    model = MistralSpeechToTextModel(api_key="test-key", model_name=model_name)
+    model.client, model.async_client = mock_httpx_clients
+
+    _, data = await _sent_data(model, audio_file, use_async, language="fr")
+
+    assert data["language"] == "fr"
+    assert ("timestamp_granularities" in data) is both
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("use_async", [False, True])
+async def test_mistral_null_language_falls_back_to_the_pinned_one(
+    audio_file, mock_httpx_clients, mock_transcription_response, use_async
+):
+    mock_transcription_response["language"] = None
+    model = MistralSpeechToTextModel(api_key="test-key")
+    model.client, model.async_client = mock_httpx_clients
+
+    response, _ = await _sent_data(model, audio_file, use_async, language="fr")
+
+    assert response.language == "fr"
+
+
+def test_mistral_current_segment_fields_land_in_metadata(
+    audio_file, mock_httpx_clients, mock_transcription_response
+):
+    mock_transcription_response["segments"] = [
+        {"text": "Hi", "start": 0, "end": 1.5, "score": 0.0, "speaker_id": "speaker_1"}
+    ]
+    model = MistralSpeechToTextModel(api_key="test-key")
+    model.client, model.async_client = mock_httpx_clients
+
+    segment = model.transcribe(audio_file).segments[0]
+
+    assert segment.metadata == {"score": 0.0, "speaker_id": "speaker_1"}

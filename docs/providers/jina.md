@@ -521,20 +521,12 @@ reranker = AIFactory.create_reranker(
 
 ### LangChain Integration
 
-Convert to LangChain models:
+Convert the reranker to a LangChain compressor (Jina embeddings have no
+`to_langchain()`):
 
 ```python
 from esperanto.factory import AIFactory
 
-# Embedding model
-embedder = AIFactory.create_embedding("jina", "jina-embeddings-v3")
-langchain_embedder = embedder.to_langchain()
-
-# Use with LangChain
-from langchain.vectorstores import FAISS
-vectorstore = FAISS.from_texts(texts, langchain_embedder)
-
-# Reranker model
 reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 langchain_reranker = reranker.to_langchain()
 
