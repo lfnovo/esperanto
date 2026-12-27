@@ -37,7 +37,7 @@ An old bug found on the way: fix it here if it is small and of the same kind, ot
 - An OpenAI-compatible provider is a profile, unless it needs behaviour a profile cannot express ([D-007](decisions/D-007-provider-tiers.md)), and no provider SDK is added ([D-025](decisions/D-025-base-install-reaches-provider-apis.md)).
 - Transport, options and model differences follow [ARCHITECTURE.md](ARCHITECTURE.md), and a test checks the request that is sent, natively and, where it exists, through LangChain.
 - Bad input raises `ValueError` before the request; an API failure raises `RuntimeError`. No key appears in a message or log.
-- A public name, signature or default is deprecated before it changes ([D-023](decisions/D-023-deprecate-before-removing.md)).
+- A public name, signature or default argument value is deprecated before it changes ([D-023](decisions/D-023-deprecate-before-removing.md)).
 
 `__post_init__` calls `super().__post_init__()` first and `_create_http_clients()` last. A trap that belongs to one file is a comment in that file.
 

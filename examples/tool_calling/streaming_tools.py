@@ -172,7 +172,7 @@ def main():
     tools = create_tools()
     model = AIFactory.create_language(
         provider="openai",
-        model_name="gpt-4o-mini",
+        model_name="gpt-5.4-mini",
         config={"streaming": True},
     )
 

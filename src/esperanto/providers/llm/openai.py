@@ -504,7 +504,7 @@ class OpenAILanguageModel(LanguageModel):
 
     def _get_default_model(self) -> str:
         """Get the default model name."""
-        return "gpt-4o-mini"
+        return "gpt-5.4-mini"
 
     @property
     def provider(self) -> str:
