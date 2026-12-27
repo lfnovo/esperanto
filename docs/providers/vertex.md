@@ -109,8 +109,11 @@ embedder = VertexEmbeddingModel(
     vertex_location="us-east5"
 )
 
-# Text-to-speech (the project is read from VERTEX_PROJECT)
-tts = VertexTextToSpeechModel(model_name="default")
+# Text-to-speech (without vertex_project, the project is read from the environment)
+tts = VertexTextToSpeechModel(
+    model_name="default",
+    vertex_project="your-project-id"
+)
 ```
 
 ## Capabilities
