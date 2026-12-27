@@ -182,6 +182,19 @@ class TextToSpeechModel(HttpConnectionMixin, ABC):
             stacklevel=3,
         )
 
+    def _get_default_voice(self) -> Optional[str]:
+        """Return the default voice when none is passed, or None if voice is required."""
+        return None
+
+    def _resolve_voice(self, voice: Optional[str]) -> str:
+        """Resolve an omitted/None voice to the provider's default, or raise if required."""
+        if voice is None:
+            default = self._get_default_voice()
+            if default is not None:
+                return default
+            raise ValueError("Voice must be a non-empty string")
+        return voice
+
     def validate_parameters(
         self, text: str, voice: str, model: Optional[str] = None
     ) -> None:

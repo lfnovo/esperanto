@@ -175,6 +175,11 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Text-to-speech providers with a default voice (`openai` legacy and Realtime,
+  `azure`, `xai`, `minimax`, `openai-compatible`, `deepgram`, and `openrouter`)
+  now use their default voice when `voice=None` is passed, sync and async,
+  instead of raising `ValueError`. Providers whose signature requires `voice`
+  (`elevenlabs`, `google`, `mistral`, `vertex`) keep raising. (#518)
 - **`stream=True` streams on every LLM provider.** Every provider except Azure
   sent streaming requests with `client.post()`, which reads the whole body
   before returning, so all chunks arrived in one burst after the model had
