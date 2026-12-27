@@ -470,6 +470,10 @@ after a minor release with migration guidance.
   `<think></think>`, so the joined text had hundreds of blocks. It now equals
   the content of the same response without streaming. `delta.thinking` keeps the
   spaces of each piece, so the pieces can be joined. (#524)
+- Text-to-speech: `voice=None` now uses the default voice on `openai` (including
+  Realtime), `azure`, `xai`, `minimax` and `openai-compatible`, sync and async, as
+  `deepgram` and `openrouter` already did. It raised `ValueError`. Providers that
+  require `voice` (`elevenlabs`, `google`, `mistral`, `vertex`) still raise. (#518)
 
 ### Deprecated
 

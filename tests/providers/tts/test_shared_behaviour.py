@@ -96,14 +96,13 @@ def test_every_registered_provider_is_covered():
     assert registered - set(PROVIDERS) == set()
 
 
-@pytest.fixture(params=PROVIDERS)
-def provider(request, monkeypatch):
-    """A model wired to a fake transport, its voice, and the requests it sent."""
+def _build_provider(provider_name, monkeypatch):
+    """Build a model wired to a fake transport, its voice, and the requests it sent."""
     monkeypatch.setenv("VERTEX_PROJECT", "p")
     monkeypatch.setattr(VertexTextToSpeechModel, "_load_credentials", lambda self: None)
     monkeypatch.setattr(VertexTextToSpeechModel, "_get_access_token", lambda self: "t")
 
-    build, voice, wire = PROVIDERS[request.param]
+    build, voice, wire = PROVIDERS[provider_name]
     model = build()
     requests = []
 
@@ -114,7 +113,7 @@ def provider(request, monkeypatch):
     if wire is None:  # Realtime: a WebSocket session instead of HTTP
 
         def session(text, voice, options=None):
-            requests.append(text)
+            requests.append(f"{text} {voice}")
             return AUDIO
 
         async def asession(text, voice, options=None):
@@ -126,6 +125,12 @@ def provider(request, monkeypatch):
         model.client = httpx.Client(transport=httpx.MockTransport(handler))
         model.async_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
     return model, voice, requests
+
+
+@pytest.fixture(params=PROVIDERS)
+def provider(request, monkeypatch):
+    """A model wired to a fake transport, its voice, and the requests it sent."""
+    return _build_provider(request.param, monkeypatch)
 
 
 async def _generate(model, method, *args, **kwargs):
@@ -151,14 +156,44 @@ async def test_empty_voice_raises_value_error_before_any_request(provider, metho
     assert requests == []
 
 
+DEFAULT_VOICES = {
+    "azure": "alloy",
+    "deepgram": "aura-2-thalia-en",
+    "minimax": "English_Graceful_Lady",
+    "openai": "alloy",
+    "openai-realtime": "alloy",
+    "openai-compatible": "default",
+    "openrouter": "en-US-AvaNeural",
+    "xai": "eve",
+}
+
+
 @pytest.mark.parametrize("method", ["generate_speech", "agenerate_speech"])
-@pytest.mark.parametrize("provider", ["deepgram", "openrouter"], indirect=True)
+@pytest.mark.parametrize("provider_name,expected_voice", list(DEFAULT_VOICES.items()))
 @pytest.mark.parametrize("args", [(), (None,)], ids=["omitted", "none"])
-async def test_voice_not_given_uses_the_default(provider, method, args):
-    model, default_voice, requests = provider
+async def test_voice_not_given_uses_the_default(
+    request, monkeypatch, provider_name, expected_voice, method, args
+):
+    model, _, requests = _build_provider(provider_name, monkeypatch)
     await _generate(model, method, "Hello", *args)
     assert len(requests) == 1
-    assert default_voice in f"{requests[0].url} {requests[0].content.decode()}"
+    sent = (
+        requests[0]
+        if isinstance(requests[0], str)
+        else f"{requests[0].url} {requests[0].content.decode()}"
+    )
+    assert expected_voice in sent
+
+
+@pytest.mark.parametrize("method", ["generate_speech", "agenerate_speech"])
+@pytest.mark.parametrize(
+    "provider", ["elevenlabs", "google", "mistral", "vertex"], indirect=True
+)
+async def test_voice_none_raises_when_voice_is_required(provider, method):
+    model, _, requests = provider
+    with pytest.raises(ValueError, match="Voice must be a non-empty string"):
+        await _generate(model, method, "Hello", None)
+    assert requests == []
 
 
 @pytest.mark.parametrize("method", ["generate_speech", "agenerate_speech"])
