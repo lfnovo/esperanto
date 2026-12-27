@@ -352,6 +352,13 @@ Notes:
 - A response with empty content and no tool calls raises `EmptyCompletionError` (see [Empty Structured Responses](#empty-structured-responses-and-thinking-budgets)).
 - Anthropic strict tool-use schema enforcement (`tools[].strict`) is a separate feature and is not part of this v1 schema-output path.
 
+### Temperature Range
+Claude 4.x and older models accept a `temperature` from `0.0` to `1.0`, while
+some other providers go up to `2.0`. Esperanto sends the nearest accepted value, so
+`1.5` becomes `1.0` and `-0.5` becomes `0.0`, and emits a `UserWarning` with the
+original and the sent value. This applies to `chat_complete()`,
+`achat_complete()` and `to_langchain()`.
+
 ### Temperature and Top-P Priority
 Claude 4.x and older models reject requests that set both `temperature`
 and `top_p`, so Esperanto sends `temperature` when both are specified:

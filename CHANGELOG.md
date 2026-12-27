@@ -95,6 +95,11 @@ after a minor release with migration guidance.
   without the `openai/` prefix. OpenRouter and Azure also warn when LangChain
   itself removes the `temperature` passed on by `to_langchain()`, as it does for
   `gpt-5`. The request itself does not change. (#489)
+- **Claude 4.x warns when it changes `temperature`.** Claude 4.x and older
+  models accept `0.0` to `1.0`, so Esperanto sends `1.5` as `1.0` and `-0.5` as
+  `0.0`. It now emits a `UserWarning` with the original and the sent value, in
+  `chat_complete()`, `achat_complete()` and `to_langchain()`. The request itself
+  does not change. (#501)
 
 ### Added
 

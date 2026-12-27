@@ -1,4 +1,5 @@
 import os
+import re
 import warnings
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -2094,3 +2095,63 @@ def test_claude_5_to_langchain_non_default_top_p_warnings():
             UserWarning, match=r"dropping temperature=0\.3 and top_p=0\.5 and"
         ):
             both.to_langchain()
+
+
+async def _sent_sampling(model, path, **call):
+    """Run one call on the given path; return the sampling values it sends."""
+    if path == "langchain":
+        chat = model.to_langchain()
+        return {"temperature": chat.temperature, "top_p": chat.top_p}
+    if path.startswith("async"):
+        client = model.async_client
+        await model.achat_complete(MESSAGES, stream=path.endswith("stream"), **call)
+    else:
+        client = model.client
+        model.chat_complete(MESSAGES, stream=path.endswith("stream"), **call)
+    payload = client.post.call_args.kwargs["json"]
+    return {name: payload.get(name) for name in ("temperature", "top_p")}
+
+
+CLAMP_PATHS = ["sync", "async", "sync-stream", "async-stream", "langchain"]
+
+
+@pytest.mark.parametrize("path", CLAMP_PATHS)
+@pytest.mark.parametrize("value, sent", [(1.5, 1.0), (2, 1.0), (-0.5, 0.0)])
+async def test_clamped_temperature_warns_with_both_values(path, value, sent):
+    model = _sampling_model("claude-haiku-4-5-20251001", temperature=value)
+    with pytest.warns(
+        UserWarning, match=re.escape(f"changing temperature={value} to {sent}.")
+    ) as record:
+        sampling = await _sent_sampling(model, path)
+    assert sampling["temperature"] == sent
+    assert len(record) == 1
+    assert "claude-haiku-4-5-20251001" in str(record[0].message)
+    assert record[0].filename == __file__
+
+
+@pytest.mark.parametrize("path", CLAMP_PATHS[:-1])
+async def test_clamped_call_temperature_warns(path):
+    model = _sampling_model("claude-haiku-4-5-20251001", temperature=0.5)
+    with pytest.warns(UserWarning, match=r"changing temperature=1\.5 to 1\.0\."):
+        sampling = await _sent_sampling(model, path, temperature=1.5)
+    assert sampling["temperature"] == 1.0
+
+
+@pytest.mark.filterwarnings("error::UserWarning")
+@pytest.mark.parametrize("path", CLAMP_PATHS)
+@pytest.mark.parametrize("value", [0, 0.0, 0.7, 1, 1.0, None])
+async def test_temperature_in_range_is_quiet(path, value):
+    model = _sampling_model("claude-haiku-4-5-20251001", temperature=value)
+    assert (await _sent_sampling(model, path))["temperature"] == value
+
+
+@pytest.mark.parametrize("path", CLAMP_PATHS)
+async def test_clamped_temperature_and_dropped_top_p_both_warn(path):
+    model = _sampling_model("claude-haiku-4-5-20251001", temperature=1.5, top_p=0.5)
+    with pytest.warns(UserWarning) as record:
+        sampling = await _sent_sampling(model, path)
+    assert sampling == {"temperature": 1.0, "top_p": None}
+    messages = [str(w.message) for w in record]
+    assert len(messages) == 2
+    assert "changing temperature=1.5 to 1.0." in messages[0]
+    assert "dropping top_p=0.5 and sending temperature=1.0." in messages[1]
