@@ -223,6 +223,28 @@ async def stream_async():
 asyncio.run(stream_async())
 ```
 
+**Example - Reasoning Models:**
+
+Models such as `qwen3.5` send their reasoning before the answer. Esperanto puts it
+at the start of `content`, in one `<think>…</think>` block, with and without
+streaming. In a stream the block spans many chunks: use `delta.thinking` to tell
+reasoning from the answer as it arrives, and `Message` to split the joined text:
+
+```python
+from esperanto.common_types import Message
+
+content = ""
+for chunk in model.chat_complete(messages, stream=True):
+    delta = chunk.choices[0].delta
+    content += delta.content
+    if delta.thinking:
+        print(delta.thinking, end="", flush=True)
+
+message = Message(content=content)
+print(message.thinking)         # the whole reasoning
+print(message.cleaned_content)  # only the answer
+```
+
 **Example - Code Generation:**
 
 ```python

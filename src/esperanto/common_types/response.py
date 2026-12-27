@@ -3,7 +3,7 @@
 import re
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 
 # Regex pattern to match <think>...</think> blocks (including multiline)
 _THINK_PATTERN = re.compile(r"<think>(.*?)</think>", re.DOTALL)
@@ -212,9 +212,48 @@ class Message(BaseModel):
 
 
 class DeltaMessage(Message):
-    """A delta message in a streaming chat completion."""
+    """A delta message in a streaming chat completion.
 
-    pass
+    A ``<think>`` block may span many deltas, so one delta can hold reasoning
+    without holding both tags. A provider that receives reasoning in a separate
+    field builds the delta with ``_from_parts()``, so ``thinking`` and
+    ``cleaned_content`` do not depend on finding the tags.
+    """
+
+    _thinking: Optional[str] = PrivateAttr(default=None)
+    _answer: Optional[str] = PrivateAttr(default=None)
+
+    @classmethod
+    def _from_parts(
+        cls, *, thinking: Optional[str], answer: str, **fields: Any
+    ) -> "DeltaMessage":
+        """Build a delta whose reasoning and answer are already separated."""
+        delta = cls(**fields)
+        delta._thinking = thinking or None
+        delta._answer = answer
+        return delta
+
+    @property
+    def thinking(self) -> Optional[str]:
+        """Reasoning in this delta, or None.
+
+        When the provider sends reasoning in a separate field, this is the piece
+        exactly as it was sent, so the pieces can be joined.
+        """
+        if self._answer is not None:
+            return self._thinking
+        return super().thinking
+
+    @property
+    def cleaned_content(self) -> str:
+        """This delta's content without reasoning, stripped of outer whitespace.
+
+        To get the whole answer, join the ``content`` of every delta and read
+        ``Message(content=joined).cleaned_content``.
+        """
+        if self._answer is not None:
+            return self._answer.strip()
+        return super().cleaned_content
 
 
 class Choice(BaseModel):

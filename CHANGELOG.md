@@ -428,6 +428,11 @@ after a minor release with migration guidance.
   `GOOGLE_VERTEX_BASE_URL`, which the native calls never read, no longer
   redirects only the converted model. To use another endpoint, set `base_url`.
   (#502)
+- Ollama streams the reasoning of a thinking model as one `<think>` block.
+  Every piece used to arrive in `delta.content` inside its own
+  `<think></think>`, so the joined text had hundreds of blocks. It now equals
+  the content of the same response without streaming. `delta.thinking` keeps the
+  spaces of each piece, so the pieces can be joined. (#524)
 
 ### Deprecated
 
