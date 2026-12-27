@@ -6,6 +6,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     AsyncGenerator,
+    Callable,
     Dict,
     Generator,
     List,
@@ -47,6 +48,33 @@ def _tool_call_metadata(tool_call: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if isinstance(signature, str) and signature:
         return {"thought_signature": signature}
     return None
+
+
+class _CallNumbering:
+    """Number the tool calls of one streamed choice that come without ``index``."""
+
+    def __init__(self) -> None:
+        self.last: Optional[int] = None
+        self._last_id: Optional[str] = None
+        self._next = 0
+
+    def number(self, call: Dict[str, Any]) -> Dict[str, Any]:
+        call_id = call.get("id")
+        index = call.get("index")
+        if index is None:
+            index = self._next
+            # The same id again, or neither id nor name: more of the previous call.
+            # Some endpoints leave the id empty, and then the name starts a call.
+            named = bool((call.get("function") or {}).get("name"))
+            continues = call_id == self._last_id if call_id else not named
+            if self.last is not None and continues:
+                index = self.last
+        index = int(index)
+        call = {**call, "index": index}
+        self.last = index
+        self._last_id = call_id or self._last_id
+        self._next = max(self._next, index + 1)
+        return call
 
 
 @dataclass
@@ -276,6 +304,33 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             model=model,
         )
 
+    def _stream_normalizer(self) -> Callable[[Dict[str, Any]], "ChatCompletionChunk"]:
+        """Return a per-stream normalizer that fills in what some endpoints leave out.
+
+        Gemini's endpoint sends whole tool calls without ``index`` and ends with
+        ``stop``. Without the index, a caller cannot tell parallel calls apart.
+        """
+        numberings: Dict[int, _CallNumbering] = {}
+
+        def normalize(chunk_data: Dict[str, Any]) -> "ChatCompletionChunk":
+            choices = []
+            for choice in chunk_data.get("choices") or []:
+                numbering = numberings.setdefault(choice.get("index") or 0, _CallNumbering())
+                delta = choice.get("delta") or {}
+                calls = [numbering.number(tc) for tc in delta.get("tool_calls") or []]
+                if calls:
+                    choice = {**choice, "delta": {**delta, "tool_calls": calls}}
+                if (
+                    choice.get("finish_reason") == "stop"
+                    and numbering.last is not None
+                    and self._serves_gemini()
+                ):
+                    choice = {**choice, "finish_reason": "tool_calls"}
+                choices.append(choice)
+            return self._normalize_chunk({**chunk_data, "choices": choices})
+
+        return normalize
+
     def _get_api_kwargs(
         self,
         resolved_structured: Optional[ResolvedStructuredOutput] = None,
@@ -400,7 +455,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
                 f"{self.base_url}/chat/completions",
                 headers=self._get_headers(),
                 json=payload,
-                normalize=self._normalize_chunk,
+                normalize=self._stream_normalizer(),
             )
 
         response = self.client.post(
@@ -564,7 +619,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
                 f"{self.base_url}/chat/completions",
                 headers=self._get_headers(),
                 json=payload,
-                normalize=self._normalize_chunk,
+                normalize=self._stream_normalizer(),
             )
 
         response = await self.async_client.post(

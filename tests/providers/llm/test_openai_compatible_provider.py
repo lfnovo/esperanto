@@ -1087,3 +1087,77 @@ def test_malformed_signature_rejected_only_when_it_would_be_sent():
     with pytest.raises(ValueError, match="thought_signature"):
         _compatible("gemini-3.8-flash").chat_complete(history)
     assert "metadata" not in _compatible("llama-3")._normalize_tool_calls(history)[0]["tool_calls"][0]
+
+
+# Streams that leave out the index of the tool calls
+
+
+def _stream_calls(model, deltas, finish_reason="stop"):
+    normalize = model._stream_normalizer()
+    chunks = [
+        normalize({"choices": [{"index": 0, "delta": {"tool_calls": calls}}]}) for calls in deltas
+    ]
+    last = normalize({"choices": [{"index": 0, "delta": {}, "finish_reason": finish_reason}]})
+    calls = [c for chunk in chunks for c in chunk.choices[0].delta.tool_calls or []]
+    return [c.index for c in calls], last.choices[0].finish_reason
+
+
+def _delta(call_id=None, index=None, **function):
+    call = {"id": call_id, "index": index, "function": function}
+    return {key: value for key, value in call.items() if value is not None}
+
+
+@pytest.mark.parametrize(
+    "deltas, indexes",
+    [
+        ([[_delta("a", name="f")], [_delta("b", name="f")]], [0, 1]),
+        ([[_delta("a", name="f"), _delta("b", name="f")]], [0, 1]),
+        ([[_delta("a", name="f")], [_delta(arguments="{}")], [_delta("b", name="f")]], [0, 0, 1]),
+        ([[_delta("a", name="f")], [_delta("a", arguments="{}")]], [0, 0]),
+        ([[_delta("a", 0)], [_delta(index=0)], [_delta("b", 1)], [_delta(index=0)]], [0, 0, 1, 0]),
+        ([[_delta("a", 2)], [_delta("b")]], [2, 3]),
+        ([[_delta(arguments="{}")]], [0]),
+        # Whole calls with an empty or missing id
+        ([[_delta("", name="f")], [_delta("", name="f")]], [0, 1]),
+        ([[_delta(name="f"), _delta(name="g")]], [0, 1]),
+        ([[_delta("", name="f")], [_delta("", arguments="{}")], [_delta("", name="g")]], [0, 0, 1]),
+        # An index sent as text
+        ([[_delta("a", "0")], [_delta("b", "1")], [_delta("c")]], [0, 1, 2]),
+    ],
+)
+def test_calls_without_index_are_numbered(deltas, indexes):
+    assert _stream_calls(_compatible("gemini-3.8-flash"), deltas) == (indexes, "tool_calls")
+
+
+def test_numbering_restarts_on_each_stream_and_choice():
+    model = _compatible("gemini-3.8-flash")
+    for _ in range(2):
+        assert _stream_calls(model, [[_delta("a")], [_delta("b")]])[0] == [0, 1]
+    choices = [{"index": i, "delta": {"tool_calls": [_delta(f"c{i}")]}} for i in range(2)]
+    chunk = model._stream_normalizer()({"choices": choices})
+    assert [c.delta.tool_calls[0].index for c in chunk.choices] == [0, 0]
+
+
+@pytest.mark.parametrize(
+    "model_name, deltas, sent, expected",
+    [
+        ("gemini-3.8-flash", [[_delta("a")]], "length", "length"),
+        ("gemini-3.8-flash", [], "stop", "stop"),
+        # OpenAI itself ends with "stop" when the caller forces one function
+        ("llama-3", [[_delta("a")]], "stop", "stop"),
+    ],
+)
+def test_finish_reason_changes_only_for_gemini_calls(model_name, deltas, sent, expected):
+    assert _stream_calls(_compatible(model_name), deltas, sent)[1] == expected
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+async def test_stream_sends_numbered_calls(use_async):
+    sent = [_signed_call(0, "SIG"), _signed_call(1)]
+    for call in sent:
+        del call["index"]
+    calls, _ = await _exchange(
+        _compatible("gemini-3.8-flash"), [{"role": "user", "content": "hi"}], sent, use_async, True
+    )
+    assert [c.index for c in calls] == [0, 1]
+    assert calls[0].metadata == {"thought_signature": "SIG"}
