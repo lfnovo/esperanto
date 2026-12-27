@@ -83,6 +83,33 @@ async def stream_async():
 asyncio.run(stream_async())
 ```
 
+Every provider yields each chunk as soon as the server sends it. The request is
+sent and its status checked before `chat_complete()` / `achat_complete()`
+returns, so an HTTP error such as an invalid API key raises `RuntimeError` from
+the call, with the same message as a non-streaming call. Wrap the call in `try`
+to handle it. All chunks of one stream share the same `id`.
+
+If the provider reports an error after the stream has started, the chunks that
+came before it still arrive, and then the iterator raises `RuntimeError` with
+the provider's message. Handle errors around the loop too, so a cut answer is
+not taken for a complete one. A stream that ends without any event raises too.
+
+The HTTP response is open from the moment the call returns. It is closed when
+the stream ends, when it raises, or when you close the iterator. Keep the model
+open while you iterate: closing it, or leaving its `with` block, closes the
+connection and the next read fails. To stop early, close the iterator
+explicitly instead of relying on garbage collection:
+
+```python
+stream = model.chat_complete(messages, stream=True)
+try:
+    for chunk in stream:
+        if should_stop(chunk):
+            break
+finally:
+    stream.close()  # async: await stream.aclose()
+```
+
 ## Parameters
 
 ### Common Parameters

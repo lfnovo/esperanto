@@ -70,6 +70,12 @@ async def _provider(monkeypatch, modality, credentials):
             body = {"predictions": [{"embeddings": {"values": [0.1]}} for _ in inputs]}
         else:
             body = {"audioContent": base64.b64encode(b"audio").decode()}
+        if request.url.path.endswith(":streamGenerateContent"):
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/event-stream"},
+                text=f"data: {json.dumps(body)}\r\n\r\n",
+            )
         return httpx.Response(200, json=body)
 
     await model.async_client.aclose()

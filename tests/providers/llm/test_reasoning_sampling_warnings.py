@@ -16,6 +16,8 @@ from esperanto.providers.llm.openai import OpenAILanguageModel
 from esperanto.providers.llm.openai_compatible import OpenAICompatibleLanguageModel
 from esperanto.providers.llm.openrouter import OpenRouterLanguageModel
 
+from .fake_stream import openai_events
+
 MESSAGES = [{"role": "user", "content": "Hi"}]
 NATIVE = ["sync", "async", "sync-stream", "async-stream"]
 # OpenRouter's to_langchain() hands sampling parameters to LangChain, tested at the end.
@@ -71,7 +73,7 @@ def make_model(provider, name="gpt-5", handler=None, **kwargs):
         if handler:
             return handler(payload)
         if payload["stream"]:
-            return httpx.Response(200, text="data: [DONE]\n\n")
+            return httpx.Response(200, content=b"".join(openai_events(["ok"])))
         return httpx.Response(200, json=COMPLETION)
 
     transport = httpx.MockTransport(respond)

@@ -17,6 +17,8 @@ from esperanto.common_types.exceptions import (
 )
 from esperanto.providers.llm.google import GoogleLanguageModel
 
+from .fake_stream import serve
+
 
 @pytest.fixture
 def mock_google_chat_response():
@@ -292,15 +294,20 @@ class TestGoogleProviderBasic:
 
 
 class TestStreaming:
-    def test_chat_complete_streaming(self, google_model):
+    def test_chat_complete_streaming(self, google_model, mock_google_chat_stream_chunks):
+        server = serve(google_model, [line + "\r\n\r\n" for line in mock_google_chat_stream_chunks])
         messages = [{"role": "user", "content": "Hello!"}]
         chunks = list(google_model.chat_complete(messages, stream=True))
+        url = str(server.request.url)
+        assert ":streamGenerateContent?" in url and "alt=sse" in url
+        assert len({chunk.id for chunk in chunks}) == 1
         assert len(chunks) == 3
         assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
         assert chunks[-1].choices[0].finish_reason == "stop"
 
     @pytest.mark.asyncio
-    async def test_achat_complete_streaming(self, google_model):
+    async def test_achat_complete_streaming(self, google_model, mock_google_chat_stream_chunks):
+        serve(google_model, [line + "\r\n\r\n" for line in mock_google_chat_stream_chunks])
         messages = [{"role": "user", "content": "Hello!"}]
         stream = await google_model.achat_complete(messages, stream=True)
         chunks = [chunk async for chunk in stream]
@@ -829,23 +836,18 @@ class TestStreamingWithTools:
         """Test streaming chat_complete with tools."""
         model = GoogleLanguageModel(api_key="test-key", model_name="gemini-2.0-flash")
 
-        client = Mock()
-        response = Mock()
-        response.status_code = 200
-        response.iter_text.return_value = mock_google_stream_with_tool_call
-        client.post.return_value = response
-        model.client = client
+        server = serve(model, [line + "\n\n" for line in mock_google_stream_with_tool_call])
 
         messages = [{"role": "user", "content": "What's the weather?"}]
         result = model.chat_complete(messages, tools=sample_tools, stream=True)
 
         chunks = list(result)
-        assert len(chunks) > 0
+        assert len(chunks) == 1
+        assert chunks[0].choices[0].delta.tool_calls[0].function.name == "get_weather"
+        assert chunks[0].choices[0].finish_reason == "tool_calls"
 
         # Check that tools were included in payload
-        call_args = client.post.call_args
-        json_payload = call_args[1]["json"]
-        assert "tools" in json_payload
+        assert "tools" in server.payload
 
 
 class TestErrorHandling:

@@ -17,6 +17,8 @@ from esperanto.common_types import (
 )
 from esperanto.providers.llm.azure import AzureLanguageModel
 
+from .fake_stream import SSE_DONE, serve, sse
+
 # --- Fixtures ---
 
 @pytest.fixture
@@ -179,31 +181,19 @@ async def test_achat_complete_non_streaming(azure_model):
 
 def test_chat_complete_streaming(azure_model):
     messages = [{"role": "user", "content": "Stream Azure hello!"}]
+    server = serve(azure_model, [
+        sse({"id": "chatcmpl-stream-test", "choices": [], "created": 1677652290, "model": "gpt-35-turbo"}),
+        sse({"id": "chatcmpl-stream-test", "choices": [{"index": 0, "delta": {"content": "Hello ", "role": "assistant"}, "finish_reason": None}], "created": 1677652290, "model": "gpt-35-turbo"}),
+        SSE_DONE,
+    ])
 
-    # Mock streaming response using httpx SSE format
-    mock_stream_response = MagicMock()
-    mock_stream_response.status_code = 200
-    mock_stream_response.iter_text.return_value = [
-        'data: {"id":"chatcmpl-stream-test","choices":[{"index":0,"delta":{"content":"Hello ","role":"assistant"},"finish_reason":null}],"created":1677652290,"model":"gpt-35-turbo"}\n\n',
-        'data: [DONE]\n\n'
-    ]
+    responses = list(azure_model.chat_complete(messages, stream=True))
 
-    # Mock the stream context manager
-    mock_stream_context = MagicMock()
-    mock_stream_context.__enter__.return_value = mock_stream_response
-    mock_stream_context.__exit__.return_value = None
-    azure_model.client.stream.return_value = mock_stream_context
+    assert server.request.method == "POST"
+    assert "deployments/test-deployment/chat/completions" in str(server.request.url)
+    assert server.payload["stream"] is True
 
-    response_gen = azure_model.chat_complete(messages, stream=True)
-    responses = list(response_gen)
-
-    azure_model.client.stream.assert_called_once()
-    call_args = azure_model.client.stream.call_args
-
-    # Check it was called with POST and correct URL
-    assert call_args[0][0] == "POST"
-    assert "deployments/test-deployment/chat/completions" in call_args[0][1]
-
+    # The metadata-only chunk (empty choices) is skipped.
     assert len(responses) == 1
     chunk = responses[0]
     assert isinstance(chunk, ChatCompletionChunk)
@@ -214,32 +204,16 @@ def test_chat_complete_streaming(azure_model):
 @pytest.mark.asyncio
 async def test_achat_complete_streaming(azure_model):
     messages = [{"role": "user", "content": "Stream async Azure hello!"}]
-
-    # Mock async streaming response using httpx SSE format
-    mock_stream_response = MagicMock()
-    mock_stream_response.status_code = 200
-
-    async def mock_aiter_text():
-        yield 'data: {"id":"chatcmpl-asyncstream-test","choices":[{"index":0,"delta":{"content":"Async Hello ","role":"assistant"},"finish_reason":null}],"created":1677652291,"model":"gpt-35-turbo"}\n\n'
-        yield 'data: [DONE]\n\n'
-
-    mock_stream_response.aiter_text.return_value = mock_aiter_text()
-
-    # Mock the async stream context manager
-    mock_stream_context = MagicMock()
-    mock_stream_context.__aenter__ = AsyncMock(return_value=mock_stream_response)
-    mock_stream_context.__aexit__ = AsyncMock(return_value=None)
-    azure_model.async_client.stream.return_value = mock_stream_context
+    server = serve(azure_model, [
+        sse({"id": "chatcmpl-asyncstream-test", "choices": [{"index": 0, "delta": {"content": "Async Hello ", "role": "assistant"}, "finish_reason": None}], "created": 1677652291, "model": "gpt-35-turbo"}),
+        SSE_DONE,
+    ])
 
     response_gen = await azure_model.achat_complete(messages, stream=True)
     responses = [chunk async for chunk in response_gen]
 
-    azure_model.async_client.stream.assert_called_once()
-    call_args = azure_model.async_client.stream.call_args
-
-    # Check it was called with POST and correct URL
-    assert call_args[0][0] == "POST"
-    assert "deployments/test-deployment/chat/completions" in call_args[0][1]
+    assert server.request.method == "POST"
+    assert "deployments/test-deployment/chat/completions" in str(server.request.url)
 
     assert len(responses) == 1
     chunk = responses[0]

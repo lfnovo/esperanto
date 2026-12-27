@@ -17,6 +17,8 @@ from esperanto.common_types.exceptions import (
 )
 from esperanto.providers.llm.vertex import VertexLanguageModel
 
+from .fake_stream import gemini_events, serve, sse, texts_of
+
 
 @pytest.fixture
 def mock_vertex_chat_response():
@@ -829,23 +831,44 @@ class TestStreamingWithTools:
         with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}):
             model = VertexLanguageModel(model_name="gemini-2.0-flash")
 
-            client = Mock()
-            response = Mock()
-            response.status_code = 200
-            response.json.return_value = mock_vertex_tool_call_response
-            client.post.return_value = response
-            model.client = client
+            server = serve(model, [sse(mock_vertex_tool_call_response, newline="\r\n")])
 
             messages = [{"role": "user", "content": "What's the weather?"}]
             result = model.chat_complete(messages, tools=sample_tools, stream=True)
 
             chunks = list(result)
-            assert len(chunks) > 0
+            assert len(chunks) == 1
+            assert chunks[0].choices[0].delta.tool_calls
 
+            assert str(server.request.url).endswith(":streamGenerateContent?alt=sse")
+            assert server.request.headers["authorization"].startswith("Bearer ")
             # Check that tools were included in payload
-            call_args = client.post.call_args
-            json_payload = call_args[1]["json"]
-            assert "tools" in json_payload
+            assert "tools" in server.payload
+
+    def test_streaming_yields_one_chunk_per_event(self, mock_gcloud_auth):
+        with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}):
+            model = VertexLanguageModel(model_name="gemini-2.0-flash")
+            server = serve(model, gemini_events(["Hel", "lo"]))
+
+            stream = model.chat_complete([{"role": "user", "content": "Hi"}], stream=True)
+            first = next(stream)
+            assert first.choices[0].delta.content == "Hel"
+            assert not server.stream.finished
+
+            rest = list(stream)
+            assert [c.choices[0].delta.content for c in rest[:-1]] == ["lo"]
+            assert rest[-1].choices[0].finish_reason == "stop"
+            assert len({c.id for c in [first, *rest]}) == 1
+
+    async def test_async_streaming_yields_one_chunk_per_event(self, mock_gcloud_auth):
+        with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}):
+            model = VertexLanguageModel(model_name="gemini-2.0-flash")
+            server = serve(model, gemini_events(["Hel", "lo"]))
+
+            stream = await model.achat_complete([{"role": "user", "content": "Hi"}], stream=True)
+            chunks = [c async for c in stream]
+            assert texts_of(chunks) == ["Hel", "lo"]
+            assert str(server.request.url).endswith(":streamGenerateContent?alt=sse")
 
 
 class TestErrorHandling:

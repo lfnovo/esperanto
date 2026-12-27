@@ -12,6 +12,8 @@ from esperanto.common_types import (
 )
 from esperanto.providers.llm.mistral import MistralLanguageModel
 
+from .fake_stream import serve
+
 
 @pytest.fixture
 def mock_httpx_response():
@@ -548,10 +550,7 @@ def test_magistral_list_content_without_text_chunks_is_empty(mistral_model):
 
 
 def test_magistral_list_content_streaming(mistral_model):
-    stream_response = Mock()
-    stream_response.status_code = 200
-    stream_response.iter_text.return_value = iter([_magistral_sse_lines()])
-    mistral_model.client.post = Mock(return_value=stream_response)
+    serve(mistral_model, [_magistral_sse_lines()])
 
     chunks = list(mistral_model.chat_complete([{"role": "user", "content": "Capital?"}], stream=True))
     deltas = [c.choices[0].delta.content for c in chunks]
@@ -561,13 +560,7 @@ def test_magistral_list_content_streaming(mistral_model):
 
 @pytest.mark.asyncio
 async def test_magistral_list_content_streaming_async(mistral_model):
-    async def aiter_text():
-        yield _magistral_sse_lines()
-
-    stream_response = Mock()
-    stream_response.status_code = 200
-    stream_response.aiter_text = aiter_text
-    mistral_model.async_client.post = AsyncMock(return_value=stream_response)
+    serve(mistral_model, [_magistral_sse_lines()])
 
     stream = await mistral_model.achat_complete([{"role": "user", "content": "Capital?"}], stream=True)
     deltas = [c.choices[0].delta.content async for c in stream]
