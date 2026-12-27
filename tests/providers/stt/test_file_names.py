@@ -22,6 +22,17 @@ def _azure_env(monkeypatch):
     monkeypatch.setenv("AZURE_OPENAI_API_VERSION", "2024-06-01")
 
 
+def _create(provider, handler):
+    model = AIFactory.create_speech_to_text(
+        provider,
+        "whisper-1",
+        {"api_key": "test-key", "base_url": "https://stt.example.com/v1"},
+    )
+    model.client = httpx.Client(transport=httpx.MockTransport(handler))
+    model.async_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return model
+
+
 async def _transcribe(provider, path, as_file_object):
     """Transcribe ``path`` sync and async, and return the two requests sent."""
     requests = []
@@ -38,13 +49,7 @@ async def _transcribe(provider, path, as_file_object):
             },
         )
 
-    model = AIFactory.create_speech_to_text(
-        provider,
-        "whisper-1",
-        {"api_key": "test-key", "base_url": "https://stt.example.com/v1"},
-    )
-    model.client = httpx.Client(transport=httpx.MockTransport(handler))
-    model.async_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    model = _create(provider, handler)
 
     if as_file_object:
         with open(path, "rb") as audio:
@@ -106,8 +111,16 @@ async def test_google_still_rejects_an_unsupported_extension(as_file_object, tmp
     path = tmp_path / "notes.txt"
     path.write_bytes(b"not audio")
 
+    model = _create("google", lambda request: pytest.fail("a request was sent"))
+    audio = io.BytesIO(b"not audio")
+    audio.name = str(path)
+    source = audio if as_file_object else str(path)
+
     with pytest.raises(ValueError, match="Unsupported audio format: .txt"):
-        await _transcribe("google", path, as_file_object)
+        model.transcribe(source)
+    audio.seek(0)
+    with pytest.raises(ValueError, match="Unsupported audio format: .txt"):
+        await model.atranscribe(source)
 
 
 @pytest.mark.parametrize(
