@@ -112,7 +112,7 @@ def main():
     # Create model
     model = AIFactory.create_language(
         provider="google",
-        model_name="gemini-2.0-flash",
+        model_name="gemini-3.5-flash-lite",
     )
 
     # Example 1: Basic tool call

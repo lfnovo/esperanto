@@ -15,14 +15,19 @@ after a minor release with migration guidance.
 
 ### Changed
 
+- **Google language and speech-to-text models default to
+  `gemini-3.5-flash-lite`.** Google shut down the old default,
+  `gemini-2.5-flash`, on 2026-12-01 and already answers it with
+  `gemini-3.5-flash-lite`, so the model that answers does not change. The name in
+  `response.model` does. The speech-to-text model list names current models. (#527)
 - **Vertex language models default to `gemini-3.8-flash` in the `global`
   location.** Google retired the old default, `gemini-2.5-flash`, and
   answered "not found" for its replacement in the old default location,
   `us-central1`. Requests with no location now go to `global`, also when you
   name a model, and you cannot control which region processes them. If that
-  matters, set `vertex_location` or `VERTEX_LOCATION`. If you already set a location but no model, check that it
-  serves `gemini-3.8-flash`, or name a model that it does serve. Embeddings
-  still default to `us-central1`. (#520)
+  matters, set `vertex_location` or `VERTEX_LOCATION`. If you already set a
+  location but no model, check that it serves `gemini-3.8-flash`, or name a
+  model that it does serve. Embeddings still default to `us-central1`. (#520)
 - **`to_langchain()` for Google and Vertex requires
   `langchain-google-genai>=4.3.0`.** The adapters set `api_version`, a field
   that 4.2.x silently ignores, which would send requests to the wrong path.
@@ -194,6 +199,14 @@ after a minor release with migration guidance.
 - Google and Vertex streaming: tool calls that arrive in separate chunks have
   different `index` values. All of them could have the same one, so code that joins
   chunks by `index` merged the calls. (#522)
+- **Static model lists name current models.** Anthropic adds Claude Opus 5.6,
+  Sonnet 5.6 and Haiku 5.5 and drops `claude-sonnet-4-5-20250929`, retired on
+  2026-11-30. The Vertex list, and the list Google falls back to when the API
+  does not answer, replace the retired Gemini 2.5 and 1.x models with
+  `gemini-3.8-flash` and `gemini-3.5-flash-lite`. (#458)
+- **Forced tool choice on Claude Opus 5.6 and Sonnet 5.6.** Both reject it, so
+  `tool_choice="required"` or a specific tool now falls back to `"auto"` with a
+  `UserWarning` instead of failing with a 400. (#458)
 - **`stream=True` streams on every LLM provider.** Every provider except Azure
   sent streaming requests with `client.post()`, which reads the whole body
   before returning, so all chunks arrived in one burst after the model had
@@ -430,7 +443,7 @@ after a minor release with migration guidance.
   one without a name; Google used to raise `ValueError`. (#503)
 - Vertex AI language and embedding models use the endpoint Google documents for
   the location: `global` works instead of returning 404, and `us` and `eu` use
-  the multi-region hosts. An empty `VERTEX_LOCATION` means `us-central1`. (#502)
+  the multi-region hosts. An empty `VERTEX_LOCATION` counts as not set. (#502)
 - Vertex embedding honours `vertex_project` and `vertex_location` in `config`, as
   the language model does. Through the factory both were ignored, so requests
   could go to another project or region than the one configured. (#502)
@@ -439,6 +452,11 @@ after a minor release with migration guidance.
   `GOOGLE_VERTEX_BASE_URL`, which the native calls never read, no longer
   redirects only the converted model. To use another endpoint, set `base_url`.
   (#502)
+- Ollama streams the reasoning of a thinking model as one `<think>` block.
+  Every piece used to arrive in `delta.content` inside its own
+  `<think></think>`, so the joined text had hundreds of blocks. It now equals
+  the content of the same response without streaming. `delta.thinking` keeps the
+  spaces of each piece, so the pieces can be joined. (#524)
 
 ### Deprecated
 

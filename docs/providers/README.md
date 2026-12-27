@@ -214,7 +214,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 |----------|-----------|-----------|--------------|-------------|
 | [OpenAI](./openai.md) | ✅ | ✅ | ✅ | 128K-200K |
 | [Anthropic](./anthropic.md) | ✅ | ✅ | ✅ | 200K-1M |
-| [Google](./google.md) | ✅ | ✅ | ✅ | 2M (Gemini 1.5) |
+| [Google](./google.md) | ✅ | ✅ | ✅ | 1M |
 | [Azure](./azure.md) | ✅ | ✅ | ✅ | 128K-200K |
 | [Groq](./groq.md) | ✅ | ✅ | ✅ | Model-dependent (128K on GPT-OSS) |
 | [Mistral](./mistral.md) | ✅ | ✅ | ✅ | 128K |

@@ -109,7 +109,7 @@ class TestGoogleSpeechToTextModel:
         """Test default model name."""
         with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key"}):
             model = GoogleSpeechToTextModel()
-            assert model._get_default_model() == "gemini-2.5-flash"
+            assert model._get_default_model() == "gemini-3.5-flash-lite"
 
     def test_provider_property(self):
         """Test provider property returns 'google'."""
@@ -122,10 +122,10 @@ class TestGoogleSpeechToTextModel:
         with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key"}):
             model = GoogleSpeechToTextModel()
             models = model._get_models()
-            assert len(models) >= 1
-            assert any(m.id == "gemini-2.5-flash" for m in models)
-            # gemini-2.0-flash was retired by Google — never advertise it.
-            assert not any(m.id == "gemini-2.0-flash" for m in models)
+            assert {m.id: m.context_window for m in models} == {
+                "gemini-3.5-flash-lite": 1_048_576,
+                "gemini-3.8-flash": 1_048_576,
+            }
             assert all(m.owned_by == "Google" for m in models)
 
     def test_get_mime_type_mp3(self):
@@ -219,7 +219,8 @@ class TestGoogleSpeechToTextModel:
 
             assert isinstance(response, TranscriptionResponse)
             assert response.text == "This is a test transcription from Gemini"
-            assert response.model == "gemini-2.5-flash"
+            assert response.model == "gemini-3.5-flash-lite"
+            assert "/models/gemini-3.5-flash-lite:generateContent" in client.post.call_args[0][0]
 
             # Verify HTTP call was made
             assert client.post.called
@@ -308,7 +309,8 @@ class TestGoogleSpeechToTextModel:
 
             assert isinstance(response, TranscriptionResponse)
             assert response.text == "This is a test transcription from Gemini"
-            assert response.model == "gemini-2.5-flash"
+            assert response.model == "gemini-3.5-flash-lite"
+            assert "/models/gemini-3.5-flash-lite:generateContent" in async_client.post.call_args[0][0]
 
             # Verify async HTTP call was made
             assert async_client.post.called
@@ -358,10 +360,10 @@ class TestGoogleSpeechToTextModel:
     def test_factory_integration(self):
         """Test creation via AIFactory."""
         with patch.dict(os.environ, {"GOOGLE_API_KEY": "test-key"}):
-            model = AIFactory.create_speech_to_text("google", "gemini-2.5-flash")
+            model = AIFactory.create_speech_to_text("google", "gemini-3.5-flash-lite")
             assert isinstance(model, GoogleSpeechToTextModel)
             assert model.provider == "google"
-            assert model.get_model_name() == "gemini-2.5-flash"
+            assert model.get_model_name() == "gemini-3.5-flash-lite"
 
     def test_factory_available_providers(self):
         """Test Google appears in available providers."""

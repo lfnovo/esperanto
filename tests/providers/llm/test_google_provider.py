@@ -3,6 +3,7 @@ import json
 import os
 from unittest.mock import AsyncMock, Mock, patch
 
+import httpx
 import pytest
 from pydantic import BaseModel
 
@@ -286,11 +287,46 @@ class TestGoogleProviderBasic:
         assert google_model.provider == "google"
 
     def test_default_model(self, google_model):
-        """Test default model is gemini-2.5-flash."""
+        """Test default model is gemini-3.5-flash-lite."""
         model = GoogleLanguageModel(api_key="test-key")
         # Override client to avoid actual HTTP calls
         model.client = Mock()
-        assert model._get_default_model() == "gemini-2.5-flash"
+        assert model._get_default_model() == "gemini-3.5-flash-lite"
+
+    @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+    async def test_default_model_is_sent_on_every_path(
+        self, asynchronous, mock_google_chat_response
+    ):
+        """Chat and streaming name the default model in the URL."""
+        urls = []
+
+        def handler(request):
+            urls.append(request.url.path)
+            if "stream" in request.url.path:
+                return httpx.Response(200, text=f"data: {json.dumps(mock_google_chat_response)}\n\n")
+            return httpx.Response(200, json=mock_google_chat_response)
+
+        transport = httpx.MockTransport(handler)
+        model = GoogleLanguageModel(api_key="test-key")
+        model.client = httpx.Client(transport=transport)
+        model.async_client = httpx.AsyncClient(transport=transport)
+        messages = [{"role": "user", "content": "hi"}]
+        if asynchronous:
+            await model.achat_complete(messages)
+            async for _ in await model.achat_complete(messages, stream=True):
+                pass
+        else:
+            model.chat_complete(messages)
+            for _ in model.chat_complete(messages, stream=True):
+                pass
+
+        prefix = "/v1beta/models/gemini-3.5-flash-lite:"
+        assert urls == [prefix + "generateContent", prefix + "streamGenerateContent"]
+
+    def test_default_model_reaches_langchain(self):
+        pytest.importorskip("langchain_google_genai")
+        model = GoogleLanguageModel(api_key="test-key").to_langchain()
+        assert model.model.endswith("gemini-3.5-flash-lite")
 
 
 class TestStreaming:

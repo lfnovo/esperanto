@@ -44,6 +44,36 @@ if TYPE_CHECKING:
     from langchain_ollama import ChatOllama
 
 
+class _ThinkTagWriter:
+    """Writes the reasoning of one stream as a single ``<think>`` block.
+
+    Joining the results gives the same content as the complete response.
+    """
+
+    def __init__(self) -> None:
+        self._open = False
+        self._needs_separator = False
+
+    def write(self, thinking: str, answer: str, *, close: bool) -> str:
+        """Return the content of one delta; ``close`` ends an open block."""
+        text = ""
+        if thinking:
+            if not self._open:
+                text += "<think>"
+                self._open = True
+            text += thinking
+        if self._open and (answer or close):
+            text += "</think>"
+            self._open = False
+            self._needs_separator = True
+        if answer:
+            if self._needs_separator:
+                text += "\n\n"
+                self._needs_separator = False
+            text += answer
+        return text
+
+
 class OllamaLanguageModel(LanguageModel):
     """Ollama language model implementation."""
 
@@ -550,15 +580,19 @@ class OllamaLanguageModel(LanguageModel):
         """Return a per-stream normalizer.
 
         It tracks tool calls across the stream, so the final chunk reports
-        ``tool_calls``, and stamps every chunk of the stream with one id.
+        ``tool_calls``, keeps the reasoning in one ``<think>`` block, and stamps
+        every chunk of the stream with one id.
         """
         seen_tools = False
+        think_tags = _ThinkTagWriter()
         stream_id = str(uuid.uuid4())
 
         def normalize(chunk: Dict[str, Any]) -> Optional[ChatCompletionChunk]:
             nonlocal seen_tools
             seen_tools = seen_tools or bool(chunk.get("message", {}).get("tool_calls"))
-            return self._normalize_chunk(chunk, seen_tools=seen_tools, stream_id=stream_id)
+            return self._normalize_chunk(
+                chunk, seen_tools=seen_tools, stream_id=stream_id, think_tags=think_tags
+            )
 
         return normalize
 
@@ -568,6 +602,7 @@ class OllamaLanguageModel(LanguageModel):
         *,
         seen_tools: bool = False,
         stream_id: Optional[str] = None,
+        think_tags: Optional[_ThinkTagWriter] = None,
     ) -> ChatCompletionChunk:
         """Normalize a streaming chat completion chunk."""
         message = chunk.get("message", {})
@@ -601,15 +636,22 @@ class OllamaLanguageModel(LanguageModel):
                 chunk.get("done_reason"), seen_tools or bool(tool_calls_data)
             )
 
+        thinking = message.get("thinking") or ""
+        answer = message.get("content") or ""
+        content = (think_tags or _ThinkTagWriter()).write(
+            thinking, answer, close=bool(tool_calls_data or chunk.get("done", False))
+        )
+
         return ChatCompletionChunk(
             id=stream_id or str(uuid.uuid4()),
             choices=[
                 StreamChoice(
                     index=0,
-                    delta=DeltaMessage(  # type: ignore[call-arg]  # `thinking` consumed by model_validator (response.py)
+                    delta=DeltaMessage._from_parts(
+                        thinking=thinking,
+                        answer=answer,
                         role=message.get("role", "assistant"),
-                        content=message.get("content") or "",
-                        thinking=message.get("thinking"),
+                        content=content,
                         tool_calls=tool_calls_data,
                     ),
                     finish_reason=finish_reason,

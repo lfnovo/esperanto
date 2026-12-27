@@ -327,7 +327,7 @@ print(response.content)  # Valid JSON string
 ### Multi-Turn Conversation
 
 ```python
-model = AIFactory.create_language("google", "gemini-pro")
+model = AIFactory.create_language("google", "gemini-3.5-flash-lite")
 
 messages = [
     {"role": "system", "content": "You are a math tutor."},
