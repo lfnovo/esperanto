@@ -244,7 +244,10 @@ class DeltaMessage(Message):
         """
         if self._answer is not None:
             # The model may also write the tags itself, inside the answer.
-            return self._thinking or Message(content=self._answer).thinking
+            in_answer = Message(content=self._answer).thinking
+            if self._thinking and in_answer:
+                return f"{self._thinking}\n\n{in_answer}"
+            return self._thinking or in_answer
         return super().thinking
 
     @property

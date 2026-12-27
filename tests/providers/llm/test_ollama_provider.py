@@ -1113,6 +1113,13 @@ class TestOllamaThinkingModels:
         assert choices[0].delta.thinking == thinking
         assert choices[0].delta.cleaned_content == cleaned
 
+    async def test_delta_with_a_thinking_field_and_tags_keeps_both(self):
+        message = {"thinking": "field", "content": "<think>inline</think>42"}
+        delta = (await self._stream([message], False))[0].delta
+
+        assert delta.thinking == Message(**message).thinking == "field\n\ninline"
+        assert delta.cleaned_content == "42"
+
     async def test_streams_of_one_model_do_not_share_the_block(self):
         """A stream abandoned during the reasoning does not affect the next one."""
         model = OllamaLanguageModel(model_name="qwen3.5:9b")
