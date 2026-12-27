@@ -140,4 +140,4 @@ model = AIFactory.create_language(
 
 - PayPerQ exposes an OpenAI-compatible endpoint (`/chat/completions`, `/models`) under `https://api.ppq.ai/v1`, so all standard Esperanto LLM features (streaming, tool calling, JSON mode) work with models that support them.
 - Because PayPerQ aggregates many providers, feature support (JSON mode, tool calling, reasoning) depends on the specific model you select, not on PayPerQ itself.
-- `AIFactory.get_provider_models("ppq")` lists chat models only, because that is what `/v1/models` returns. Pass `model_type="embedding"`, `"speech_to_text"` or `"text_to_speech"` to list the others. PayPerQ has a single audio listing, so both speech types can include audio models whose ID does not tell what they do.
+- `AIFactory.get_provider_models("ppq")` lists chat, embedding, speech-to-text and text-to-speech models, each with its `type`. Pass `model_type` to list only one, for example `model_type="speech_to_text"`.

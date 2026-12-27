@@ -38,22 +38,6 @@ class TestOpenAICompatibleProfile:
         with pytest.raises(AttributeError):
             profile.name = "changed"
 
-    def test_listing_params_are_an_immutable_copy(self):
-        params = {"embedding": {"type": "embedding"}}
-        profile = OpenAICompatibleProfile(
-            name="test",
-            base_url="http://localhost",
-            api_key_env="TEST_KEY",
-            listing_params=params,
-        )
-
-        params["embedding"]["type"] = "audio"
-        params["language"] = {"type": "chat"}
-
-        assert profile.listing_params == {"embedding": {"type": "embedding"}}
-        with pytest.raises(TypeError):
-            profile.listing_params["embedding"]["type"] = "audio"
-
     def test_defaults(self):
         profile = OpenAICompatibleProfile(
             name="test", base_url="http://localhost", api_key_env="TEST_KEY", default_model="m"

@@ -1199,12 +1199,11 @@ class TestProfileModelDiscovery:
             ("dashscope", "https://dashscope.aliyuncs.com/compatible-mode/v1/models", "qwen-plus"),
             ("novita", "https://api.novita.ai/openai/models", "moonshotai/kimi-k2.5"),
             ("zai", "https://api.z.ai/api/paas/v4/models", "glm-5.2"),
-            ("ppq", "https://api.ppq.ai/v1/models", "claude-sonnet-5"),
             ("omlx", "http://localhost:11435/v1/models", "qwen3-8b-4bit"),
         ],
     )
     @patch("esperanto.model_discovery.httpx.get")
-    def test_five_builtin_profiles_discover_with_explicit_args(
+    def test_builtin_profiles_discover_with_explicit_args(
         self, mock_get, provider, expected_url, sample_id
     ):
         mock_response = MagicMock()
@@ -1229,7 +1228,6 @@ class TestProfileModelDiscovery:
             ("dashscope", "DASHSCOPE_API_KEY", "DASHSCOPE_BASE_URL", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "qwen-plus"),
             ("novita", "NOVITA_API_KEY", "NOVITA_BASE_URL", "https://custom.novita.test/openai/", "moonshotai/kimi-k2.5"),
             ("zai", "ZAI_API_KEY", "ZAI_BASE_URL", "https://custom.z.ai/v4", "glm-5.2"),
-            ("ppq", "PPQ_API_KEY", "PPQ_BASE_URL", "https://custom.ppq.test/v1", "auto"),
             ("omlx", "OMLX_API_KEY", "OMLX_API_BASE", "http://localhost:9999/v1", "mlx-llama"),
         ],
     )
@@ -1626,18 +1624,6 @@ class TestProfileModelDiscovery:
         zai = [m.id for m in AIFactory.get_provider_models("zai", api_key="k", model_type="language")]
         assert zai == ["glm-5.2"]
 
-        ppq_stt = {
-            m.id
-            for m in AIFactory.get_provider_models("ppq", api_key="k", model_type="speech_to_text")
-        }
-        assert {"nova-3", "whisper-1"} <= ppq_stt and "gpt-4o" not in ppq_stt
-
-        ppq_tts = {
-            m.id
-            for m in AIFactory.get_provider_models("ppq", api_key="k", model_type="text_to_speech")
-        }
-        assert {"deepgram_aura_2", "tts-1"} <= ppq_tts and "gpt-4o" not in ppq_tts
-
         omlx_emb = {
             m.id
             for m in AIFactory.get_provider_models(
@@ -1648,39 +1634,126 @@ class TestProfileModelDiscovery:
         }
         assert {"bge-m3", "text-embedding-3-small"} <= omlx_emb and "gpt-4o" not in omlx_emb
 
-    @pytest.mark.parametrize(
-        "model_type, listing",
-        [
-            (None, None),
-            ("language", None),
-            ("embedding", "embedding"),
-            ("speech_to_text", "audio"),
-            ("text_to_speech", "audio"),
-        ],
-    )
-    def test_ppq_requests_the_listing_of_the_type(self, monkeypatch, model_type, listing):
-        """`/v1/models` lists only chat models unless `type` says otherwise."""
-        rows = {None: ["auto"], "embedding": ["bge-m3"], "audio": ["nova-3", "whisper-1", "tts-1"]}
-        urls = []
+    PPQ_MODELS = {
+        "language": ["auto", "gpt-4o"],
+        "embedding": ["openai/text-embedding-3-small", "bge-m3"],
+        "speech_to_text": ["nova-3", "nova-2"],
+        "text_to_speech": ["deepgram_aura_2", "eleven_v3"],
+    }
+
+    @pytest.fixture
+    def ppq_requests(self, monkeypatch):
+        """Serve PPQ's listings and record what was requested."""
+        rows = {k: [{"id": i} for i in ids] for k, ids in self.PPQ_MODELS.items()}
+        rows["embedding"][0]["context_length"] = 8192
+        listings = {
+            "/v1/models": rows["language"],
+            "/v1/models?type=embedding": rows["embedding"],
+            "/v1/audio/models": {"tts": rows["text_to_speech"], "stt": rows["speech_to_text"]},
+        }
+        requests = []
 
         def handler(request: httpx.Request) -> httpx.Response:
-            urls.append(str(request.url))
-            ids = rows[request.url.params.get("type")]
-            return httpx.Response(200, json={"data": [{"id": model_id} for model_id in ids]})
+            requests.append(request)
+            return httpx.Response(200, json={"data": listings[request.url.raw_path.decode()]})
 
         client = httpx.Client(transport=httpx.MockTransport(handler))
         monkeypatch.setattr("esperanto.model_discovery.httpx.get", client.get)
+        return requests
 
+    @pytest.mark.parametrize(
+        "model_type, urls",
+        [
+            ("language", ["/models"]),
+            ("embedding", ["/models?type=embedding"]),
+            ("speech_to_text", ["/audio/models"]),
+            ("text_to_speech", ["/audio/models"]),
+            (None, ["/models", "/models?type=embedding", "/audio/models"]),
+        ],
+    )
+    def test_ppq_lists_each_type_from_its_own_endpoint(self, ppq_requests, model_type, urls):
         # Another type first: the listings must not share a cache entry.
-        for other in ("language", "embedding", "speech_to_text", "text_to_speech"):
+        for other in self.PPQ_MODELS:
             if other != model_type:
                 AIFactory.get_provider_models("ppq", api_key="k", model_type=other)
-        models = AIFactory.get_provider_models("ppq", api_key="k", model_type=model_type)
+        ppq_requests.clear()
 
-        query = f"?type={listing}" if listing else ""
-        assert urls[-1] == f"https://api.ppq.ai/v1/models{query}"
-        hidden = {"speech_to_text": {"tts-1"}, "text_to_speech": {"whisper-1"}}
-        assert {m.id for m in models} == set(rows[listing]) - hidden.get(model_type, set())
+        models = AIFactory.get_provider_models("ppq", api_key="k", model_type=model_type)
+        cached = AIFactory.get_provider_models("ppq", api_key="k", model_type=model_type)
+
+        assert [str(r.url) for r in ppq_requests] == [f"https://api.ppq.ai/v1{u}" for u in urls]
+        assert {r.headers["Authorization"] for r in ppq_requests} == {"Bearer k"}
+        types = [model_type] if model_type else list(self.PPQ_MODELS)
+        assert [(m.type, m.id) for m in models] == [(t, i) for t in types for i in self.PPQ_MODELS[t]]
+        assert cached == models
+        assert {m.owned_by for m in models} == {"PayPerQ"}
+        windows = {m.id: m.context_window for m in models if m.context_window is not None}
+        assert windows == (
+            {"openai/text-embedding-3-small": 8192} if model_type in (None, "embedding") else {}
+        )
+
+    def test_ppq_reads_key_and_url_from_env(self, ppq_requests, monkeypatch):
+        monkeypatch.setenv("PPQ_API_KEY", "env-secret")
+        monkeypatch.setenv("PPQ_BASE_URL", "https://custom.ppq.test/v1/")
+
+        AIFactory.get_provider_models("ppq", model_type="speech_to_text")
+
+        [request] = ppq_requests
+        assert str(request.url) == "https://custom.ppq.test/v1/audio/models"
+        assert request.headers["Authorization"] == "Bearer env-secret"
+
+    @pytest.mark.parametrize("data", [None, [], [{"id": "nova-3"}], "oops", {"stt": "oops"}])
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_ppq_rejects_malformed_audio_listing(self, mock_get, data):
+        mock_get.return_value = httpx.Response(200, json={"data": data})
+
+        for _ in range(2):  # a failure is not cached
+            with pytest.raises(RuntimeError, match="expected"):
+                AIFactory.get_provider_models("ppq", api_key="k", model_type="speech_to_text")
+
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_ppq_audio_without_models(self, mock_get):
+        mock_get.return_value = httpx.Response(200, json={"data": {"stt": None, "tts": []}})
+
+        for speech_type in ("speech_to_text", "text_to_speech"):
+            assert AIFactory.get_provider_models("ppq", api_key="k", model_type=speech_type) == []
+
+    @pytest.mark.parametrize("data", ["oops", {"a": 1}, 0, False])
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_listing_that_is_not_a_list_raises(self, mock_get, data):
+        mock_get.return_value = httpx.Response(200, json={"data": data})
+
+        for _ in range(2):  # a failure is not cached
+            with pytest.raises(RuntimeError, match="expected a list of models"):
+                get_openai_compatible_models(base_url="https://compat.example/v1")
+
+    @pytest.mark.parametrize("data", [None, []])
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_empty_listing(self, mock_get, data):
+        mock_get.return_value = httpx.Response(200, json={"data": data})
+
+        assert get_openai_compatible_models(base_url="https://compat.example/v1") == []
+
+    @pytest.mark.parametrize(
+        "model_type, expected",
+        [
+            (None, ["gpt-4o", "text-embedding-3-small", "whisper-1", "tts-1", "bge-m3"]),
+            ("language", ["gpt-4o", "bge-m3"]),
+            ("embedding", ["text-embedding-3-small", "bge-m3"]),
+            ("speech_to_text", ["whisper-1", "bge-m3"]),
+            ("text_to_speech", ["tts-1", "bge-m3"]),
+        ],
+    )
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_factory_applies_model_type_to_openai_compatible(self, mock_get, model_type, expected):
+        ids = ["gpt-4o", "text-embedding-3-small", "whisper-1", "tts-1", "bge-m3"]
+        mock_get.return_value = httpx.Response(200, json={"data": [{"id": i} for i in ids]})
+
+        models = AIFactory.get_provider_models(
+            "openai-compatible", base_url="https://compat.example/v1", model_type=model_type
+        )
+
+        assert [m.id for m in models] == expected
 
     @pytest.mark.parametrize("as_config", [False, True], ids=["argument", "config"])
     @patch("esperanto.model_discovery.httpx.get")
@@ -1779,10 +1852,13 @@ class TestProfileModelDiscovery:
             sample_id = f"{profile.model_prefix_filter or 'sample'}-model"
             mock_response = MagicMock()
             mock_response.status_code = 200
-            mock_response.json.return_value = {
-                "data": [{"id": sample_id, "owned_by": profile.owned_by or name}]
-            }
-            mock_get.return_value = mock_response
+            rows = [{"id": sample_id, "owned_by": profile.owned_by or name}]
+            mock_response.json.return_value = {"data": rows}
+            audio_response = MagicMock(status_code=200)
+            audio_response.json.return_value = {"data": {"stt": rows, "tts": rows}}
+            mock_get.side_effect = lambda url, _ok=mock_response, _audio=audio_response, **_: (
+                _audio if url.endswith("/audio/models") else _ok
+            )
 
             kwargs = {"api_key": "test-key"} if profile.requires_api_key else {}
             models = AIFactory.get_provider_models(name, **kwargs)

@@ -142,10 +142,7 @@ Notes:
   than 2048 texts per request. The model's `embed_batch_size` option can
   lower the profile's ceiling but cannot raise it.
 - **Model listing.** `AIFactory.get_provider_models("my-gateway")` works for any
-  registered profile. If the endpoint's `/models` leaves a modality out unless
-  asked for it, set `listing_params`, for example
-  `listing_params={"embedding": {"type": "embedding"}}`. The parameters are sent
-  only when the caller passes that `model_type`, here `model_type="embedding"`. See
+  registered profile. See
   [Model Discovery](../advanced/model-discovery.md#provider-profiles).
 - **Hybrid providers.** If a first-class class already exists for a name+modality
   (e.g. xAI has a first-class TTS class), a language-only profile of the same

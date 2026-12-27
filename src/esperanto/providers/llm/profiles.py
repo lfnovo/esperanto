@@ -85,10 +85,6 @@ class OpenAICompatibleProfile:
     max_embed_batch_size: Optional[int] = None
     """Maximum texts per embedding request; None uses the adapter default."""
 
-    listing_params: Dict[Modality, Dict[str, str]] = field(default_factory=dict)
-    """Query parameters that make ``/models`` list a modality, for endpoints whose
-    plain listing leaves it out."""
-
     def __post_init__(self) -> None:
         ceiling = self.max_embed_batch_size
         if ceiling is not None and (
@@ -124,11 +120,6 @@ class OpenAICompatibleProfile:
         # for every caller. Store immutable copies instead.
         object.__setattr__(self, "capabilities", frozenset(self.capabilities))
         object.__setattr__(self, "default_models", MappingProxyType(models))
-        listing_params = {
-            modality: MappingProxyType(dict(params))
-            for modality, params in self.listing_params.items()
-        }
-        object.__setattr__(self, "listing_params", MappingProxyType(listing_params))
 
     def default_model_for(self, modality: Modality) -> Optional[str]:
         """Return the default model for a modality, or None if none is set."""
@@ -213,13 +204,6 @@ BUILTIN_PROFILES: Dict[str, OpenAICompatibleProfile] = {
             "embedding": "openai/text-embedding-3-small",
             "speech_to_text": "nova-3",
             "text_to_speech": "deepgram_aura_2",
-        },
-        # /models lists only chat models unless `type` says otherwise, and "audio"
-        # covers both speech modalities (https://ppq.ai/llms.txt).
-        listing_params={
-            "embedding": {"type": "embedding"},
-            "speech_to_text": {"type": "audio"},
-            "text_to_speech": {"type": "audio"},
         },
         owned_by="PayPerQ",
         display_name="PayPerQ",
