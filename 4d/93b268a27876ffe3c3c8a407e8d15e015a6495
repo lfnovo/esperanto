@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_7e3e5005599ca7::t_c5954acd935ffd 303
+docs/advanced/model-discovery.md
+  s_7e3e5005599ca7::t_6fe07468dbbc96 201-202
+src/esperanto/model_discovery.py
+  s_7e3e5005599ca7::t_313dfbf9d406f8 1080-1083
+tests/test_model_discovery.py
+  s_7e3e5005599ca7::t_8b56e269e51cae 1730-1737
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4d93b268a27876ffe3c3c8a407e8d15e015a6495",
+  "prompts": {},
+  "sessions": {
+    "s_7e3e5005599ca7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eb50f36-1e95-4bc8-97ef-26f1574a746e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
