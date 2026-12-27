@@ -26,9 +26,17 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
     SUPPORTED_FEATURES = ["task_type", "output_dimensions"]
 
     def __init__(self, vertex_project: Optional[str] = None, vertex_location: Optional[str] = None, **kwargs):
-        # Extract vertex_project before calling super().__init__
-        self.project_id = vertex_project or os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")
-        self.location = resolve_vertex_location(vertex_location)
+        # The factory passes the caller's options in config, so read both there too.
+        config = kwargs.get("config") or {}
+        self.project_id = (
+            vertex_project
+            or config.get("vertex_project")
+            or os.getenv("VERTEX_PROJECT")
+            or os.getenv("GOOGLE_CLOUD_PROJECT")
+        )
+        self.location = resolve_vertex_location(
+            vertex_location or config.get("vertex_location")
+        )
         
         if not self.project_id:
             raise ValueError(

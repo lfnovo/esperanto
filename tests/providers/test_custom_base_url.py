@@ -493,7 +493,7 @@ VERTEX_ENDPOINTS = [
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
-@pytest.mark.parametrize("via", ["argument", "environment"])
+@pytest.mark.parametrize("via", ["argument", "config", "environment"])
 @pytest.mark.parametrize("service", ["language", "embedding"])
 @pytest.mark.parametrize("location,base_url", VERTEX_ENDPOINTS)
 async def test_vertex_location_selects_the_endpoint(
@@ -509,6 +509,11 @@ async def test_vertex_location_selects_the_endpoint(
     cls = AIFactory._import_provider_class(service, "vertex")
     if via == "argument":
         model = cls(vertex_location=location)
+    elif via == "config":
+        # The environment says europe-west4; config is more specific.
+        model = getattr(AIFactory, FACTORY_METHODS[service])(
+            "vertex", cls()._get_default_model(), config={"vertex_location": location}
+        )
     else:
         monkeypatch.setenv("VERTEX_LOCATION", location)
         model = cls()
@@ -516,6 +521,29 @@ async def test_vertex_location_selects_the_endpoint(
         await _call(model, service, asynchronous)
     expected = f"{base_url}/projects/my-project/locations/{location}/"
     assert wire[0].startswith(expected), wire[0]
+
+
+@pytest.mark.parametrize("service", ["language", "embedding"])
+def test_vertex_project_in_config_needs_no_environment(
+    service: str, provider_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("VERTEX_PROJECT")
+    cls = AIFactory._import_provider_class(service, "vertex")
+    model = cls(config={"vertex_project": "config-project"})
+    assert "projects/config-project/" in model._get_model_path()
+    with pytest.raises(ValueError, match="project ID not found"):
+        cls(config={"vertex_project": ""})
+
+
+def test_vertex_embedding_argument_wins_over_config(provider_env: None) -> None:
+    cls = AIFactory._import_provider_class("embedding", "vertex")
+    model = cls(
+        vertex_project="argument",
+        vertex_location="us",
+        config={"vertex_project": "config", "vertex_location": "eu"},
+    )
+    assert model._get_model_path().startswith("projects/argument/locations/us/")
+    assert model.base_url == "https://aiplatform.us.rep.googleapis.com/v1"
 
 
 @pytest.mark.parametrize("service", ["language", "embedding"])

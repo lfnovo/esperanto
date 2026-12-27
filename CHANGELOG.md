@@ -332,6 +332,9 @@ after a minor release with migration guidance.
 - Vertex AI language and embedding models use the endpoint Google documents for
   the location: `global` works instead of returning 404, and `us` and `eu` use
   the multi-region hosts. An empty `VERTEX_LOCATION` means `us-central1`. (#502)
+- Vertex embedding honours `vertex_project` and `vertex_location` in `config`, as
+  the language model does. Through the factory both were ignored, so requests
+  could go to another project or region than the one configured. (#502)
 - Vertex `to_langchain()` always sends requests to the same URL as the native
   calls. It now uses `v1` instead of the SDK's `v1beta1`, and
   `GOOGLE_VERTEX_BASE_URL`, which the native calls never read, no longer
