@@ -20,8 +20,9 @@ after a minor release with migration guidance.
   answered "not found" for its replacement in the old default location,
   `us-central1`. Requests with no location now go to `global`, which does not keep
   them in one region. If you need data residency, set `vertex_location` or
-  `VERTEX_LOCATION`; `us-central1` gives the old behaviour. Embeddings still
-  default to `us-central1`. (#520)
+  `VERTEX_LOCATION`. If you already set a location but no model, check that it
+  serves `gemini-3.8-flash`, or name a model that it does serve. Embeddings
+  still default to `us-central1`. (#520)
 - **`to_langchain()` for Google and Vertex requires
   `langchain-google-genai>=4.3.0`.** The adapters set `api_version`, a field
   that 4.2.x silently ignores, which would send requests to the wrong path.

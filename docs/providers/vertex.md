@@ -81,7 +81,7 @@ Esperanto skips ADC and tries `gcloud` even when the variable is set.
 from esperanto.factory import AIFactory
 
 # Language model
-model = AIFactory.create_language("vertex", "gemini-1.5-pro")
+model = AIFactory.create_language("vertex", "gemini-3.8-flash")
 
 # Embedding model
 embedder = AIFactory.create_embedding("vertex", "text-embedding-004")
@@ -166,7 +166,7 @@ model = AIFactory.create_language(
 from esperanto.factory import AIFactory
 
 # Create model
-model = AIFactory.create_language("vertex", "gemini-1.5-pro")
+model = AIFactory.create_language("vertex", "gemini-3.8-flash")
 
 # Chat completion
 messages = [
@@ -521,7 +521,7 @@ Convert to LangChain models. Uses `ChatGoogleGenerativeAI` from `langchain-googl
 ```python
 from esperanto.factory import AIFactory
 
-model = AIFactory.create_language("vertex", "gemini-1.5-pro")
+model = AIFactory.create_language("vertex", "gemini-3.8-flash")
 langchain_model = model.to_langchain()
 
 # Use with LangChain
@@ -611,11 +611,8 @@ Error: Quota exceeded
 
 **Use Appropriate Models:**
 ```python
-# For simple tasks, use a Flash model (cheaper)
-simple_model = AIFactory.create_language("vertex", "gemini-3.8-flash")
-
-# For complex tasks, use Gemini 1.5 Pro
-complex_model = AIFactory.create_language("vertex", "gemini-1.5-pro")
+# A Flash model costs less than a Pro model
+model = AIFactory.create_language("vertex", "gemini-3.8-flash")
 ```
 
 **Batch Embeddings:**
@@ -641,7 +638,11 @@ response = model.embed(large_batch)
 ```python
 # Secure enterprise knowledge base
 embedder = AIFactory.create_embedding("vertex", "text-embedding-004")
-llm = AIFactory.create_language("vertex", "gemini-1.5-pro")
+llm = AIFactory.create_language(
+    "vertex",
+    "gemini-3.8-flash",
+    config={"vertex_location": "your-location"},  # one that meets your residency rules
+)
 
 # Embed company documents (data stays in your Google Cloud)
 documents = ["Company policy 1", "Product documentation", "Training materials"]
@@ -657,7 +658,7 @@ response = llm.chat_complete([{"role": "user", "content": query}])
 ```python
 # Global application with multilingual content
 embedder = AIFactory.create_embedding("vertex", "text-multilingual-embedding-002")
-llm = AIFactory.create_language("vertex", "gemini-1.5-pro")
+llm = AIFactory.create_language("vertex", "gemini-3.8-flash")
 
 # Handle multiple languages seamlessly
 texts = {
