@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_bc2486c4b17f52::t_5cc88529c4dce2 475-476
+tests/providers/llm/test_gemini_format.py
+  s_bc2486c4b17f52::t_c2f73fbada15cb 536-545
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c47dad1b09e3718e2f1d061c1399f6c5f9398ecf",
+  "prompts": {},
+  "sessions": {
+    "s_bc2486c4b17f52": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0347e03b-6b57-4eaa-8207-2584e7932172",
+        "model": "unknown"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
