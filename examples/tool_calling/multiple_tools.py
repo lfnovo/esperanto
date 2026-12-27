@@ -121,7 +121,7 @@ def main():
     # Create model
     model = AIFactory.create_language(
         provider="openai",
-        model_name="gpt-4o-mini",
+        model_name="gpt-5.4-mini",
         config={"tools": tools},
     )
 

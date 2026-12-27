@@ -15,6 +15,10 @@ after a minor release with migration guidance.
 
 ### Changed
 
+- **OpenAI language models default to `gpt-5.4-mini`.** OpenAI shuts down the
+  old default, `gpt-4o-mini`, on 2027-01-14. If you name no model, answers will
+  differ, tokens cost more, and `temperature` and `top_p` are dropped with a
+  warning, as on every GPT-5 model. To choose for yourself, name a model.
 - **Google language and speech-to-text models default to
   `gemini-3.5-flash-lite`.** Google shut down the old default,
   `gemini-2.5-flash`, on 2026-12-01 and already answers it with
