@@ -1117,6 +1117,12 @@ def _delta(call_id=None, index=None, **function):
         ([[_delta("a", 0)], [_delta(index=0)], [_delta("b", 1)], [_delta(index=0)]], [0, 0, 1, 0]),
         ([[_delta("a", 2)], [_delta("b")]], [2, 3]),
         ([[_delta(arguments="{}")]], [0]),
+        # Whole calls with an empty or missing id
+        ([[_delta("", name="f")], [_delta("", name="f")]], [0, 1]),
+        ([[_delta(name="f"), _delta(name="g")]], [0, 1]),
+        ([[_delta("", name="f")], [_delta("", arguments="{}")], [_delta("", name="g")]], [0, 0, 1]),
+        # An index sent as text
+        ([[_delta("a", "0")], [_delta("b", "1")], [_delta("c")]], [0, 1, 2]),
     ],
 )
 def test_calls_without_index_are_numbered(deltas, indexes):

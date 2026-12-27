@@ -63,10 +63,14 @@ class _CallNumbering:
         index = call.get("index")
         if index is None:
             index = self._next
-            # No id, or the same one again: more of the previous call
-            if self.last is not None and (not call_id or call_id == self._last_id):
+            # The same id again, or neither id nor name: more of the previous call.
+            # Some endpoints leave the id empty, and then the name starts a call.
+            named = bool((call.get("function") or {}).get("name"))
+            continues = call_id == self._last_id if call_id else not named
+            if self.last is not None and continues:
                 index = self.last
-            call = {**call, "index": index}
+        index = int(index)
+        call = {**call, "index": index}
         self.last = index
         self._last_id = call_id or self._last_id
         self._next = max(self._next, index + 1)
