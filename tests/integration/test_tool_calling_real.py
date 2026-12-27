@@ -116,7 +116,7 @@ class TestOpenAIToolCalling:
 
     def test_basic_tool_call(self, weather_tools):
         """Test that OpenAI returns a tool call for a weather query."""
-        model = AIFactory.create_language("openai", "gpt-4o-mini")
+        model = AIFactory.create_language("openai", "gpt-5.4-mini")
 
         response = model.chat_complete(
             messages=TOOL_TRIGGER_MESSAGE,
@@ -146,7 +146,7 @@ class TestOpenAIToolCalling:
 
     def test_multi_turn_with_tool_result(self, weather_tools):
         """Test multi-turn conversation with tool result."""
-        model = AIFactory.create_language("openai", "gpt-4o-mini")
+        model = AIFactory.create_language("openai", "gpt-5.4-mini")
 
         # First call - should get tool call
         response1 = model.chat_complete(

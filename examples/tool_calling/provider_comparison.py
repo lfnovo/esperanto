@@ -76,7 +76,7 @@ def get_available_providers() -> List[Tuple[str, str, str]]:
         List of (provider_name, model_name, env_var_name) tuples.
     """
     providers = [
-        ("openai", "gpt-4o-mini", "OPENAI_API_KEY"),
+        ("openai", "gpt-5.4-mini", "OPENAI_API_KEY"),
         ("anthropic", "claude-haiku-4-5-20251001", "ANTHROPIC_API_KEY"),
         ("google", "gemini-3.5-flash-lite", "GOOGLE_API_KEY"),
         ("groq", "llama-3.3-70b-versatile", "GROQ_API_KEY"),

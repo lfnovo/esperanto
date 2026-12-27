@@ -96,6 +96,7 @@ tts = OpenAITextToSpeechModel(
 ### Language Models (LLM)
 
 **Available Models:**
+- **gpt-5.4-mini** - Default when you name no model; supports tools and structured output
 - **gpt-4o** - Latest GPT-4 Optimized model with vision capabilities
 - **gpt-4-turbo** - Fast GPT-4 with 128K context window
 - **gpt-4** - Original GPT-4 model

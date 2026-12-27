@@ -303,7 +303,7 @@ from esperanto.providers.llm.anthropic import AnthropicLanguageModel
 # Initialize a provider with structured output
 model = OpenAILanguageModel(
     api_key="your-api-key",
-    model_name="gpt-4",  # Optional, defaults to gpt-4o-mini
+    model_name="gpt-4",  # Optional, defaults to gpt-5.4-mini
     structured={"type": "json"}  # Optional, for JSON output
 )
 
