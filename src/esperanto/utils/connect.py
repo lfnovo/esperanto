@@ -1,5 +1,6 @@
 """Connection utilities for Esperanto providers."""
 
+import json
 import logging
 import sys
 import threading
@@ -56,9 +57,29 @@ def read_error_reason(response: httpx.Response) -> str:
     text = response.text
     if not text.strip():
         return status
-    if len(text) > _MAX_ERROR_BODY_CHARS:
-        text = f"{text[:_MAX_ERROR_BODY_CHARS]}... ({len(text)} characters in total)"
-    return f"{status}: {text}"
+    return f"{status}: {_shorten(text)}"
+
+
+def read_stream_error(event: Mapping[str, Any]) -> str | None:
+    """Return the reason when a stream event reports a failure, else ``None``.
+
+    After a 200 the server can only report a failure inside the stream, in an
+    ``error`` field: an object with ``message`` in most APIs, plain text in
+    Ollama. A null or empty ``error`` on a normal chunk is not a failure.
+    """
+    error = event.get("error")
+    if not error:
+        return None
+    message = error.get("message") if isinstance(error, dict) else error
+    if isinstance(message, str) and message.strip():
+        return _shorten(message)
+    return _shorten(json.dumps(error, ensure_ascii=False))
+
+
+def _shorten(text: str) -> str:
+    if len(text) <= _MAX_ERROR_BODY_CHARS:
+        return text
+    return f"{text[:_MAX_ERROR_BODY_CHARS]}... ({len(text)} characters in total)"
 
 
 def _get_path(body: Any, path: tuple[str, ...]) -> Any:
@@ -126,8 +147,12 @@ class HttpConnectionMixin(TimeoutMixin, SSLMixin, ABC):
     def _handle_error(self, response: httpx.Response) -> None:
         """Raise ``RuntimeError`` with the provider's reason for a 4xx or 5xx."""
         if response.status_code >= 400:
-            prefix = self._ERROR_PREFIX or f"{getattr(self, 'provider', 'Provider')} API error"
-            raise RuntimeError(f"{prefix}: {self._error_reason(response)}")
+            raise self._api_error(self._error_reason(response))
+
+    def _api_error(self, reason: str) -> RuntimeError:
+        """Build the error for a failure the API reported, naming the provider."""
+        prefix = self._ERROR_PREFIX or f"{getattr(self, 'provider', 'Provider')} API error"
+        return RuntimeError(f"{prefix}: {reason}")
 
     def _http_client_lock(self) -> threading.RLock:
         # setdefault also supports providers whose construction failed before

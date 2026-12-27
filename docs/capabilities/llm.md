@@ -89,6 +89,11 @@ returns, so an HTTP error such as an invalid API key raises `RuntimeError` from
 the call, with the same message as a non-streaming call. Wrap the call in `try`
 to handle it. All chunks of one stream share the same `id`.
 
+If the provider reports an error after the stream has started, the chunks that
+came before it still arrive, and then the iterator raises `RuntimeError` with
+the provider's message. Handle errors around the loop too, so a cut answer is
+not taken for a complete one.
+
 The HTTP response is open from the moment the call returns. It is closed when
 the stream ends, when it raises, or when you close the iterator. To stop early, close it
 explicitly instead of relying on garbage collection:

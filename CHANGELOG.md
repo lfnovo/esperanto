@@ -183,6 +183,11 @@ after a minor release with migration guidance.
   `RuntimeError: Azure OpenAI API error: ...`. The error now raises from
   `chat_complete()` / `achat_complete()`, like every other provider, instead of
   on the first iteration. (#370)
+- **An error in the middle of a stream raises `RuntimeError`.** When a provider
+  reported a failure after the first chunks, the stream ended as if the answer
+  were complete, or raised an unrelated error such as `KeyError`, depending on
+  the provider. The chunks before the failure still arrive, then the iterator
+  raises with the provider's message. (#370)
 - **Streaming chunks share one id.** Anthropic, Cohere, Google, Vertex and
   Ollama gave every chunk a new id; all chunks of a stream now carry the same
   one (Anthropic's and Cohere's message id, Gemini's `responseId` when sent),

@@ -4,6 +4,7 @@ Every provider must:
 - yield the first chunk before the server has sent the whole body;
 - parse an event split across two network reads;
 - raise the same RuntimeError as the non-streaming path on a 4xx, from the call;
+- raise the provider's message when an event reports an error mid-stream;
 - close the response when the caller stops early or never iterates.
 """
 
@@ -74,6 +75,8 @@ class Case:
     events: Callable[..., List[bytes]]
     content_type: str = "text/event-stream"
     error_body: bytes = b'{"error": {"message": "Invalid API key"}}'
+    # An event that reports a failure after the stream started.
+    error_event: bytes = b'data: {"error": {"message": "Overloaded"}}\n\n'
 
 
 CASES = [
@@ -104,12 +107,20 @@ CASES = [
         lambda: AnthropicLanguageModel(api_key="k", model_name="claude-sonnet-4-5"),
         anthropic_events,
         error_body=b'{"type": "error", "error": {"type": "authentication_error", "message": "Invalid API key"}}',
+        error_event=sse(
+            {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}},
+            event="error",
+        ),
     ),
     Case(
         "cohere",
         lambda: CohereLanguageModel(api_key="k"),
         cohere_events,
         error_body=b'{"message": "Invalid API key"}',
+        error_event=sse(
+            {"type": "message-end", "delta": {"finish_reason": "ERROR", "error": "Overloaded"}},
+            event="message-end",
+        ),
     ),
     Case(
         "google",
@@ -127,6 +138,7 @@ CASES = [
         _ollama_events,
         content_type="application/x-ndjson",
         error_body=b'{"error": "Invalid API key"}',
+        error_event=b'{"error": "Overloaded"}\n',
     ),
 ]
 
@@ -262,6 +274,99 @@ async def test_http_error_raises_from_the_call_async(case: Case):
     assert server.stream.closed == 1
 
 
+# --- Errors after the stream started --------------------------------------------
+# The status is already 200, so a missed error event makes a cut answer look
+# like a complete one (D-002).
+
+
+def _events_up_to(case: Case, text: str) -> List[bytes]:
+    events = case.events([text])
+    return events[: next(i for i, e in enumerate(events) if text.encode() in e) + 1]
+
+
+def _stream_error_prefix(case: Case) -> str:
+    return _non_streaming_error(case).replace("Invalid API key", "")
+
+
+def test_error_event_raises_after_the_chunks_before_it(case: Case):
+    model = case.make()
+    parts = [*_events_up_to(case, "Hi"), case.error_event, *case.events(["late"])]
+    server = serve(model, parts, content_type=case.content_type)
+
+    received = []
+    with pytest.raises(RuntimeError) as exc:
+        for chunk in model.chat_complete(MESSAGES, stream=True):
+            received.append(chunk)
+
+    assert texts_of(received) == ["Hi"]
+    assert str(exc.value) == f"{_stream_error_prefix(case)}Overloaded"
+    assert server.stream.closed == 1
+
+
+async def test_error_event_raises_after_the_chunks_before_it_async(case: Case):
+    model = case.make()
+    parts = [*_events_up_to(case, "Hi"), case.error_event, *case.events(["late"])]
+    server = serve(model, parts, content_type=case.content_type)
+
+    received = []
+    with pytest.raises(RuntimeError) as exc:
+        async for chunk in await model.achat_complete(MESSAGES, stream=True):
+            received.append(chunk)
+
+    assert texts_of(received) == ["Hi"]
+    assert str(exc.value) == f"{_stream_error_prefix(case)}Overloaded"
+    assert server.stream.closed == 1
+
+
+@pytest.mark.parametrize("empty", [None, "", {}], ids=["null", "blank", "object"])
+def test_empty_error_field_is_not_a_failure(case: Case, empty: Any):
+    def with_error(event: bytes) -> bytes:
+        start = event.find(b"{")
+        if start < 0 or b"[DONE]" in event:
+            return event
+        data = {**json.loads(event[start:]), "error": empty}
+        return event[:start] + json.dumps(data).encode() + b"\n\n"
+
+    model = case.make()
+    serve(model, [with_error(e) for e in case.events(TEXTS)], content_type=case.content_type)
+    assert texts_of(list(model.chat_complete(MESSAGES, stream=True))) == TEXTS
+
+
+@pytest.mark.parametrize(
+    "error, expected",
+    [
+        ({"code": 1, "message": None}, '{"code": 1, "message": null}'),
+        ({"message": " "}, '{"message": " "}'),
+        (["bad"], '["bad"]'),
+        ({"message": "x" * 1001}, "x" * 1000 + "... (1001 characters in total)"),
+    ],
+    ids=["null-message", "blank-message", "list", "over-limit"],
+)
+def test_error_event_without_a_plain_message_is_shown(error: Any, expected: str):
+    model = OpenAILanguageModel(api_key="k", model_name="gpt-4o")
+    serve(model, [sse({"error": error})])
+    with pytest.raises(RuntimeError) as exc:
+        list(model.chat_complete(MESSAGES, stream=True))
+    assert str(exc.value) == f"OpenAI API error: {expected}"
+
+
+def test_cohere_failed_generation_without_a_message_raises():
+    model = CohereLanguageModel(api_key="k")
+    serve(model, [sse({"type": "message-end", "delta": {"finish_reason": "ERROR"}})])
+    with pytest.raises(RuntimeError, match="Cohere API error: the generation failed"):
+        list(model.chat_complete(MESSAGES, stream=True))
+
+
+def test_groq_error_inside_a_chunk_raises():
+    model = GroqLanguageModel(api_key="k")
+    last = json.loads(openai_events([])[0].split(b"data: ", 1)[1])
+    serve(model, [*openai_events(["Hi"])[:1], sse({**last, "x_groq": {"error": "Overloaded"}})])
+    stream = model.chat_complete(MESSAGES, stream=True)
+    assert texts_of([next(stream)]) == ["Hi"]
+    with pytest.raises(RuntimeError, match="Groq API error: Overloaded"):
+        next(stream)
+
+
 # --- Events split across network reads ----------------------------------------
 
 # One representative provider per wire format; the parser is shared, so this
@@ -319,6 +424,17 @@ def _response(body: bytes) -> httpx.Response:
 )
 def test_sse_parser(body: bytes, expected: List[Dict[str, Any]]):
     assert list(iter_sse_events(_response(body))) == expected
+
+
+async def test_sse_parser_ignores_one_leading_bom():
+    body = b'\xef\xbb\xbfdata: {"n": 1}\n\ndata: {"n": 2}\n\n'
+    for offset in range(len(body)):
+        parts = split_at(body, offset)
+        sync_response = httpx.Response(200, stream=RecordingByteStream(parts))
+        assert list(iter_sse_events(sync_response)) == [{"n": 1}, {"n": 2}], f"split at byte {offset}"
+        async_response = httpx.Response(200, stream=RecordingByteStream(parts))
+        events = [event async for event in aiter_sse_events(async_response)]
+        assert events == [{"n": 1}, {"n": 2}], f"split at byte {offset}"
 
 
 async def test_sse_parser_async():

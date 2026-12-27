@@ -24,6 +24,7 @@ from esperanto.utils.connect import (
     HttpConnectionMixin,
     _DefaultConfig,
     _warn_private_config,
+    read_stream_error,
 )
 
 
@@ -468,7 +469,16 @@ class LanguageModel(HttpConnectionMixin, ABC):
         still raises, instead of looking like an empty completion.
         """
         self._handle_error(response)
-        raise RuntimeError(f"{self.provider} API error: HTTP {response.status_code}")
+        raise self._api_error(f"HTTP {response.status_code}")
+
+    def _raise_stream_event_error(self, event: Dict[str, Any]) -> None:
+        """Raise when an event reports a failure after the stream started.
+
+        Without this, a cut answer looks like a complete one (D-002).
+        """
+        reason = read_stream_error(event)
+        if reason is not None:
+            raise self._api_error(reason)
 
     def _stream_post(
         self,
@@ -485,7 +495,8 @@ class LanguageModel(HttpConnectionMixin, ABC):
         HTTP errors raise from the call, where callers catch them (D-023).
         Only the body is read lazily. A non-2xx status raises
         ``RuntimeError``; 4xx/5xx go through ``_handle_error``, so the message
-        matches a non-streaming call.
+        matches a non-streaming call. An event that reports an error raises on
+        iteration, after the chunks that came before it.
 
         The response is closed when the stream ends, raises, or the caller
         closes the generator, even if it was never iterated.
@@ -514,6 +525,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
             yield None  # consumed by _stream_post
             with closing(parse(response)) as events:
                 for event in events:
+                    self._raise_stream_event_error(event)
                     chunk = normalize(event)
                     if chunk is not None:
                         yield chunk
@@ -551,6 +563,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
             yield None  # consumed by _astream_post
             async with aclosing(parse(response)) as events:
                 async for event in events:
+                    self._raise_stream_event_error(event)
                     chunk = normalize(event)
                     if chunk is not None:
                         yield chunk

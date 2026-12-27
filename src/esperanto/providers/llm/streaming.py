@@ -61,11 +61,15 @@ class _SSEParser:
 
     def __init__(self) -> None:
         self.done = False
+        self._started = False
         self._lines = _LineBuffer()
         self._data: List[str] = []
 
     def feed(self, text: str) -> List[Dict[str, Any]]:
         """Return the events completed by ``text``."""
+        if text and not self._started:
+            self._started = True
+            text = text.removeprefix("\ufeff")  # SSE allows one leading BOM
         return self._parse(self._lines.feed(text))
 
     def finish(self) -> List[Dict[str, Any]]:

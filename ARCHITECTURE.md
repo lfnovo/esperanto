@@ -77,7 +77,7 @@ grep -rnE "^class \w+\(" src/esperanto/providers/
 - A similar class that does not inherit needs the fix by hand.
 - An `openai_compatible` class serves every profile.
 
-Each LLM class writes its own request, streaming and `to_langchain()`: that is where a fix gets forgotten.
+Each LLM class writes its own payload, the `normalize` that maps a stream event to a chunk, and `to_langchain()`: that is where a fix gets forgotten. Sending and reading a stream belong to the base class: a streaming request goes through `_stream_post()` / `_astream_post()`, never `client.post()`, which reads the whole body before it returns.
 
 ## Three ways to add a provider
 

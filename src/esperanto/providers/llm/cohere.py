@@ -40,6 +40,7 @@ from esperanto.providers.llm.structured_output import (
     apply_structured_output,
     resolve_structured_output,
 )
+from esperanto.utils.connect import read_stream_error
 
 logger = logging.getLogger(__name__)
 
@@ -378,7 +379,8 @@ class CohereLanguageModel(LanguageModel):
         - content-delta: text token (delta.message.content.text)
         - tool-call-start: start of a tool call (delta.message.tool_calls)
         - tool-call-delta: tool argument chunks (delta.message.tool_calls.function.arguments)
-        - message-end: completion with finish_reason (delta.finish_reason)
+        - message-end: completion with finish_reason (delta.finish_reason), or a
+          failed generation (delta.error)
         """
         event_type = event_data.get("type")
         chunk_id = stream_id or str(uuid.uuid4())
@@ -412,6 +414,10 @@ class CohereLanguageModel(LanguageModel):
             )
 
         if event_type == "message-end":
+            # Cohere reports a failed generation here, not in an error event.
+            reason = read_stream_error(delta)
+            if reason or delta.get("finish_reason") == "ERROR":
+                raise self._api_error(reason or "the generation failed")
             finish_reason = self._map_finish_reason(delta.get("finish_reason"))
             return ChatCompletionChunk(
                 id=chunk_id,

@@ -36,6 +36,7 @@ from esperanto.providers.llm.structured_output import (
     apply_structured_output,
     resolve_structured_output,
 )
+from esperanto.utils.connect import read_stream_error
 
 if TYPE_CHECKING:
     from langchain_groq import ChatGroq
@@ -224,6 +225,10 @@ class GroqLanguageModel(LanguageModel):
 
     def _normalize_chunk(self, chunk_data: Dict[str, Any]) -> ChatCompletionChunk:
         """Normalize Groq stream chunk to our format."""
+        # Groq says why a stream stopped early here, inside a normal chunk.
+        reason = read_stream_error(chunk_data.get("x_groq") or {})
+        if reason:
+            raise self._api_error(reason)
         return ChatCompletionChunk(
             id=chunk_data["id"],
             choices=[
