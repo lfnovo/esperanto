@@ -13,7 +13,7 @@ Install `langchain-core` plus the LangChain integration package for each provide
 ```bash
 pip install langchain-core langchain-openai   # OpenAI, Azure, OpenAI-compatible, OpenRouter, xAI, ...
 pip install langchain-anthropic               # Anthropic
-pip install langchain-google-genai            # Google (Gemini)
+pip install "langchain-google-genai>=4.3.0,<5.0.0"  # Google (Gemini), Vertex AI
 pip install langchain-groq                    # Groq
 pip install langchain-ollama                  # Ollama
 pip install langchain-mistralai               # Mistral

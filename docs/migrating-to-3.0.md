@@ -7,6 +7,7 @@ so you can search for it in your code. All removals target 3.0.
 | Existing code | Replacement | First documented deprecation |
 | --- | --- | --- |
 | `_config=` on language, embedding and reranker constructors | Drop the ignored argument or use `config=` to apply options | Unreleased |
+| `JinaEmbeddingModel(base_url="https://api.jina.ai/v1/embeddings")` | `JinaEmbeddingModel(base_url="https://api.jina.ai/v1")` | Unreleased |
 | `model.models` | `AIFactory.get_provider_models("openai", api_key=key, base_url=url)` | 2.8.0 |
 | `AIFactory.create_llm("openai", name)` | `AIFactory.create_language("openai", name)` | Earlier warning, removal target added in Unreleased |
 | `AIFactory.create_stt("openai", name)` | `AIFactory.create_speech_to_text("openai", name)` | Same as above |

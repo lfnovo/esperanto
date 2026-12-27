@@ -39,6 +39,9 @@ JINA_API_KEY="jina_..."
 1. Direct parameter in code (`api_key="..."`)
 2. Environment variable (`JINA_API_KEY`)
 
+**Custom Base URL:**
+For embeddings and reranking, `base_url` (argument or `config`) is the prefix that replaces the default `https://api.jina.ai/v1`. Esperanto appends `/embeddings` or `/rerank` to it. Passing the full embedding endpoint, ending in `/embeddings`, still works but is deprecated and will be removed in 3.0.
+
 ## Quick Start
 
 ### Via Factory (Recommended)
