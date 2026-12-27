@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from esperanto.common_types import (
     ChatCompletion,
+    Message,
     StructuredOutputValidationError,
     Tool,
     ToolCall,
@@ -1015,6 +1016,118 @@ class TestOllamaThinkingModels:
         assert len(chunks) == 2
         assert chunks[0].choices[0].delta.thinking == "Reasoning..."
         assert chunks[1].choices[0].delta.cleaned_content == "Result"
+
+    @staticmethod
+    async def _stream(messages, use_async, final=None):
+        """Stream ``messages`` as Ollama chunks and return the resulting choices."""
+        model = OllamaLanguageModel(model_name="qwen3.5:9b")
+        last = {"message": {"role": "assistant", "content": ""}, "done": True, **(final or {})}
+        lines = [
+            {"message": {"role": "assistant", "content": "", **m}, "done": False}
+            for m in messages
+        ] + [last]
+        serve(model, [json.dumps(line) + "\n" for line in lines], content_type="application/x-ndjson")
+        prompt = [{"role": "user", "content": "Hi"}]
+        if use_async:
+            stream = await model.achat_complete(prompt, stream=True)
+            chunks = [chunk async for chunk in stream]
+        else:
+            chunks = list(model.chat_complete(prompt, stream=True))
+        return [chunk.choices[0] for chunk in chunks]
+
+    @pytest.mark.parametrize("use_async", [False, True])
+    @pytest.mark.parametrize(
+        "messages",
+        [
+            [{"thinking": "Let me"}, {"thinking": " think"}, {"content": "The"}, {"content": " answer"}],
+            # Whitespace-only pieces are part of the reasoning and of the answer.
+            [{"thinking": "One"}, {"thinking": "\n\n"}, {"thinking": "Two"}, {"content": "A"}, {"content": " "}, {"content": "B"}],
+            # The last reasoning and the first answer in the same chunk.
+            [{"thinking": "Let me"}, {"thinking": " think", "content": "Yes"}],
+            # Cut during the reasoning: the block is still closed.
+            [{"thinking": "Let me"}, {"thinking": " think"}],
+            # No reasoning: absent, None and empty.
+            [{"content": "The"}, {"content": " answer", "thinking": None}, {"content": "!", "thinking": ""}],
+            [{"content": None}],
+        ],
+    )
+    async def test_joined_deltas_equal_the_complete_message(self, messages, use_async):
+        """Reasoning is one <think> block, as in the complete response (#524)."""
+        thinking = "".join(m.get("thinking") or "" for m in messages)
+        answer = "".join(m.get("content") or "" for m in messages)
+        complete = OllamaLanguageModel(model_name="qwen3.5:9b")._normalize_response(
+            {"message": {"role": "assistant", "content": answer, "thinking": thinking}, "done": True}
+        ).choices[0].message
+
+        deltas = [choice.delta for choice in await self._stream(messages, use_async)]
+
+        joined = Message(content="".join(d.content for d in deltas), role="assistant")
+        assert joined.content == complete.content
+        assert joined.thinking == complete.thinking
+        assert joined.cleaned_content == complete.cleaned_content
+
+        # Each delta reports its own reasoning, unstripped, and never leaks it.
+        assert [d.thinking for d in deltas[:-1]] == [m.get("thinking") or None for m in messages]
+        assert [d.cleaned_content for d in deltas[:-1]] == [
+            (m.get("content") or "").strip() for m in messages
+        ]
+        assert deltas[-1].thinking is None
+        assert deltas[-1].cleaned_content == ""
+
+    @pytest.mark.parametrize("use_async", [False, True])
+    async def test_tool_call_closes_the_reasoning(self, use_async):
+        tool_calls = [{"function": {"name": "get_weather", "arguments": {}}}]
+        choices = await self._stream(
+            [{"thinking": "I need"}, {"thinking": " a tool"}, {"tool_calls": tool_calls}], use_async
+        )
+
+        assert [c.delta.content for c in choices] == ["<think>I need", " a tool", "</think>", ""]
+        assert choices[2].delta.tool_calls[0].function.name == "get_weather"
+        assert choices[-1].finish_reason == "tool_calls"
+
+    @pytest.mark.parametrize("use_async", [False, True])
+    async def test_reasoning_after_the_answer_opens_a_new_block(self, use_async):
+        choices = await self._stream(
+            [{"thinking": "a"}, {"content": "b"}, {"thinking": "c"}, {"content": "d"}], use_async
+        )
+
+        joined = "".join(c.delta.content for c in choices)
+        assert joined == "<think>a</think>\n\nb<think>c</think>\n\nd"
+
+    @pytest.mark.parametrize("use_async", [False, True])
+    @pytest.mark.parametrize(
+        "content, thinking, cleaned",
+        [
+            ("<think>secret</think>42", "secret", "42"),
+            ("<think></think>42", None, "42"),
+            ("a\n\n\n\nb", None, "a\n\nb"),
+        ],
+    )
+    async def test_delta_without_a_thinking_field_is_parsed_as_a_message(
+        self, content, thinking, cleaned, use_async
+    ):
+        """Tags the model writes in ``content`` itself are still separated."""
+        choices = await self._stream([{"content": content}], use_async)
+
+        assert choices[0].delta.content == content
+        assert choices[0].delta.thinking == thinking
+        assert choices[0].delta.cleaned_content == cleaned
+
+    async def test_delta_with_a_thinking_field_and_tags_keeps_both(self):
+        message = {"thinking": "field", "content": "<think>inline</think>42"}
+        delta = (await self._stream([message], False))[0].delta
+
+        assert delta.thinking == Message(**message).thinking == "field\n\ninline"
+        assert delta.cleaned_content == "42"
+
+    async def test_streams_of_one_model_do_not_share_the_block(self):
+        """A stream abandoned during the reasoning does not affect the next one."""
+        model = OllamaLanguageModel(model_name="qwen3.5:9b")
+        first, second = model._stream_normalizer(), model._stream_normalizer()
+        piece = {"message": {"role": "assistant", "content": "", "thinking": "a"}, "done": False}
+
+        assert first(piece).choices[0].delta.content == "<think>a"
+        assert second(piece).choices[0].delta.content == "<think>a"
 
 
 # =============================================================================
