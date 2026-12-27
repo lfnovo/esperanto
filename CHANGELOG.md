@@ -111,6 +111,13 @@ after a minor release with migration guidance.
 
 ### Added
 
+- **Embedding and speech-to-text for SiliconFlow.**
+  `AIFactory.create_embedding("siliconflow")` uses `BAAI/bge-m3` by default and
+  sends at most 32 texts per request, SiliconFlow's limit.
+  `AIFactory.create_speech_to_text("siliconflow")` uses
+  `FunAudioLLM/SenseVoiceSmall` by default. `model_name` is now optional in
+  `AIFactory.create_embedding()`, as it already was for speech-to-text and
+  rerankers. (#317)
 - **Segments and duration for the OpenAI-compatible STT provider.** Whisper-named
   models now request `response_format=verbose_json`, so `TranscriptionResponse`
   carries `segments`, `duration` and the detected `language` from servers such as

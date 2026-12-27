@@ -401,3 +401,25 @@ class TestOpenRouterSTT:
 
         result = asyncio.run(_run())
         _assert_transcribed(result.text)
+
+
+# =============================================================================
+# SiliconFlow Tests
+# =============================================================================
+
+
+@pytest.mark.release
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("SILICONFLOW_API_KEY"),
+    reason="SILICONFLOW_API_KEY not configured",
+)
+class TestSiliconFlowSTT:
+    """Real integration tests for SiliconFlow speech-to-text."""
+
+    def test_sync_transcribe(self):
+        model = AIFactory.create_speech_to_text("siliconflow")
+        _assert_transcribed(model.transcribe(str(SAMPLE_AUDIO)).text)
+
+    def test_async_atranscribe(self):
+        model = AIFactory.create_speech_to_text("siliconflow")
+        _assert_transcribed(asyncio.run(model.atranscribe(str(SAMPLE_AUDIO))).text)

@@ -6,6 +6,7 @@ the profile-vs-class precedence (including the live xAI hybrid), the typed
 capability error, and the "no default beats a wrong default" rule.
 """
 
+import io
 import json
 import warnings
 
@@ -466,3 +467,81 @@ class TestProfileEmbeddingBatchCeiling:
         assert [len(batch) for batch in batches] == sizes
         assert [text for batch in batches for text in batch] == texts
         assert result == [[float(text)] for text in texts]
+
+
+class TestSiliconFlowProfile:
+    """The requests SiliconFlow receives, on both of its platforms."""
+
+    @pytest.fixture(params=[None, "https://api.siliconflow.cn/v1"])
+    def base_url(self, request, monkeypatch):
+        monkeypatch.setenv("SILICONFLOW_API_KEY", "k")
+        monkeypatch.delenv("SILICONFLOW_BASE_URL", raising=False)
+        if request.param:
+            monkeypatch.setenv("SILICONFLOW_BASE_URL", request.param)
+        return request.param or "https://api.siliconflow.com/v1"
+
+    @staticmethod
+    async def _call(model, handle, method, *args, asynchronous):
+        transport = httpx.MockTransport(handle)
+        with httpx.Client(transport=transport) as client:
+            async with httpx.AsyncClient(transport=transport) as async_client:
+                model.client, model.async_client = client, async_client
+                if asynchronous:
+                    return await getattr(model, f"a{method}")(*args)
+                return getattr(model, method)(*args)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("asynchronous", [False, True])
+    @pytest.mark.parametrize("count, sizes", [(32, [32]), (33, [32, 1])])
+    async def test_embedding_sends_at_most_32_texts(
+        self, base_url, asynchronous, count, sizes
+    ):
+        texts = [str(i) for i in range(count)]
+        batches = []
+
+        def handle(request: httpx.Request) -> httpx.Response:
+            assert str(request.url) == f"{base_url}/embeddings"
+            payload = json.loads(request.content)
+            assert payload["model"] == "BAAI/bge-m3"
+            batches.append(payload["input"])
+            data = [
+                {"index": i, "embedding": [float(text)]}
+                for i, text in enumerate(payload["input"])
+            ]
+            return httpx.Response(200, json={"data": data})
+
+        model = AIFactory.create_embedding("siliconflow")
+        result = await self._call(
+            model, handle, "embed", texts, asynchronous=asynchronous
+        )
+
+        assert [len(batch) for batch in batches] == sizes
+        assert [text for batch in batches for text in batch] == texts
+        assert result == [[float(text)] for text in texts]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("asynchronous", [False, True])
+    async def test_transcription_request_and_text_only_response(
+        self, base_url, asynchronous
+    ):
+        requests = []
+
+        def handle(request: httpx.Request) -> httpx.Response:
+            requests.append((str(request.url), request.read()))
+            return httpx.Response(200, json={"text": "hello"})
+
+        audio = io.BytesIO(b"audio")
+        audio.name = "speech.mp3"
+        model = AIFactory.create_speech_to_text("siliconflow")
+        result = await self._call(
+            model, handle, "transcribe", audio, asynchronous=asynchronous
+        )
+
+        [(url, body)] = requests
+        assert url == f"{base_url}/audio/transcriptions"
+        assert b"FunAudioLLM/SenseVoiceSmall" in body
+        assert b'filename="speech.mp3"' in body
+        assert result.text == "hello"
+        assert result.provider == "siliconflow"
+        assert result.segments is None
+        assert result.duration is None

@@ -68,8 +68,7 @@ model = AIFactory.create_language(
 
 ## Embeddings
 
-SiliconFlow exposes OpenAI-compatible embedding endpoints. Use the built-in
-profile with its default model, or pass any SiliconFlow embedding model:
+Use the default model, or pass any SiliconFlow embedding model:
 
 ```python
 from esperanto import AIFactory
@@ -78,12 +77,15 @@ embedding = AIFactory.create_embedding("siliconflow", "BAAI/bge-m3")
 vectors = embedding.embed(["Hello from SiliconFlow"])
 ```
 
-Pass `model_name=None` (or omit it) to use the profile default `BAAI/bge-m3`.
+When `model_name` is omitted, `BAAI/bge-m3` is used.
+
+SiliconFlow accepts [at most 32 texts per request](https://docs.siliconflow.com/en/api-reference/embeddings/create-embeddings).
+Longer lists are split into requests of up to 32 texts, and the vectors come back in
+the order of the input. To send smaller requests, set `config={"embed_batch_size": 16}`.
 
 ## Speech-to-Text
 
-SiliconFlow exposes an OpenAI-compatible transcription endpoint. Use the built-in
-profile with its default model, or pass any SiliconFlow STT model:
+Use the default model, or pass any SiliconFlow speech-to-text model:
 
 ```python
 from esperanto import AIFactory
@@ -92,11 +94,14 @@ stt = AIFactory.create_speech_to_text("siliconflow", "FunAudioLLM/SenseVoiceSmal
 transcription = stt.transcribe("audio.mp3")
 ```
 
-When `model_name` is omitted, the profile default `FunAudioLLM/SenseVoiceSmall` is used.
+When `model_name` is omitted, `FunAudioLLM/SenseVoiceSmall` is used.
+
+SiliconFlow [returns only the text](https://docs.siliconflow.com/en/api-reference/audio/create-audio-transcriptions),
+so `segments` and `duration` are `None`.
 
 ## Available Models
 
-Model availability depends on your SiliconFlow account and selected endpoint. Use model discovery to fetch the available model list:
+Model availability depends on your SiliconFlow account and selected endpoint. Use model discovery to fetch the available model list. It includes every type of model: `model_type` does not filter it.
 
 ```python
 from esperanto.factory import AIFactory

@@ -147,6 +147,7 @@ BUILTIN_PROFILES: Dict[str, OpenAICompatibleProfile] = {
             "embedding": "BAAI/bge-m3",
             "speech_to_text": "FunAudioLLM/SenseVoiceSmall",
         },
+        max_embed_batch_size=32,
         owned_by="SiliconFlow",
         display_name="SiliconFlow",
     ),

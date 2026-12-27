@@ -581,3 +581,27 @@ class TestOpenAICompatibleEmbedding:
         """Input above the batch size fans out and comes back in order."""
         model = self._make_model(embed_batch_size=BATCH_SPLIT_SIZE)
         _assert_batches_in_input_order(model.embed(TEXTS_OVER_CEILING))
+
+
+# =============================================================================
+# SiliconFlow Tests
+# =============================================================================
+
+
+@pytest.mark.release
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("SILICONFLOW_API_KEY"),
+    reason="SILICONFLOW_API_KEY not configured",
+)
+class TestSiliconFlowEmbedding:
+    """Real integration tests for SiliconFlow embeddings (32 texts per request)."""
+
+    TEXTS = [f"Sentence number {i}" for i in range(33)]
+
+    def test_sync_embed_over_the_request_limit(self):
+        result = AIFactory.create_embedding("siliconflow").embed(self.TEXTS)
+        _assert_valid_embedding(result, 33)
+
+    def test_async_embed_over_the_request_limit(self):
+        result = asyncio.run(AIFactory.create_embedding("siliconflow").aembed(self.TEXTS))
+        _assert_valid_embedding(result, 33)
