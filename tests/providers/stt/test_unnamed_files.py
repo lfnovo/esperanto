@@ -1,6 +1,7 @@
 """File objects without a usable name, such as temporary files and web uploads."""
 
 import io
+import json
 import tempfile
 
 import httpx
@@ -11,6 +12,7 @@ from esperanto import AIFactory
 _AUDIO = b"RIFF mock audio"
 _MULTIPART_PROVIDERS = ["openai", "groq", "azure", "mistral", "elevenlabs", "openai-compatible"]
 _OTHER_PROVIDERS = ["deepgram", "google", "openrouter"]
+_DEFAULT_FORMATS = {"deepgram": "audio/mpeg", "google": "audio/mp3", "openrouter": "mp3"}
 
 
 def _spooled_in_memory():
@@ -29,6 +31,17 @@ def _create(provider):
         "whisper-1",
         {"api_key": "test-key", "base_url": "https://stt.example.com/v1"},
     )
+
+
+def _sent_format(provider, request):
+    """Return the audio format sent by a provider that takes no file name."""
+    if provider == "deepgram":
+        return request.headers["content-type"]
+    body = json.loads(request.content)
+    if provider == "openrouter":
+        return body["input_audio"]["format"]
+    parts = body["contents"][0]["parts"]
+    return next(part["inline_data"]["mime_type"] for part in parts if "inline_data" in part)
 
 
 @pytest.fixture
@@ -81,6 +94,9 @@ async def test_temporary_files_are_transcribed(provider, make_file, transport, r
         # Without a file name the part would be read as a plain text field.
         for request in requests_sent:
             assert b'name="file"; filename="audio.mp3"' in request.content
+    else:
+        for request in requests_sent:
+            assert _sent_format(provider, request) == _DEFAULT_FORMATS[provider]
 
 
 async def test_file_name_is_kept(transport, requests_sent):
