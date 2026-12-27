@@ -6,6 +6,7 @@ from typing import (
     TYPE_CHECKING,
     Any,
     AsyncGenerator,
+    Callable,
     Dict,
     Generator,
     List,
@@ -17,6 +18,7 @@ from esperanto.common_types import ChatCompletion, ChatCompletionChunk, Model, T
 from esperanto.common_types.validation import (
     validate_tool_calls as _validate_tool_calls,
 )
+from esperanto.providers.llm.gemini_format import thought_signature
 from esperanto.providers.llm.openai import OpenAILanguageModel
 from esperanto.providers.llm.profiles import OpenAICompatibleProfile
 from esperanto.providers.llm.structured_output import (
@@ -33,6 +35,46 @@ if TYPE_CHECKING:
 
 # Error message indicating json_object mode isn't accepted and endpoint expects json_schema.
 _JSON_OBJECT_RESPONSE_FORMAT_ERROR = "'response_format.type' must be 'json_schema'"
+
+
+def _tool_call_metadata(tool_call: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Read Gemini's thought signature, under the same key as the Google provider.
+
+    https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thought-signatures
+    """
+    extra = tool_call.get("extra_content")
+    google = extra.get("google") if isinstance(extra, dict) else None
+    signature = google.get("thought_signature") if isinstance(google, dict) else None
+    if isinstance(signature, str) and signature:
+        return {"thought_signature": signature}
+    return None
+
+
+class _CallNumbering:
+    """Number the tool calls of one streamed choice that come without ``index``."""
+
+    def __init__(self) -> None:
+        self.last: Optional[int] = None
+        self._last_id: Optional[str] = None
+        self._next = 0
+
+    def number(self, call: Dict[str, Any]) -> Dict[str, Any]:
+        call_id = call.get("id")
+        index = call.get("index")
+        if index is None:
+            index = self._next
+            # The same id again, or neither id nor name: more of the previous call.
+            # Some endpoints leave the id empty, and then the name starts a call.
+            named = bool((call.get("function") or {}).get("name"))
+            continues = call_id == self._last_id if call_id else not named
+            if self.last is not None and continues:
+                index = self.last
+        index = int(index)
+        call = {**call, "index": index}
+        self.last = index
+        self._last_id = call_id or self._last_id
+        self._next = max(self._next, index + 1)
+        return call
 
 
 @dataclass
@@ -117,6 +159,26 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             logger.debug(f"OpenAI-compatible endpoint error: {response.text}")
         super()._handle_error(response)
     
+    _READS_TOOL_CALL_METADATA = True
+
+    def _serves_gemini(self) -> bool:
+        """Whether the model takes Gemini's fields; other endpoints may reject them."""
+        return "gemini" in self.get_model_name().lower()
+
+    def _normalize_tool_calls(self, messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Replay calls, with the thought signature back where Gemini sent it."""
+        normalized = super()._normalize_tool_calls(messages)
+        serves_gemini = self._serves_gemini()
+        for message in normalized:
+            if message.get("role") != "assistant":
+                continue
+            for call in message.get("tool_calls") or []:
+                signature = thought_signature(call) if serves_gemini else None
+                call.pop("metadata", None)
+                if signature:
+                    call["extra_content"] = {"google": {"thought_signature": signature}}
+        return normalized
+
     def _normalize_response(self, response_data: Dict[str, Any]) -> "ChatCompletion":
         """Normalize OpenAI-compatible response to our format with graceful fallback."""
         from esperanto.common_types import (
@@ -151,6 +213,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
                             name=tc.get("function", {}).get("name", ""),
                             arguments=tc.get("function", {}).get("arguments", "{}"),
                         ),
+                        metadata=_tool_call_metadata(tc),
                     )
                     for tc in message["tool_calls"]
                 ]
@@ -210,13 +273,17 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         
         for choice in choices:
             delta = choice.get("delta", {})
+            tool_calls: List[Any] = [
+                {**tc, "metadata": _tool_call_metadata(tc)}
+                for tc in delta.get("tool_calls") or []
+            ]
             normalized_choice = StreamChoice(
                 index=choice.get("index", 0),
                 delta=DeltaMessage(
                     content=delta.get("content", ""),
                     role=delta.get("role", "assistant"),
                     function_call=delta.get("function_call"),
-                    tool_calls=delta.get("tool_calls"),
+                    tool_calls=tool_calls or None,
                 ),
                 finish_reason=choice.get("finish_reason"),
             )
@@ -236,6 +303,33 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             created=created,
             model=model,
         )
+
+    def _stream_normalizer(self) -> Callable[[Dict[str, Any]], "ChatCompletionChunk"]:
+        """Return a per-stream normalizer that fills in what some endpoints leave out.
+
+        Gemini's endpoint sends whole tool calls without ``index`` and ends with
+        ``stop``. Without the index, a caller cannot tell parallel calls apart.
+        """
+        numberings: Dict[int, _CallNumbering] = {}
+
+        def normalize(chunk_data: Dict[str, Any]) -> "ChatCompletionChunk":
+            choices = []
+            for choice in chunk_data.get("choices") or []:
+                numbering = numberings.setdefault(choice.get("index") or 0, _CallNumbering())
+                delta = choice.get("delta") or {}
+                calls = [numbering.number(tc) for tc in delta.get("tool_calls") or []]
+                if calls:
+                    choice = {**choice, "delta": {**delta, "tool_calls": calls}}
+                if (
+                    choice.get("finish_reason") == "stop"
+                    and numbering.last is not None
+                    and self._serves_gemini()
+                ):
+                    choice = {**choice, "finish_reason": "tool_calls"}
+                choices.append(choice)
+            return self._normalize_chunk({**chunk_data, "choices": choices})
+
+        return normalize
 
     def _get_api_kwargs(
         self,
@@ -361,7 +455,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
                 f"{self.base_url}/chat/completions",
                 headers=self._get_headers(),
                 json=payload,
-                normalize=self._normalize_chunk,
+                normalize=self._stream_normalizer(),
             )
 
         response = self.client.post(
@@ -525,7 +619,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
                 f"{self.base_url}/chat/completions",
                 headers=self._get_headers(),
                 json=payload,
-                normalize=self._normalize_chunk,
+                normalize=self._stream_normalizer(),
             )
 
         response = await self.async_client.post(

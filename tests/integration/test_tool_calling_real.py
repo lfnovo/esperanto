@@ -116,7 +116,7 @@ class TestOpenAIToolCalling:
 
     def test_basic_tool_call(self, weather_tools):
         """Test that OpenAI returns a tool call for a weather query."""
-        model = AIFactory.create_language("openai", "gpt-4o-mini")
+        model = AIFactory.create_language("openai", "gpt-5.4-mini")
 
         response = model.chat_complete(
             messages=TOOL_TRIGGER_MESSAGE,
@@ -146,7 +146,7 @@ class TestOpenAIToolCalling:
 
     def test_multi_turn_with_tool_result(self, weather_tools):
         """Test multi-turn conversation with tool result."""
-        model = AIFactory.create_language("openai", "gpt-4o-mini")
+        model = AIFactory.create_language("openai", "gpt-5.4-mini")
 
         # First call - should get tool call
         response1 = model.chat_complete(
@@ -1061,7 +1061,7 @@ class TestGoogleToolCalling:
         # Google provider accepts either GOOGLE_API_KEY or GEMINI_API_KEY
         api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
         model = AIFactory.create_language(
-            "google", "gemini-2.5-flash", config={"api_key": api_key}
+            "google", "gemini-3.5-flash-lite", config={"api_key": api_key}
         )
 
         response = model.chat_complete(
@@ -1093,7 +1093,7 @@ class TestGoogleToolCalling:
         """Test multi-turn conversation with tool result."""
         api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
         model = AIFactory.create_language(
-            "google", "gemini-2.5-flash", config={"api_key": api_key}
+            "google", "gemini-3.5-flash-lite", config={"api_key": api_key}
         )
 
         # First call - should get tool call
@@ -1111,16 +1111,8 @@ class TestGoogleToolCalling:
             TOOL_TRIGGER_MESSAGE[0],
             {
                 "role": "assistant",
-                "tool_calls": [
-                    {
-                        "id": tool_call.id,
-                        "type": "function",
-                        "function": {
-                            "name": tool_call.function.name,
-                            "arguments": tool_call.function.arguments,
-                        },
-                    }
-                ],
+                # As received, so that the thought signature goes back too
+                "tool_calls": response1.choices[0].message.tool_calls[:1],
             },
             {
                 "role": "tool",

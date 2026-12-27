@@ -165,7 +165,7 @@ model = AIFactory.create_language("openai", "gpt-4")
 model = AIFactory.create_language("anthropic", "claude-sonnet-5")
 
 # Switch to Google
-model = AIFactory.create_language("google", "gemini-pro")
+model = AIFactory.create_language("google", "gemini-3.5-flash-lite")
 
 # Switch to local Ollama
 model = AIFactory.create_language("ollama", "llama3.2")

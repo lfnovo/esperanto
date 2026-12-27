@@ -8,10 +8,10 @@ Google provides access to Gemini models for language tasks, embeddings with nati
 
 | Capability | Supported | Notes |
 |------------|-----------|-------|
-| Language Models (LLM) | ✅ | Gemini 2.0 Flash, Gemini 1.5 Pro |
+| Language Models (LLM) | ✅ | Gemini 3.8 Flash, Gemini 3.5 Flash-Lite |
 | Embeddings | ✅ | text-embedding-004 with native task types |
 | Reranking | ❌ | Not available |
-| Speech-to-Text | ✅ | Gemini audio transcription (gemini-2.5-flash) |
+| Speech-to-Text | ✅ | Gemini audio transcription (gemini-3.5-flash-lite) |
 | Text-to-Speech | ✅ | 30+ unique voices with personalities |
 
 **Official Documentation:** https://ai.google.dev/docs
@@ -60,7 +60,7 @@ The `base_url` argument (or `config={"base_url": ...}`) and the `GEMINI_API_BASE
 from esperanto.factory import AIFactory
 
 # Language model
-model = AIFactory.create_language("google", "gemini-2.5-flash")
+model = AIFactory.create_language("google", "gemini-3.5-flash-lite")
 
 # Embedding model
 embedder = AIFactory.create_embedding("google", "text-embedding-004")
@@ -79,7 +79,7 @@ from esperanto.providers.tts.google import GoogleTextToSpeechModel
 # Language model
 llm = GoogleLanguageModel(
     api_key="your-api-key",
-    model_name="gemini-2.5-flash"
+    model_name="gemini-3.5-flash-lite"
 )
 
 # Embedding model
@@ -103,6 +103,8 @@ Gemini accepts `system`, `user`, `assistant` and `tool` roles. Other roles
 raise `ValueError`. Multiple system instructions are joined in order with a
 blank line. Keep the assistant tool calls in history and pass their IDs as
 `tool_call_id` so Esperanto can match each result to the correct function.
+Keep each call's `metadata` as well: Gemini 3 and later need the thought signature
+in it ([details](../features/tool-calling.md#google-gemini)).
 
 A safety stop returns `finish_reason="content_filter"`, including a final
 chunk without text. If Gemini blocks the prompt before generating a candidate,
@@ -110,9 +112,8 @@ the call raises `RuntimeError` with the block reason. For streams, handle this
 error while iterating.
 
 **Available Models:**
-- **gemini-2.5-flash** - Latest, fast and capable model
-- **gemini-1.5-pro** - Most capable Gemini 1.5 model
-- **gemini-1.5-flash** - Fast and efficient
+- **gemini-3.8-flash** - Current stable Flash, fast and capable
+- **gemini-3.5-flash-lite** - Lowest cost and latency
 
 **Configuration:**
 
@@ -121,7 +122,7 @@ from esperanto.factory import AIFactory
 
 model = AIFactory.create_language(
     "google",
-    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
     config={
         "temperature": 0.7,           # Randomness (0.0 - 2.0)
         "max_tokens": 1000,           # Maximum response length
@@ -139,7 +140,7 @@ model = AIFactory.create_language(
 from esperanto.factory import AIFactory
 
 # Create model
-model = AIFactory.create_language("google", "gemini-2.5-flash")
+model = AIFactory.create_language("google", "gemini-3.5-flash-lite")
 
 # Chat completion
 messages = [
@@ -172,7 +173,7 @@ asyncio.run(stream_async())
 ```python
 model = AIFactory.create_language(
     "google",
-    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
     config={"structured": {"type": "json"}}
 )
 
@@ -196,7 +197,7 @@ class CityInfo(BaseModel):
 
 model = AIFactory.create_language(
     "google",
-    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
     config={
         "structured": {
             "type": "json_schema",
@@ -219,7 +220,7 @@ print(response.structured)   # validated CityInfo
 import os
 os.environ["GEMINI_API_BASE_URL"] = "https://custom-proxy.com"
 
-model = AIFactory.create_language("google", "gemini-2.5-flash")
+model = AIFactory.create_language("google", "gemini-3.5-flash-lite")
 # Will use custom base URL
 ```
 
@@ -351,7 +352,7 @@ Google's Speech-to-Text capability uses Gemini's audio transcription via the `ge
 - OGG Vorbis (`.ogg`)
 - FLAC (`.flac`)
 
-**Default Model:** `gemini-2.5-flash`
+**Default Model:** `gemini-3.5-flash-lite`
 
 **Audio File Size Limits:**
 - Request size limit: ~20MB total (including base64-encoded audio)
@@ -365,7 +366,7 @@ from esperanto.factory import AIFactory
 # Create STT instance
 model = AIFactory.create_speech_to_text(
     "google",
-    "gemini-2.5-flash"
+    "gemini-3.5-flash-lite"
 )
 
 # Transcribe audio file
@@ -402,7 +403,7 @@ with open("audio.mp3", "rb") as audio_file:
 ```python
 # TranscriptionResponse attributes
 response.text       # Transcribed text
-response.model      # Model used (e.g., "gemini-2.5-flash")
+response.model      # Model used (e.g., "gemini-3.5-flash-lite")
 response.language   # Language code (if provided in request)
 ```
 
@@ -419,7 +420,7 @@ response.language   # Language code (if provided in request)
 # Custom timeout (default is 300 seconds for STT)
 model = AIFactory.create_speech_to_text(
     "google",
-    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
     config={"timeout": 600.0}  # 10 minutes for large files
 )
 ```
@@ -593,7 +594,7 @@ Override the default API endpoint per model with `base_url`, which includes the 
 ```python
 model = AIFactory.create_language(
     "google",
-    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
     config={"base_url": "https://custom-proxy.com/v1beta"},
 )
 ```
@@ -607,7 +608,7 @@ import os
 os.environ["GEMINI_API_BASE_URL"] = "https://custom-proxy.com"
 
 # All Google providers will use https://custom-proxy.com/v1beta
-model = AIFactory.create_language("google", "gemini-2.5-flash")
+model = AIFactory.create_language("google", "gemini-3.5-flash-lite")
 embedder = AIFactory.create_embedding("google", "text-embedding-004")
 ```
 
@@ -620,7 +621,7 @@ Customize request timeouts:
 # LLM with custom timeout
 model = AIFactory.create_language(
     "google",
-    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
     config={"timeout": 120.0}  # 2 minutes
 )
 
@@ -638,7 +639,7 @@ Convert to LangChain models:
 ```python
 from esperanto.factory import AIFactory
 
-model = AIFactory.create_language("google", "gemini-2.5-flash")
+model = AIFactory.create_language("google", "gemini-3.5-flash-lite")
 langchain_model = model.to_langchain()
 
 # Use with LangChain

@@ -15,6 +15,23 @@ after a minor release with migration guidance.
 
 ### Changed
 
+- **OpenAI language models default to `gpt-5.4-mini`.** OpenAI shuts down the
+  old default, `gpt-4o-mini`, on 2027-01-14. If you name no model, answers will
+  differ, tokens cost more, and `temperature` and `top_p` are dropped with a
+  warning, as on every GPT-5 model. To choose for yourself, name a model. (#536)
+- **Google language and speech-to-text models default to
+  `gemini-3.5-flash-lite`.** Google shut down the old default,
+  `gemini-2.5-flash`, on 2026-12-01 and already answers it with
+  `gemini-3.5-flash-lite`, so the model that answers does not change. The name in
+  `response.model` does. The speech-to-text model list names current models. (#527)
+- **Vertex language models default to `gemini-3.8-flash` in the `global`
+  location.** Google retired the old default, `gemini-2.5-flash`, and
+  answered "not found" for its replacement in the old default location,
+  `us-central1`. Requests with no location now go to `global`, also when you
+  name a model, and you cannot control which region processes them. If that
+  matters, set `vertex_location` or `VERTEX_LOCATION`. If you already set a
+  location but no model, check that it serves `gemini-3.8-flash`, or name a
+  model that it does serve. Embeddings still default to `us-central1`. (#520)
 - **`to_langchain()` for Google and Vertex requires
   `langchain-google-genai>=4.3.0`.** The adapters set `api_version`, a field
   that 4.2.x silently ignores, which would send requests to the wrong path.
@@ -175,11 +192,34 @@ after a minor release with migration guidance.
 
 ### Fixed
 
-- Text-to-speech providers with a default voice (`openai` legacy and Realtime,
-  `azure`, `xai`, `minimax`, `openai-compatible`, `deepgram`, and `openrouter`)
-  now use their default voice when `voice=None` is passed, sync and async,
-  instead of raising `ValueError`. Providers whose signature requires `voice`
-  (`elevenlabs`, `google`, `mistral`, `vertex`) keep raising. (#518)
+- **Multi-turn tool calling on Gemini 3 and later, on Google and Vertex.** The
+  thought signature of a function call was dropped, and Google rejects the next
+  request without it. It is now in the new `ToolCall.metadata` and goes back
+  when you send `message.tool_calls` in the history. If you rebuild the calls by
+  hand, copy `metadata` too; without it, the request carries the value Google
+  documents to skip the check. (#522)
+- Gemini through an OpenAI-compatible endpoint also keeps the thought signature and
+  sends it back, when the model name contains `gemini`. (#532)
+- OpenAI-compatible streaming: tool calls that the endpoint sends without `index`, as
+  Gemini's does, are now numbered in the order they arrive. Code that joins chunks by
+  `index` merged parallel calls into one. The last chunk of a Gemini stream with tool
+  calls has `finish_reason="tool_calls"`, as in the other providers. (#532)
+- Vertex: parallel tool calls no longer fail when their results are sent back. Each
+  result went in its own message, and Vertex requires them together. (#522)
+- Google and Vertex: results of parallel tool calls are sent in the order of the
+  calls. Two calls to the same function could get each other's result when the
+  results were in another order. (#522)
+- Google and Vertex streaming: tool calls that arrive in separate chunks have
+  different `index` values. All of them could have the same one, so code that joins
+  chunks by `index` merged the calls. (#522)
+- **Static model lists name current models.** Anthropic adds Claude Opus 5.6,
+  Sonnet 5.6 and Haiku 5.5 and drops `claude-sonnet-4-5-20250929`, retired on
+  2026-11-30. The Vertex list, and the list Google falls back to when the API
+  does not answer, replace the retired Gemini 2.5 and 1.x models with
+  `gemini-3.8-flash` and `gemini-3.5-flash-lite`. (#458)
+- **Forced tool choice on Claude Opus 5.6 and Sonnet 5.6.** Both reject it, so
+  `tool_choice="required"` or a specific tool now falls back to `"auto"` with a
+  `UserWarning` instead of failing with a 400. (#458)
 - **`stream=True` streams on every LLM provider.** Every provider except Azure
   sent streaming requests with `client.post()`, which reads the whole body
   before returning, so all chunks arrived in one burst after the model had
@@ -416,7 +456,7 @@ after a minor release with migration guidance.
   one without a name; Google used to raise `ValueError`. (#503)
 - Vertex AI language and embedding models use the endpoint Google documents for
   the location: `global` works instead of returning 404, and `us` and `eu` use
-  the multi-region hosts. An empty `VERTEX_LOCATION` means `us-central1`. (#502)
+  the multi-region hosts. An empty `VERTEX_LOCATION` counts as not set. (#502)
 - Vertex embedding honours `vertex_project` and `vertex_location` in `config`, as
   the language model does. Through the factory both were ignored, so requests
   could go to another project or region than the one configured. (#502)
@@ -425,6 +465,15 @@ after a minor release with migration guidance.
   `GOOGLE_VERTEX_BASE_URL`, which the native calls never read, no longer
   redirects only the converted model. To use another endpoint, set `base_url`.
   (#502)
+- Ollama streams the reasoning of a thinking model as one `<think>` block.
+  Every piece used to arrive in `delta.content` inside its own
+  `<think></think>`, so the joined text had hundreds of blocks. It now equals
+  the content of the same response without streaming. `delta.thinking` keeps the
+  spaces of each piece, so the pieces can be joined. (#524)
+- Text-to-speech: `voice=None` now uses the default voice on `openai` (including
+  Realtime), `azure`, `xai`, `minimax` and `openai-compatible`, sync and async, as
+  `deepgram` and `openrouter` already did. It raised `ValueError`. Providers that
+  require `voice` (`elevenlabs`, `google`, `mistral`, `vertex`) still raise. (#518)
 
 ### Deprecated
 

@@ -23,6 +23,7 @@ from esperanto.model_discovery import (
     get_openai_compatible_models,
     get_openai_models,
     get_siliconflow_models,
+    get_vertex_models,
 )
 from esperanto.providers.llm.profiles import BUILTIN_PROFILES
 
@@ -244,14 +245,16 @@ class TestAnthropicDiscovery:
         windows = {m.id: m.context_window for m in get_anthropic_models()}
 
         assert windows == {
+            "claude-opus-5-6": 1_000_000,
+            "claude-sonnet-5-6": 1_000_000,
+            "claude-fable-5-2": 1_000_000,
             "claude-opus-5-5": 1_000_000,
             "claude-sonnet-5-5": 1_000_000,
-            "claude-fable-5-2": 1_000_000,
+            "claude-haiku-5-5": 1_000_000,
             "claude-fable-5-1": 1_000_000,
             "claude-opus-5": 1_000_000,
             "claude-sonnet-5": 1_000_000,
             "claude-opus-4-5-20251101": 200_000,
-            "claude-sonnet-4-5-20250929": 1_000_000,
             "claude-haiku-4-5-20251001": 200_000,
         }
 
@@ -282,6 +285,38 @@ class TestAnthropicDiscovery:
         assert models1 == models2
         assert models1 is not models2
         assert models1[0] is models2[0]
+
+
+GEMINI_WINDOWS = {"gemini-3.8-flash": 1_048_576, "gemini-3.5-flash-lite": 1_048_576}
+
+
+class TestStaticGeminiLists:
+    """The three hardcoded Gemini lists name the same current models."""
+
+    def test_vertex_discovery(self):
+        _model_cache.clear()
+        windows = {m.id: m.context_window for m in get_vertex_models()}
+        assert windows == {
+            **GEMINI_WINDOWS,
+            "text-embedding-004": 2048,
+            "text-multilingual-embedding-002": 2048,
+        }
+
+    def test_vertex_provider(self):
+        with patch("esperanto.providers.llm.vertex.VertexLanguageModel._load_credentials"):
+            model = AIFactory.create_language(
+                "vertex", "gemini-3.8-flash", config={"vertex_project": "p"}
+            )
+        assert {m.id: m.context_window for m in model._get_models()} == GEMINI_WINDOWS
+
+    def test_google_provider_when_the_listing_fails(self):
+        model = AIFactory.create_language(
+            "google", "gemini-3.8-flash", config={"api_key": "test-key"}
+        )
+        model.client = httpx.Client(
+            transport=httpx.MockTransport(lambda _: httpx.Response(500, json={}))
+        )
+        assert {m.id: m.context_window for m in model._get_models()} == GEMINI_WINDOWS
 
 
 class TestGoogleDiscovery:

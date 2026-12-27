@@ -112,7 +112,7 @@ def main():
     # Create model
     model = AIFactory.create_language(
         provider="google",
-        model_name="gemini-2.0-flash",
+        model_name="gemini-3.5-flash-lite",
     )
 
     # Example 1: Basic tool call
@@ -142,17 +142,7 @@ def main():
         messages.append(
             {
                 "role": "assistant",
-                "tool_calls": [
-                    {
-                        "id": tc.id,
-                        "type": tc.type,
-                        "function": {
-                            "name": tc.function.name,
-                            "arguments": tc.function.arguments,
-                        },
-                    }
-                    for tc in response.choices[0].message.tool_calls
-                ],
+                "tool_calls": response.choices[0].message.tool_calls,
             }
         )
 

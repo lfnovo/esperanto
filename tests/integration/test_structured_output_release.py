@@ -30,7 +30,7 @@ PROMPT = [
 
 STRUCTURED_CONFIG = {"structured": {"type": "json_schema", "schema": Capital}}
 
-# Several current models (gemini-2.5-flash, groq's gpt-oss-120b) spend reasoning
+# Several current models (gemini-3.8-flash, groq's gpt-oss-120b) spend reasoning
 # tokens from the same budget as the answer, so a tight cap truncates the JSON
 # mid-string. The failure then reads like a schema problem when it is a budget
 # problem — keep the budget generous enough that these tests only fail for real.
@@ -50,7 +50,7 @@ def _assert_capital(response):
 )
 def test_openai_structured_output_real():
     model = AIFactory.create_language(
-        "openai", "gpt-4o-mini", config=STRUCTURED_CONFIG
+        "openai", "gpt-5.4-mini", config=STRUCTURED_CONFIG
     )
     response = model.chat_complete(PROMPT, max_tokens=MAX_TOKENS)
     _assert_capital(response)
@@ -75,7 +75,7 @@ def test_anthropic_structured_output_real():
 )
 def test_google_structured_output_real():
     model = AIFactory.create_language(
-        "google", "gemini-2.5-flash", config=STRUCTURED_CONFIG
+        "google", "gemini-3.5-flash-lite", config=STRUCTURED_CONFIG
     )
     response = model.chat_complete(PROMPT, max_tokens=MAX_TOKENS)
     _assert_capital(response)
@@ -159,7 +159,7 @@ NESTED_PROMPT = [
 def test_openai_structured_output_nested_schema_real():
     """A nested model puts its child under $defs, which also needs the flag."""
     model = AIFactory.create_language(
-        "openai", "gpt-4o-mini", config={"structured": {"type": "json_schema", "schema": Person}}
+        "openai", "gpt-5.4-mini", config={"structured": {"type": "json_schema", "schema": Person}}
     )
     response = model.chat_complete(NESTED_PROMPT, max_tokens=MAX_TOKENS)
 
@@ -175,7 +175,7 @@ def test_openai_structured_output_optional_field_real():
     """An optional field can't satisfy strict mode; the call must still work."""
     model = AIFactory.create_language(
         "openai",
-        "gpt-4o-mini",
+        "gpt-5.4-mini",
         config={"structured": {"type": "json_schema", "schema": LooseCapital}},
     )
     response = model.chat_complete(PROMPT, max_tokens=MAX_TOKENS)
@@ -193,7 +193,7 @@ def test_google_structured_output_nested_schema_real():
     """Google accepts the same normalized schema the OpenAI family needs."""
     model = AIFactory.create_language(
         "google",
-        "gemini-2.5-flash",
+        "gemini-3.5-flash-lite",
         config={
             "api_key": os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY"),
             "structured": {"type": "json_schema", "schema": Person},

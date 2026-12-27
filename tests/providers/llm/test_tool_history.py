@@ -37,14 +37,16 @@ async def test_tool_call_history(name, builder, reply, use_async):
         index=3,
         function=FunctionCall(name="weather", arguments='{"city":"Paris"}'),
     )
-    wire = call.model_dump(exclude={"index"})
+    wire = call.model_dump(exclude={"index", "metadata"})
     transport = httpx.MockTransport(respond)
     with httpx.Client(transport=transport) as model.client:
         async with httpx.AsyncClient(transport=transport) as model.async_client:
             sdk_call = SimpleNamespace(
                 id=call.id, function=SimpleNamespace(**wire["function"])
             )
-            for item in (wire, call, sdk_call, call.model_dump()):
+            # A call from Gemini, replayed on any provider, as object and as dict
+            signed = call.model_copy(update={"metadata": {"thought_signature": "SIG"}})
+            for item in (wire, call, sdk_call, call.model_dump(), signed, signed.model_dump()):
                 messages = [
                     {"role": "user", "content": "Temperature?"},
                     {"role": "assistant", "content": "", "tool_calls": [item]},
@@ -57,8 +59,13 @@ async def test_tool_call_history(name, builder, reply, use_async):
                     model.chat_complete(messages)
                 assert messages == before
 
-    original, replay, sdk_replay, dumped = requests
+    original, replay, sdk_replay, dumped, signed_replay, signed_dumped = requests
     assert replay == sdk_replay == dumped == original
+    assert signed_replay == signed_dumped
+    if name in ("google", "vertex"):
+        part = signed_replay["contents"][1]["parts"][0]
+        assert part.pop("thoughtSignature") == "SIG"
+    assert signed_replay == original
     if name in ("google", "vertex"):
         assert replay["contents"][1]["parts"][0]["functionCall"] == {
             "name": "weather",

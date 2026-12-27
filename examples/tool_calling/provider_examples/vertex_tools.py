@@ -10,7 +10,7 @@ Requirements:
 
 Environment variables:
 - GOOGLE_CLOUD_PROJECT: Your Google Cloud project ID
-- GOOGLE_CLOUD_LOCATION: The region (default: us-central1)
+- VERTEX_LOCATION: The location (optional, default: global)
 
 Run with:
     python examples/tool_calling/provider_examples/vertex_tools.py
@@ -129,14 +129,14 @@ def main():
 
     print("=== Vertex AI Tool Calling Example ===\n")
     print(f"Project: {project}")
-    print(f"Location: {os.getenv('GOOGLE_CLOUD_LOCATION', 'us-central1')}\n")
+    print(f"Location: {os.getenv('VERTEX_LOCATION') or 'global'}\n")
 
     tools = create_tools()
 
     # Create model
     model = AIFactory.create_language(
         provider="vertex",
-        model_name="gemini-2.0-flash",  # Vertex AI Gemini model
+        model_name="gemini-3.8-flash",  # Vertex AI Gemini model
     )
 
     # Example 1: Basic tool call
@@ -176,17 +176,7 @@ def main():
         messages.append(
             {
                 "role": "assistant",
-                "tool_calls": [
-                    {
-                        "id": tc.id,
-                        "type": tc.type,
-                        "function": {
-                            "name": tc.function.name,
-                            "arguments": tc.function.arguments,
-                        },
-                    }
-                    for tc in response.choices[0].message.tool_calls
-                ],
+                "tool_calls": response.choices[0].message.tool_calls,
             }
         )
 
@@ -229,17 +219,7 @@ def main():
         messages.append(
             {
                 "role": "assistant",
-                "tool_calls": [
-                    {
-                        "id": tc.id,
-                        "type": tc.type,
-                        "function": {
-                            "name": tc.function.name,
-                            "arguments": tc.function.arguments,
-                        },
-                    }
-                    for tc in response.choices[0].message.tool_calls
-                ],
+                "tool_calls": response.choices[0].message.tool_calls,
             }
         )
 

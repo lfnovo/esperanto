@@ -220,10 +220,9 @@ for model in models:
     print(f"{model.id} - Context: {model.context_window} tokens")
 
 # Example output:
-# claude-opus-5-5 - Context: 1000000 tokens
-# claude-sonnet-5-5 - Context: 1000000 tokens
+# claude-opus-5-6 - Context: 1000000 tokens
+# claude-sonnet-5-6 - Context: 1000000 tokens
 # claude-fable-5-2 - Context: 1000000 tokens
-# claude-fable-5-1 - Context: 1000000 tokens
 # ...
 ```
 
@@ -238,9 +237,8 @@ for model in models:
     print(f"{model.id}")
 
 # Example output:
-# gemini-1.5-pro
-# gemini-1.5-flash
-# text-embedding-004
+# gemini-3.8-flash
+# gemini-3.5-flash-lite
 ```
 
 ### Groq

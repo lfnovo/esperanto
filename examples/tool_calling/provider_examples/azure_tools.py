@@ -213,17 +213,7 @@ def main():
             messages.append(
                 {
                     "role": "assistant",
-                    "tool_calls": [
-                        {
-                            "id": tc.id,
-                            "type": tc.type,
-                            "function": {
-                                "name": tc.function.name,
-                                "arguments": tc.function.arguments,
-                            },
-                        }
-                        for tc in response.choices[0].message.tool_calls
-                    ],
+                    "tool_calls": response.choices[0].message.tool_calls,
                 }
             )
 

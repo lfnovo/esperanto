@@ -30,7 +30,7 @@ Convert any Esperanto language model to LangChain format:
 from esperanto import AIFactory
 
 # Create an Esperanto model (reads OPENAI_API_KEY from the environment)
-model = AIFactory.create_language("openai", "gpt-4o-mini")
+model = AIFactory.create_language("openai", "gpt-5.4-mini")
 
 # Convert to a LangChain chat model
 langchain_model = model.to_langchain()
@@ -44,7 +44,7 @@ Pass an API key explicitly through `config`:
 
 ```python
 model = AIFactory.create_language(
-    "openai", "gpt-4o-mini", config={"api_key": "your-api-key"}
+    "openai", "gpt-5.4-mini", config={"api_key": "your-api-key"}
 )
 ```
 
@@ -57,7 +57,7 @@ The `.to_langchain()` method works with all language model providers in Esperant
 ```python
 from esperanto.providers.llm.openai import OpenAILanguageModel
 
-model = OpenAILanguageModel(model_name="gpt-4o-mini")
+model = OpenAILanguageModel(model_name="gpt-5.4-mini")
 langchain_model = model.to_langchain()
 ```
 
@@ -75,7 +75,7 @@ langchain_model = model.to_langchain()
 ```python
 from esperanto import AIFactory
 
-model = AIFactory.create_language("google", "gemini-2.5-flash")
+model = AIFactory.create_language("google", "gemini-3.5-flash-lite")
 langchain_model = model.to_langchain()
 ```
 
@@ -156,7 +156,7 @@ Keep the conversation as a list of messages and send the whole history on each t
 from esperanto import AIFactory
 from langchain_core.messages import HumanMessage, SystemMessage
 
-langchain_model = AIFactory.create_language("openai", "gpt-4o-mini").to_langchain()
+langchain_model = AIFactory.create_language("openai", "gpt-5.4-mini").to_langchain()
 
 history = [SystemMessage("You are a helpful assistant.")]
 
@@ -181,7 +181,7 @@ from esperanto import AIFactory
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
-langchain_model = AIFactory.create_language("google", "gemini-2.5-flash").to_langchain()
+langchain_model = AIFactory.create_language("google", "gemini-3.5-flash-lite").to_langchain()
 
 topic_chain = (
     ChatPromptTemplate.from_template("Generate a single interesting topic about {subject}. Reply with the topic only.")
@@ -210,7 +210,7 @@ from esperanto import AIFactory
 from langchain.agents import create_agent
 from langchain_core.tools import tool
 
-langchain_model = AIFactory.create_language("openai", "gpt-4o-mini").to_langchain()
+langchain_model = AIFactory.create_language("openai", "gpt-5.4-mini").to_langchain()
 
 @tool
 def search(query: str) -> str:
@@ -256,7 +256,7 @@ class EsperantoEmbeddings(Embeddings):
 
 
 embeddings = EsperantoEmbeddings(AIFactory.create_embedding("openai", "text-embedding-3-small"))
-langchain_model = AIFactory.create_language("openai", "gpt-4o-mini").to_langchain()
+langchain_model = AIFactory.create_language("openai", "gpt-5.4-mini").to_langchain()
 
 documents = [
     Document(page_content="Esperanto is a unified interface for AI models."),
@@ -296,7 +296,7 @@ LangChain chat models stream with `.stream()` / `.astream()`:
 ```python
 from esperanto import AIFactory
 
-langchain_model = AIFactory.create_language("openai", "gpt-4o-mini").to_langchain()
+langchain_model = AIFactory.create_language("openai", "gpt-5.4-mini").to_langchain()
 
 for chunk in langchain_model.stream("Tell me a story"):
     print(chunk.content, end="", flush=True)
@@ -319,7 +319,7 @@ class MovieReview(BaseModel):
     summary: str = Field(description="Brief summary")
 
 
-langchain_model = AIFactory.create_language("openai", "gpt-4o-mini").to_langchain()
+langchain_model = AIFactory.create_language("openai", "gpt-5.4-mini").to_langchain()
 reviewer = langchain_model.with_structured_output(MovieReview)
 
 review = reviewer.invoke("Review the movie The Matrix.")
@@ -384,7 +384,7 @@ complex_chain = prompt | AIFactory.create_language("anthropic", "claude-sonnet-5
 ```python
 from esperanto import AIFactory
 
-def create_langchain_model(provider="openai", model_name="gpt-4o-mini"):
+def create_langchain_model(provider="openai", model_name="gpt-5.4-mini"):
     return AIFactory.create_language(provider, model_name).to_langchain()
 
 # Switch providers with a config change
@@ -401,7 +401,7 @@ from langchain_core.prompts import ChatPromptTemplate
 
 prompt = ChatPromptTemplate.from_template("Summarize: {text}")
 
-primary = AIFactory.create_language("openai", "gpt-4o-mini").to_langchain()
+primary = AIFactory.create_language("openai", "gpt-5.4-mini").to_langchain()
 backup = AIFactory.create_language("anthropic", "claude-haiku-4-5-20251001").to_langchain()
 
 model_with_fallback = primary.with_fallbacks([backup])
@@ -418,7 +418,7 @@ from langchain_core.globals import set_llm_cache
 # Enable caching
 set_llm_cache(InMemoryCache())
 
-langchain_model = AIFactory.create_language("openai", "gpt-4o-mini").to_langchain()
+langchain_model = AIFactory.create_language("openai", "gpt-5.4-mini").to_langchain()
 
 # First call - hits the API
 result1 = langchain_model.invoke("What is AI?")
@@ -436,7 +436,7 @@ import asyncio
 
 from esperanto import AIFactory
 
-langchain_model = AIFactory.create_language("openai", "gpt-4o-mini").to_langchain()
+langchain_model = AIFactory.create_language("openai", "gpt-5.4-mini").to_langchain()
 
 
 async def main():
@@ -462,8 +462,8 @@ If you're migrating from native LangChain providers to Esperanto:
 from langchain_openai import ChatOpenAI
 
 llm = ChatOpenAI(
-    model="gpt-4o-mini",
-    temperature=0.7,
+    model="gpt-5.4-mini",
+    max_tokens=500,
     api_key="your-api-key"
 )
 ```
@@ -475,8 +475,8 @@ from esperanto import AIFactory
 
 model = AIFactory.create_language(
     "openai",
-    "gpt-4o-mini",
-    config={"temperature": 0.7, "api_key": "your-api-key"},
+    "gpt-5.4-mini",
+    config={"max_tokens": 500, "api_key": "your-api-key"},
 )
 
 llm = model.to_langchain()

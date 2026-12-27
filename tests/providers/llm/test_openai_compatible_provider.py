@@ -1,9 +1,11 @@
 """Tests for OpenAI-compatible language model provider."""
 
+import json
 import os
 from copy import deepcopy
 from unittest.mock import AsyncMock, Mock, patch
 
+import httpx
 import pytest
 
 from esperanto.providers.llm.openai_compatible import OpenAICompatibleLanguageModel
@@ -990,3 +992,172 @@ class TestExtraBody:
         assert len(payload["tools"]) == 1
         assert payload["tools"][0]["function"]["name"] == "get_weather"
         assert payload["top_k"] == 40
+
+
+# Gemini's thought signature, in the shape of its OpenAI-compatible API
+
+
+def _signed_call(index, signature=None, **extra):
+    call = {
+        "index": index,
+        "id": f"call_{index}",
+        "type": "function",
+        "function": {"name": "weather", "arguments": "{}"},
+        **extra,
+    }
+    if signature:
+        call["extra_content"] = {"google": {"thought_signature": signature}}
+    return call
+
+
+async def _exchange(model, messages, calls, use_async, stream):
+    """Answer with ``calls``; return the calls read and the request sent."""
+    requests = []
+
+    def respond(request):
+        requests.append(json.loads(request.content))
+        if stream:
+            events = [{"choices": [{"index": 0, "delta": {"tool_calls": [c]}}]} for c in calls]
+            body = "".join(f"data: {json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n\n"
+            return httpx.Response(200, text=body)
+        message = {"role": "assistant", "content": None, "tool_calls": calls}
+        return httpx.Response(200, json={"choices": [{"index": 0, "message": message}]})
+
+    transport = httpx.MockTransport(respond)
+    model.client = httpx.Client(transport=transport)
+    model.async_client = httpx.AsyncClient(transport=transport)
+    if use_async:
+        result = await model.achat_complete(messages, stream=stream)
+        chunks = [c async for c in result] if stream else []
+    else:
+        result = model.chat_complete(messages, stream=stream)
+        chunks = list(result) if stream else []
+    if stream:
+        read = [c for chunk in chunks for c in chunk.choices[0].delta.tool_calls or []]
+    else:
+        read = result.choices[0].message.tool_calls
+    return read, requests[0]
+
+
+def _compatible(model_name):
+    return OpenAICompatibleLanguageModel(
+        api_key="k", base_url="http://localhost:9999/v1", model_name=model_name
+    )
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("stream", [False, True], ids=["whole", "stream"])
+@pytest.mark.parametrize("dump", [False, True], ids=["object", "dict"])
+@pytest.mark.parametrize(
+    "model_name, signed", [("google/gemini-3.8-flash", True), ("llama-3", False)]
+)
+async def test_gemini_signature_round_trip(use_async, stream, dump, model_name, signed):
+    model = _compatible(model_name)
+    question = [{"role": "user", "content": "weather?"}]
+    sent = [_signed_call(0, "SIG+/="), _signed_call(1)]
+    calls, _ = await _exchange(model, question, sent, use_async, stream)
+    assert [c.metadata for c in calls] == [{"thought_signature": "SIG+/="}, None]
+    if dump:
+        calls = [json.loads(c.model_dump_json()) for c in calls]
+
+    history = question + [{"role": "assistant", "tool_calls": calls}]
+    _, request = await _exchange(model, history, sent, use_async, stream)
+    expected = [{k: v for k, v in c.items() if k != "index"} for c in sent]
+    if not signed:
+        expected[0].pop("extra_content")
+    assert request["messages"][1]["tool_calls"] == expected
+
+
+@pytest.mark.parametrize(
+    "extra_content",
+    [None, {}, "x", {"google": None}, {"google": {"thought_signature": ""}}, {"google": {"thought_signature": 1}}],
+)
+@pytest.mark.parametrize("stream", [False, True], ids=["whole", "stream"])
+async def test_response_without_a_usable_signature(extra_content, stream):
+    call = _signed_call(0, extra_content=extra_content)
+    calls, _ = await _exchange(
+        _compatible("gemini-3.8-flash"), [{"role": "user", "content": "hi"}], [call], False, stream
+    )
+    assert calls[0].metadata is None
+
+
+def test_malformed_signature_rejected_only_when_it_would_be_sent():
+    call = {"id": "c", "function": {"name": "f", "arguments": "{}"}, "metadata": {"thought_signature": 1}}
+    history = [{"role": "assistant", "tool_calls": [call]}]
+    with pytest.raises(ValueError, match="thought_signature"):
+        _compatible("gemini-3.8-flash").chat_complete(history)
+    assert "metadata" not in _compatible("llama-3")._normalize_tool_calls(history)[0]["tool_calls"][0]
+
+
+# Streams that leave out the index of the tool calls
+
+
+def _stream_calls(model, deltas, finish_reason="stop"):
+    normalize = model._stream_normalizer()
+    chunks = [
+        normalize({"choices": [{"index": 0, "delta": {"tool_calls": calls}}]}) for calls in deltas
+    ]
+    last = normalize({"choices": [{"index": 0, "delta": {}, "finish_reason": finish_reason}]})
+    calls = [c for chunk in chunks for c in chunk.choices[0].delta.tool_calls or []]
+    return [c.index for c in calls], last.choices[0].finish_reason
+
+
+def _delta(call_id=None, index=None, **function):
+    call = {"id": call_id, "index": index, "function": function}
+    return {key: value for key, value in call.items() if value is not None}
+
+
+@pytest.mark.parametrize(
+    "deltas, indexes",
+    [
+        ([[_delta("a", name="f")], [_delta("b", name="f")]], [0, 1]),
+        ([[_delta("a", name="f"), _delta("b", name="f")]], [0, 1]),
+        ([[_delta("a", name="f")], [_delta(arguments="{}")], [_delta("b", name="f")]], [0, 0, 1]),
+        ([[_delta("a", name="f")], [_delta("a", arguments="{}")]], [0, 0]),
+        ([[_delta("a", 0)], [_delta(index=0)], [_delta("b", 1)], [_delta(index=0)]], [0, 0, 1, 0]),
+        ([[_delta("a", 2)], [_delta("b")]], [2, 3]),
+        ([[_delta(arguments="{}")]], [0]),
+        # Whole calls with an empty or missing id
+        ([[_delta("", name="f")], [_delta("", name="f")]], [0, 1]),
+        ([[_delta(name="f"), _delta(name="g")]], [0, 1]),
+        ([[_delta("", name="f")], [_delta("", arguments="{}")], [_delta("", name="g")]], [0, 0, 1]),
+        # An index sent as text
+        ([[_delta("a", "0")], [_delta("b", "1")], [_delta("c")]], [0, 1, 2]),
+    ],
+)
+def test_calls_without_index_are_numbered(deltas, indexes):
+    assert _stream_calls(_compatible("gemini-3.8-flash"), deltas) == (indexes, "tool_calls")
+
+
+def test_numbering_restarts_on_each_stream_and_choice():
+    model = _compatible("gemini-3.8-flash")
+    for _ in range(2):
+        assert _stream_calls(model, [[_delta("a")], [_delta("b")]])[0] == [0, 1]
+    choices = [{"index": i, "delta": {"tool_calls": [_delta(f"c{i}")]}} for i in range(2)]
+    chunk = model._stream_normalizer()({"choices": choices})
+    assert [c.delta.tool_calls[0].index for c in chunk.choices] == [0, 0]
+
+
+@pytest.mark.parametrize(
+    "model_name, deltas, sent, expected",
+    [
+        ("gemini-3.8-flash", [[_delta("a")]], "length", "length"),
+        ("gemini-3.8-flash", [], "stop", "stop"),
+        # OpenAI itself ends with "stop" when the caller forces one function
+        ("llama-3", [[_delta("a")]], "stop", "stop"),
+    ],
+)
+def test_finish_reason_changes_only_for_gemini_calls(model_name, deltas, sent, expected):
+    assert _stream_calls(_compatible(model_name), deltas, sent)[1] == expected
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+async def test_stream_sends_numbered_calls(use_async):
+    sent = [_signed_call(0, "SIG"), _signed_call(1)]
+    for call in sent:
+        del call["index"]
+    calls, _ = await _exchange(
+        _compatible("gemini-3.8-flash"), [{"role": "user", "content": "hi"}], sent, use_async, True
+    )
+    assert [c.index for c in calls] == [0, 1]
+    assert calls[0].metadata == {"thought_signature": "SIG"}

@@ -546,17 +546,63 @@ def test_vertex_embedding_argument_wins_over_config(provider_env: None) -> None:
     assert model.base_url == "https://aiplatform.us.rep.googleapis.com/v1"
 
 
-@pytest.mark.parametrize("service", ["language", "embedding"])
+VERTEX_DEFAULTS = [
+    ("language", "global", "https://aiplatform.googleapis.com/v1"),
+    ("embedding", "us-central1", "https://us-central1-aiplatform.googleapis.com/v1"),
+]
+
+
+@pytest.mark.parametrize("service,location,base_url", VERTEX_DEFAULTS, ids=["language", "embedding"])
 @pytest.mark.parametrize("value", [None, ""], ids=["unset", "empty"])
-def test_vertex_location_defaults_to_us_central1(
-    value: Any, service: str, provider_env: None, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+async def test_vertex_default_location(
+    value: Any,
+    service: str,
+    location: str,
+    base_url: str,
+    asynchronous: bool,
+    provider_env: None,
+    wire: List[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv("VERTEX_LOCATION")
     if value is not None:
         monkeypatch.setenv("VERTEX_LOCATION", value)
     model = AIFactory._import_provider_class(service, "vertex")()
-    assert model.location == "us-central1"
-    assert model.base_url == "https://us-central1-aiplatform.googleapis.com/v1"
+    with pytest.raises(Exception):
+        await _call(model, service, asynchronous)
+    model_path = f"projects/my-project/locations/{location}/publishers/google/models/{model._get_default_model()}"
+    assert wire[0].startswith(f"{base_url}/{model_path}:"), wire[0]
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+async def test_vertex_defaults_are_the_same_in_stream_and_langchain(
+    asynchronous: bool,
+    provider_env: None,
+    wire: List[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pytest.importorskip("langchain_google_genai")
+    from google.oauth2.credentials import Credentials
+
+    from esperanto.providers.llm.vertex import VertexLanguageModel
+
+    monkeypatch.delenv("VERTEX_LOCATION")
+    model = VertexLanguageModel()
+    model._credentials = Credentials(token="token")
+    messages = [{"role": "user", "content": "hi"}]
+    with pytest.raises(Exception):
+        if asynchronous:
+            await model.achat_complete(messages, stream=True)
+        else:
+            model.chat_complete(messages, stream=True)
+    await _invoke(model.to_langchain(), asynchronous)
+    prefix = (
+        "https://aiplatform.googleapis.com/v1/projects/my-project/locations/global/"
+        "publishers/google/models/gemini-3.8-flash:"
+    )
+    assert len(wire) >= 2
+    assert all(url.startswith(prefix) for url in wire), wire
 
 
 @pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
