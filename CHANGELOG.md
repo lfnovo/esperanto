@@ -475,6 +475,10 @@ after a minor release with migration guidance.
   reported completion token counts go up for thinking models and match
   `totalTokenCount`. Responses without `thoughtsTokenCount` keep their existing
   counts. (#540)
+- Text-to-speech: `voice=None` now uses the default voice on `openai` (including
+  Realtime), `azure`, `xai`, `minimax` and `openai-compatible`, sync and async, as
+  `deepgram` and `openrouter` already did. It raised `ValueError`. Providers that
+  require `voice` (`elevenlabs`, `google`, `mistral`, `vertex`) still raise. (#518)
 
 ### Deprecated
 

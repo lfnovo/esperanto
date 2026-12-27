@@ -76,7 +76,7 @@ response = await speaker.agenerate_speech(
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `text` | str | Required | Text to convert to speech (max length varies by provider) |
-| `voice` | str | Required | Voice identifier |
+| `voice` | str or None | Provider's default voice | Voice identifier. Required on ElevenLabs, Google, Mistral and Vertex |
 | `output_file` | str or Path | None | Also save the audio to this path |
 
 Other arguments go to the provider: for example `response_format` (audio format)
