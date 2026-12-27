@@ -61,16 +61,7 @@ class CohereRerankerModel(RerankerModel):
 
     def _handle_error(self, response: httpx.Response) -> None:
         """Handle error responses from Cohere API."""
-        try:
-            error_data = response.json()
-            error_message = error_data.get("message") or error_data.get(
-                "error", "Unknown error"
-            )
-            raise RuntimeError(f"Cohere API error: {error_message}")
-        except (KeyError, ValueError):
-            raise RuntimeError(
-                f"Cohere API error: {response.status_code} - {response.text}"
-            )
+        raise RuntimeError(f"Cohere API error: {self._error_reason(response)}")
 
     def _parse_response(
         self, response_data: Dict[str, Any], documents: List[str]
@@ -224,7 +215,7 @@ class CohereRerankerModel(RerankerModel):
             response = self.client.get(
                 f"{self.base_url}/v1/models",
                 headers=self._get_headers(),
-                params={"endpoint": "rerank"},
+                params={"endpoint": "rerank", "page_size": 1000},
             )
             if response.status_code != 200:
                 self._handle_error(response)

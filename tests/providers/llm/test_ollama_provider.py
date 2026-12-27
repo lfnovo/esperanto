@@ -4,7 +4,6 @@ import json
 import os
 from unittest.mock import AsyncMock, Mock, patch
 
-import httpx
 import pytest
 from pydantic import BaseModel
 
@@ -16,6 +15,8 @@ from esperanto.common_types import (
     ToolFunction,
 )
 from esperanto.providers.llm.ollama import OllamaLanguageModel
+
+from .fake_stream import serve
 
 
 @pytest.fixture
@@ -140,7 +141,6 @@ def test_ollama_chat_complete():
 
 def test_ollama_chat_complete_streaming():
     """Test streaming chat completion with httpx mocking."""
-    from unittest.mock import Mock
 
     from esperanto.providers.llm.ollama import OllamaLanguageModel
     
@@ -156,19 +156,14 @@ def test_ollama_chat_complete_streaming():
         '{"model":"gemma2","created_at":"2024-01-01T00:00:00Z","message":{"role":"assistant","content":""},"done":true}\n'
     ]
     
-    # Mock HTTP response for streaming
-    mock_response = Mock()
-    mock_response.status_code = 200
-    mock_response.iter_lines.return_value = stream_data
-    
-    # Mock the client
-    mock_client = Mock()
-    mock_client.post.return_value = mock_response
-    model.client = mock_client
+    server = serve(model, stream_data, content_type="application/x-ndjson")
 
     stream = model.chat_complete(messages, stream=True)
     chunks = list(stream)
-    
+
+    assert str(server.request.url).endswith("/api/chat")
+    assert server.payload["stream"] is True
+    assert len({chunk.id for chunk in chunks}) == 1
     assert len(chunks) == 3
     assert chunks[0].choices[0].delta.content == "Test"
     assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
@@ -218,7 +213,6 @@ async def test_ollama_achat_complete():
 @pytest.mark.asyncio
 async def test_ollama_achat_complete_streaming():
     """Test async streaming chat completion with httpx mocking."""
-    from unittest.mock import AsyncMock, Mock
 
     from esperanto.providers.llm.ollama import OllamaLanguageModel
     
@@ -227,21 +221,11 @@ async def test_ollama_achat_complete_streaming():
     
     messages = [{"role": "user", "content": "Hello"}]
 
-    # Mock Ollama streaming response - multiple JSONL responses
-    async def mock_aiter_lines():
-        yield '{"model":"gemma2","created_at":"2024-01-01T00:00:00Z","message":{"role":"assistant","content":"Test"},"done":false}\n'
-        yield '{"model":"gemma2","created_at":"2024-01-01T00:00:00Z","message":{"role":"assistant","content":" response"},"done":false}\n'
-        yield '{"model":"gemma2","created_at":"2024-01-01T00:00:00Z","message":{"role":"assistant","content":""},"done":true}\n'
-    
-    # Mock HTTP response for streaming
-    mock_response = Mock()
-    mock_response.status_code = 200
-    mock_response.aiter_lines = mock_aiter_lines
-    
-    # Mock the async client
-    mock_async_client = AsyncMock()
-    mock_async_client.post.return_value = mock_response
-    model.async_client = mock_async_client
+    serve(model, [
+        '{"model":"gemma2","created_at":"2024-01-01T00:00:00Z","message":{"role":"assistant","content":"Test"},"done":false}\n',
+        '{"model":"gemma2","created_at":"2024-01-01T00:00:00Z","message":{"role":"assistant","content":" response"},"done":false}\n',
+        '{"model":"gemma2","created_at":"2024-01-01T00:00:00Z","message":{"role":"assistant","content":""},"done":true}\n',
+    ], content_type="application/x-ndjson")
 
     stream = await model.achat_complete(messages, stream=True)
     chunks = []
@@ -814,9 +798,7 @@ class TestOllamaFinishReason:
         last = self._body(content="", done_reason="length")
         lines = "\n".join(json.dumps(item) for item in (first, last))
         model = self._model(last)
-        model.client.post.return_value = httpx.Response(200, text=lines)
-        model.async_client = AsyncMock()
-        model.async_client.post.return_value = httpx.Response(200, text=lines)
+        serve(model, [lines], content_type="application/x-ndjson")
         if use_async:
             stream = await model.achat_complete(self.MESSAGES, stream=True)
             chunks = [chunk async for chunk in stream]
@@ -999,13 +981,7 @@ class TestOllamaThinkingModels:
             '{"model":"qwen3.5:9b","message":{"role":"assistant","content":""},"done":true}',
         ]
 
-        mock_response = Mock()
-        mock_response.status_code = 200
-        mock_response.iter_lines.return_value = stream_data
-
-        mock_client = Mock()
-        mock_client.post.return_value = mock_response
-        model.client = mock_client
+        serve(model, [line + "\n" for line in stream_data], content_type="application/x-ndjson")
 
         chunks = list(
             model.chat_complete(
@@ -1024,17 +1000,10 @@ class TestOllamaThinkingModels:
         """Test async streaming response with thinking field."""
         model = OllamaLanguageModel(model_name="qwen3.5:9b")
 
-        async def mock_aiter_lines():
-            yield '{"model":"qwen3.5:9b","message":{"role":"assistant","content":"","thinking":"Reasoning..."},"done":false}'
-            yield '{"model":"qwen3.5:9b","message":{"role":"assistant","content":"Result"},"done":true}'
-
-        mock_response = Mock()
-        mock_response.status_code = 200
-        mock_response.aiter_lines = mock_aiter_lines
-
-        mock_async_client = AsyncMock()
-        mock_async_client.post.return_value = mock_response
-        model.async_client = mock_async_client
+        serve(model, [
+            '{"model":"qwen3.5:9b","message":{"role":"assistant","content":"","thinking":"Reasoning..."},"done":false}\n',
+            '{"model":"qwen3.5:9b","message":{"role":"assistant","content":"Result"},"done":true}\n',
+        ], content_type="application/x-ndjson")
 
         stream = await model.achat_complete(
             [{"role": "user", "content": "Think"}], stream=True

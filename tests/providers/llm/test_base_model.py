@@ -2,6 +2,7 @@
 
 from typing import Any, AsyncGenerator, Dict, Generator, List, Optional, Union
 
+import pytest
 from langchain_core.language_models.chat_models import BaseChatModel
 
 from esperanto import LanguageModel
@@ -138,7 +139,8 @@ def test_language_model_clean_config():
         temperature=0.8,
     )
 
-    config = model.clean_config()
+    with pytest.warns(DeprecationWarning, match="clean_config"):
+        config = model.clean_config()
     assert "model_name" in config
     assert "api_key" in config
     assert "base_url" not in config

@@ -4,13 +4,12 @@ import os
 from dataclasses import dataclass
 from typing import Any, BinaryIO, Dict, List, Optional, Union
 
-import httpx
-
 from esperanto.common_types import TranscriptionResponse
 from esperanto.providers.stt.base import (
     _WHISPER_SEGMENT_METADATA_KEYS,
     Model,
     SpeechToTextModel,
+    _audio_filename,
     _build_transcription_response,
     _guess_audio_content_type,
     _resolve_transcription_response_format,
@@ -20,6 +19,8 @@ from esperanto.providers.stt.base import (
 @dataclass
 class OpenAISpeechToTextModel(SpeechToTextModel):
     """OpenAI speech-to-text model implementation."""
+
+    _ERROR_PREFIX = "OpenAI API error"
 
     def __post_init__(self):
         """Initialize HTTP clients."""
@@ -46,16 +47,6 @@ class OpenAISpeechToTextModel(SpeechToTextModel):
         if hasattr(self, 'organization') and self.organization:
             headers["OpenAI-Organization"] = self.organization
         return headers
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenAI API error: {error_message}")
 
     def _get_default_model(self) -> str:
         """Get the default model name."""
@@ -145,10 +136,11 @@ class OpenAISpeechToTextModel(SpeechToTextModel):
         kwargs = self._get_api_kwargs(language, prompt)
 
         # Handle file input
+        filename = _audio_filename(audio_file)
         if isinstance(audio_file, str):
             # For file path, open and send as multipart form data
             with open(audio_file, "rb") as f:
-                files: Dict[str, Any] = {"file": (audio_file, f, _guess_audio_content_type(audio_file))}
+                files: Dict[str, Any] = {"file": (filename, f, _guess_audio_content_type(filename))}
                 response = self.client.post(
                     f"{self.base_url}/audio/transcriptions",
                     headers=self._get_headers(),
@@ -157,7 +149,6 @@ class OpenAISpeechToTextModel(SpeechToTextModel):
                 )
         else:
             # For BinaryIO, send the file object directly
-            filename = getattr(audio_file, 'name', 'audio.mp3')
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = self.client.post(
                 f"{self.base_url}/audio/transcriptions",
@@ -181,10 +172,11 @@ class OpenAISpeechToTextModel(SpeechToTextModel):
         kwargs = self._get_api_kwargs(language, prompt)
 
         # Handle file input
+        filename = _audio_filename(audio_file)
         if isinstance(audio_file, str):
             # For file path, open and send as multipart form data
             with open(audio_file, "rb") as f:
-                files: Dict[str, Any] = {"file": (audio_file, f, _guess_audio_content_type(audio_file))}
+                files: Dict[str, Any] = {"file": (filename, f, _guess_audio_content_type(filename))}
                 response = await self.async_client.post(
                     f"{self.base_url}/audio/transcriptions",
                     headers=self._get_headers(),
@@ -193,7 +185,6 @@ class OpenAISpeechToTextModel(SpeechToTextModel):
                 )
         else:
             # For BinaryIO, send the file object directly
-            filename = getattr(audio_file, 'name', 'audio.mp3')
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = await self.async_client.post(
                 f"{self.base_url}/audio/transcriptions",

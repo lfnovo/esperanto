@@ -9,10 +9,10 @@ from esperanto.providers.profile_mixin import ProfileAwareMixin
 from esperanto.utils.logging import logger
 
 from .base import AudioResponse, Voice
-from .openai import RESPONSE_FORMAT_TO_CONTENT_TYPE, OpenAITextToSpeechModel
+from .openai import RESPONSE_FORMAT_TO_CONTENT_TYPE, OpenAILegacyTextToSpeechModel
 
 
-class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechModel):
+class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAILegacyTextToSpeechModel):
     """OpenAI-compatible Text-to-Speech provider implementation for custom endpoints.
 
     This provider extends OpenAI's TTS implementation to work with any OpenAI-compatible
@@ -20,8 +20,9 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
     by all endpoints.
 
     Note: Unlike STT and Embedding providers that inherit from base classes and manually
-    initialize HTTP clients, this TTS provider inherits from OpenAITextToSpeechModel
-    to reuse existing client initialization and voice handling logic.
+    initialize HTTP clients, this TTS provider inherits from
+    OpenAILegacyTextToSpeechModel, the shared ``/audio/speech`` request code, to
+    reuse existing client initialization and voice handling logic.
 
     Example:
         >>> from esperanto import AIFactory
@@ -32,6 +33,8 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
         ... )
         >>> response = tts.generate_speech("Hello world", voice="default")
     """
+
+    _ERROR_PREFIX = "OpenAI-compatible TTS endpoint error"
 
     def __init__(
         self,
@@ -50,9 +53,8 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
             config: Additional configuration options
             **kwargs: Additional configuration options
         """
-        # Merge config and kwargs
-        config = config or {}
-        config.update(kwargs)
+        # Merge config and kwargs into a fresh dict (don't mutate caller's)
+        config = {**(config or {}), **kwargs}
 
         # Resolve provider profile (None when not profile-driven) and configuration
         # via the shared precedence chain (ProfileAwareMixin).
@@ -102,26 +104,10 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
         )
 
     def _handle_error(self, response) -> None:
-        """Handle HTTP error responses with graceful degradation."""
+        """Handle HTTP error responses, keeping the whole body in the debug log."""
         if response.status_code >= 400:
-            # Log original response for debugging
             logger.debug(f"OpenAI-compatible endpoint error: {response.text}")
-
-            # Try to parse error message from multiple common formats
-            try:
-                error_data = response.json()
-                # Try multiple error message formats
-                error_message = (
-                    error_data.get("error", {}).get("message") or
-                    error_data.get("detail", {}).get("message") or  # Some APIs use this
-                    error_data.get("message") or  # Direct message field
-                    f"HTTP {response.status_code}"
-                )
-            except Exception:
-                # Fall back to HTTP status code
-                error_message = f"HTTP {response.status_code}: {response.text}"
-
-            raise RuntimeError(f"OpenAI-compatible TTS endpoint error: {error_message}")
+        super()._handle_error(response)
 
     def _get_models(self) -> List[Model]:
         """List all available models for this provider.
@@ -232,8 +218,10 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
             AudioResponse containing the audio data and metadata
 
         Raises:
+            ValueError: If text or voice is not a non-empty string
             RuntimeError: If speech generation fails
         """
+        self.validate_parameters(text, voice)
         try:
             response_format = kwargs.pop("response_format", "mp3")
 
@@ -259,9 +247,7 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
 
             # Save to file if specified
             if output_file:
-                output_file = Path(output_file)
-                output_file.parent.mkdir(parents=True, exist_ok=True)
-                output_file.write_bytes(audio_data)
+                self.save_audio(audio_data, output_file)
 
             content_type = RESPONSE_FORMAT_TO_CONTENT_TYPE.get(
                 response_format, f"audio/{response_format}"
@@ -297,8 +283,10 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
             AudioResponse containing the audio data and metadata
 
         Raises:
+            ValueError: If text or voice is not a non-empty string
             RuntimeError: If speech generation fails
         """
+        self.validate_parameters(text, voice)
         try:
             response_format = kwargs.pop("response_format", "mp3")
 
@@ -324,9 +312,7 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAITextToSpeechMod
 
             # Save to file if specified
             if output_file:
-                output_file = Path(output_file)
-                output_file.parent.mkdir(parents=True, exist_ok=True)
-                output_file.write_bytes(audio_data)
+                self.save_audio(audio_data, output_file)
 
             content_type = RESPONSE_FORMAT_TO_CONTENT_TYPE.get(
                 response_format, f"audio/{response_format}"

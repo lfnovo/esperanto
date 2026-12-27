@@ -11,8 +11,8 @@ Mistral AI provides high-performance language models and embeddings with a focus
 | Language Models (LLM) | ✅ | Mistral Large, Small, Codestral, etc. |
 | Embeddings | ✅ | mistral-embed |
 | Reranking | ❌ | Not available |
-| Speech-to-Text | ❌ | Not available |
-| Text-to-Speech | ❌ | Not available |
+| Speech-to-Text | ✅ | Voxtral, see [Mistral Speech-to-Text](./mistral_stt.md) |
+| Text-to-Speech | ✅ | Voxtral, see [Mistral Text-to-Speech](./mistral_tts.md) |
 
 **Official Documentation:** https://docs.mistral.ai
 

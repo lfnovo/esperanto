@@ -1,7 +1,5 @@
 """OpenAI-compatible Speech-to-Text provider implementation."""
 
-import mimetypes
-from pathlib import Path
 from typing import Any, BinaryIO, Dict, List, Optional, Union
 
 import httpx
@@ -11,7 +9,14 @@ from esperanto.providers.llm.profiles import OpenAICompatibleProfile
 from esperanto.providers.profile_mixin import ProfileAwareMixin
 from esperanto.utils.logging import logger
 
-from .base import SpeechToTextModel
+from .base import (
+    _WHISPER_SEGMENT_METADATA_KEYS,
+    SpeechToTextModel,
+    _audio_filename,
+    _build_transcription_response,
+    _guess_audio_content_type,
+    _resolve_transcription_response_format,
+)
 
 
 class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
@@ -38,6 +43,8 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
         >>> response = stt.transcribe("audio.mp3")
     """
 
+    _ERROR_PREFIX = "OpenAI-compatible STT endpoint error"
+
     def __init__(
         self,
         model_name: Optional[str] = None,
@@ -54,11 +61,12 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             base_url: Base URL for the OpenAI-compatible endpoint
             config: Additional configuration options including:
                 - timeout: Request timeout in seconds (default: 300)
+                - response_format: "json" or "verbose_json". By default it follows
+                  the model name (see ``_get_api_kwargs``)
             **kwargs: Additional configuration options
         """
-        # Merge config and kwargs
-        config = config or {}
-        config.update(kwargs)
+        # Merge config and kwargs into a fresh dict (don't mutate caller's)
+        config = {**(config or {}), **kwargs}
 
         # Resolve provider profile (None when not profile-driven) and configuration
         # via the shared precedence chain (ProfileAwareMixin).
@@ -92,11 +100,9 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
         if self.base_url and self.base_url.endswith("/"):
             self.base_url = self.base_url.rstrip("/")
 
-        # Get timeout configuration (default to 300 seconds for STT operations)
-        self.timeout = config.get("timeout", 300.0)
-
-        # Remove base_url, api_key, timeout, and profile marker from config to avoid duplication
-        clean_config = {k: v for k, v in config.items() if k not in ['base_url', 'api_key', 'timeout', '_profile_name']}
+        # Remove base_url, api_key and profile marker from config to avoid duplication.
+        # timeout stays: the HTTP client reads it from there.
+        clean_config = {k: v for k, v in config.items() if k not in ['base_url', 'api_key', '_profile_name']}
 
         # Initialize attributes for dataclass
         self.model_name = model_name or self._get_default_model()
@@ -109,6 +115,8 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
         if self.config:
             self._config.update(self.config)
 
+        self.timeout = self._get_timeout()
+
         # Initialize HTTP clients with configurable timeout
         # STT operations can take much longer than typical API calls
         self._create_http_clients()
@@ -120,26 +128,10 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
         }
 
     def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses with graceful degradation."""
+        """Handle HTTP error responses, keeping the whole body in the debug log."""
         if response.status_code >= 400:
-            # Log original response for debugging
             logger.debug(f"OpenAI-compatible endpoint error: {response.text}")
-
-            # Try to parse error message from multiple common formats
-            try:
-                error_data = response.json()
-                # Try multiple error message formats
-                error_message = (
-                    error_data.get("error", {}).get("message") or
-                    error_data.get("detail", {}).get("message") or  # Some APIs use this
-                    error_data.get("message") or  # Direct message field
-                    f"HTTP {response.status_code}"
-                )
-            except Exception:
-                # Fall back to HTTP status code
-                error_message = f"HTTP {response.status_code}: {response.text}"
-
-            raise RuntimeError(f"OpenAI-compatible STT endpoint error: {error_message}")
+        super()._handle_error(response)
 
     def _get_models(self) -> List[Model]:
         """List all available models for this provider.
@@ -188,9 +180,19 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
     def _get_api_kwargs(
         self, language: Optional[str] = None, prompt: Optional[str] = None
     ) -> Dict[str, Any]:
-        """Get kwargs for API calls."""
-        kwargs = {
-            "model": self.get_model_name(),
+        """Get kwargs for API calls.
+
+        Whisper-named models get ``verbose_json`` so segments and duration come
+        back; any other model gets ``json`` because servers reject
+        ``verbose_json`` for non-Whisper models. ``config["response_format"]``
+        overrides both.
+        """
+        model_name = self.get_model_name()
+        kwargs: Dict[str, Any] = {
+            "model": model_name,
+            "response_format": _resolve_transcription_response_format(
+                model_name, self._config.get("response_format")
+            ),
         }
 
         if language:
@@ -200,34 +202,17 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
 
         return kwargs
 
-    def _get_audio_mime_type(self, filename: str) -> str:
-        """Detect MIME type for audio file.
-
-        Args:
-            filename: Path or name of the audio file
-
-        Returns:
-            MIME type string, defaults to 'audio/mpeg' if detection fails
-        """
-        # Get MIME type from file extension
-        mime_type, _ = mimetypes.guess_type(filename)
-
-        # If detection fails or it's not an audio type, default to audio/mpeg
-        if not mime_type or not mime_type.startswith('audio/'):
-            # Check for common audio extensions
-            ext = Path(filename).suffix.lower()
-            audio_mime_types = {
-                '.mp3': 'audio/mpeg',
-                '.wav': 'audio/wav',
-                '.m4a': 'audio/mp4',
-                '.aac': 'audio/aac',
-                '.ogg': 'audio/ogg',
-                '.flac': 'audio/flac',
-                '.webm': 'audio/webm'
-            }
-            mime_type = audio_mime_types.get(ext, 'audio/mpeg')
-
-        return mime_type
+    def _build_response(
+        self, response_data: Dict[str, Any], language: Optional[str]
+    ) -> TranscriptionResponse:
+        """Map a transcription payload (``json`` or ``verbose_json``) to a response."""
+        return _build_transcription_response(
+            response_data,
+            model=self.get_model_name(),
+            provider=self.provider,
+            metadata_keys=_WHISPER_SEGMENT_METADATA_KEYS,
+            language_fallback=language,
+        )
 
     def transcribe(
         self,
@@ -246,17 +231,19 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             TranscriptionResponse containing the transcribed text and metadata
 
         Raises:
+            ValueError: If ``config["response_format"]`` is not a JSON format
             RuntimeError: If transcription fails
         """
-        try:
-            kwargs = self._get_api_kwargs(language, prompt)
+        kwargs = self._get_api_kwargs(language, prompt)
 
+        try:
             # Handle file input
+            filename = _audio_filename(audio_file)
             if isinstance(audio_file, str):
                 # For file path, open and send as multipart form data
-                mime_type = self._get_audio_mime_type(audio_file)
+                mime_type = _guess_audio_content_type(filename)
                 with open(audio_file, "rb") as f:
-                    files: Dict[str, Any] = {"file": (audio_file, f, mime_type)}
+                    files: Dict[str, Any] = {"file": (filename, f, mime_type)}
                     response = self.client.post(
                         f"{self.base_url}/audio/transcriptions",
                         headers=self._get_headers(),
@@ -265,8 +252,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
                     )
             else:
                 # For BinaryIO, send the file object directly
-                filename = getattr(audio_file, 'name', 'audio.mp3')
-                mime_type = self._get_audio_mime_type(filename)
+                mime_type = _guess_audio_content_type(filename)
                 files = {"file": (filename, audio_file, mime_type)}
                 response = self.client.post(
                     f"{self.base_url}/audio/transcriptions",
@@ -278,11 +264,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             self._handle_error(response)
             response_data = response.json()
 
-            return TranscriptionResponse(
-                text=response_data["text"],
-                language=language,  # OpenAI-compatible endpoints may not return detected language
-                model=self.get_model_name(),
-            )
+            return self._build_response(response_data, language)
 
         except Exception as e:
             raise RuntimeError(f"Failed to transcribe audio: {str(e)}") from e
@@ -304,17 +286,19 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             TranscriptionResponse containing the transcribed text and metadata
 
         Raises:
+            ValueError: If ``config["response_format"]`` is not a JSON format
             RuntimeError: If transcription fails
         """
-        try:
-            kwargs = self._get_api_kwargs(language, prompt)
+        kwargs = self._get_api_kwargs(language, prompt)
 
+        try:
             # Handle file input
+            filename = _audio_filename(audio_file)
             if isinstance(audio_file, str):
                 # For file path, open and send as multipart form data
-                mime_type = self._get_audio_mime_type(audio_file)
+                mime_type = _guess_audio_content_type(filename)
                 with open(audio_file, "rb") as f:
-                    files: Dict[str, Any] = {"file": (audio_file, f, mime_type)}
+                    files: Dict[str, Any] = {"file": (filename, f, mime_type)}
                     response = await self.async_client.post(
                         f"{self.base_url}/audio/transcriptions",
                         headers=self._get_headers(),
@@ -323,8 +307,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
                     )
             else:
                 # For BinaryIO, send the file object directly
-                filename = getattr(audio_file, 'name', 'audio.mp3')
-                mime_type = self._get_audio_mime_type(filename)
+                mime_type = _guess_audio_content_type(filename)
                 files = {"file": (filename, audio_file, mime_type)}
                 response = await self.async_client.post(
                     f"{self.base_url}/audio/transcriptions",
@@ -336,11 +319,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             self._handle_error(response)
             response_data = response.json()
 
-            return TranscriptionResponse(
-                text=response_data["text"],
-                language=language,  # OpenAI-compatible endpoints may not return detected language
-                model=self.get_model_name(),
-            )
+            return self._build_response(response_data, language)
 
         except Exception as e:
             raise RuntimeError(f"Failed to transcribe audio: {str(e)}") from e

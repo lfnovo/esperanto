@@ -2,15 +2,37 @@
 
 import warnings
 from abc import ABC, abstractmethod
+from contextlib import aclosing, closing
 from dataclasses import dataclass, field
-from typing import Any, AsyncGenerator, Dict, Generator, List, Optional, Union
+from typing import (
+    Any,
+    AsyncGenerator,
+    Callable,
+    Dict,
+    Generator,
+    List,
+    Optional,
+    Union,
+    cast,
+)
+
+import httpx
 
 from esperanto.common_types import ChatCompletion, ChatCompletionChunk, Model, Tool
+from esperanto.providers.llm.streaming import aiter_sse_events, iter_sse_events
 from esperanto.utils.connect import (
     HttpConnectionMixin,
     _DefaultConfig,
     _warn_private_config,
+    read_stream_error,
 )
+
+
+class _DefaultMaxTokens(int):
+    """Sentinel int marking an omitted max_tokens default."""
+
+
+_DEFAULT_MAX_TOKENS: int = _DefaultMaxTokens(850)
 
 
 def _request_tool_call(tc: Any) -> Dict[str, Any]:
@@ -36,7 +58,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
     api_key: Optional[str] = field(default=None, repr=False)
     base_url: Optional[str] = None
     model_name: Optional[str] = None
-    max_tokens: int = 850
+    max_tokens: int = _DEFAULT_MAX_TOKENS
     temperature: float = 1.0
     streaming: bool = False
     top_p: float = 0.9
@@ -159,6 +181,12 @@ class LanguageModel(HttpConnectionMixin, ABC):
             return parallel_tool_calls
         return self.parallel_tool_calls
 
+    def _is_max_tokens_explicit(self, max_tokens: Optional[int] = None) -> bool:
+        """Return True when max_tokens was explicitly supplied by the caller."""
+        return max_tokens is not None or not isinstance(
+            self.max_tokens, _DefaultMaxTokens
+        )
+
     def _resolve_max_tokens(self, max_tokens: Optional[int] = None) -> int:
         """Resolve max_tokens from parameter or instance config.
 
@@ -238,6 +266,54 @@ class LanguageModel(HttpConnectionMixin, ABC):
             warnings.warn(
                 "validate_tool_calls=True is ignored when streaming is enabled. "
                 "Tool call validation requires the complete response.",
+                UserWarning,
+                stacklevel=3,
+            )
+
+    def _warn_dropped_sampling_params(
+        self,
+        model_name: str,
+        temperature: Optional[float],
+        top_p: Optional[float],
+    ) -> None:
+        """Warn that sampling values are not sent to a reasoning model (D-003).
+
+        Takes the resolved values. Esperanto's own defaults are dropped on every
+        call that sets nothing, so a value equal to its default is not reported,
+        even when it is passed explicitly. Call this directly from the public
+        method, once per call, so the warning points at the caller.
+        """
+        dropped = []
+        if temperature is not None and temperature != LanguageModel.temperature:
+            dropped.append(f"temperature={temperature}")
+        if top_p is not None and top_p != LanguageModel.top_p:
+            dropped.append(f"top_p={top_p}")
+        if dropped:
+            warnings.warn(
+                f"Model '{model_name}' is handled as a reasoning model, which takes "
+                f"no temperature or top_p; dropping {' and '.join(dropped)} and "
+                "using the model's default sampling.",
+                UserWarning,
+                stacklevel=3,
+            )
+
+    def _warn_if_langchain_dropped_temperature(
+        self, model_name: str, chat_model: Any, temperature: Optional[float]
+    ) -> None:
+        """Warn when the LangChain model discarded the temperature it was given.
+
+        ChatOpenAI removes it by itself for some model names, such as gpt-5. The
+        rule has exceptions and belongs to LangChain, so compare the result
+        instead of copying it. Call this directly from ``to_langchain()``, so the
+        warning points at the caller.
+        """
+        if temperature is None or temperature == LanguageModel.temperature:
+            return
+        if getattr(chat_model, "temperature", temperature) is None:
+            warnings.warn(
+                f"LangChain sends no temperature to the reasoning model "
+                f"'{model_name}'; dropping temperature={temperature} and using the "
+                "model's default sampling.",
                 UserWarning,
                 stacklevel=3,
             )
@@ -331,9 +407,17 @@ class LanguageModel(HttpConnectionMixin, ABC):
     def clean_config(self) -> Dict[str, Any]:
         """Clean the configuration dictionary.
 
+        Deprecated: will be removed in 3.0.
+
         Returns:
             Dict[str, Any]: The cleaned configuration.
         """
+        warnings.warn(
+            "clean_config() is deprecated and will be removed in 3.0. "
+            "Read the model's attributes directly instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         config = {}
         for key, value in self.__dict__.items():
             if not key.startswith("_") and value is not None:
@@ -384,6 +468,122 @@ class LanguageModel(HttpConnectionMixin, ABC):
             str: The default model name.
         """
         pass
+
+    def _raise_stream_error(self, response: httpx.Response) -> None:
+        """Raise for a non-2xx streaming response whose body has been read.
+
+        ``_handle_error`` gives 4xx/5xx the same message as a non-streaming
+        call. A status it lets through (such as an unfollowed 3xx redirect)
+        still raises, instead of looking like an empty completion.
+        """
+        self._handle_error(response)
+        raise self._api_error(f"HTTP {response.status_code}")
+
+    def _raise_stream_event_error(self, event: Dict[str, Any]) -> None:
+        """Raise when an event reports a failure after the stream started.
+
+        Without this, a cut answer looks like a complete one (D-002).
+        """
+        reason = read_stream_error(event)
+        if reason is not None:
+            raise self._api_error(reason)
+
+    def _stream_post(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], Generator[Dict[str, Any], None, None]] = iter_sse_events,
+    ) -> Generator[ChatCompletionChunk, None, None]:
+        """POST a streaming request and yield chunks as the server sends them.
+
+        The request is sent and its status checked before this returns, so
+        HTTP errors raise from the call, where callers catch them (D-023).
+        Only the body is read lazily. A non-2xx status raises
+        ``RuntimeError``; 4xx/5xx go through ``_handle_error``, so the message
+        matches a non-streaming call. An event that reports an error raises on
+        iteration, after the chunks that came before it. So does a stream
+        that ends without any event.
+
+        The response is closed when the stream ends, raises, or the caller
+        closes the generator, even if it was never iterated.
+        ``normalize`` maps one wire event to a chunk, or ``None`` to skip it.
+        """
+        chunks = self._stream_chunks(
+            url, headers=headers, json=json, normalize=normalize, parse=parse
+        )
+        next(chunks)  # run up to the priming yield: send the request, check the status
+        return cast(Generator[ChatCompletionChunk, None, None], chunks)
+
+    def _stream_chunks(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], Generator[Dict[str, Any], None, None]],
+    ) -> Generator[Optional[ChatCompletionChunk], None, None]:
+        """Yield ``None`` once the request succeeded, then the chunks."""
+        with self.client.stream("POST", url, headers=headers, json=json) as response:
+            if not response.is_success:
+                response.read()
+                self._raise_stream_error(response)
+            yield None  # consumed by _stream_post
+            empty = True
+            with closing(parse(response)) as events:
+                for event in events:
+                    empty = False
+                    self._raise_stream_event_error(event)
+                    chunk = normalize(event)
+                    if chunk is not None:
+                        yield chunk
+            if empty:  # such as a 200 with a plain JSON body; not an empty answer
+                raise self._api_error("the stream ended without any event")
+
+    async def _astream_post(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], AsyncGenerator[Dict[str, Any], None]] = aiter_sse_events,
+    ) -> AsyncGenerator[ChatCompletionChunk, None]:
+        """Async twin of :meth:`_stream_post`."""
+        chunks = self._astream_chunks(
+            url, headers=headers, json=json, normalize=normalize, parse=parse
+        )
+        await chunks.__anext__()
+        return cast(AsyncGenerator[ChatCompletionChunk, None], chunks)
+
+    async def _astream_chunks(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], AsyncGenerator[Dict[str, Any], None]],
+    ) -> AsyncGenerator[Optional[ChatCompletionChunk], None]:
+        """Async twin of :meth:`_stream_chunks`."""
+        async with self.async_client.stream("POST", url, headers=headers, json=json) as response:
+            if not response.is_success:
+                await response.aread()
+                self._raise_stream_error(response)
+            yield None  # consumed by _astream_post
+            empty = True
+            async with aclosing(parse(response)) as events:
+                async for event in events:
+                    empty = False
+                    self._raise_stream_event_error(event)
+                    chunk = normalize(event)
+                    if chunk is not None:
+                        yield chunk
+            if empty:  # such as a 200 with a plain JSON body; not an empty answer
+                raise self._api_error("the stream ended without any event")
 
     def _get_provider_type(self) -> str:
         """Return provider type for timeout configuration.

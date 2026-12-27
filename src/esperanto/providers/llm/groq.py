@@ -1,6 +1,5 @@
 """Groq language model provider."""
 
-import json
 import os
 from typing import (
     TYPE_CHECKING,
@@ -37,13 +36,46 @@ from esperanto.providers.llm.structured_output import (
     apply_structured_output,
     resolve_structured_output,
 )
+from esperanto.utils.connect import read_stream_error
 
 if TYPE_CHECKING:
     from langchain_groq import ChatGroq
 
 
+_DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
+# The Groq SDK appends this to its base URL on every request.
+_SDK_PATH_SUFFIX = "/openai/v1"
+
+
+def _sdk_path_rewrite_hooks(base_url: str) -> tuple[Any, Any]:
+    """Return request hooks mapping the Groq SDK's paths onto ``base_url``.
+
+    The SDK requests ``{base_url}/openai/v1/chat/completions``, while the
+    native provider requests ``{base_url}/chat/completions``. The hooks drop
+    the ``/openai/v1`` the SDK added so both reach the same endpoint. They work
+    on ``raw_path``, because ``path`` decodes escapes such as ``%2F``.
+    """
+    parsed = httpx.URL(base_url)
+    prefix = parsed.raw_path.rstrip(b"/")
+    sdk_prefix = prefix + _SDK_PATH_SUFFIX.encode("ascii") + b"/"
+
+    def rewrite(request: httpx.Request) -> None:
+        url = request.url
+        if url.host == parsed.host and url.raw_path.startswith(sdk_prefix):
+            request.url = url.copy_with(
+                raw_path=prefix + b"/" + url.raw_path[len(sdk_prefix):]
+            )
+
+    async def arewrite(request: httpx.Request) -> None:
+        rewrite(request)
+
+    return rewrite, arewrite
+
+
 class GroqLanguageModel(LanguageModel):
     """Groq language model implementation."""
+
+    _ERROR_PREFIX = "Groq API error"
 
     def __post_init__(self):
         """Initialize HTTP clients."""
@@ -56,10 +88,40 @@ class GroqLanguageModel(LanguageModel):
             raise ValueError("Groq API key not found")
 
         # Set base URL for Groq's OpenAI-compatible API
-        self.base_url = "https://api.groq.com/openai/v1".rstrip("/")
+        self.base_url = (self.base_url or _DEFAULT_BASE_URL).rstrip("/")
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
+
+    def _create_rewriting_http_clients(
+        self, base_url: str
+    ) -> tuple[httpx.Client, httpx.AsyncClient]:
+        """Return a new LangChain client pair that maps the SDK's paths onto ``base_url``.
+
+        The pair belongs to the adapter it is passed to: the model keeps no
+        reference, so the clients are released with that adapter instead of
+        accumulating on the model, and later conversions with another
+        ``base_url`` cannot change where an earlier adapter sends requests.
+        The shared LangChain pair never carries the rewrite.
+        """
+        sync_hook, async_hook = _sdk_path_rewrite_hooks(base_url)
+        timeout = self._get_timeout()
+        verify = self._get_ssl_verify()
+        sync_client = httpx.Client(
+            timeout=timeout,
+            verify=verify,
+            event_hooks={"request": [sync_hook]},
+        )
+        try:
+            async_client = httpx.AsyncClient(
+                timeout=timeout,
+                verify=verify,
+                event_hooks={"request": [async_hook]},
+            )
+        except BaseException:
+            sync_client.close()
+            raise
+        return sync_client, async_client
 
     def _get_headers(self) -> Dict[str, str]:
         """Get headers for Groq API requests."""
@@ -67,16 +129,6 @@ class GroqLanguageModel(LanguageModel):
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Groq API error: {error_message}")
 
     def _get_models(self) -> List[Model]:
         """List all available models for this provider."""
@@ -173,6 +225,10 @@ class GroqLanguageModel(LanguageModel):
 
     def _normalize_chunk(self, chunk_data: Dict[str, Any]) -> ChatCompletionChunk:
         """Normalize Groq stream chunk to our format."""
+        # Groq says why a stream stopped early here, inside a normal chunk.
+        reason = read_stream_error(chunk_data.get("x_groq") or {})
+        if reason:
+            raise self._api_error(reason)
         return ChatCompletionChunk(
             id=chunk_data["id"],
             choices=[
@@ -192,41 +248,8 @@ class GroqLanguageModel(LanguageModel):
             model=chunk_data.get("model", ""),
         )
 
-    def _parse_sse_stream(self, response: httpx.Response) -> Generator[Dict[str, Any], None, None]:
-        """Parse Server-Sent Events stream from Groq chat completions."""
-        for chunk in response.iter_text():
-            for line in chunk.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        break
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-
-    async def _parse_sse_stream_async(self, response: httpx.Response) -> AsyncGenerator[Dict[str, Any], None]:
-        """Parse Server-Sent Events stream from Groq chat completions asynchronously."""
-        async for chunk in response.aiter_text():
-            for line in chunk.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        return
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-
     def _get_api_kwargs(
         self,
-        exclude_stream: bool = False,
         resolved_structured: Optional[ResolvedStructuredOutput] = None,
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
@@ -236,10 +259,6 @@ class GroqLanguageModel(LanguageModel):
         kwargs = {}
         config = self.get_completion_kwargs()
 
-        # Track per-call explicit overrides so the magic-default skip below
-        # does not silently drop them (issue #102 + cubic feedback).
-        max_tokens_explicit = max_tokens is not None
-
         if max_tokens is not None:
             config["max_tokens"] = max_tokens
         if temperature is not None:
@@ -247,37 +266,18 @@ class GroqLanguageModel(LanguageModel):
         if top_p is not None:
             config["top_p"] = top_p
 
-        # Only include non-provider-specific args that were explicitly set
         for key, value in config.items():
-            if key not in [
-                "model_name",
-                "api_key",
-                "base_url",
-                "organization",
-                "structured",
-                # Tool-related fields are handled separately in chat_complete()
-                "tools",
-                "tool_choice",
-                "parallel_tool_calls",
-            ]:
-                # Skip max_tokens if it's the instance default (850) and was not
-                # explicitly supplied as a per-call override.
-                if key == "max_tokens" and value == 850 and not max_tokens_explicit:
-                    continue
-                kwargs[key] = value
+            # Skip max_tokens when it was left at the unset default.
+            if key == "max_tokens" and not self._is_max_tokens_explicit(max_tokens):
+                continue
+            kwargs[key] = value
 
-        # Handle streaming parameter
-        if exclude_stream:
-            kwargs.pop("streaming", None)
-        elif "streaming" in kwargs:
-            kwargs["stream"] = kwargs.pop("streaming")
+        # The payload sets "stream" itself
+        kwargs.pop("streaming", None)
 
         # Handle structured output
         if resolved_structured is None:
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             kwargs["response_format"] = resolved_structured.response_format
 
@@ -328,10 +328,7 @@ class GroqLanguageModel(LanguageModel):
         # explicit-ness for the magic-default skip (issue #102 + cubic feedback).
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -350,7 +347,6 @@ class GroqLanguageModel(LanguageModel):
             "messages": messages,
             "stream": should_stream,
             **self._get_api_kwargs(
-                exclude_stream=True,
                 resolved_structured=resolved_structured,
                 max_tokens=max_tokens,
                 temperature=temperature,
@@ -366,16 +362,21 @@ class GroqLanguageModel(LanguageModel):
         if resolved_parallel is not None:
             payload["parallel_tool_calls"] = resolved_parallel
 
+        if should_stream:
+            return self._stream_post(
+                f"{self.base_url}/chat/completions",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._normalize_chunk,
+            )
+
         # Make HTTP request
         response = self.client.post(
             f"{self.base_url}/chat/completions",
             headers=self._get_headers(),
-            json=payload
+            json=payload,
         )
         self._handle_error(response)
-
-        if should_stream:
-            return (self._normalize_chunk(chunk_data) for chunk_data in self._parse_sse_stream(response))
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -435,10 +436,7 @@ class GroqLanguageModel(LanguageModel):
         # explicit-ness for the magic-default skip (issue #102 + cubic feedback).
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -457,7 +455,6 @@ class GroqLanguageModel(LanguageModel):
             "messages": messages,
             "stream": should_stream,
             **self._get_api_kwargs(
-                exclude_stream=True,
                 resolved_structured=resolved_structured,
                 max_tokens=max_tokens,
                 temperature=temperature,
@@ -473,20 +470,21 @@ class GroqLanguageModel(LanguageModel):
         if resolved_parallel is not None:
             payload["parallel_tool_calls"] = resolved_parallel
 
+        if should_stream:
+            return await self._astream_post(
+                f"{self.base_url}/chat/completions",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._normalize_chunk,
+            )
+
         # Make async HTTP request
         response = await self.async_client.post(
             f"{self.base_url}/chat/completions",
             headers=self._get_headers(),
-            json=payload
+            json=payload,
         )
         self._handle_error(response)
-
-        if should_stream:
-            async def generate():
-                async for chunk_data in self._parse_sse_stream_async(response):
-                    yield self._normalize_chunk(chunk_data)
-
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -541,25 +539,33 @@ class GroqLanguageModel(LanguageModel):
             "model_kwargs": {},
         }
 
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        # Always explicit, default included: otherwise ChatGroq falls back to
+        # GROQ_API_BASE, which chat_complete() does not read.
+        base_url = self.base_url or _DEFAULT_BASE_URL
+        rewrite_base_url: Optional[str] = None
+        if base_url.endswith(_SDK_PATH_SUFFIX):
+            # The Groq SDK appends /openai/v1 itself.
+            langchain_kwargs["base_url"] = base_url[: -len(_SDK_PATH_SUFFIX)]
+        else:
+            # Any other prefix: let the SDK append /openai/v1, then drop
+            # it on the wire so requests match chat_complete().
+            langchain_kwargs["base_url"] = base_url
+            rewrite_base_url = base_url
+
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             langchain_kwargs["model_kwargs"]["response_format"] = (
                 resolved_structured.response_format
             )
 
-        # Create new HTTP clients for LangChain with same SSL/timeout/proxy config
-        # We create fresh clients instead of sharing ours because when this Esperanto
-        # model is garbage collected, __del__ closes our clients - which would break
-        # LangChain if it was sharing them. Fresh clients give LangChain ownership.
-        try:
+        # Reuse a separate pair so LangChain can outlive this provider.
+        if rewrite_base_url is None:
             sync_client, async_client = self._create_langchain_http_clients()
-            langchain_kwargs["http_client"] = sync_client
-            langchain_kwargs["http_async_client"] = async_client
-        except (TypeError, AttributeError):
-            # httpx types might be mocked in tests, skip passing clients
-            pass
+        else:
+            sync_client, async_client = self._create_rewriting_http_clients(
+                rewrite_base_url
+            )
+        langchain_kwargs["http_client"] = sync_client
+        langchain_kwargs["http_async_client"] = async_client
 
         return ChatGroq(**self._clean_config(langchain_kwargs))

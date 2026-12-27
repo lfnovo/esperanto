@@ -2,15 +2,19 @@
 import os
 from typing import Any, ClassVar, Dict, List, Optional
 
-import httpx
-
 from esperanto.providers.embedding.base import EmbeddingModel, Model
 from esperanto.providers.embedding.google import GoogleEmbeddingModel
-from esperanto.providers.vertex_auth import VertexAuthMixin
+from esperanto.providers.vertex_auth import (
+    VertexAuthMixin,
+    resolve_vertex_location,
+    vertex_base_url,
+)
 
 
 class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
     """Google Vertex AI embedding model implementation."""
+
+    _ERROR_PREFIX = "Vertex AI API error"
 
     # Vertex AI's :predict endpoint caps a request at 250 instances *and* 20,000
     # tokens. Since we don't count tokens, keep a conservative instance count so
@@ -22,9 +26,17 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
     SUPPORTED_FEATURES = ["task_type", "output_dimensions"]
 
     def __init__(self, vertex_project: Optional[str] = None, vertex_location: Optional[str] = None, **kwargs):
-        # Extract vertex_project before calling super().__init__
-        self.project_id = vertex_project or os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")
-        self.location = vertex_location or os.getenv("VERTEX_LOCATION", "us-central1")
+        # The factory passes the caller's options in config, so read both there too.
+        config = kwargs.get("config") or {}
+        self.project_id = (
+            vertex_project
+            or config.get("vertex_project")
+            or os.getenv("VERTEX_PROJECT")
+            or os.getenv("GOOGLE_CLOUD_PROJECT")
+        )
+        self.location = resolve_vertex_location(
+            vertex_location or config.get("vertex_location")
+        )
         
         if not self.project_id:
             raise ValueError(
@@ -34,7 +46,7 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
         super().__init__(**kwargs)
         
         # Set base URL for Vertex AI
-        self.base_url = f"https://{self.location}-aiplatform.googleapis.com/v1".rstrip("/")
+        self.base_url = (self.base_url or vertex_base_url(self.location)).rstrip("/")
         
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -56,16 +68,6 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
             "Authorization": f"Bearer {self._get_access_token()}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Vertex AI API error: {error_message}")
 
     def _get_model_path(self) -> str:
         """Get the full model path for Vertex AI."""
@@ -109,7 +111,7 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
         results: List[List[float]] = []
         model_path = self._get_model_path()
 
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             payload = self._build_payload(batch)
 
             # Make HTTP request
@@ -143,7 +145,7 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
 
         results: List[List[float]] = []
         model_path = self._get_model_path()
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             payload = self._build_payload(batch)
 
             # Make async HTTP request

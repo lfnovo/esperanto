@@ -1,6 +1,5 @@
 """Perplexity AI language model implementation."""
 
-import json
 import os
 from dataclasses import dataclass, field
 from typing import (
@@ -13,8 +12,6 @@ from typing import (
     Optional,
     Union,
 )
-
-import httpx
 
 from esperanto.common_types import (
     ChatCompletion,
@@ -58,6 +55,8 @@ PERPLEXITY_MODELS = (
 class PerplexityLanguageModel(LanguageModel):
     """Perplexity AI language model implementation using httpx."""
 
+    _ERROR_PREFIX = "Perplexity API error"
+
     base_url: Optional[str] = None
     api_key: Optional[str] = field(default=None, repr=False)
     search_domain_filter: Optional[List[str]] = field(default=None)
@@ -96,51 +95,8 @@ class PerplexityLanguageModel(LanguageModel):
             "Content-Type": "application/json",
         }
 
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Perplexity API error: {error_message}")
-
-    def _parse_sse_stream(self, response: httpx.Response) -> Generator[Dict[str, Any], None, None]:
-        """Parse Server-Sent Events stream from Perplexity chat completions."""
-        for chunk in response.iter_text():
-            for line in chunk.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        break
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-
-    async def _parse_sse_stream_async(self, response: httpx.Response) -> AsyncGenerator[Dict[str, Any], None]:
-        """Parse Server-Sent Events stream from Perplexity chat completions asynchronously."""
-        async for chunk in response.aiter_text():
-            for line in chunk.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        return
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-
     def _get_api_kwargs(
         self,
-        exclude_stream: bool = False,
         resolved_structured: Optional[ResolvedStructuredOutput] = None,
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
@@ -150,10 +106,6 @@ class PerplexityLanguageModel(LanguageModel):
         kwargs = {}
         config = self.get_completion_kwargs()
 
-        # Track per-call explicit overrides so the magic-default skip below
-        # does not silently drop them (issue #102 + cubic feedback).
-        max_tokens_explicit = max_tokens is not None
-
         if max_tokens is not None:
             config["max_tokens"] = max_tokens
         if temperature is not None:
@@ -161,36 +113,17 @@ class PerplexityLanguageModel(LanguageModel):
         if top_p is not None:
             config["top_p"] = top_p
 
-        # Only include non-provider-specific args that were explicitly set
         for key, value in config.items():
-            if key not in [
-                "model_name",
-                "api_key",
-                "base_url",
-                "organization",
-                "structured",
-                # Tool-related fields are handled separately in chat_complete()
-                "tools",
-                "tool_choice",
-                "parallel_tool_calls",
-            ]:
-                # Skip max_tokens if it's the instance default (850) and was not
-                # explicitly supplied as a per-call override.
-                if key == "max_tokens" and value == 850 and not max_tokens_explicit:
-                    continue
-                kwargs[key] = value
+            # Skip max_tokens when it was left at the unset default.
+            if key == "max_tokens" and not self._is_max_tokens_explicit(max_tokens):
+                continue
+            kwargs[key] = value
 
-        # Handle streaming parameter
-        if exclude_stream:
-            kwargs.pop("streaming", None)
-        elif "streaming" in kwargs:
-            kwargs["stream"] = kwargs.pop("streaming")
+        # The payload sets "stream" itself
+        kwargs.pop("streaming", None)
 
         if resolved_structured is None:
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
         # Preserve legacy behavior for json/json_object, add schema mode support.
         if resolved_structured:
             if resolved_structured.is_schema_mode:
@@ -360,10 +293,7 @@ class PerplexityLanguageModel(LanguageModel):
 
         should_stream = stream if stream is not None else self.streaming
         model_name = self.get_model_name()
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
@@ -371,7 +301,6 @@ class PerplexityLanguageModel(LanguageModel):
             )
 
         api_kwargs = self._get_api_kwargs(
-            exclude_stream=True,
             resolved_structured=resolved_structured,
             max_tokens=max_tokens,
             temperature=temperature,
@@ -401,16 +330,21 @@ class PerplexityLanguageModel(LanguageModel):
         if resolved_parallel is not None:
             payload["parallel_tool_calls"] = resolved_parallel
 
+        if should_stream:
+            return self._stream_post(
+                f"{self.base_url}/chat/completions",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._normalize_chunk,
+            )
+
         # Make HTTP request
         response = self.client.post(
             f"{self.base_url}/chat/completions",
             headers=self._get_headers(),
-            json=payload
+            json=payload,
         )
         self._handle_error(response)
-
-        if should_stream:
-            return (self._normalize_chunk(chunk_data) for chunk_data in self._parse_sse_stream(response))
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -474,10 +408,7 @@ class PerplexityLanguageModel(LanguageModel):
 
         should_stream = stream if stream is not None else self.streaming
         model_name = self.get_model_name()
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
@@ -485,7 +416,6 @@ class PerplexityLanguageModel(LanguageModel):
             )
 
         api_kwargs = self._get_api_kwargs(
-            exclude_stream=True,
             resolved_structured=resolved_structured,
             max_tokens=max_tokens,
             temperature=temperature,
@@ -515,20 +445,21 @@ class PerplexityLanguageModel(LanguageModel):
         if resolved_parallel is not None:
             payload["parallel_tool_calls"] = resolved_parallel
 
+        if should_stream:
+            return await self._astream_post(
+                f"{self.base_url}/chat/completions",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._normalize_chunk,
+            )
+
         # Make async HTTP request
         response = await self.async_client.post(
             f"{self.base_url}/chat/completions",
             headers=self._get_headers(),
-            json=payload
+            json=payload,
         )
         self._handle_error(response)
-
-        if should_stream:
-            async def generate():
-                async for chunk_data in self._parse_sse_stream_async(response):
-                    yield self._normalize_chunk(chunk_data)
-
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -577,10 +508,7 @@ class PerplexityLanguageModel(LanguageModel):
             ) from e
 
         model_kwargs: Dict[str, Any] = {}
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             if resolved_structured.is_schema_mode:
                 model_kwargs["response_format"] = resolved_structured.response_format
@@ -611,17 +539,10 @@ class PerplexityLanguageModel(LanguageModel):
             "model_kwargs": model_kwargs,
         }
 
-        # Create new HTTP clients for LangChain with same SSL/timeout/proxy config
-        # We create fresh clients instead of sharing ours because when this Esperanto
-        # model is garbage collected, __del__ closes our clients - which would break
-        # LangChain if it was sharing them. Fresh clients give LangChain ownership.
-        try:
-            sync_client, async_client = self._create_langchain_http_clients()
-            langchain_kwargs["http_client"] = sync_client
-            langchain_kwargs["http_async_client"] = async_client
-        except (TypeError, AttributeError):
-            # httpx types might be mocked in tests, skip passing clients
-            pass
+        # Reuse a separate pair so LangChain can outlive this provider.
+        sync_client, async_client = self._create_langchain_http_clients()
+        langchain_kwargs["http_client"] = sync_client
+        langchain_kwargs["http_async_client"] = async_client
 
         # Ensure model name is set
         model_name = self.get_model_name()

@@ -7,7 +7,10 @@ import pytest
 
 from esperanto.common_types import Tool, ToolFunction
 
+from .fake_stream import serve
 from .test_structured_output_parity import (
+    CAPITAL_JSON,
+    Capital,
     _build_anthropic,
     _build_google,
     _build_vertex,
@@ -169,13 +172,12 @@ async def test_safety_through_public_api(model, use_async, stream, blocked):
         if blocked
         else {"candidates": [{"finishReason": "SAFETY"}]}
     )
-    response = (
-        httpx.Response(200, text=f"data: {json.dumps(data)}\n\n")
-        if stream and model.provider == "google"
-        else httpx.Response(200, json=data)
-    )
-    model.client.post.return_value = response
-    model.async_client.post.return_value = response
+    if stream:
+        serve(model, [f"data: {json.dumps(data)}\n\n"])
+    else:
+        response = httpx.Response(200, json=data)
+        model.client.post.return_value = response
+        model.async_client.post.return_value = response
     messages = [{"role": "user", "content": "test"}]
 
     async def request():
@@ -221,9 +223,7 @@ async def test_google_stream_remembers_earlier_function_call(use_async):
     body = "".join(
         "data: " + json.dumps({"candidates": [item]}) + "\n\n" for item in events
     )
-    response = httpx.Response(200, text=body)
-    model.client.post.return_value = response
-    model.async_client.post.return_value = response
+    serve(model, [body])
     messages = [{"role": "user", "content": "weather?"}]
     if use_async:
         stream = await model.achat_complete(messages, stream=True)
@@ -255,3 +255,71 @@ def test_terminal_reason_with_tool_calls(model, reason, expected):
     assert model._normalize_chunk(data).choices[0].finish_reason == expected
     terminal = {"candidates": [{"finishReason": reason}]}
     assert model._normalize_chunk(terminal, seen_tools=True).choices[0].finish_reason == expected
+
+
+def _thought_response(parts):
+    return {
+        "candidates": [
+            {"content": {"parts": parts, "role": "model"}, "finishReason": "STOP"}
+        ]
+    }
+
+
+_THOUGHT = {"text": "the user asks about France...", "thought": True}
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.parametrize("stream", [False, True])
+async def test_thought_parts_stay_out_of_content(model, use_async, stream):
+    data = _thought_response([_THOUGHT, {"text": "Paris"}])
+    if stream:
+        serve(model, [f"data: {json.dumps(data)}\n\n"])
+    else:
+        response = httpx.Response(200, json=data)
+        model.client.post.return_value = response
+        model.async_client.post.return_value = response
+    messages = [{"role": "user", "content": "capital of France?"}]
+    if use_async:
+        result = await model.achat_complete(messages, stream=stream)
+        chunks = [chunk async for chunk in result] if stream else None
+    else:
+        result = model.chat_complete(messages, stream=stream)
+        chunks = list(result) if stream else None
+    if stream:
+        assert "".join(c.choices[0].delta.content or "" for c in chunks) == "Paris"
+    else:
+        message = result.choices[0].message
+        assert message.content == message.cleaned_content == "Paris"
+
+
+async def test_google_stream_thought_only_chunk_emits_no_text():
+    model = _build_google({})
+    events = [
+        {"content": {"parts": [_THOUGHT]}},
+        {"content": {"parts": [{"text": "Paris"}]}, "finishReason": "STOP"},
+    ]
+    body = "".join(
+        "data: " + json.dumps({"candidates": [item]}) + "\n\n" for item in events
+    )
+    serve(model, [body])
+    chunks = list(
+        model.chat_complete([{"role": "user", "content": "hi"}], stream=True)
+    )
+    assert [c.choices[0].delta.content for c in chunks] == ["Paris"]
+
+
+def test_thought_only_parts_yield_no_content(model):
+    data = _thought_response([_THOUGHT])
+    assert model._normalize_response(data).choices[0].message.content is None
+    chunk = {"candidates": [{"content": {"parts": [_THOUGHT]}}]}
+    assert model._normalize_chunk(chunk) is None
+
+
+def test_structured_output_ignores_thought_parts(model):
+    model.client.post.return_value = httpx.Response(
+        200, json=_thought_response([_THOUGHT, {"text": CAPITAL_JSON}])
+    )
+    model.structured = {"type": "json_schema", "schema": Capital}
+    response = model.chat_complete([{"role": "user", "content": "capital?"}])
+    assert response.choices[0].message.content == CAPITAL_JSON
+    assert isinstance(response.structured, Capital)

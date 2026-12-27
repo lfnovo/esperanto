@@ -2,15 +2,15 @@
 
 import os
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
 from esperanto.utils.logging import logger
 
 from .base import AudioResponse, Model, Voice
-from .openai import OpenAITextToSpeechModel
+from .openai import OpenAILegacyTextToSpeechModel
 
 
-class OpenRouterTextToSpeechModel(OpenAITextToSpeechModel):
+class OpenRouterTextToSpeechModel(OpenAILegacyTextToSpeechModel):
     """OpenRouter Text-to-Speech provider.
 
     OpenRouter exposes an OpenAI-compatible audio speech endpoint
@@ -25,6 +25,8 @@ class OpenRouterTextToSpeechModel(OpenAITextToSpeechModel):
     ``alloy``/``nova`` set. When selecting a different model, pass a voice that
     the model supports (see its page on https://openrouter.ai/models).
     """
+
+    _ERROR_PREFIX = "OpenRouter API error"
 
     DEFAULT_MODEL = "microsoft/mai-voice-2"
     DEFAULT_VOICE = "en-US-AvaNeural"
@@ -47,6 +49,7 @@ class OpenRouterTextToSpeechModel(OpenAITextToSpeechModel):
         model_name: Optional[str] = None,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
+        config: Optional[Dict[str, Any]] = None,
         **kwargs,
     ):
         """Initialize the OpenRouter TTS provider.
@@ -56,21 +59,32 @@ class OpenRouterTextToSpeechModel(OpenAITextToSpeechModel):
             api_key: OpenRouter API key. Falls back to ``OPENROUTER_API_KEY``.
             base_url: API base URL. Falls back to ``OPENROUTER_BASE_URL`` then the
                 OpenRouter default (``https://openrouter.ai/api/v1``).
-            **kwargs: Additional configuration options.
+            config: Additional configuration options
+            **kwargs: The same options as keyword arguments; they win over config
         """
-        api_key = api_key or os.getenv("OPENROUTER_API_KEY")
+        merged = {**(config or {}), **kwargs}
+        # Popped even when the argument is given: the base class would copy the
+        # config value over it.
+        config_api_key = merged.pop("api_key", None)
+        config_base_url = merged.pop("base_url", None)
+        api_key = api_key or config_api_key or os.getenv("OPENROUTER_API_KEY")
         if not api_key:
             raise ValueError(
                 "OpenRouter API key not found. Set the OPENROUTER_API_KEY environment variable."
             )
 
-        base_url = base_url or os.getenv("OPENROUTER_BASE_URL") or self.DEFAULT_BASE_URL
+        base_url = (
+            base_url
+            or config_base_url
+            or os.getenv("OPENROUTER_BASE_URL")
+            or self.DEFAULT_BASE_URL
+        )
 
         super().__init__(
             model_name=model_name or self.DEFAULT_MODEL,
             api_key=api_key,
             base_url=base_url,
-            **kwargs,
+            config=merged,
         )
 
     def _get_headers(self) -> Dict[str, str]:
@@ -83,18 +97,6 @@ class OpenRouterTextToSpeechModel(OpenAITextToSpeechModel):
             }
         )
         return headers
-
-    def _handle_error(self, response) -> None:
-        """Handle HTTP error responses with OpenRouter-specific messaging."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get(
-                    "message", f"HTTP {response.status_code}"
-                )
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenRouter API error: {error_message}")
 
     @property
     def provider(self) -> str:
@@ -160,9 +162,9 @@ class OpenRouterTextToSpeechModel(OpenAITextToSpeechModel):
         **kwargs,
     ) -> AudioResponse:
         """Generate speech, defaulting to a voice valid for the default model."""
-        return super().generate_speech(
-            text, voice or self.DEFAULT_VOICE, output_file, **kwargs
-        )
+        if voice is None:
+            voice = self.DEFAULT_VOICE
+        return super().generate_speech(text, voice, output_file, **kwargs)
 
     async def agenerate_speech(
         self,
@@ -172,6 +174,6 @@ class OpenRouterTextToSpeechModel(OpenAITextToSpeechModel):
         **kwargs,
     ) -> AudioResponse:
         """Async generate speech, defaulting to a voice valid for the default model."""
-        return await super().agenerate_speech(
-            text, voice or self.DEFAULT_VOICE, output_file, **kwargs
-        )
+        if voice is None:
+            voice = self.DEFAULT_VOICE
+        return await super().agenerate_speech(text, voice, output_file, **kwargs)

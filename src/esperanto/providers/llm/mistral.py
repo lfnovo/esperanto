@@ -1,6 +1,6 @@
 """Mistral language model provider."""
 
-import json
+import logging
 import math
 import os
 from typing import (
@@ -14,8 +14,6 @@ from typing import (
     Union,
     cast,
 )
-
-import httpx
 
 if TYPE_CHECKING:
     from langchain_mistralai import ChatMistralAI
@@ -43,11 +41,15 @@ from esperanto.providers.llm.structured_output import (
     resolve_structured_output,
 )
 
+logger = logging.getLogger(__name__)
+
 MISTRAL_DEFAULT_MODEL_NAME = "mistral-large-latest"
 
 
 class MistralLanguageModel(LanguageModel):
     """Mistral language model implementation."""
+
+    _ERROR_PREFIX = "Mistral API error"
 
     def __post_init__(self):
         """Initialize HTTP clients."""
@@ -77,16 +79,6 @@ class MistralLanguageModel(LanguageModel):
             "Accept": "application/json",
         }
 
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Mistral API error: {error_message}")
-
     def _get_models(self) -> List[Model]:
         """List available Mistral models."""
         try:
@@ -106,7 +98,11 @@ class MistralLanguageModel(LanguageModel):
                 for model in models_data["data"]
             ]
         except Exception as e:
-            print(f"Warning: Could not dynamically list models from Mistral API: {e}. Falling back to a known list.")
+            logger.warning(
+                "Could not list models from the Mistral API: %s. "
+                "Falling back to a known list.",
+                e,
+            )
             # Fallback to a known list if API call fails
             known_models = [
                 {"id": "open-mistral-7b", "context_window": 32000, "owned_by": "mistralai"},
@@ -150,6 +146,23 @@ class MistralLanguageModel(LanguageModel):
             result.append(tool_dict)
         return result
 
+    @staticmethod
+    def _extract_text_content(content: Any) -> Any:
+        """Return the answer text of a Mistral content field.
+
+        Magistral models return content as a list of chunks, for example
+        ``[{"type": "thinking", ...}, {"type": "text", "text": "Paris"}]``.
+        Only ``text`` chunks are joined; ``thinking`` chunks are left out of
+        the answer. Any other value (string, None) is returned unchanged.
+        """
+        if not isinstance(content, list):
+            return content
+        return "".join(
+            chunk.get("text") or ""
+            for chunk in content
+            if isinstance(chunk, dict) and chunk.get("type") == "text"
+        )
+
     def _normalize_response(self, response_data: Dict[str, Any]) -> ChatCompletion:
         """Normalize Mistral response to our format."""
         choices = []
@@ -175,7 +188,7 @@ class MistralLanguageModel(LanguageModel):
                 Choice(
                     index=choice["index"],
                     message=Message(
-                        content=message_data.get("content") or "",
+                        content=self._extract_text_content(message_data.get("content")) or "",
                         role=message_data.get("role", "assistant"),
                         tool_calls=tool_calls,
                     ),
@@ -204,7 +217,9 @@ class MistralLanguageModel(LanguageModel):
                 StreamChoice(
                     index=choice["index"],
                     delta=DeltaMessage(
-                        content=choice.get("delta", {}).get("content", ""),
+                        content=self._extract_text_content(
+                            choice.get("delta", {}).get("content", "")
+                        ),
                         role=choice.get("delta", {}).get("role", "assistant"),
                         function_call=choice.get("delta", {}).get("function_call"),
                         tool_calls=choice.get("delta", {}).get("tool_calls"),
@@ -217,41 +232,8 @@ class MistralLanguageModel(LanguageModel):
             model=chunk_data.get("model", ""),
         )
 
-    def _parse_sse_stream(self, response: httpx.Response) -> Generator[Dict[str, Any], None, None]:
-        """Parse Server-Sent Events stream from Mistral chat completions."""
-        for chunk in response.iter_text():
-            for line in chunk.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        break
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-
-    async def _parse_sse_stream_async(self, response: httpx.Response) -> AsyncGenerator[Dict[str, Any], None]:
-        """Parse Server-Sent Events stream from Mistral chat completions asynchronously."""
-        async for chunk in response.aiter_text():
-            for line in chunk.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        return
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-
     def _get_api_kwargs(
         self,
-        exclude_stream: bool = False,
         resolved_structured: Optional[ResolvedStructuredOutput] = None,
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
@@ -274,17 +256,8 @@ class MistralLanguageModel(LanguageModel):
             if key in supported_params and value is not None:
                 kwargs[key] = value
 
-        # Handle streaming parameter
-        if exclude_stream:
-            kwargs.pop("streaming", None)
-        elif "streaming" in config:
-            kwargs["stream"] = config["streaming"]
-
         if resolved_structured is None:
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             kwargs["response_format"] = resolved_structured.response_format
 
@@ -337,10 +310,7 @@ class MistralLanguageModel(LanguageModel):
         effective_top_p = self._resolve_top_p(top_p)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -359,7 +329,6 @@ class MistralLanguageModel(LanguageModel):
             "messages": messages,
             "stream": should_stream,
             **self._get_api_kwargs(
-                exclude_stream=True,
                 resolved_structured=resolved_structured,
                 max_tokens=effective_max_tokens,
                 temperature=effective_temperature,
@@ -375,16 +344,21 @@ class MistralLanguageModel(LanguageModel):
         if resolved_parallel is not None:
             payload["parallel_tool_calls"] = resolved_parallel
 
+        if should_stream:
+            return self._stream_post(
+                f"{self.base_url}/chat/completions",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._normalize_chunk,
+            )
+
         # Make HTTP request
         response = self.client.post(
             f"{self.base_url}/chat/completions",
             headers=self._get_headers(),
-            json=payload
+            json=payload,
         )
         self._handle_error(response)
-
-        if should_stream:
-            return (self._normalize_chunk(chunk_data) for chunk_data in self._parse_sse_stream(response))
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -445,10 +419,7 @@ class MistralLanguageModel(LanguageModel):
         effective_top_p = self._resolve_top_p(top_p)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -467,7 +438,6 @@ class MistralLanguageModel(LanguageModel):
             "messages": messages,
             "stream": should_stream,
             **self._get_api_kwargs(
-                exclude_stream=True,
                 resolved_structured=resolved_structured,
                 max_tokens=effective_max_tokens,
                 temperature=effective_temperature,
@@ -483,20 +453,21 @@ class MistralLanguageModel(LanguageModel):
         if resolved_parallel is not None:
             payload["parallel_tool_calls"] = resolved_parallel
 
+        if should_stream:
+            return await self._astream_post(
+                f"{self.base_url}/chat/completions",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._normalize_chunk,
+            )
+
         # Make async HTTP request
         response = await self.async_client.post(
             f"{self.base_url}/chat/completions",
             headers=self._get_headers(),
-            json=payload
+            json=payload,
         )
         self._handle_error(response)
-
-        if should_stream:
-            async def generate():
-                async for chunk_data in self._parse_sse_stream_async(response):
-                    yield self._normalize_chunk(chunk_data)
-
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -535,10 +506,7 @@ class MistralLanguageModel(LanguageModel):
             "model_kwargs": {},
         }
 
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             lc_kwargs["model_kwargs"]["response_format"] = resolved_structured.response_format
         if self.base_url: 

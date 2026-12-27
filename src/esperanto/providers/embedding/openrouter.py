@@ -13,6 +13,8 @@ from esperanto.utils.embedding import decode_embedding_batch
 class OpenRouterEmbeddingModel(OpenAIEmbeddingModel):
     """OpenRouter embedding model implementation using OpenAI-compatible API."""
 
+    _ERROR_PREFIX = "OpenRouter API error"
+
     # OpenRouter accepts up to 96 inputs per embeddings request.
     MAX_BATCH_SIZE: ClassVar[int] = 96
 
@@ -53,16 +55,6 @@ class OpenRouterEmbeddingModel(OpenAIEmbeddingModel):
         })
         return headers
 
-    def _handle_error(self, response) -> None:
-        """Handle HTTP error responses with detailed OpenRouter logging."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenRouter API error: {error_message}")
-
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts.
 
@@ -77,7 +69,7 @@ class OpenRouterEmbeddingModel(OpenAIEmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             # Prepare request payload
             payload = {
                 "input": batch,
@@ -112,7 +104,7 @@ class OpenRouterEmbeddingModel(OpenAIEmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             # Prepare request payload
             payload = {
                 "input": batch,

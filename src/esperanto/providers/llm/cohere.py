@@ -10,14 +10,13 @@ from typing import (
     TYPE_CHECKING,
     Any,
     AsyncGenerator,
+    Callable,
     Dict,
     Generator,
     List,
     Optional,
     Union,
 )
-
-import httpx
 
 from esperanto.common_types import (
     ChatCompletion,
@@ -41,6 +40,7 @@ from esperanto.providers.llm.structured_output import (
     apply_structured_output,
     resolve_structured_output,
 )
+from esperanto.utils.connect import read_stream_error
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +55,8 @@ _COHERE_PASSTHROUGH_FIELDS = ("documents", "citation_options", "connectors")
 @dataclass
 class CohereLanguageModel(LanguageModel):
     """Cohere language model implementation using the native v2 chat API."""
+
+    _ERROR_PREFIX = "Cohere API error"
 
     def __post_init__(self):
         """Initialize HTTP clients."""
@@ -78,18 +80,6 @@ class CohereLanguageModel(LanguageModel):
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("message") or error_data.get(
-                    "error", f"HTTP {response.status_code}"
-                )
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Cohere API error: {error_message}")
 
     def _convert_tools_to_cohere(
         self, tools: Optional[List[Tool]]
@@ -359,42 +349,29 @@ class CohereLanguageModel(LanguageModel):
             return "stop"
         return mapping.get(cohere_reason, cohere_reason.lower())
 
-    def _parse_sse_stream(
-        self, response: httpx.Response
-    ) -> Generator[Dict[str, Any], None, None]:
-        """Parse the Cohere SSE stream into event dicts."""
-        for chunk in response.iter_text():
-            for line in chunk.split("\n"):
-                line = line.strip()
-                if not line or not line.startswith("data: "):
-                    continue
-                data = line[6:]
-                if data.strip() == "[DONE]":
-                    return
-                try:
-                    yield json.loads(data)
-                except json.JSONDecodeError:
-                    continue
+    def _stream_normalizer(self) -> Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]]:
+        """Return a per-stream normalizer that stamps every chunk with one id.
 
-    async def _parse_sse_stream_async(
-        self, response: httpx.Response
-    ) -> AsyncGenerator[Dict[str, Any], None]:
-        """Parse the Cohere SSE stream asynchronously into event dicts."""
-        async for chunk in response.aiter_text():
-            for line in chunk.split("\n"):
-                line = line.strip()
-                if not line or not line.startswith("data: "):
-                    continue
-                data = line[6:]
-                if data.strip() == "[DONE]":
-                    return
-                try:
-                    yield json.loads(data)
-                except json.JSONDecodeError:
-                    continue
+        The id comes from the ``message-start`` event, so all chunks of a
+        stream share it, as they do on OpenAI-dialect providers.
+        """
+        stream_id = str(uuid.uuid4())
+        emitted = False
+
+        def normalize(event_data: Dict[str, Any]) -> Optional[ChatCompletionChunk]:
+            nonlocal stream_id, emitted
+            if event_data.get("type") == "message-start":
+                if not emitted:
+                    stream_id = event_data.get("id") or stream_id
+                return None
+            chunk = self._normalize_stream_event(event_data, stream_id=stream_id)
+            emitted = emitted or chunk is not None
+            return chunk
+
+        return normalize
 
     def _normalize_stream_event(
-        self, event_data: Dict[str, Any]
+        self, event_data: Dict[str, Any], stream_id: Optional[str] = None
     ) -> Optional[ChatCompletionChunk]:
         """Normalize a Cohere stream event into a ChatCompletionChunk.
 
@@ -402,21 +379,24 @@ class CohereLanguageModel(LanguageModel):
         - content-delta: text token (delta.message.content.text)
         - tool-call-start: start of a tool call (delta.message.tool_calls)
         - tool-call-delta: tool argument chunks (delta.message.tool_calls.function.arguments)
-        - message-end: completion with finish_reason (delta.finish_reason)
+        - message-end: completion with finish_reason (delta.finish_reason), or a
+          failed generation (delta.error)
         """
         event_type = event_data.get("type")
+        chunk_id = stream_id or str(uuid.uuid4())
         delta = event_data.get("delta", {}) or {}
         message = delta.get("message", {}) or {}
         index = event_data.get("index", 0)
 
         if event_type == "content-delta":
             text_content = message.get("content", {}).get("text", "")
-            return self._text_chunk(text_content)
+            return self._text_chunk(text_content, chunk_id)
 
         if event_type == "tool-call-start":
             tc = message.get("tool_calls", {}) or {}
             func = tc.get("function", {}) or {}
             return self._tool_chunk(
+                chunk_id,
                 tc_id=tc.get("id", ""),
                 name=func.get("name", ""),
                 arguments=func.get("arguments", ""),
@@ -426,6 +406,7 @@ class CohereLanguageModel(LanguageModel):
         if event_type == "tool-call-delta":
             func = message.get("tool_calls", {}).get("function", {}) or {}
             return self._tool_chunk(
+                chunk_id,
                 tc_id="",
                 name="",
                 arguments=func.get("arguments", ""),
@@ -433,9 +414,15 @@ class CohereLanguageModel(LanguageModel):
             )
 
         if event_type == "message-end":
+            # Cohere reports a failed generation here, not in an error event.
+            reason = read_stream_error(delta)
+            if reason or delta.get("finish_reason") in ("ERROR", "TIMEOUT"):
+                raise self._api_error(
+                    reason or f"the generation stopped with {delta['finish_reason']}"
+                )
             finish_reason = self._map_finish_reason(delta.get("finish_reason"))
             return ChatCompletionChunk(
-                id=str(uuid.uuid4()),
+                id=chunk_id,
                 choices=[
                     StreamChoice(
                         index=0,
@@ -450,10 +437,10 @@ class CohereLanguageModel(LanguageModel):
         # Ignore message-start, content-start, content-end, tool-call-end, etc.
         return None
 
-    def _text_chunk(self, text_content: str) -> ChatCompletionChunk:
+    def _text_chunk(self, text_content: str, chunk_id: str) -> ChatCompletionChunk:
         """Build a text-delta streaming chunk."""
         return ChatCompletionChunk(
-            id=str(uuid.uuid4()),
+            id=chunk_id,
             choices=[
                 StreamChoice(
                     index=0,
@@ -466,11 +453,11 @@ class CohereLanguageModel(LanguageModel):
         )
 
     def _tool_chunk(
-        self, tc_id: str, name: str, arguments: str, index: int
+        self, chunk_id: str, tc_id: str, name: str, arguments: str, index: int
     ) -> ChatCompletionChunk:
         """Build a tool-call streaming chunk."""
         return ChatCompletionChunk(
-            id=str(uuid.uuid4()),
+            id=chunk_id,
             choices=[
                 StreamChoice(
                     index=0,
@@ -514,7 +501,7 @@ class CohereLanguageModel(LanguageModel):
             response = self.client.get(
                 f"{self.base_url}/v1/models",
                 headers=self._get_headers(),
-                params={"endpoint": "chat"},
+                params={"endpoint": "chat", "page_size": 1000},
             )
             self._handle_error(response)
             models_data = response.json()
@@ -566,10 +553,7 @@ class CohereLanguageModel(LanguageModel):
 
         resolved_tools = self._resolve_tools(tools)
         resolved_tool_choice = self._resolve_tool_choice(tool_choice)
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
@@ -588,20 +572,20 @@ class CohereLanguageModel(LanguageModel):
             resolved_structured=resolved_structured,
         )
 
+        if should_stream:
+            return self._stream_post(
+                f"{self.base_url}/v2/chat",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+            )
+
         response = self.client.post(
             f"{self.base_url}/v2/chat",
             headers=self._get_headers(),
             json=payload,
         )
         self._handle_error(response)
-
-        if should_stream:
-            def generate():
-                for event_data in self._parse_sse_stream(response):
-                    chunk = self._normalize_stream_event(event_data)
-                    if chunk:
-                        yield chunk
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -638,10 +622,7 @@ class CohereLanguageModel(LanguageModel):
 
         resolved_tools = self._resolve_tools(tools)
         resolved_tool_choice = self._resolve_tool_choice(tool_choice)
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
@@ -660,20 +641,20 @@ class CohereLanguageModel(LanguageModel):
             resolved_structured=resolved_structured,
         )
 
+        if should_stream:
+            return await self._astream_post(
+                f"{self.base_url}/v2/chat",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+            )
+
         response = await self.async_client.post(
             f"{self.base_url}/v2/chat",
             headers=self._get_headers(),
             json=payload,
         )
         self._handle_error(response)
-
-        if should_stream:
-            async def generate():
-                async for event_data in self._parse_sse_stream_async(response):
-                    chunk = self._normalize_stream_event(event_data)
-                    if chunk:
-                        yield chunk
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)

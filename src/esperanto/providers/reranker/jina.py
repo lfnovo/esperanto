@@ -80,15 +80,11 @@ class JinaRerankerModel(RerankerModel):
         Raises:
             RuntimeError: With details from the error response.
         """
-        # Debug logging
-
         try:
-            error_data = response.json()
-            error_message = error_data.get("error", {}).get("message", "Unknown error")
-            error_type = error_data.get("error", {}).get("type", "Unknown")
-            raise RuntimeError(f"Jina API error ({error_type}): {error_message}")
-        except (KeyError, ValueError):
-            raise RuntimeError(f"Jina API error: {response.status_code} - {response.text}")
+            error_type = f" ({response.json()['error']['type']})"
+        except Exception:
+            error_type = ""
+        raise RuntimeError(f"Jina API error{error_type}: {self._error_reason(response)}")
 
     def _parse_response(self, response_data: Dict[str, Any], documents: List[str]) -> RerankResponse:
         """Parse Jina API response into standardized format.

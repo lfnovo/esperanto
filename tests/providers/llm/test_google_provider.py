@@ -17,6 +17,8 @@ from esperanto.common_types.exceptions import (
 )
 from esperanto.providers.llm.google import GoogleLanguageModel
 
+from .fake_stream import serve
+
 
 @pytest.fixture
 def mock_google_chat_response():
@@ -292,15 +294,20 @@ class TestGoogleProviderBasic:
 
 
 class TestStreaming:
-    def test_chat_complete_streaming(self, google_model):
+    def test_chat_complete_streaming(self, google_model, mock_google_chat_stream_chunks):
+        server = serve(google_model, [line + "\r\n\r\n" for line in mock_google_chat_stream_chunks])
         messages = [{"role": "user", "content": "Hello!"}]
         chunks = list(google_model.chat_complete(messages, stream=True))
+        url = str(server.request.url)
+        assert ":streamGenerateContent?" in url and "alt=sse" in url
+        assert len({chunk.id for chunk in chunks}) == 1
         assert len(chunks) == 3
         assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
         assert chunks[-1].choices[0].finish_reason == "stop"
 
     @pytest.mark.asyncio
-    async def test_achat_complete_streaming(self, google_model):
+    async def test_achat_complete_streaming(self, google_model, mock_google_chat_stream_chunks):
+        serve(google_model, [line + "\r\n\r\n" for line in mock_google_chat_stream_chunks])
         messages = [{"role": "user", "content": "Hello!"}]
         stream = await google_model.achat_complete(messages, stream=True)
         chunks = [chunk async for chunk in stream]
@@ -829,23 +836,18 @@ class TestStreamingWithTools:
         """Test streaming chat_complete with tools."""
         model = GoogleLanguageModel(api_key="test-key", model_name="gemini-2.0-flash")
 
-        client = Mock()
-        response = Mock()
-        response.status_code = 200
-        response.iter_text.return_value = mock_google_stream_with_tool_call
-        client.post.return_value = response
-        model.client = client
+        server = serve(model, [line + "\n\n" for line in mock_google_stream_with_tool_call])
 
         messages = [{"role": "user", "content": "What's the weather?"}]
         result = model.chat_complete(messages, tools=sample_tools, stream=True)
 
         chunks = list(result)
-        assert len(chunks) > 0
+        assert len(chunks) == 1
+        assert chunks[0].choices[0].delta.tool_calls[0].function.name == "get_weather"
+        assert chunks[0].choices[0].finish_reason == "tool_calls"
 
         # Check that tools were included in payload
-        call_args = client.post.call_args
-        json_payload = call_args[1]["json"]
-        assert "tools" in json_payload
+        assert "tools" in server.payload
 
 
 class TestErrorHandling:
@@ -890,19 +892,24 @@ def test_google_langchain_conversion():
 
 
 def test_google_to_langchain_forwards_custom_base_url():
-    """A custom Gemini-compatible endpoint is forwarded (without /v1beta suffix)."""
+    """A custom Gemini-compatible endpoint is forwarded with its version path."""
     pytest.importorskip("langchain_google_genai")
     with patch.dict(os.environ, {"GEMINI_API_BASE_URL": "https://custom.gemini.internal"}):
         model = GoogleLanguageModel(api_key="test-key", model_name="gemini-2.0-flash")
     with patch("langchain_google_genai.ChatGoogleGenerativeAI") as MockChat:
         model.to_langchain()
-    assert MockChat.call_args.kwargs["base_url"] == "https://custom.gemini.internal"
+    kwargs = MockChat.call_args.kwargs
+    assert kwargs["base_url"] == "https://custom.gemini.internal/v1beta"
+    # No SDK version is added on top of the one in base_url.
+    assert kwargs["api_version"] == ""
 
 
-def test_google_to_langchain_omits_default_base_url():
-    """The default endpoint is not forwarded (ChatGoogleGenerativeAI uses its own default)."""
+def test_google_to_langchain_forwards_default_base_url():
+    """The default endpoint is forwarded, so the SDK never picks another one."""
     pytest.importorskip("langchain_google_genai")
     model = GoogleLanguageModel(api_key="test-key", model_name="gemini-2.0-flash")
     with patch("langchain_google_genai.ChatGoogleGenerativeAI") as MockChat:
         model.to_langchain()
-    assert "base_url" not in MockChat.call_args.kwargs
+    kwargs = MockChat.call_args.kwargs
+    assert kwargs["base_url"] == "https://generativelanguage.googleapis.com/v1beta"
+    assert kwargs["api_version"] == ""

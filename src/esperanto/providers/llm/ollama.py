@@ -8,14 +8,13 @@ from typing import (
     TYPE_CHECKING,
     Any,
     AsyncGenerator,
+    Callable,
     Dict,
     Generator,
     List,
     Optional,
     Union,
 )
-
-import httpx
 
 from esperanto.common_types import (
     ChatCompletion,
@@ -34,6 +33,7 @@ from esperanto.common_types.validation import (
     validate_tool_calls as _validate_tool_calls,
 )
 from esperanto.providers.llm.base import LanguageModel
+from esperanto.providers.llm.streaming import aiter_ndjson_events, iter_ndjson_events
 from esperanto.providers.llm.structured_output import (
     ResolvedStructuredOutput,
     apply_structured_output,
@@ -46,6 +46,8 @@ if TYPE_CHECKING:
 
 class OllamaLanguageModel(LanguageModel):
     """Ollama language model implementation."""
+
+    _ERROR_PREFIX = "Ollama API error"
 
     def __post_init__(self):
         """Initialize HTTP clients."""
@@ -65,16 +67,6 @@ class OllamaLanguageModel(LanguageModel):
         return {
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Ollama API error: {error_message}")
 
     def _get_api_kwargs(
         self,
@@ -124,10 +116,7 @@ class OllamaLanguageModel(LanguageModel):
             kwargs["keep_alive"] = keep_alive
 
         if resolved_structured is None:
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             if resolved_structured.is_schema_mode:
                 schema_payload = (
@@ -237,24 +226,6 @@ class OllamaLanguageModel(LanguageModel):
 
         return converted
 
-    def _parse_stream(self, response: httpx.Response) -> Generator[Dict[str, Any], None, None]:
-        """Parse streaming response from Ollama."""
-        for line in response.iter_lines():
-            if line.strip():
-                try:
-                    yield json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-
-    async def _parse_stream_async(self, response: httpx.Response) -> AsyncGenerator[Dict[str, Any], None]:
-        """Parse streaming response from Ollama asynchronously."""
-        async for line in response.aiter_lines():
-            if line.strip():
-                try:
-                    yield json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-
     @staticmethod
     def _validate_messages(messages: List[Dict[str, Any]]) -> None:
         # Validate message format - allow missing content for tool messages
@@ -314,10 +285,7 @@ class OllamaLanguageModel(LanguageModel):
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -360,6 +328,15 @@ class OllamaLanguageModel(LanguageModel):
         if resolved_tools:
             payload["tools"] = self._convert_tools_to_ollama(resolved_tools)
 
+        if should_stream:
+            return self._stream_post(
+                f"{self.base_url}/api/chat",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+                parse=iter_ndjson_events,
+            )
+
         # Make HTTP request
         response = self.client.post(
             f"{self.base_url}/api/chat",
@@ -367,15 +344,6 @@ class OllamaLanguageModel(LanguageModel):
             json=payload
         )
         self._handle_error(response)
-
-        if should_stream:
-            def generate():
-                seen_tools = False
-                for chunk in self._parse_stream(response):
-                    seen_tools = seen_tools or bool(chunk.get("message", {}).get("tool_calls"))
-                    yield self._normalize_chunk(chunk, seen_tools=seen_tools)
-
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -437,10 +405,7 @@ class OllamaLanguageModel(LanguageModel):
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -483,6 +448,15 @@ class OllamaLanguageModel(LanguageModel):
         if resolved_tools:
             payload["tools"] = self._convert_tools_to_ollama(resolved_tools)
 
+        if should_stream:
+            return await self._astream_post(
+                f"{self.base_url}/api/chat",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+                parse=aiter_ndjson_events,
+            )
+
         # Make async HTTP request
         response = await self.async_client.post(
             f"{self.base_url}/api/chat",
@@ -490,15 +464,6 @@ class OllamaLanguageModel(LanguageModel):
             json=payload
         )
         self._handle_error(response)
-
-        if should_stream:
-            async def generate():
-                seen_tools = False
-                async for chunk in self._parse_stream_async(response):
-                    seen_tools = seen_tools or bool(chunk.get("message", {}).get("tool_calls"))
-                    yield self._normalize_chunk(chunk, seen_tools=seen_tools)
-
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -581,7 +546,29 @@ class OllamaLanguageModel(LanguageModel):
             return "length"
         return "stop"
 
-    def _normalize_chunk(self, chunk: Dict[str, Any], *, seen_tools: bool = False) -> ChatCompletionChunk:
+    def _stream_normalizer(self) -> Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]]:
+        """Return a per-stream normalizer.
+
+        It tracks tool calls across the stream, so the final chunk reports
+        ``tool_calls``, and stamps every chunk of the stream with one id.
+        """
+        seen_tools = False
+        stream_id = str(uuid.uuid4())
+
+        def normalize(chunk: Dict[str, Any]) -> Optional[ChatCompletionChunk]:
+            nonlocal seen_tools
+            seen_tools = seen_tools or bool(chunk.get("message", {}).get("tool_calls"))
+            return self._normalize_chunk(chunk, seen_tools=seen_tools, stream_id=stream_id)
+
+        return normalize
+
+    def _normalize_chunk(
+        self,
+        chunk: Dict[str, Any],
+        *,
+        seen_tools: bool = False,
+        stream_id: Optional[str] = None,
+    ) -> ChatCompletionChunk:
         """Normalize a streaming chat completion chunk."""
         message = chunk.get("message", {})
 
@@ -615,7 +602,7 @@ class OllamaLanguageModel(LanguageModel):
             )
 
         return ChatCompletionChunk(
-            id=str(uuid.uuid4()),
+            id=stream_id or str(uuid.uuid4()),
             choices=[
                 StreamChoice(
                     index=0,
@@ -692,10 +679,7 @@ class OllamaLanguageModel(LanguageModel):
         if keep_alive is not None:
             langchain_kwargs["keep_alive"] = keep_alive
 
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             if resolved_structured.is_schema_mode:
                 schema_payload = (

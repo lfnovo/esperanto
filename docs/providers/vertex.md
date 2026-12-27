@@ -8,7 +8,7 @@ Vertex AI is Google Cloud's enterprise AI platform, providing access to Gemini m
 
 | Capability | Supported | Notes |
 |------------|-----------|-------|
-| Language Models (LLM) | ✅ | Gemini 1.5 Pro, Gemini 2.0 Flash |
+| Language Models (LLM) | ✅ | Gemini 3.8 Flash, Gemini 3.5 Flash-Lite |
 | Embeddings | ✅ | text-embedding-004, text-multilingual-embedding-002 |
 | Reranking | ❌ | Not available |
 | Speech-to-Text | ❌ | Not available |
@@ -40,13 +40,32 @@ GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account-key.json"
 
 # Vertex AI project configuration (required)
 VERTEX_PROJECT="your-project-id"
-VERTEX_LOCATION="us-east5"  # or us-central1, europe-west1, etc.
+VERTEX_LOCATION="us-east5"  # optional; see "Default location" below
 ```
 
 **Variable Priority:**
 1. Direct parameters in config dictionary
 2. Environment variables (`GOOGLE_APPLICATION_CREDENTIALS`, `VERTEX_PROJECT`, `VERTEX_LOCATION`)
 3. Application Default Credentials, then the `gcloud` CLI as a last resort
+
+**Default location:** without `vertex_location` or `VERTEX_LOCATION`, language
+models use `global` and embedding models use `us-central1`. With `global` you
+cannot control or know which region processes a request, so set the location when
+that matters, and check that it serves your model.
+
+**Endpoint by location:** language and embedding models pick the host
+[Google documents](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations)
+for the location, and `to_langchain()` sends requests to the same URL:
+
+| `vertex_location` or `VERTEX_LOCATION` | Endpoint |
+|---|---|
+| A region, such as `us-central1` | `https://us-central1-aiplatform.googleapis.com/v1` |
+| `global` | `https://aiplatform.googleapis.com/v1` |
+| `us` or `eu` (multi-region) | `https://aiplatform.us.rep.googleapis.com/v1`, `https://aiplatform.eu.rep.googleapis.com/v1` |
+
+Set `base_url` to use a proxy or gateway instead. It replaces the whole endpoint,
+version included; `projects/.../locations/...` is still appended. Not every model
+is available in every location.
 
 When `google-auth` is installed, an invalid `GOOGLE_APPLICATION_CREDENTIALS`
 setting raises an ADC error. Correct the file path or its contents to keep using
@@ -62,7 +81,7 @@ Esperanto skips ADC and tries `gcloud` even when the variable is set.
 from esperanto.factory import AIFactory
 
 # Language model
-model = AIFactory.create_language("vertex", "gemini-1.5-pro")
+model = AIFactory.create_language("vertex", "gemini-3.8-flash")
 
 # Embedding model
 embedder = AIFactory.create_embedding("vertex", "text-embedding-004")
@@ -76,14 +95,14 @@ speaker = AIFactory.create_text_to_speech("vertex", "default")
 ```python
 from esperanto.providers.llm.vertex import VertexLanguageModel
 from esperanto.providers.embedding.vertex import VertexEmbeddingModel
-from esperanto.providers.text_to_speech.vertex import VertexTextToSpeech
+from esperanto.providers.tts.vertex import VertexTextToSpeechModel
 
 # Language model
 llm = VertexLanguageModel(
-    model_name="gemini-1.5-pro",
+    model_name="gemini-3.8-flash",
     config={
-        "project": "your-project-id",
-        "location": "us-east5",
+        "vertex_project": "your-project-id",
+        "vertex_location": "global",
         "credentials_file": "/path/to/service-account-key.json"
     }
 )
@@ -91,19 +110,14 @@ llm = VertexLanguageModel(
 # Embedding model
 embedder = VertexEmbeddingModel(
     model_name="text-embedding-004",
-    config={
-        "project": "your-project-id",
-        "location": "us-east5"
-    }
+    vertex_project="your-project-id",
+    vertex_location="us-east5"
 )
 
-# Text-to-speech
-tts = VertexTextToSpeech(
+# Text-to-speech (without vertex_project, the project is read from the environment)
+tts = VertexTextToSpeechModel(
     model_name="default",
-    config={
-        "project": "your-project-id",
-        "location": "us-east5"
-    }
+    vertex_project="your-project-id"
 )
 ```
 
@@ -132,15 +146,15 @@ from esperanto.factory import AIFactory
 
 model = AIFactory.create_language(
     "vertex",
-    "gemini-1.5-pro",
+    "gemini-3.8-flash",
     config={
         "temperature": 0.7,           # Randomness (0.0 - 2.0)
         "max_tokens": 8000,           # Maximum response length
         "top_p": 0.9,                 # Nucleus sampling
         "streaming": True,            # Enable streaming
         "structured": {"type": "json"}, # JSON mode
-        "project": "your-project-id",
-        "location": "us-east5"
+        "vertex_project": "your-project-id",
+        "vertex_location": "global"
     }
 )
 ```
@@ -151,7 +165,7 @@ model = AIFactory.create_language(
 from esperanto.factory import AIFactory
 
 # Create model
-model = AIFactory.create_language("vertex", "gemini-1.5-pro")
+model = AIFactory.create_language("vertex", "gemini-3.8-flash")
 
 # Chat completion
 messages = [
@@ -184,7 +198,7 @@ asyncio.run(stream_async())
 ```python
 model = AIFactory.create_language(
     "vertex",
-    "gemini-2.5-flash",
+    "gemini-3.8-flash",
     config={"structured": {"type": "json"}}
 )
 
@@ -208,7 +222,7 @@ class ServiceInfo(BaseModel):
 
 model = AIFactory.create_language(
     "vertex",
-    "gemini-2.5-flash",
+    "gemini-3.8-flash",
     config={
         "structured": {
             "type": "json_schema",
@@ -242,8 +256,6 @@ model = AIFactory.create_embedding(
     "vertex",
     "text-embedding-004",
     config={
-        "project": "your-project-id",
-        "location": "us-east5",
         "timeout": 60.0
     }
 )
@@ -324,8 +336,6 @@ speaker = AIFactory.create_text_to_speech(
     "vertex",
     "default",
     config={
-        "project": "your-project-id",
-        "location": "us-east5",
         "timeout": 300.0  # 5 minutes timeout
     }
 )
@@ -445,40 +455,42 @@ Vertex AI provides enterprise-grade security features:
 # Use service account with minimal permissions
 model = AIFactory.create_language(
     "vertex",
-    "gemini-1.5-pro",
+    "gemini-3.8-flash",
     config={
-        "project": "production-project",
-        "location": "us-central1",
+        "vertex_project": "production-project",
+        "vertex_location": "us",
         "credentials_file": "/secure/path/service-account.json"
     }
 )
 
-# All data stays within your Google Cloud project
 response = model.chat_complete(messages)
 ```
 
 ### Regional Deployment
 
-Choose regions for data residency and compliance:
+The `us` and `eu` multi-regions keep ML processing in the United States or the
+European Union. An endpoint alone does not guarantee data residency: read
+[Google's page](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations),
+which also lists the models each location serves.
 
 ```python
-# EU data residency
+# EU processing
 eu_model = AIFactory.create_language(
     "vertex",
-    "gemini-1.5-pro",
+    "gemini-3.8-flash",
     config={
-        "project": "eu-project",
-        "location": "europe-west1"  # Data stays in EU
+        "vertex_project": "eu-project",
+        "vertex_location": "eu"  # EU multi-region
     }
 )
 
-# US deployment
+# US processing
 us_model = AIFactory.create_language(
     "vertex",
-    "gemini-2.5-flash",
+    "gemini-3.8-flash",
     config={
-        "project": "us-project",
-        "location": "us-central1"  # US region
+        "vertex_project": "us-project",
+        "vertex_location": "us"  # US multi-region
     }
 )
 ```
@@ -491,7 +503,7 @@ Customize request timeouts:
 # LLM with custom timeout
 model = AIFactory.create_language(
     "vertex",
-    "gemini-1.5-pro",
+    "gemini-3.8-flash",
     config={"timeout": 180.0}  # 3 minutes
 )
 
@@ -510,7 +522,7 @@ Convert to LangChain models. Uses `ChatGoogleGenerativeAI` from `langchain-googl
 ```python
 from esperanto.factory import AIFactory
 
-model = AIFactory.create_language("vertex", "gemini-1.5-pro")
+model = AIFactory.create_language("vertex", "gemini-3.8-flash")
 langchain_model = model.to_langchain()
 
 # Use with LangChain
@@ -525,13 +537,13 @@ When `structured` is set, `to_langchain()` forwards Gemini-native structured par
 **Recommended Regions:**
 - **us-central1** - Iowa, USA (lowest latency for US)
 - **us-east5** - Ohio, USA
-- **europe-west1** - Belgium (EU data residency)
+- **europe-west1** - Belgium
 - **europe-west4** - Netherlands
 - **asia-southeast1** - Singapore
 - **asia-northeast1** - Tokyo
 
 **Choosing a Region:**
-- Consider data residency requirements
+- Consider where the data may be processed
 - Choose regions close to your users for lower latency
 - Check Vertex AI pricing by region
 - Ensure your required models are available in the region
@@ -564,7 +576,7 @@ Error: Project not found
 ```
 Error: Model not available in region
 ```
-**Solution:** Check if your model is available in the specified `VERTEX_LOCATION`. Try a different region.
+**Solution:** Check in [Google's table](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations) if the location you set serves your model. Current Gemini models may be available only in `global`. The API reports this case as "Publisher model ... was not found".
 
 **API Not Enabled:**
 ```
@@ -582,7 +594,7 @@ Error: Quota exceeded
 
 1. **Use Service Accounts:** Always use service accounts with minimal required permissions.
 
-2. **Regional Selection:** Choose regions based on data residency and latency requirements.
+2. **Regional Selection:** Choose regions based on processing location and latency requirements.
 
 3. **Credentials Security:** Store service account keys securely and use environment variables.
 
@@ -600,11 +612,8 @@ Error: Quota exceeded
 
 **Use Appropriate Models:**
 ```python
-# For simple tasks, use Gemini 2.0 Flash (cheaper)
-simple_model = AIFactory.create_language("vertex", "gemini-2.5-flash")
-
-# For complex tasks, use Gemini 1.5 Pro
-complex_model = AIFactory.create_language("vertex", "gemini-1.5-pro")
+# A Flash model costs less than a Pro model
+model = AIFactory.create_language("vertex", "gemini-3.8-flash")
 ```
 
 **Batch Embeddings:**
@@ -630,13 +639,17 @@ response = model.embed(large_batch)
 ```python
 # Secure enterprise knowledge base
 embedder = AIFactory.create_embedding("vertex", "text-embedding-004")
-llm = AIFactory.create_language("vertex", "gemini-1.5-pro")
+llm = AIFactory.create_language(
+    "vertex",
+    "gemini-3.8-flash",
+    config={"vertex_location": "your-location"},  # where processing is allowed
+)
 
-# Embed company documents (data stays in your Google Cloud)
+# Embed company documents
 documents = ["Company policy 1", "Product documentation", "Training materials"]
 doc_embeddings = embedder.embed(documents)
 
-# Query with data residency compliance
+# Query
 query = "What is our remote work policy?"
 response = llm.chat_complete([{"role": "user", "content": query}])
 ```
@@ -646,7 +659,7 @@ response = llm.chat_complete([{"role": "user", "content": query}])
 ```python
 # Global application with multilingual content
 embedder = AIFactory.create_embedding("vertex", "text-multilingual-embedding-002")
-llm = AIFactory.create_language("vertex", "gemini-1.5-pro")
+llm = AIFactory.create_language("vertex", "gemini-3.8-flash")
 
 # Handle multiple languages seamlessly
 texts = {
@@ -659,22 +672,19 @@ texts = {
 embeddings = embedder.embed(list(texts.values()))
 ```
 
-### Compliance-First Deployment
+### EU Processing
 
 ```python
-# GDPR-compliant EU deployment
 eu_llm = AIFactory.create_language(
     "vertex",
-    "gemini-1.5-pro",
+    "gemini-3.8-flash",
     config={
-        "project": "eu-compliant-project",
-        "location": "europe-west1"  # Data stays in EU
+        "vertex_project": "eu-project",
+        "vertex_location": "eu"  # EU multi-region
     }
 )
 
-# Process sensitive data with regional constraints
 response = eu_llm.chat_complete(messages)
-# Data never leaves EU region
 ```
 
 ## See Also

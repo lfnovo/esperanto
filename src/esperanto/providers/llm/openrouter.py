@@ -38,6 +38,8 @@ if TYPE_CHECKING:
 class OpenRouterLanguageModel(OpenAILanguageModel):
     """OpenRouter language model implementation using OpenAI-compatible API."""
 
+    _ERROR_PREFIX = "OpenRouter API error"
+
     base_url: Optional[str] = None  # Changed type hint
     api_key: Optional[str] = field(default=None, repr=False)
 
@@ -72,16 +74,6 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
             "X-Title": "Esperanto",
         })
         return headers
-
-    def _handle_error(self, response) -> None:
-        """Handle HTTP error responses with detailed OpenRouter logging."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenAI API error: {error_message}")
 
     def _make_http_request(self, payload: Dict[str, Any]) -> Any:
         """Make HTTP request in OpenRouter's expected format."""
@@ -130,7 +122,6 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
 
     def _get_api_kwargs(
         self,
-        exclude_stream: bool = False,
         resolved_structured: Optional[ResolvedStructuredOutput] = None,
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
@@ -140,19 +131,15 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
 
         Note: OpenRouter doesn't support JSON response format for non-OpenAI models.
         """
+        if resolved_structured is None:
+            resolved_structured = resolve_structured_output(self.structured)
+
         kwargs = super()._get_api_kwargs(
-            exclude_stream,
             resolved_structured=resolved_structured,
             max_tokens=max_tokens,
             temperature=temperature,
             top_p=top_p,
         )
-
-        if resolved_structured is None:
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
 
         # Keep fail-fast pass-through for schema mode. For legacy JSON mode,
         # preserve existing behavior and strip response_format on non-OpenAI models.
@@ -206,6 +193,12 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
 
         # Per-call values flow raw into _get_api_kwargs which tracks
@@ -214,10 +207,7 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         should_stream = stream if stream is not None else self.streaming
         model_name = self.get_model_name()
         is_reasoning_model = model_name.startswith("o1") or model_name.startswith("o3") or model_name.startswith("o4")
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -242,7 +232,6 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
             "messages": messages,
             "stream": should_stream,
             **self._get_api_kwargs(
-                exclude_stream=True,
                 resolved_structured=resolved_structured,
                 max_tokens=max_tokens,
                 temperature=temperature,
@@ -258,15 +247,20 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         if resolved_parallel is not None:
             payload["parallel_tool_calls"] = resolved_parallel
 
+        if should_stream:
+            return self._stream_post(
+                f"{self.base_url}/chat/completions",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._normalize_chunk,
+            )
+
         # Make HTTP request using OpenRouter format
         try:
             response = self._make_http_request(payload)
         except RuntimeError as e:
             self._raise_if_schema_unsupported(e, resolved_structured)
             raise
-
-        if should_stream:
-            return (self._normalize_chunk(chunk_data) for chunk_data in self._parse_sse_stream(response))
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -321,6 +315,12 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
 
         # Per-call values flow raw into _get_api_kwargs which tracks
@@ -329,10 +329,7 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         should_stream = stream if stream is not None else self.streaming
         model_name = self.get_model_name()
         is_reasoning_model = model_name.startswith("o1") or model_name.startswith("o3") or model_name.startswith("o4")
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -357,7 +354,6 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
             "messages": messages,
             "stream": should_stream,
             **self._get_api_kwargs(
-                exclude_stream=True,
                 resolved_structured=resolved_structured,
                 max_tokens=max_tokens,
                 temperature=temperature,
@@ -373,19 +369,20 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         if resolved_parallel is not None:
             payload["parallel_tool_calls"] = resolved_parallel
 
+        if should_stream:
+            return await self._astream_post(
+                f"{self.base_url}/chat/completions",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._normalize_chunk,
+            )
+
         # Make async HTTP request using OpenRouter format
         try:
             response = await self._make_async_http_request(payload)
         except RuntimeError as e:
             self._raise_if_schema_unsupported(e, resolved_structured)
             raise
-
-        if should_stream:
-            async def generate():
-                async for chunk_data in self._parse_sse_stream_async(response):
-                    yield self._normalize_chunk(chunk_data)
-
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -452,10 +449,7 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
             ) from e
 
         model_kwargs = {}
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             if resolved_structured.is_schema_mode:
                 model_kwargs["response_format"] = resolved_structured.response_format
@@ -484,14 +478,13 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
             raise ValueError("Model name is required for Langchain integration.")
         langchain_kwargs["model"] = model_name  # Update model name in kwargs
 
-        # Give LangChain its own HTTP clients with the same timeout/SSL/proxy
-        # settings, as OpenAILanguageModel.to_langchain() does.
-        try:
-            sync_client, async_client = self._create_langchain_http_clients()
-            langchain_kwargs["http_client"] = sync_client
-            langchain_kwargs["http_async_client"] = async_client
-        except (TypeError, AttributeError):
-            # httpx types might be mocked in tests, skip passing clients
-            pass
+        # Reuse a separate pair so LangChain can outlive this provider.
+        sync_client, async_client = self._create_langchain_http_clients()
+        langchain_kwargs["http_client"] = sync_client
+        langchain_kwargs["http_async_client"] = async_client
 
-        return ChatOpenAI(**self._clean_config(langchain_kwargs))
+        chat_model = ChatOpenAI(**self._clean_config(langchain_kwargs))
+        self._warn_if_langchain_dropped_temperature(
+            model_name, chat_model, self.temperature
+        )
+        return chat_model

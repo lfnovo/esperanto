@@ -1,6 +1,7 @@
 """Base speech-to-text model interface."""
 
 import mimetypes
+import os
 import pathlib
 import warnings
 from abc import ABC, abstractmethod
@@ -25,7 +26,7 @@ _AUDIO_CONTAINER_EXTENSIONS = {
 
 # Whisper model-family per-segment fields surfaced via TranscriptionSegment.metadata
 # rather than promoted to first-class fields. Reused by OpenAI, Groq (inherited),
-# and Azure providers. See ARCHITECTURE.md ("Per-item Metadata Escape Hatch").
+# and Azure providers. See decision D-010 (per-item metadata).
 _WHISPER_SEGMENT_METADATA_KEYS = (
     "id",
     "seek",
@@ -35,6 +36,10 @@ _WHISPER_SEGMENT_METADATA_KEYS = (
     "compression_ratio",
     "no_speech_prob",
 )
+
+
+# Formats whose response body is not JSON, so no provider can map them.
+_NON_JSON_RESPONSE_FORMATS = ("text", "srt", "vtt", "lrc")
 
 
 def _resolve_transcription_response_format(
@@ -54,10 +59,38 @@ def _resolve_transcription_response_format(
     outright. ``override`` — ``config["response_format"]`` — wins over both, and
     is the escape hatch for Azure deployments whose user-chosen name doesn't
     reveal the underlying model.
+
+    Raises:
+        ValueError: If ``override`` asks for a format that is not JSON.
     """
+    if override in _NON_JSON_RESPONSE_FORMATS:
+        raise ValueError(
+            f"response_format={override!r} is not supported for speech-to-text: "
+            "the response must be JSON. Use 'json' or 'verbose_json'."
+        )
     if override:
         return override
     return "verbose_json" if "whisper" in model_name.lower() else "json"
+
+
+def _audio_filename(
+    audio_file: Union[str, BinaryIO], default: str = "audio.mp3"
+) -> str:
+    """Return the file name to send for a path or a file object.
+
+    Only the base name is returned: the directories are local to the caller.
+
+    ``default`` is used when there is no name to tell the format from. Temporary
+    files, such as the ``.file`` of a FastAPI/Starlette ``UploadFile``, report
+    ``None`` or an integer file descriptor, and ``NamedTemporaryFile()`` has a
+    name without an extension.
+    """
+    name = audio_file if isinstance(audio_file, str) else getattr(audio_file, "name", None)
+    if name and isinstance(name, (str, bytes, os.PathLike)):
+        filename = os.path.basename(os.fsdecode(name))
+        if pathlib.Path(filename).suffix:
+            return filename
+    return default
 
 
 def _guess_audio_content_type(filename: Optional[str]) -> str:
@@ -77,6 +110,45 @@ def _guess_audio_content_type(filename: Optional[str]) -> str:
     return "audio/mpeg"
 
 
+def _build_segments(
+    raw_segments: Optional[Sequence[Dict[str, Any]]],
+    *,
+    provider: str,
+    metadata_keys: Sequence[str],
+    text_key: str = "text",
+) -> Optional[List[TranscriptionSegment]]:
+    """Map the provider's timestamped items into :class:`TranscriptionSegment`.
+
+    Returns ``None`` when there are no items. When any item lacks ``start`` or
+    ``end`` it warns and returns ``None`` too: a made-up time would look real
+    (decision D-011), a partial list would hide a gap, and the transcript itself
+    is still good.
+    """
+    if not raw_segments:
+        return None
+    if any(
+        segment.get("start") is None or segment.get("end") is None
+        for segment in raw_segments
+    ):
+        warnings.warn(
+            f"{provider} returned segments without start or end times; "
+            "`segments` is None for this transcription.",
+            UserWarning,
+            stacklevel=2,
+        )
+        return None
+    return [
+        TranscriptionSegment(
+            text=segment.get(text_key, ""),
+            start=float(segment["start"]),
+            end=float(segment["end"]),
+            metadata={key: segment[key] for key in metadata_keys if key in segment}
+            or None,
+        )
+        for segment in raw_segments
+    ]
+
+
 def _build_transcription_response(
     response_data: Dict[str, Any],
     *,
@@ -94,7 +166,7 @@ def _build_transcription_response(
 
     - ``segments`` is mapped into a list of :class:`TranscriptionSegment` with
       provider-specific per-segment extras routed through ``segment.metadata``
-      per ARCHITECTURE.md ("Per-item Metadata Escape Hatch").
+      per decision D-010. It is ``None`` when a segment comes without times.
     - ``duration`` is cast to float when present, ``None`` otherwise.
     - ``language`` falls back to ``language_fallback`` (typically the
       caller-supplied input language) when the provider doesn't echo a
@@ -102,23 +174,9 @@ def _build_transcription_response(
     - ``usage`` is passed through verbatim; providers without an STT usage
       block simply leave it ``None``.
     """
-    raw_segments = response_data.get("segments") or []
-    segments: Optional[List[TranscriptionSegment]] = None
-    if raw_segments:
-        segments = [
-            TranscriptionSegment(
-                text=segment.get("text", ""),
-                start=float(segment.get("start", 0.0)),
-                end=float(segment.get("end", 0.0)),
-                metadata={
-                    key: segment[key]
-                    for key in metadata_keys
-                    if key in segment
-                }
-                or None,
-            )
-            for segment in raw_segments
-        ]
+    segments = _build_segments(
+        response_data.get("segments"), provider=provider, metadata_keys=metadata_keys
+    )
 
     duration_raw = response_data.get("duration")
     duration = float(duration_raw) if duration_raw is not None else None
@@ -278,7 +336,3 @@ class SpeechToTextModel(HttpConnectionMixin, ABC):
 
         # If not in config, use default
         return self._get_default_model()
-
-    def _clean_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
-        """Remove None values from config dictionary."""
-        return {k: v for k, v in config.items() if v is not None}
