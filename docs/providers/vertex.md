@@ -536,8 +536,9 @@ When `structured` is set, `to_langchain()` forwards Gemini-native structured par
 
 ## Region Availability
 
-**Language models:** use `global`, or the `us` or `eu` multi-region to choose
-where requests are processed. These are the pay-as-you-go locations Google lists
+**Language models:** use `global` when the processing region does not matter. Use
+the `us` or `eu` multi-region to keep processing in the United States or the
+European Union. These are the pay-as-you-go locations Google lists
 for [`gemini-3.8-flash`](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini/3-8-flash);
 check that page before you use a single region.
 
