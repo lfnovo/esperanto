@@ -313,10 +313,7 @@ class AzureLanguageModel(LanguageModel):
         effective_kwargs["stream"] = self.streaming
 
         if resolved_structured is None:
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             effective_kwargs["response_format"] = resolved_structured.response_format
 
@@ -399,10 +396,7 @@ class AzureLanguageModel(LanguageModel):
                 self._resolve_top_p(top_p),
             )
         messages = self._normalize_tool_calls(messages)
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         effective_stream_setting = stream if stream is not None else self.streaming
         if resolved_structured and resolved_structured.is_schema_mode and effective_stream_setting:
             raise ValueError(
@@ -534,10 +528,7 @@ class AzureLanguageModel(LanguageModel):
                 self._resolve_top_p(top_p),
             )
         messages = self._normalize_tool_calls(messages)
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         effective_stream_setting = stream if stream is not None else self.streaming
         if resolved_structured and resolved_structured.is_schema_mode and effective_stream_setting:
             raise ValueError(
@@ -621,10 +612,7 @@ class AzureLanguageModel(LanguageModel):
             ) from e
 
         model_kwargs: Dict[str, Any] = {}
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             model_kwargs["response_format"] = resolved_structured.response_format
 
@@ -661,13 +649,9 @@ class AzureLanguageModel(LanguageModel):
             langchain_kwargs["azure_endpoint"] = self.azure_endpoint
 
         # Reuse a separate pair so LangChain can outlive this provider.
-        try:
-            sync_client, async_client = self._create_langchain_http_clients()
-            langchain_kwargs["http_client"] = sync_client
-            langchain_kwargs["http_async_client"] = async_client
-        except (TypeError, AttributeError):
-            # httpx types might be mocked in tests, skip passing clients
-            pass
+        sync_client, async_client = self._create_langchain_http_clients()
+        langchain_kwargs["http_client"] = sync_client
+        langchain_kwargs["http_async_client"] = async_client
 
         if self._is_reasoning_model():
             # Normalize the alias before merging overrides so the instance limit

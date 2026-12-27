@@ -116,10 +116,7 @@ class OllamaLanguageModel(LanguageModel):
             kwargs["keep_alive"] = keep_alive
 
         if resolved_structured is None:
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             if resolved_structured.is_schema_mode:
                 schema_payload = (
@@ -306,10 +303,7 @@ class OllamaLanguageModel(LanguageModel):
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -429,10 +423,7 @@ class OllamaLanguageModel(LanguageModel):
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -684,10 +675,7 @@ class OllamaLanguageModel(LanguageModel):
         if keep_alive is not None:
             langchain_kwargs["keep_alive"] = keep_alive
 
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             if resolved_structured.is_schema_mode:
                 schema_payload = (

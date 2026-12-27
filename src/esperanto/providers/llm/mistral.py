@@ -1,6 +1,7 @@
 """Mistral language model provider."""
 
 import json
+import logging
 import math
 import os
 from typing import (
@@ -42,6 +43,8 @@ from esperanto.providers.llm.structured_output import (
     apply_structured_output,
     resolve_structured_output,
 )
+
+logger = logging.getLogger(__name__)
 
 MISTRAL_DEFAULT_MODEL_NAME = "mistral-large-latest"
 
@@ -98,7 +101,11 @@ class MistralLanguageModel(LanguageModel):
                 for model in models_data["data"]
             ]
         except Exception as e:
-            print(f"Warning: Could not dynamically list models from Mistral API: {e}. Falling back to a known list.")
+            logger.warning(
+                "Could not list models from the Mistral API: %s. "
+                "Falling back to a known list.",
+                e,
+            )
             # Fallback to a known list if API call fails
             known_models = [
                 {"id": "open-mistral-7b", "context_window": 32000, "owned_by": "mistralai"},
@@ -262,7 +269,6 @@ class MistralLanguageModel(LanguageModel):
 
     def _get_api_kwargs(
         self,
-        exclude_stream: bool = False,
         resolved_structured: Optional[ResolvedStructuredOutput] = None,
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
@@ -285,17 +291,8 @@ class MistralLanguageModel(LanguageModel):
             if key in supported_params and value is not None:
                 kwargs[key] = value
 
-        # Handle streaming parameter
-        if exclude_stream:
-            kwargs.pop("streaming", None)
-        elif "streaming" in config:
-            kwargs["stream"] = config["streaming"]
-
         if resolved_structured is None:
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             kwargs["response_format"] = resolved_structured.response_format
 
@@ -348,10 +345,7 @@ class MistralLanguageModel(LanguageModel):
         effective_top_p = self._resolve_top_p(top_p)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -370,7 +364,6 @@ class MistralLanguageModel(LanguageModel):
             "messages": messages,
             "stream": should_stream,
             **self._get_api_kwargs(
-                exclude_stream=True,
                 resolved_structured=resolved_structured,
                 max_tokens=effective_max_tokens,
                 temperature=effective_temperature,
@@ -456,10 +449,7 @@ class MistralLanguageModel(LanguageModel):
         effective_top_p = self._resolve_top_p(top_p)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
@@ -478,7 +468,6 @@ class MistralLanguageModel(LanguageModel):
             "messages": messages,
             "stream": should_stream,
             **self._get_api_kwargs(
-                exclude_stream=True,
                 resolved_structured=resolved_structured,
                 max_tokens=effective_max_tokens,
                 temperature=effective_temperature,
@@ -546,10 +535,7 @@ class MistralLanguageModel(LanguageModel):
             "model_kwargs": {},
         }
 
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             lc_kwargs["model_kwargs"]["response_format"] = resolved_structured.response_format
         if self.base_url: 

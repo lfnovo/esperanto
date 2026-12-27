@@ -123,10 +123,11 @@ def test_perplexity_get_api_kwargs(perplexity_provider):
     assert perplexity_params["web_search_options"] == {"search_context_size": "medium"}
 
 
-def test_perplexity_get_api_kwargs_exclude_stream(perplexity_provider):
-    """Test _get_api_kwargs excludes stream when requested."""
+def test_perplexity_get_api_kwargs_has_no_stream(perplexity_provider):
+    """The payload sets stream, never _get_api_kwargs."""
     perplexity_provider.streaming = True
-    kwargs = perplexity_provider._get_api_kwargs(exclude_stream=True)
+    kwargs = perplexity_provider._get_api_kwargs()
+    assert "streaming" not in kwargs
     assert "stream" not in kwargs
 
 

@@ -239,18 +239,15 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
 
     def _get_api_kwargs(
         self,
-        exclude_stream: bool = False,
         resolved_structured: Optional[ResolvedStructuredOutput] = None,
         max_tokens: Optional[int] = None,
         temperature: Optional[float] = None,
         top_p: Optional[float] = None,
-        exclude_response_format: bool = False,
     ) -> Dict[str, Any]:
         """Get API kwargs with graceful feature fallback.
 
         Args:
-            exclude_stream: If True, excludes streaming-related parameters.
-            exclude_response_format: If True, excludes response_format parameter.
+            resolved_structured: Pre-resolved structured output configuration.
             max_tokens: Per-call override for max_tokens.
             temperature: Per-call override for temperature.
             top_p: Per-call override for top_p.
@@ -258,9 +255,11 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         Returns:
             Dict containing API parameters for the request.
         """
+        if resolved_structured is None:
+            resolved_structured = resolve_structured_output(self.structured)
+
         # Get base kwargs from parent
         kwargs = super()._get_api_kwargs(
-            exclude_stream,
             resolved_structured=resolved_structured,
             max_tokens=max_tokens,
             temperature=temperature,
@@ -268,21 +267,12 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         )
 
         # Remove response_format if:
-        # 1. Explicitly requested (for retry logic)
-        # 2. Endpoint is likely LM Studio (port 1234 heuristic)
-        # 3. We've previously detected this endpoint doesn't support it
-        if resolved_structured is None:
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+        # 1. Endpoint is likely LM Studio (port 1234 heuristic)
+        # 2. We've previously detected this endpoint doesn't support it
         schema_mode = bool(resolved_structured and resolved_structured.is_schema_mode)
         should_skip_response_format = (
-            exclude_response_format
-            or (
-                not schema_mode
-                and (self._is_likely_lmstudio() or self._response_format_unsupported)
-            )
+            not schema_mode
+            and (self._is_likely_lmstudio() or self._response_format_unsupported)
         )
 
         if should_skip_response_format and "response_format" in kwargs:
@@ -340,13 +330,14 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         temperature: Optional[float],
         top_p: Optional[float],
         merged_extra_body: Dict[str, Any],
+        resolved_structured: Optional[ResolvedStructuredOutput],
     ) -> Union[ChatCompletion, Generator[ChatCompletionChunk, None, None]]:
         payload: Dict[str, Any] = {
             "model": self.get_model_name(),
             "messages": messages,
             "stream": should_stream,
             **self._get_api_kwargs(
-                exclude_stream=True,
+                resolved_structured=resolved_structured,
                 max_tokens=max_tokens,
                 temperature=temperature,
                 top_p=top_p,
@@ -383,10 +374,6 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             for choice in result.choices:
                 if choice.message.tool_calls:
                     _validate_tool_calls(choice.message.tool_calls, resolved_tools)
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
         result = apply_structured_output(result, resolved_structured)
         return result
 
@@ -452,14 +439,11 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         resolved_parallel = self._resolve_parallel_tool_calls(parallel_tool_calls)
 
         if is_reasoning_model and not self._is_gpt6_model():
-            messages = self._transform_messages_for_o1([{**msg} for msg in messages])
+            messages = self._transform_messages_for_o1(messages)
 
         merged_extra_body = {**self._instance_extra_body, **(extra_body or {})}
 
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         schema_mode = bool(resolved_structured and resolved_structured.is_schema_mode)
 
         if schema_mode and should_stream:
@@ -472,6 +456,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             return self._make_chat_request(
                 messages, should_stream, resolved_tools, resolved_tool_choice, resolved_parallel,
                 validate_tool_calls, max_tokens, temperature, top_p, merged_extra_body,
+                resolved_structured,
             )
         except RuntimeError as e:
             if schema_mode:
@@ -491,6 +476,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
                 return self._make_chat_request(
                     messages, should_stream, resolved_tools, resolved_tool_choice, resolved_parallel,
                     validate_tool_calls, max_tokens, temperature, top_p, merged_extra_body,
+                    resolved_structured,
                 )
             raise
 
@@ -506,13 +492,14 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         temperature: Optional[float],
         top_p: Optional[float],
         merged_extra_body: Dict[str, Any],
+        resolved_structured: Optional[ResolvedStructuredOutput],
     ) -> Union[ChatCompletion, AsyncGenerator[ChatCompletionChunk, None]]:
         payload: Dict[str, Any] = {
             "model": self.get_model_name(),
             "messages": messages,
             "stream": should_stream,
             **self._get_api_kwargs(
-                exclude_stream=True,
+                resolved_structured=resolved_structured,
                 max_tokens=max_tokens,
                 temperature=temperature,
                 top_p=top_p,
@@ -549,10 +536,6 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             for choice in result.choices:
                 if choice.message.tool_calls:
                     _validate_tool_calls(choice.message.tool_calls, resolved_tools)
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
         result = apply_structured_output(result, resolved_structured)
         return result
 
@@ -618,14 +601,11 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         resolved_parallel = self._resolve_parallel_tool_calls(parallel_tool_calls)
 
         if is_reasoning_model and not self._is_gpt6_model():
-            messages = self._transform_messages_for_o1([{**msg} for msg in messages])
+            messages = self._transform_messages_for_o1(messages)
 
         merged_extra_body = {**self._instance_extra_body, **(extra_body or {})}
 
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         schema_mode = bool(resolved_structured and resolved_structured.is_schema_mode)
 
         if schema_mode and should_stream:
@@ -638,6 +618,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             return await self._amake_chat_request(
                 messages, should_stream, resolved_tools, resolved_tool_choice, resolved_parallel,
                 validate_tool_calls, max_tokens, temperature, top_p, merged_extra_body,
+                resolved_structured,
             )
         except RuntimeError as e:
             if schema_mode:
@@ -657,6 +638,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
                 return await self._amake_chat_request(
                     messages, should_stream, resolved_tools, resolved_tool_choice, resolved_parallel,
                     validate_tool_calls, max_tokens, temperature, top_p, merged_extra_body,
+                    resolved_structured,
                 )
             raise
 
@@ -729,10 +711,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             ) from e
 
         model_kwargs: Dict[str, Any] = {}
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         schema_mode = bool(resolved_structured and resolved_structured.is_schema_mode)
         # Only set response_format if endpoint is likely to support it. Schema mode
         # is passed through fail-fast, mirroring _get_api_kwargs.
@@ -755,13 +734,9 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         }
 
         # Reuse a separate pair so LangChain can outlive this provider.
-        try:
-            sync_client, async_client = self._create_langchain_http_clients()
-            langchain_kwargs["http_client"] = sync_client
-            langchain_kwargs["http_async_client"] = async_client
-        except (TypeError, AttributeError):
-            # httpx types might be mocked in tests, skip passing clients
-            pass
+        sync_client, async_client = self._create_langchain_http_clients()
+        langchain_kwargs["http_client"] = sync_client
+        langchain_kwargs["http_async_client"] = async_client
 
         # Handle reasoning models.
         is_reasoning_model = self._is_reasoning_model()

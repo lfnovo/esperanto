@@ -556,10 +556,7 @@ class CohereLanguageModel(LanguageModel):
 
         resolved_tools = self._resolve_tools(tools)
         resolved_tool_choice = self._resolve_tool_choice(tool_choice)
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
@@ -628,10 +625,7 @@ class CohereLanguageModel(LanguageModel):
 
         resolved_tools = self._resolve_tools(tools)
         resolved_tool_choice = self._resolve_tool_choice(tool_choice)
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "

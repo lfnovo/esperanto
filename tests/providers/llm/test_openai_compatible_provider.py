@@ -120,14 +120,14 @@ class TestOpenAICompatibleLanguageModel:
         assert kwargs["temperature"] == 0.7
         assert kwargs["max_tokens"] == 1000
 
-    def test_get_api_kwargs_exclude_stream(self):
-        """Test that streaming is excluded when requested."""
+    def test_get_api_kwargs_has_no_stream(self):
+        """The payload sets stream, never _get_api_kwargs."""
         model = OpenAICompatibleLanguageModel(
             api_key="test-key",
             base_url="http://localhost:1234",
             streaming=True
         )
-        kwargs = model._get_api_kwargs(exclude_stream=True)
+        kwargs = model._get_api_kwargs()
         assert "streaming" not in kwargs
         assert "stream" not in kwargs
 

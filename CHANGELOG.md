@@ -90,6 +90,16 @@ after a minor release with migration guidance.
   repeated `to_langchain()` calls on the same model reuse one HTTP client
   pair instead of creating a new one each time. Closing the Esperanto model
   does not close that pair. (#379)
+- Every text-to-speech provider now checks `text` and `voice` before sending a
+  request and raises `ValueError` when either is not a non-empty string, in
+  `generate_speech`, `agenerate_speech` and the multi-speaker methods (every
+  speaker's voice). Before, only MiniMax and OpenAI's Realtime models did;
+  Mistral raised `RuntimeError` and the others sent the request and surfaced
+  the API's error. Code that catches `RuntimeError` for empty text should catch
+  `ValueError`. Deepgram and OpenRouter use their default voice only when
+  `voice` is omitted or `None`; an empty `voice` used to select it too. (#387)
+- Mistral: a failed model listing is logged as a warning instead of printed to
+  stdout. (#387)
 - **Embeddings warn about options the provider does not support.** Turning on
   `late_chunking` or `truncate_at_max_length` with a provider other than Jina or
   Transformers now emits a `UserWarning` naming the provider and the option, in
@@ -165,6 +175,13 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- `from esperanto.providers.tts import *` no longer raises `AttributeError`. (#387)
+- `to_langchain()` on OpenAI, Azure OpenAI, Groq, OpenRouter, Perplexity and
+  OpenAI-compatible models no longer hides a `TypeError` or `AttributeError`
+  raised while creating the HTTP clients. Before, LangChain silently used its
+  own clients, without the configured timeout and SSL settings. (#387)
+- OpenAI-compatible speech-to-text sends `.mp4` and `.m4a` files as `audio/mp4`
+  on every host, like the other providers. (#387)
 - Jina, Voyage and Mistral: API errors keep the reason the provider gave. A JSON
   body without `error.message`, such as Jina's and Voyage's `{"detail": "..."}`
   or Mistral's top-level `message`, was reported as `Unknown error` or a bare
@@ -400,6 +417,11 @@ The following APIs are targeted for removal in 3.0. See the
 - Pass `api_key` and `base_url` to `create_text_to_speech` through `config`.
 - Replace `OpenAICompatibleProfile(default_model=...)` with `default_models`.
 - Replace `DeepSeekLanguageModel` and `XAILanguageModel` with `AIFactory.create_language`.
+- `LanguageModel.clean_config()` warns. Read the model's attributes directly. (#387)
+- `AVAILABLE_VOICES` on the OpenAI, OpenAI-compatible, OpenRouter, Azure and xAI
+  text-to-speech classes warns. Use the `available_voices` property. (#387)
+- `TextToSpeechModel.get_supported_tags()` and `COMMON_SSML_TAGS` warn. They have
+  no replacement: Esperanto never read them. (#387)
 
 ### Removed
 

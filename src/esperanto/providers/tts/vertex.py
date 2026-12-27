@@ -177,6 +177,7 @@ class VertexTextToSpeechModel(VertexAuthMixin, TextToSpeechModel):
         Returns:
             AudioResponse object containing the audio data and metadata
         """
+        self.validate_parameters(text, voice)
         # Extract language code from voice (e.g., "en-US" from "en-US-Standard-A")
         language_code = voice.split("-")[0] + "-" + voice.split("-")[1]
         
@@ -217,9 +218,7 @@ class VertexTextToSpeechModel(VertexAuthMixin, TextToSpeechModel):
         )
 
         if output_file:
-            output_path = Path(output_file)
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_bytes(audio_data)
+            self.save_audio(audio_data, output_file)
 
         return response_audio
 
@@ -241,6 +240,7 @@ class VertexTextToSpeechModel(VertexAuthMixin, TextToSpeechModel):
         Returns:
             AudioResponse object containing the audio data and metadata
         """
+        self.validate_parameters(text, voice)
         # Extract language code from voice (e.g., "en-US" from "en-US-Standard-A")
         language_code = voice.split("-")[0] + "-" + voice.split("-")[1]
         
@@ -281,8 +281,6 @@ class VertexTextToSpeechModel(VertexAuthMixin, TextToSpeechModel):
         )
 
         if output_file:
-            output_path = Path(output_file)
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_bytes(audio_data)
+            self.save_audio(audio_data, output_file)
 
         return response_audio

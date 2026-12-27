@@ -232,13 +232,3 @@ class RerankerModel(HttpConnectionMixin, ABC):
 
         return [(s - min_score) / (max_score - min_score) for s in scores]
 
-    def _clean_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
-        """Remove None values from config dictionary.
-
-        Args:
-            config: Configuration dictionary.
-
-        Returns:
-            Cleaned configuration dictionary.
-        """
-        return {k: v for k, v in config.items() if v is not None}

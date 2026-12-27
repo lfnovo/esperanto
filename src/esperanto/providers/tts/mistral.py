@@ -101,8 +101,8 @@ class MistralTextToSpeechModel(TextToSpeechModel):
         output_file: Optional[Union[str, Path]] = None,
         **kwargs: Any,
     ) -> AudioResponse:
+        self.validate_parameters(text, voice)
         try:
-            self.validate_parameters(text, voice)
             response_format = kwargs.pop("response_format", "mp3")
 
             payload: Dict[str, Any] = {
@@ -147,8 +147,8 @@ class MistralTextToSpeechModel(TextToSpeechModel):
         output_file: Optional[Union[str, Path]] = None,
         **kwargs: Any,
     ) -> AudioResponse:
+        self.validate_parameters(text, voice)
         try:
-            self.validate_parameters(text, voice)
             response_format = kwargs.pop("response_format", "mp3")
 
             payload: Dict[str, Any] = {

@@ -360,6 +360,7 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
         Returns:
             AudioResponse object containing the audio data and metadata
         """
+        self.validate_parameters(text, voice)
         model_name = self.model_name or self._get_default_model()
         
         # Prepare request payload
@@ -411,9 +412,7 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
         )
 
         if output_file:
-            output_path = Path(output_file)
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_bytes(audio_data)
+            self.save_audio(audio_data, output_file)
 
         return response_audio
 
@@ -435,6 +434,7 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
         Returns:
             AudioResponse object containing the audio data and metadata
         """
+        self.validate_parameters(text, voice)
         model_name = self.model_name or self._get_default_model()
         
         # Prepare request payload
@@ -486,9 +486,7 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
         )
 
         if output_file:
-            output_path = Path(output_file)
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_bytes(audio_data)
+            self.save_audio(audio_data, output_file)
 
         return response_audio
 
@@ -516,6 +514,9 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
                 {"speaker": "Jane", "voice": "Puck"}
             ]
         """
+        self.validate_parameters(text, "multi-speaker")
+        for config in speaker_configs:
+            self.validate_parameters(text, config["voice"])
         model_name = self.model_name or self._get_default_model()
         
         # Build speaker voice configs
@@ -577,9 +578,7 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
         )
 
         if output_file:
-            output_path = Path(output_file)
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_bytes(audio_data)
+            self.save_audio(audio_data, output_file)
 
         return response_audio
     
@@ -601,6 +600,9 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
         Returns:
             AudioResponse object containing the audio data and metadata
         """
+        self.validate_parameters(text, "multi-speaker")
+        for config in speaker_configs:
+            self.validate_parameters(text, config["voice"])
         model_name = self.model_name or self._get_default_model()
         
         # Build speaker voice configs
@@ -662,8 +664,6 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
         )
 
         if output_file:
-            output_path = Path(output_file)
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_bytes(audio_data)
+            self.save_audio(audio_data, output_file)
 
         return response_audio
