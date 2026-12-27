@@ -1077,7 +1077,10 @@ def _fetch_openai_compatible_listing(
             error_message = f"HTTP {response.status_code}: {response.text}"
         raise RuntimeError(f"OpenAI-compatible API error: {error_message}")
 
-    models_data = response.json()
+    try:
+        models_data = response.json()
+    except ValueError as e:
+        raise RuntimeError("OpenAI-compatible API error: the response is not JSON") from e
     if not isinstance(models_data, dict):
         raise RuntimeError(
             "OpenAI-compatible API error: expected JSON object from /models endpoint"

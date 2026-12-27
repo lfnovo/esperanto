@@ -1727,6 +1727,14 @@ class TestProfileModelDiscovery:
             with pytest.raises(RuntimeError, match="expected a list of models"):
                 get_openai_compatible_models(base_url="https://compat.example/v1")
 
+    @pytest.mark.parametrize("body", ["", "<html>Sign in</html>"])
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_listing_that_is_not_json_raises(self, mock_get, body):
+        mock_get.return_value = httpx.Response(200, text=body)
+
+        with pytest.raises(RuntimeError, match="not JSON"):
+            get_openai_compatible_models(base_url="https://compat.example/v1")
+
     @pytest.mark.parametrize("data", [None, []])
     @patch("esperanto.model_discovery.httpx.get")
     def test_empty_listing(self, mock_get, data):

@@ -300,7 +300,7 @@ after a minor release with migration guidance.
   hides a model only when its ID clearly names another type, so names like
   `glm-5.2`, `bge-m3` or `multilingual-e5-large-instruct` are kept.
   `get_provider_models("openai-compatible", model_type=...)` used to ignore the
-  type and now applies it. A listing that is not a list raises `RuntimeError`. (#493)
+  type and now applies it. A malformed listing raises `RuntimeError`. (#493)
 - `Choice` and `StreamChoice` now preserve a null `finish_reason` as `None`.
   This prevents callers from mistaking the string `"None"` for an early
   end to a stream. (#371)

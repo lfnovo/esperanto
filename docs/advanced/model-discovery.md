@@ -198,7 +198,8 @@ A profile's `owned_by` replaces the one in the listing.
 
 `deepseek`, `edenai`, `minimax`, `ppq`, `siliconflow` and `xai` are profiles too,
 but each has its own listing function, which does not follow the rules above.
-PayPerQ says the type of each model, so its `model_type` does not depend on the ID:
+PayPerQ has a [listing for each type](https://ppq.ai/llms.txt), so its
+`model_type` does not depend on the ID:
 
 ```python
 speech_models = AIFactory.get_provider_models(
