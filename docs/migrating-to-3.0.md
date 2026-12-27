@@ -64,6 +64,12 @@ To adopt the 3.0 default now, set `config={"normalize_scores": False}`
 and [recheck thresholds](capabilities/reranking.md#relevance-scores) against
 representative queries for your provider and model.
 
+## Unsupported embedding options
+
+Turning on `late_chunking` or `truncate_at_max_length` emits a `UserWarning` on
+every provider except Jina and Transformers. 3.0 will raise an error instead. Remove
+the option or [switch provider](capabilities/embedding.md#unsupported-options).
+
 ## Changes still under consideration
 
 These proposals have separate rollout steps. Wait for the corresponding

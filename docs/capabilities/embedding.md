@@ -156,6 +156,7 @@ query_vector = embedder.embed(
 |---------|---------------|------------------|
 | Task Types | Jina, Google, Vertex, Voyage, Cohere | Transformers |
 | Late Chunking | Jina | Transformers |
+| Truncate at Max Length | Jina | Transformers |
 | Output Dimensions | All API providers (the model must support it) | Transformers |
 
 → **See [Task-Aware Embeddings Guide](../advanced/task-aware-embeddings.md)** for detailed information.
@@ -197,6 +198,22 @@ If you previously embedded multiple texts at a time with Transformers and
 late chunking enabled, earlier versions could mix chunks across documents.
 [Check existing indexes and re-embed affected documents](../providers/transformers.md#late-chunking)
 using the original texts, model and settings.
+
+With Jina and Transformers, `late_chunking` and `truncate_at_max_length` can also
+be given in one call, where they win over `config`:
+
+```python
+vectors = embedder.embed(texts, late_chunking=False)
+```
+
+### Unsupported Options
+
+Only Jina and Transformers support `late_chunking` and
+`truncate_at_max_length`. With any other provider, turning one on emits a
+`UserWarning` that names the provider and the option, because the vectors may be
+computed without it. `False` emits nothing. `None` means "not given": in a call,
+the value in `config` still applies. Esperanto 3.0 will raise an error instead,
+so remove the option or switch provider.
 
 ## Provider Selection
 

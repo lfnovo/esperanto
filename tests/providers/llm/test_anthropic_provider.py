@@ -689,7 +689,7 @@ def test_langchain_temperature_drops_top_p_with_warning():
 
 
 def test_warning_reports_temperature_actually_sent():
-    """The warning names the temperature each path sends: clamped in the payload."""
+    """The warning names the temperature each path sends: clamped to 0-1 in both."""
     model = AnthropicLanguageModel(
         api_key="test-key",
         model_name="claude-haiku-4-5-20251001",
@@ -700,10 +700,49 @@ def test_warning_reports_temperature_actually_sent():
         payload = model._create_request_payload([{"role": "user", "content": "Hi"}])
     assert payload["temperature"] == 1.0
 
-    # to_langchain() forwards temperature unclamped, and reports that value
-    with pytest.warns(UserWarning, match=r"sending temperature=1\.5\."):
+    with pytest.warns(UserWarning, match=r"sending temperature=1\.0\."):
         langchain_model = model.to_langchain()
-    assert langchain_model.temperature == 1.5
+    assert langchain_model.temperature == 1.0
+
+
+@pytest.mark.parametrize(
+    ("raw_temperature", "expected_temperature"),
+    [
+        (1.5, 1.0),
+        (-0.5, 0.0),
+        (0.7, 0.7),
+        (0.0, 0.0),
+        (1.0, 1.0),
+    ],
+)
+def test_langchain_clamps_temperature_to_valid_range(
+    raw_temperature, expected_temperature
+):
+    """to_langchain() clamps temperature to 0-1 on Claude 4.x and older, matching native."""
+    model = AnthropicLanguageModel(
+        api_key="test-key",
+        model_name="claude-haiku-4-5-20251001",
+        temperature=raw_temperature,
+        top_p=0.5,
+    )
+    with pytest.warns(
+        UserWarning, match=rf"sending temperature={expected_temperature}\."
+    ):
+        langchain_model = model.to_langchain()
+    assert langchain_model.temperature == expected_temperature
+
+
+def test_langchain_none_temperature_forwards_top_p():
+    """temperature=None leaves temperature unset and forwards top_p as before."""
+    model = AnthropicLanguageModel(
+        api_key="test-key",
+        model_name="claude-haiku-4-5-20251001",
+        temperature=None,
+        top_p=0.5,
+    )
+    langchain_model = model.to_langchain()
+    assert langchain_model.temperature is None
+    assert langchain_model.top_p == 0.5
 
 
 # =============================================================================
@@ -1965,9 +2004,8 @@ def test_haiku_4_5_to_langchain_keeps_sampling_params():
     assert MockChat.call_args.kwargs["temperature"] == 0.2
 
 
-# The warning reports what an older model would have received, and older
-# models get temperature clamped to 0-1: 1.5 becomes the 1.0 default (no
-# warning) and -0.5 becomes 0.0.
+# Temperature is clamped to 0-1 before checking against the default:
+# 1.5 clamps to the 1.0 default (no warning) and -0.5 clamps to 0.0.
 
 
 @pytest.mark.parametrize("async_call", [False, True])
@@ -2009,3 +2047,50 @@ def test_claude_5_to_langchain_reports_clamped_temperature():
     with patch("langchain_anthropic.ChatAnthropic"):
         with pytest.warns(UserWarning, match=r"dropping temperature=0\.0 and"):
             clamped_to_zero.to_langchain()
+
+
+@pytest.mark.parametrize("async_call", [False, True])
+async def test_claude_5_non_default_top_p_with_default_temperature_warns(async_call):
+    model = _sampling_model("claude-sonnet-5", top_p=0.5)
+
+    with pytest.warns(UserWarning, match="dropping top_p=0.5 and") as record:
+        if async_call:
+            await model.achat_complete(MESSAGES)
+        else:
+            model.chat_complete(MESSAGES)
+
+    assert "temperature=" not in str(record[0].message)
+    client = model.async_client if async_call else model.client
+    payload = client.post.call_args.kwargs["json"]
+    assert "temperature" not in payload
+    assert "top_p" not in payload
+
+
+@pytest.mark.parametrize("async_call", [False, True])
+async def test_claude_5_temperature_and_non_default_top_p_both_warn(async_call):
+    model = _sampling_model("claude-sonnet-5", temperature=0.3, top_p=0.5)
+
+    with pytest.warns(
+        UserWarning, match=r"dropping temperature=0\.3 and top_p=0\.5 and"
+    ) as record:
+        if async_call:
+            await model.achat_complete(MESSAGES)
+        else:
+            model.chat_complete(MESSAGES)
+
+    assert record[0].filename == __file__
+
+
+def test_claude_5_to_langchain_non_default_top_p_warnings():
+    only_top_p = _sampling_model("claude-sonnet-5", top_p=0.5)
+    with patch("langchain_anthropic.ChatAnthropic"):
+        with pytest.warns(UserWarning, match="dropping top_p=0.5 and") as record:
+            only_top_p.to_langchain()
+    assert "temperature=" not in str(record[0].message)
+
+    both = _sampling_model("claude-sonnet-5", temperature=0.3, top_p=0.5)
+    with patch("langchain_anthropic.ChatAnthropic"):
+        with pytest.warns(
+            UserWarning, match=r"dropping temperature=0\.3 and top_p=0\.5 and"
+        ):
+            both.to_langchain()

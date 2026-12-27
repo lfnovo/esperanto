@@ -5,7 +5,7 @@ import re
 import warnings
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Dict, Iterator, List, Optional
+from typing import Any, ClassVar, Dict, Iterator, List, Mapping, Optional
 
 from esperanto.common_types import Model
 from esperanto.common_types.task_type import EmbeddingTaskType
@@ -347,8 +347,45 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
             return override
         return ceiling if ceiling > 0 else None
 
-    def _iter_embed_batches(self, texts: List[str]) -> Iterator[List[str]]:
+    def _resolve_option(self, option: str, call_options: Mapping[str, Any]) -> Any:
+        """Return the option given in the call, or the model's own value.
+
+        ``None`` in the call means "not given"; ``False`` turns the option off.
+        """
+        value = call_options.get(option)
+        return getattr(self, option) if value is None else value
+
+    def _warn_unsupported_options(self, call_options: Mapping[str, Any]) -> None:
+        """Warn about options the caller turned on and this provider lacks.
+
+        Support comes from ``SUPPORTED_FEATURES``. An option of the call wins over
+        the config, and ``None`` means "not given" in both.
+        """
+        supported = getattr(type(self), "SUPPORTED_FEATURES", ())
+        for option in ("late_chunking", "truncate_at_max_length"):
+            value = call_options.get(option)
+            if value is None:
+                value = self._config.get(option)
+            if value and option not in supported:
+                # stacklevel=4: this helper, then _iter_embed_batches, then
+                # embed/aembed, then the caller.
+                warnings.warn(
+                    f"The {self.provider!r} embedding provider does not support "
+                    f"{option!r} in Esperanto, so the vectors may be computed "
+                    f"without it. Esperanto 3.0 will raise an error. Remove the "
+                    f"option, or use a provider that supports it.",
+                    UserWarning,
+                    stacklevel=4,
+                )
+
+    def _iter_embed_batches(
+        self, texts: List[str], call_options: Optional[Mapping[str, Any]] = None
+    ) -> Iterator[List[str]]:
         """Yield successive slices of ``texts`` respecting the resolved batch size.
+
+        Warns first about options this provider does not support. Pass the
+        ``**kwargs`` of ``embed``/``aembed`` as ``call_options`` so options given
+        in the call are checked along with the config.
 
         Empty input yields nothing, so callers make zero API calls. When batching
         is disabled or the input already fits, the whole list is yielded once.
@@ -359,6 +396,7 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         """
         if not texts:
             return
+        self._warn_unsupported_options(call_options or {})
         size = self._get_embed_batch_size()
         if not size or size >= len(texts):
             yield list(texts)

@@ -107,10 +107,13 @@ guaranteed. Name the tool in the prompt to steer the model, or use
 
 Claude 5 and newer models (every family: Sonnet, Opus, Haiku, Fable, Mythos)
 reject `temperature` and `top_p`. Esperanto sends neither to these models and
-emits a `UserWarning` naming the value it dropped, so the request succeeds with
-the model's default sampling. The implicit `temperature=1.0` is the model's own
-default and is dropped without a warning. Claude 4.x and older models still
-receive them, with the existing rule: `temperature` wins when both are set (see
+emits a `UserWarning` naming each dropped value, so the request succeeds with
+the model's default sampling. The implicit `temperature=1.0` and default
+`top_p=0.9` (when paired with a temperature) are dropped without a warning; a
+non-default `top_p` is reported even when `temperature` is left at `1.0`, and
+with `temperature=None` any `top_p` (including `0.9`) is reported. Claude 4.x
+and older models still receive them, with the existing rule: `temperature` wins
+when both are set (see
 [Temperature and Top-P Priority](#temperature-and-top-p-priority)).
 
 **Configuration:**

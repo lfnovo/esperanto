@@ -125,6 +125,16 @@ model = AIFactory.create_language(
 )
 ```
 
+**Reasoning models and sampling:**
+
+Esperanto handles models whose names start with `o1`, `o3`, `o4` or `gpt-5`, and
+the GPT-6 family, as reasoning models and does not use your `temperature` or
+`top_p` with them. Native requests omit both. `to_langchain()` sends
+`temperature=1` and omits `top_p`; for GPT-6 it omits both. If you set one to a
+value other than Esperanto's default (`temperature=1.0`, `top_p=0.9`), it is
+dropped with a `UserWarning` that names it, in `chat_complete()`,
+`achat_complete()` and `to_langchain()`.
+
 **GPT-6 request parameters:**
 
 For GPT-6 model names (`gpt-6`, `gpt-6-*`, and `gpt-6.*`), Esperanto omits
@@ -133,8 +143,9 @@ This applies to native calls and `to_langchain()`, including the
 OpenAI-compatible provider. GPT-6 messages retain their original roles.
 
 Native calls omit the inherited default token limit of 850, as with the other
-reasoning models. A per-call `max_tokens=850` remains explicit and is preserved;
-other configured limits are preserved as well. The LangChain adapter keeps its
+reasoning models. An explicit `max_tokens=850` (set on the model or passed per
+call) is preserved and sent as `max_completion_tokens`; other configured limits
+are preserved as well. The LangChain adapter keeps its
 existing configured token limit, including the default of 850. Set `max_tokens`
 to the limit you want when using `to_langchain()`.
 

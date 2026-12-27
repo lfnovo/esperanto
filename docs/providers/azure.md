@@ -214,8 +214,9 @@ Same models as OpenAI, deployed through Azure:
 For GPT-6, use a deployment name such as `gpt-6`, `gpt-6-luna`, or `gpt-6.1`.
 Esperanto checks the deployment name case-insensitively, so a custom name like
 `prod-chat` won't trigger GPT-6 handling. Native and LangChain requests omit
-`temperature` and `top_p`. Native calls omit the inherited 850-token limit but
-send an explicit per-call `max_tokens` as `max_completion_tokens`, even for 850.
+`temperature` and `top_p`. Native calls omit the inherited default 850-token
+limit but send an explicit `max_tokens` (set on the model or passed per call) as
+`max_completion_tokens`, even for 850.
 In `to_langchain()`, either token limit overrides the instance setting. If you
 pass both, `max_completion_tokens` takes precedence over `max_tokens`.
 
@@ -223,6 +224,13 @@ Deployments whose names start with `o1`, `o3`, `o4`, or `gpt-5` are also
 reasoning models and follow the same token-limit rules. Native requests omit
 `temperature` and `top_p`; `to_langchain()` sends `temperature=1` and omits
 `top_p`.
+
+On all of these deployments, a `temperature` or `top_p` other than Esperanto's
+default (`1.0` and `0.9`) is dropped with a `UserWarning` that names it, in
+native calls and in `to_langchain()`. An override passed to `to_langchain()`
+itself, such as `to_langchain(temperature=0.2)`, is dropped the same way on GPT-6
+and passed on to LangChain on the others. On the v1 endpoint, LangChain itself
+removes that `temperature` for `gpt-5` names; Esperanto warns when it does.
 
 **Configuration:**
 

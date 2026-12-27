@@ -81,7 +81,7 @@ class OllamaEmbeddingModel(EmbeddingModel):
         cleaned_texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(cleaned_texts):
+        for batch in self._iter_embed_batches(cleaned_texts, kwargs):
             # Prepare request payload - use batch processing with input array
             payload = {
                 "model": self.get_model_name(),
@@ -134,7 +134,7 @@ class OllamaEmbeddingModel(EmbeddingModel):
         cleaned_texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(cleaned_texts):
+        for batch in self._iter_embed_batches(cleaned_texts, kwargs):
             # Prepare request payload - use batch processing with input array
             payload = {
                 "model": self.get_model_name(),

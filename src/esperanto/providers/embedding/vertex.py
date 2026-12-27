@@ -109,7 +109,7 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
         results: List[List[float]] = []
         model_path = self._get_model_path()
 
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             payload = self._build_payload(batch)
 
             # Make HTTP request
@@ -143,7 +143,7 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
 
         results: List[List[float]] = []
         model_path = self._get_model_path()
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             payload = self._build_payload(batch)
 
             # Make async HTTP request

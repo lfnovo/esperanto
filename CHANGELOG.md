@@ -22,6 +22,9 @@ after a minor release with migration guidance.
   `to_langchain()`, instead of a debug log (or nothing, in `to_langchain()`),
   as D-003 requires. `ARCHITECTURE.md` now states the D-003 rule and links to
   it. (#472)
+- **Claude 5+ warns when it drops `top_p`.** A `top_p` other than Esperanto's
+  default (`0.9`) is now named in the `UserWarning` even when a temperature is
+  set. The request itself does not change. (#482)
 - **`websockets` is now a base dependency.** OpenAI's Realtime API is served
   over a WebSocket and is the only way to reach OpenAI text-to-speech after
   2027-01-06, so `pip install esperanto` now installs `websockets>=15.0`
@@ -79,6 +82,19 @@ after a minor release with migration guidance.
   repeated `to_langchain()` calls on the same model reuse one HTTP client
   pair instead of creating a new one each time. Closing the Esperanto model
   does not close that pair. (#379)
+- **Embeddings warn about options the provider does not support.** Turning on
+  `late_chunking` or `truncate_at_max_length` with a provider other than Jina or
+  Transformers now emits a `UserWarning` naming the provider and the option, in
+  `embed()` and `aembed()`. In `config` they were dropped without notice. Remove
+  the option to silence it; 3.0 will raise an error. (#492)
+- **OpenAI reasoning models warn when they drop `temperature` or `top_p`.** On
+  `o1`, `o3`, `o4`, `gpt-5` and GPT-6 models, a value other than Esperanto's
+  default (`1.0` and `0.9`) now emits a `UserWarning` naming it, on the OpenAI,
+  Azure and OpenAI-compatible providers, in native calls and in
+  `to_langchain()`. OpenRouter warns in native calls that use these names
+  without the `openai/` prefix. OpenRouter and Azure also warn when LangChain
+  itself removes the `temperature` passed on by `to_langchain()`, as it does for
+  `gpt-5`. The request itself does not change. (#489)
 
 ### Added
 
@@ -135,6 +151,17 @@ after a minor release with migration guidance.
   `None` and a warning says so. (#324)
 - OpenRouter speech-to-text: `prompt` is now sent. It was accepted and silently
   dropped. (#510)
+- Jina and Transformers embeddings now honor `late_chunking` and
+  `truncate_at_max_length` given in the call, as in
+  `embed(texts, late_chunking=True)`. They were ignored without notice. The call
+  wins over `config`, in `embed()` and `aembed()`. (#492)
+- Anthropic: on Claude 4.x and older, `to_langchain()` now clamps `temperature`
+  to 0-1, like `chat_complete()` and `achat_complete()`. (#498)
+- OpenAI, OpenAI-compatible, Azure reasoning models, Groq, and Perplexity now
+  send an explicit `max_tokens=850` (passed to the constructor, via `config`,
+  assigned after creation, or passed per call) instead of treating it as the
+  inherited default and dropping it. An omitted default stays omitted, including
+  across `dataclasses.replace()`. (#490)
 - Azure: `to_langchain()` now works with v1 GA endpoints (ending in
   `/openai/v1`). It returns a `ChatOpenAI` pointed at the endpoint with the
   deployment as `model`, needs no `api_version`, and sends a configured one as

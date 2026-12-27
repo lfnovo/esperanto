@@ -678,7 +678,8 @@ embedder = AIFactory.create_embedding(
 
         # Advanced (provider-specific)
         "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Jina, Google, Vertex, Voyage, Cohere, Transformers
-        "late_chunking": True,  # Jina only
+        "late_chunking": True,  # Jina, Transformers (others warn)
+        "truncate_at_max_length": True,  # Jina, Transformers (others warn)
         "output_dimensions": 512,  # All providers (the model must support it)
 
         # Authentication
