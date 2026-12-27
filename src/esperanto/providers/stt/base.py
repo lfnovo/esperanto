@@ -73,15 +73,23 @@ def _resolve_transcription_response_format(
     return "verbose_json" if "whisper" in model_name.lower() else "json"
 
 
-def _audio_filename(audio_file: BinaryIO, default: str = "audio.mp3") -> str:
-    """Return the name of a file object, or ``default`` when it has no usable one.
+def _audio_filename(
+    audio_file: Union[str, BinaryIO], default: str = "audio.mp3"
+) -> str:
+    """Return the file name to send for a path or a file object.
 
-    Temporary files, such as the ``.file`` of a FastAPI/Starlette ``UploadFile``,
-    report ``None`` or an integer file descriptor as their name.
+    Only the base name is returned: the directories are local to the caller.
+
+    ``default`` is used when there is no name to tell the format from. Temporary
+    files, such as the ``.file`` of a FastAPI/Starlette ``UploadFile``, report
+    ``None`` or an integer file descriptor, and ``NamedTemporaryFile()`` has a
+    name without an extension.
     """
-    name = getattr(audio_file, "name", None)
+    name = audio_file if isinstance(audio_file, str) else getattr(audio_file, "name", None)
     if name and isinstance(name, (str, bytes, os.PathLike)):
-        return os.fsdecode(name)
+        filename = os.path.basename(os.fsdecode(name))
+        if pathlib.Path(filename).suffix:
+            return filename
     return default
 
 

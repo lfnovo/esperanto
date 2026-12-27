@@ -142,9 +142,10 @@ class MistralSpeechToTextModel(SpeechToTextModel):
         """Transcribe audio to text using Mistral's Voxtral model."""
         data = self._build_request_data(language, prompt)
 
+        filename = _audio_filename(audio_file)
         if isinstance(audio_file, str):
             with open(audio_file, "rb") as f:
-                files: Dict[str, Any] = {"file": (audio_file, f, _guess_audio_content_type(audio_file))}
+                files: Dict[str, Any] = {"file": (filename, f, _guess_audio_content_type(filename))}
                 response = self.client.post(
                     f"{self.base_url}/audio/transcriptions",
                     headers=self._get_headers(),
@@ -152,7 +153,6 @@ class MistralSpeechToTextModel(SpeechToTextModel):
                     data=data,
                 )
         else:
-            filename = _audio_filename(audio_file)
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = self.client.post(
                 f"{self.base_url}/audio/transcriptions",
@@ -175,9 +175,10 @@ class MistralSpeechToTextModel(SpeechToTextModel):
         """Async transcribe audio to text using Mistral's Voxtral model."""
         data = self._build_request_data(language, prompt)
 
+        filename = _audio_filename(audio_file)
         if isinstance(audio_file, str):
             with open(audio_file, "rb") as f:
-                files: Dict[str, Any] = {"file": (audio_file, f, _guess_audio_content_type(audio_file))}
+                files: Dict[str, Any] = {"file": (filename, f, _guess_audio_content_type(filename))}
                 response = await self.async_client.post(
                     f"{self.base_url}/audio/transcriptions",
                     headers=self._get_headers(),
@@ -185,7 +186,6 @@ class MistralSpeechToTextModel(SpeechToTextModel):
                     data=data,
                 )
         else:
-            filename = _audio_filename(audio_file)
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = await self.async_client.post(
                 f"{self.base_url}/audio/transcriptions",

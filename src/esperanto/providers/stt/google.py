@@ -116,13 +116,13 @@ class GoogleSpeechToTextModel(SpeechToTextModel):
             audio_file: Path to audio file or file-like object
 
         Returns:
-            Tuple of (audio_bytes, file_path_or_name)
+            Tuple of (audio_bytes, file_name)
         """
         if isinstance(audio_file, str):
             # File path
             with open(audio_file, "rb") as f:
                 audio_bytes = f.read()
-            return audio_bytes, audio_file
+            return audio_bytes, _audio_filename(audio_file, "audio_input.mp3")
         else:
             # BinaryIO
             audio_bytes = audio_file.read()

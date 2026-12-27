@@ -282,11 +282,12 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
 
         try:
             # Handle file input
+            filename = _audio_filename(audio_file)
             if isinstance(audio_file, str):
                 # For file path, open and send as multipart form data
-                mime_type = self._get_audio_mime_type(audio_file)
+                mime_type = self._get_audio_mime_type(filename)
                 with open(audio_file, "rb") as f:
-                    files: Dict[str, Any] = {"file": (audio_file, f, mime_type)}
+                    files: Dict[str, Any] = {"file": (filename, f, mime_type)}
                     response = self.client.post(
                         f"{self.base_url}/audio/transcriptions",
                         headers=self._get_headers(),
@@ -295,7 +296,6 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
                     )
             else:
                 # For BinaryIO, send the file object directly
-                filename = _audio_filename(audio_file)
                 mime_type = self._get_audio_mime_type(filename)
                 files = {"file": (filename, audio_file, mime_type)}
                 response = self.client.post(
@@ -337,11 +337,12 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
 
         try:
             # Handle file input
+            filename = _audio_filename(audio_file)
             if isinstance(audio_file, str):
                 # For file path, open and send as multipart form data
-                mime_type = self._get_audio_mime_type(audio_file)
+                mime_type = self._get_audio_mime_type(filename)
                 with open(audio_file, "rb") as f:
-                    files: Dict[str, Any] = {"file": (audio_file, f, mime_type)}
+                    files: Dict[str, Any] = {"file": (filename, f, mime_type)}
                     response = await self.async_client.post(
                         f"{self.base_url}/audio/transcriptions",
                         headers=self._get_headers(),
@@ -350,7 +351,6 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
                     )
             else:
                 # For BinaryIO, send the file object directly
-                filename = _audio_filename(audio_file)
                 mime_type = self._get_audio_mime_type(filename)
                 files = {"file": (filename, audio_file, mime_type)}
                 response = await self.async_client.post(
