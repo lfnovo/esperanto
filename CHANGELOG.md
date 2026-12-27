@@ -183,7 +183,8 @@ after a minor release with migration guidance.
   `:streamGenerateContent` instead of returning the whole answer as one chunk.
   The request is still sent before `chat_complete()` returns, and an HTTP error
   raises there with the same `RuntimeError` message as a non-streaming call;
-  only the body is read as it arrives. (#370)
+  only the body is read as it arrives, so keep the model open until you finish
+  iterating: a stream read after its `with` block now fails. (#370)
 - **Streaming no longer drops events split across network reads.** The SSE
   parser was copied into each provider and split each read on newlines, so an
   event that straddled two reads was silently skipped. One shared line-buffered
@@ -197,7 +198,8 @@ after a minor release with migration guidance.
   reported a failure after the first chunks, the stream ended as if the answer
   were complete, or raised an unrelated error such as `KeyError`, depending on
   the provider. The chunks before the failure still arrive, then the iterator
-  raises with the provider's message. (#370)
+  raises with the provider's message. A stream that ends without any event also
+  raises, instead of looking like an empty answer. (#370)
 - **Streaming chunks share one id.** Anthropic, Cohere, Google, Vertex and
   Ollama gave every chunk a new id; all chunks of a stream now carry the same
   one (Anthropic's and Cohere's message id, Gemini's `responseId` when sent),

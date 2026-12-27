@@ -504,7 +504,8 @@ class LanguageModel(HttpConnectionMixin, ABC):
         Only the body is read lazily. A non-2xx status raises
         ``RuntimeError``; 4xx/5xx go through ``_handle_error``, so the message
         matches a non-streaming call. An event that reports an error raises on
-        iteration, after the chunks that came before it.
+        iteration, after the chunks that came before it. So does a stream
+        that ends without any event.
 
         The response is closed when the stream ends, raises, or the caller
         closes the generator, even if it was never iterated.
@@ -531,12 +532,16 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 response.read()
                 self._raise_stream_error(response)
             yield None  # consumed by _stream_post
+            empty = True
             with closing(parse(response)) as events:
                 for event in events:
+                    empty = False
                     self._raise_stream_event_error(event)
                     chunk = normalize(event)
                     if chunk is not None:
                         yield chunk
+            if empty:  # such as a 200 with a plain JSON body; not an empty answer
+                raise self._api_error("the stream ended without any event")
 
     async def _astream_post(
         self,
@@ -569,12 +574,16 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 await response.aread()
                 self._raise_stream_error(response)
             yield None  # consumed by _astream_post
+            empty = True
             async with aclosing(parse(response)) as events:
                 async for event in events:
+                    empty = False
                     self._raise_stream_event_error(event)
                     chunk = normalize(event)
                     if chunk is not None:
                         yield chunk
+            if empty:  # such as a 200 with a plain JSON body; not an empty answer
+                raise self._api_error("the stream ended without any event")
 
     def _get_provider_type(self) -> str:
         """Return provider type for timeout configuration.

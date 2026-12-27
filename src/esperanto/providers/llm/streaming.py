@@ -79,21 +79,24 @@ class _SSEParser:
     def _parse(self, lines: List[str]) -> List[Dict[str, Any]]:
         events: List[Dict[str, Any]] = []
         for line in lines:
-            if line:
-                name, _, value = line.partition(":")
-                if name == "data":
-                    self._data.append(value[1:] if value.startswith(" ") else value)
+            if not line:
+                self._data = []  # what is left here is not a JSON object
                 continue
-            if not self._data:
+            name, _, value = line.partition(":")
+            if name != "data":
                 continue
+            self._data.append(value[1:] if value.startswith(" ") else value)
             data = "\n".join(self._data)
-            self._data = []
             if data.strip() == _DONE:
                 self.done = True
                 break
+            # Emit as soon as the JSON is complete, not at the blank line that
+            # ends the event: some servers may leave it out, and their events
+            # would be joined into invalid JSON and lost.
             event = _decode(data)
             if event is not None:
                 events.append(event)
+                self._data = []
         return events
 
 

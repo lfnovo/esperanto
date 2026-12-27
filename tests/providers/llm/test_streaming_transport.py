@@ -380,6 +380,24 @@ async def test_groq_error_inside_a_chunk_raises(mode: str):
     assert texts_of(received) == ["Hi"]
 
 
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize(
+    "body",
+    [b"", b'{"message": "boom"}', b"<html></html>", b"data: [DONE]\n\n"],
+    ids=["empty", "json", "html", "done"],
+)
+async def test_stream_without_any_event_raises(case: Case, mode: str, body: bytes):
+    if case.id == "ollama" and body.startswith(b"{"):
+        pytest.skip("a JSON line is an event in NDJSON")
+    model = case.make()
+    server = serve(model, [body], content_type=case.content_type)
+    expected = f"{_stream_error_prefix(case)}the stream ended without any event"
+    with pytest.raises(RuntimeError) as exc:
+        await _collect(model, mode, [])
+    assert str(exc.value) == expected
+    assert server.stream.closed == 1
+
+
 # --- Events split across network reads ----------------------------------------
 
 # One representative provider per wire format; the parser is shared, so this
@@ -432,6 +450,8 @@ def _response(body: bytes) -> httpx.Response:
         (b'data: {"a": 1}\n\ndata: [DONE]\n\ndata: {"b": 2}\n\n', [{"a": 1}]),
         (b'data: not json\n\ndata: [1]\n\ndata: {"a": 1}\n\n', [{"a": 1}]),
         (b'data: {"a": 1}', [{"a": 1}]),  # no trailing blank line
+        # no blank line between events
+        (b'data: {"a": 1}\ndata: {"b":\ndata: 2}\ndata: [DONE]\ndata: {"c": 3}\n', [{"a": 1}, {"b": 2}]),
         (b'data: {"a": 1}\r\n\r\ndata: {"b": 2}\r\n\r\n', [{"a": 1}, {"b": 2}]),
     ],
 )
@@ -448,6 +468,18 @@ async def test_sse_parser_ignores_one_leading_bom():
         async_response = httpx.Response(200, stream=RecordingByteStream(parts))
         events = [event async for event in aiter_sse_events(async_response)]
         assert events == [{"n": 1}, {"n": 2}], f"split at byte {offset}"
+
+
+async def test_events_without_a_blank_line_arrive_one_by_one():
+    parts = [b'data: {"a": 1}\n', b'data: {"b": 2}\n', b"data: [DONE]\n"]
+    sync_stream = RecordingByteStream(parts)
+    assert next(iter_sse_events(httpx.Response(200, stream=sync_stream))) == {"a": 1}
+    assert sync_stream.sent == 1
+    async_stream = RecordingByteStream(parts)
+    events = aiter_sse_events(httpx.Response(200, stream=async_stream))
+    assert await events.__anext__() == {"a": 1}
+    assert async_stream.sent == 1
+    assert [event async for event in events] == [{"b": 2}]
 
 
 async def test_sse_parser_async():
