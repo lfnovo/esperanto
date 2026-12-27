@@ -60,7 +60,8 @@ print(response.choices[0].message.content)
 | `glm-5.2` | Flagship model, complex tasks |
 | `glm-4.5-flash` | Faster variant, latency-sensitive tasks |
 
-Listing models through an instance (`model.models`) returns only `glm-*` models.
+Use `AIFactory.get_provider_models("zai")` to discover available GLM models
+from your account (results are filtered to the `glm` prefix).
 
 ## Features
 

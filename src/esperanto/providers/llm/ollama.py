@@ -47,6 +47,8 @@ if TYPE_CHECKING:
 class OllamaLanguageModel(LanguageModel):
     """Ollama language model implementation."""
 
+    _ERROR_PREFIX = "Ollama API error"
+
     def __post_init__(self):
         """Initialize HTTP clients."""
         # Call parent's post_init to handle config initialization
@@ -65,16 +67,6 @@ class OllamaLanguageModel(LanguageModel):
         return {
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Ollama API error: {error_message}")
 
     def _get_api_kwargs(
         self,
@@ -193,7 +185,7 @@ class OllamaLanguageModel(LanguageModel):
             List of messages in Ollama format.
         """
         converted = []
-        for msg in messages:
+        for msg in self._normalize_tool_calls(messages):
             role = msg.get("role")
 
             if role == "assistant" and msg.get("tool_calls"):
@@ -255,6 +247,18 @@ class OllamaLanguageModel(LanguageModel):
                 except json.JSONDecodeError:
                     continue
 
+    @staticmethod
+    def _validate_messages(messages: List[Dict[str, Any]]) -> None:
+        # Validate message format - allow missing content for tool messages
+        for message in messages:
+            if "role" not in message:
+                raise ValueError("Missing role in message")
+            if message["role"] not in ["user", "assistant", "system", "tool"]:
+                raise ValueError("Invalid role in message")
+            # Allow messages without content if they have tool_calls (assistant) or are tool results
+            if "content" not in message and message["role"] not in ["assistant", "tool"]:
+                raise ValueError("Missing content in message")
+
     def chat_complete(
         self,
         messages: List[Dict[str, Any]],
@@ -315,16 +319,7 @@ class OllamaLanguageModel(LanguageModel):
 
         if not messages:
             raise ValueError("Messages cannot be empty")
-
-        # Validate message format - allow missing content for tool messages
-        for message in messages:
-            if "role" not in message:
-                raise ValueError("Missing role in message")
-            if message["role"] not in ["user", "assistant", "system", "tool"]:
-                raise ValueError("Invalid role in message")
-            # Allow messages without content if they have tool_calls (assistant) or are tool results
-            if "content" not in message and message["role"] not in ["assistant", "tool"]:
-                raise ValueError("Missing content in message")
+        self._validate_messages(messages)
 
         # Resolve per-call overrides
         effective_max_tokens = self._resolve_max_tokens(max_tokens)
@@ -366,7 +361,13 @@ class OllamaLanguageModel(LanguageModel):
         self._handle_error(response)
 
         if should_stream:
-            return (self._normalize_chunk(chunk) for chunk in self._parse_stream(response))
+            def generate():
+                seen_tools = False
+                for chunk in self._parse_stream(response):
+                    seen_tools = seen_tools or bool(chunk.get("message", {}).get("tool_calls"))
+                    yield self._normalize_chunk(chunk, seen_tools=seen_tools)
+
+            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -441,6 +442,7 @@ class OllamaLanguageModel(LanguageModel):
 
         if not messages:
             raise ValueError("Messages cannot be empty")
+        self._validate_messages(messages)
 
         # Resolve per-call overrides
         effective_max_tokens = self._resolve_max_tokens(max_tokens)
@@ -483,8 +485,10 @@ class OllamaLanguageModel(LanguageModel):
 
         if should_stream:
             async def generate():
+                seen_tools = False
                 async for chunk in self._parse_stream_async(response):
-                    yield self._normalize_chunk(chunk)
+                    seen_tools = seen_tools or bool(chunk.get("message", {}).get("tool_calls"))
+                    yield self._normalize_chunk(chunk, seen_tools=seen_tools)
 
             return generate()
 
@@ -532,9 +536,9 @@ class OllamaLanguageModel(LanguageModel):
                 )
 
         # Determine finish_reason
-        finish_reason = "stop"
-        if tool_calls:
-            finish_reason = "tool_calls"
+        finish_reason = self._map_finish_reason(
+            response.get("done_reason"), bool(tool_calls)
+        )
 
         return ChatCompletion(
             id=str(uuid.uuid4()),
@@ -560,7 +564,16 @@ class OllamaLanguageModel(LanguageModel):
             ),
         )
 
-    def _normalize_chunk(self, chunk: Dict[str, Any]) -> ChatCompletionChunk:
+    @staticmethod
+    def _map_finish_reason(done_reason: Optional[str], has_tool_calls: bool) -> str:
+        """Map Ollama's done_reason to the OpenAI finish_reason vocabulary."""
+        if has_tool_calls:
+            return "tool_calls"
+        if done_reason == "length":
+            return "length"
+        return "stop"
+
+    def _normalize_chunk(self, chunk: Dict[str, Any], *, seen_tools: bool = False) -> ChatCompletionChunk:
         """Normalize a streaming chat completion chunk."""
         message = chunk.get("message", {})
 
@@ -589,7 +602,9 @@ class OllamaLanguageModel(LanguageModel):
         # Determine finish_reason
         finish_reason = None
         if chunk.get("done", False):
-            finish_reason = "tool_calls" if tool_calls_data else "stop"
+            finish_reason = self._map_finish_reason(
+                chunk.get("done_reason"), seen_tools or bool(tool_calls_data)
+            )
 
         return ChatCompletionChunk(
             id=str(uuid.uuid4()),

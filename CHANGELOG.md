@@ -5,7 +5,432 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+**Versioning.** We announce deprecations in a minor release with a
+`DeprecationWarning` naming the replacement. Removals belong under
+**Removed** in a major release. Behaviour changes that require callers to
+adapt belong under **Changed** with a **Breaking** label in a major release,
+after a minor release with migration guidance.
+
 ## [Unreleased]
+
+### Changed
+
+- **`to_langchain()` for Google and Vertex requires
+  `langchain-google-genai>=4.3.0`.** The adapters set `api_version`, a field
+  that 4.2.x silently ignores, which would send requests to the wrong path.
+  Upgrade with `pip install "langchain-google-genai>=4.3.0,<5.0.0"`. (#374)
+- Jina embedding: `base_url` is now a prefix, as in every other provider. It
+  defaults to `https://api.jina.ai/v1` and `/embeddings` is appended. See
+  Deprecated for URLs that already end in `/embeddings`; any other full
+  endpoint URL needs to become a prefix. (#374)
+- **Claude 4.x warns when it drops `top_p`.** Claude 4.x and older models
+  reject `temperature` and `top_p` together, so Esperanto sends `temperature`
+  only. Dropping a `top_p` other than Esperanto's default (`0.9`) now emits a
+  `UserWarning` naming it, in `chat_complete()`, `achat_complete()` and
+  `to_langchain()`, instead of a debug log (or nothing, in `to_langchain()`),
+  as D-003 requires. `ARCHITECTURE.md` now states the D-003 rule and links to
+  it. (#472)
+- **Claude 5+ warns when it drops `top_p`.** A `top_p` other than Esperanto's
+  default (`0.9`) is now named in the `UserWarning` even when a temperature is
+  set. The request itself does not change. (#482)
+- **`websockets` is now a base dependency.** OpenAI's Realtime API is served
+  over a WebSocket and is the only way to reach OpenAI text-to-speech after
+  2027-01-06, so `pip install esperanto` now installs `websockets>=15.0`
+  alongside `pydantic` and `httpx`. Decision D-025 supersedes D-015. (#365)
+- **The `openai` TTS provider warns about OpenAI's retirement.** OpenAI retires
+  every model served by `/audio/speech` (`tts-1`, `tts-1-hd`, `gpt-4o-mini-tts`)
+  on 2027-01-06. Every call that goes to `/audio/speech` now emits a
+  `FutureWarning` that names the date and a Realtime model to use with the same
+  provider. Models passed by name are sent as before; once OpenAI turns one off,
+  OpenAI's own error is surfaced. Realtime models, OpenRouter and
+  OpenAI-compatible TTS emit no warning. To silence it while you migrate, use
+  `warnings.filterwarnings("ignore", message="OpenAI retires", category=FutureWarning)`.
+  (#365)
+- **`AIFactory.create_text_to_speech("openai")` needs a model.** Without one it
+  now raises a `ValueError` asking for a model, before any request, instead of
+  OpenAI's raw 400. `OpenAITextToSpeechModel()` created directly with no model
+  still uses `tts-1`. (#365)
+- **OpenAI `/audio/speech` code moved to `OpenAILegacyTextToSpeechModel`.**
+  `OpenAITextToSpeechModel`, `OpenRouterTextToSpeechModel` and
+  `OpenAICompatibleTextToSpeechModel` all inherit from it.
+  `OpenRouterTextToSpeechModel` and `OpenAICompatibleTextToSpeechModel` are no
+  longer subclasses of `OpenAITextToSpeechModel`, so
+  `isinstance(x, OpenAITextToSpeechModel)` is now false for them; their calls
+  behave as before. Code that uses that check to find services speaking
+  OpenAI's `/audio/speech` format can check `OpenAILegacyTextToSpeechModel`
+  instead. (#365)
+- Catching `EsperantoError` now covers both `ToolCallValidationError` and
+  `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
+- Importing Esperanto no longer configures logging. The `esperanto` logger
+  gets only a `NullHandler`, so its records follow the application's logging
+  setup instead of going to stdout at INFO. To see them, configure logging,
+  for example `logging.basicConfig(level=logging.INFO)`, or call
+  `esperanto.utils.logging.setup_logging()` for the old output. (#378)
+- `import esperanto` no longer imports torch, transformers and
+  sentence-transformers. `TransformersRerankerModel` is loaded on first use. (#378)
+- The Transformers embedding and reranker providers pass their cache
+  directory to the model loaders instead of setting `TRANSFORMERS_CACHE` for
+  the whole process. The embedding provider now also reads
+  `config={"model_cache_dir": ...}`. (#378)
+- Providers create their HTTP clients on first use instead of at
+  construction, so sync-only code never opens an async client. Code that
+  patched `httpx.Client` / `httpx.AsyncClient` only around construction no
+  longer captures them; assign `model.client` / `model.async_client` instead.
+  (#379)
+- `aclose()` and `async with model:` now close both clients that were
+  created. `close()` and `with model:` close the sync client and emit a
+  `ResourceWarning` if an async client is still open; use `await
+  model.aclose()` or `async with` to close it. (#379)
+- Explicit `close()` and `aclose()` now raise cleanup errors instead of
+  silently ignoring them; garbage-collection cleanup still suppresses them.
+  To keep the old behaviour, wrap the call in `contextlib.suppress(Exception)`.
+  (#379)
+- On the providers that pass HTTP clients to LangChain (OpenAI, Azure
+  OpenAI, Groq, OpenRouter, Perplexity and OpenAI-compatible endpoints),
+  repeated `to_langchain()` calls on the same model reuse one HTTP client
+  pair instead of creating a new one each time. Closing the Esperanto model
+  does not close that pair. (#379)
+- **Embeddings warn about options the provider does not support.** Turning on
+  `late_chunking` or `truncate_at_max_length` with a provider other than Jina or
+  Transformers now emits a `UserWarning` naming the provider and the option, in
+  `embed()` and `aembed()`. In `config` they were dropped without notice. Remove
+  the option to silence it; 3.0 will raise an error. (#492)
+- **OpenAI reasoning models warn when they drop `temperature` or `top_p`.** On
+  `o1`, `o3`, `o4`, `gpt-5` and GPT-6 models, a value other than Esperanto's
+  default (`1.0` and `0.9`) now emits a `UserWarning` naming it, on the OpenAI,
+  Azure and OpenAI-compatible providers, in native calls and in
+  `to_langchain()`. OpenRouter warns in native calls that use these names
+  without the `openai/` prefix. OpenRouter and Azure also warn when LangChain
+  itself removes the `temperature` passed on by `to_langchain()`, as it does for
+  `gpt-5`. The request itself does not change. (#489)
+- **Claude 4.x warns when it changes `temperature`.** Claude 4.x and older
+  models accept `0.0` to `1.0`, so Esperanto sends `1.5` as `1.0` and `-0.5` as
+  `0.0`. It now emits a `UserWarning` with the original and the sent value, in
+  `chat_complete()`, `achat_complete()` and `to_langchain()`. The request itself
+  does not change. (#501)
+
+### Added
+
+- **Segments and duration for the OpenAI-compatible STT provider.** Whisper-named
+  models now request `response_format=verbose_json`, so `TranscriptionResponse`
+  carries `segments`, `duration` and the detected `language` from servers such as
+  Speaches, LocalAI and whisper.cpp. Other models get `json` (segments stay
+  `None`), and `config["response_format"]` overrides the choice: set it to `json`
+  if your server rejects `verbose_json`. (#324)
+- **Realtime models under the `openai` TTS provider.**
+  `AIFactory.create_text_to_speech("openai", "gpt-realtime-2.1-mini")` generates
+  speech with OpenAI's Realtime API, OpenAI's recommended replacement for the
+  `/audio/speech` models, through the same `generate_speech` /
+  `agenerate_speech` interface and `AudioResponse`. The model decides the
+  endpoint: model names containing `realtime` go through one Realtime session per
+  call, which asks the model to read the text word for word; other models keep
+  using `/audio/speech`. `response_format` (mp3, wav, pcm), `speed` (0.25 to
+  1.5) and `instructions` are mapped onto the session; other `/audio/speech`
+  parameters raise a `ValueError`. Esperanto keeps no list of Realtime voices:
+  the voice name is sent as given. MP3 output needs the new optional `mp3` extra
+  (`pip install "esperanto[mp3]"`, which installs `lameenc`); WAV and PCM work
+  with the base install. (#365)
+- **Eden AI built-in profile.** Eden AI is now available as an
+  OpenAI-compatible profile serving language and embedding, via
+  `AIFactory.create_language("edenai", "gpt-5.5")` and
+  `AIFactory.create_embedding("edenai", "mistral-embed")` with `EDENAI_API_KEY`.
+  Two endpoints share the same API surface and the same key, the default
+  `https://api.edenai.run/v3` and `https://api.eu.edenai.run/v3`; set
+  `EDENAI_BASE_URL` to switch. Discovery covers both declared modalities:
+  language models come from `/v3/models` and embedding models from
+  `/v3/embeddings/models`, so
+  `AIFactory.get_provider_models("edenai", model_type="embedding")` reaches the
+  embedding catalog. Neither listing requires a key. Closes #264.
+- **Azure OpenAI v1 GA API support.** The Azure LLM, embedding, speech-to-text
+  and text-to-speech providers now use Azure's v1 API when the endpoint ends in
+  `/openai/v1` (for example `AZURE_OPENAI_ENDPOINT=https://<res>.openai.azure.com/openai/v1`),
+  with no new config flag. In v1 mode the URL is `{endpoint}/{path}` without
+  `api-version`, the deployment name is sent as `model`, and `api_version` is
+  optional (appended as `?api-version=` only when set). Classic endpoints are
+  unchanged and still require `api_version`; the error message now points to
+  the `/openai/v1` alternative. (#262)
+- **Provider reranker scores.** Cohere, Jina and Voyage rerankers accept
+  `config={"normalize_scores": False}` to return `relevance_score` as sent by
+  the provider. A document keeps its score regardless of `top_k` or the other
+  documents in the call, so thresholds can be tuned per provider and model.
+  (#377)
+- **Speech-to-text segments on Mistral and OpenRouter.** Mistral calls now
+  request segment timestamps, and Whisper models on OpenRouter request
+  `verbose_json`, so `segments` is filled. On OpenRouter, `language` is then the
+  one the provider detected (for example `english`), as with OpenAI. Mistral
+  models before Voxtral Transcribe 3 do not accept timestamps together with
+  `language`, so passing `language` to them still returns `segments=None`.
+  Mistral responses now report the `language` you passed when the API returns
+  none. (#324)
+
+### Fixed
+
+- Jina, Voyage and Mistral: API errors keep the reason the provider gave. A JSON
+  body without `error.message`, such as Jina's and Voyage's `{"detail": "..."}`
+  or Mistral's top-level `message`, was reported as `Unknown error` or a bare
+  `HTTP 400`. An `error` that is not an object, such as `{"error": "boom"}`,
+  raised an `AttributeError` in the Jina models and the Voyage reranker. The
+  response body is now shown in both cases, when `error.message` is empty, and
+  in Mistral's model listing.
+- `base_url` is no longer silently ignored by ten providers: Google (LLM,
+  embedding, STT, TTS), Vertex (LLM, embedding, TTS), Groq LLM, Mistral
+  embedding and Azure STT. Each resolves the argument or `config` value first,
+  then its existing environment variable, then its default, as the other
+  providers do. For Google, `base_url` is the full prefix including the version
+  (e.g. `https://proxy.example/v1beta`), while `GEMINI_API_BASE_URL` keeps
+  meaning a host with `/v1beta` appended. For Vertex, `base_url` replaces the
+  regional host and version; the `projects/.../locations/...` path is still built
+  from the configured project and location. Azure STT accepts `base_url` as the
+  endpoint, as Azure LLM, embedding and TTS already did. `to_langchain()` for
+  Groq, Google and Vertex now sends requests to the same URL as the native
+  calls when a custom `base_url` is set. (#374)
+- Groq `to_langchain()` always sends requests to the model's own endpoint, the
+  default included. `GROQ_API_BASE`, which the native calls never read, no
+  longer redirects only the converted model. To use another endpoint, set
+  `base_url`. (#374)
+- Google `to_langchain()` does the same: `GOOGLE_GEMINI_BASE_URL`, which the
+  native calls never read, no longer redirects only the converted model. (#374)
+- Speech-to-text: a segment returned with a null `start` or `end` no longer fails
+  the whole transcription with a `TypeError`. The text is returned, `segments` is
+  `None` and a warning says so. (#324)
+- OpenRouter speech-to-text: `prompt` is now sent. It was accepted and silently
+  dropped. (#510)
+- Speech-to-text: `config["response_format"]` set to `text`, `srt`, `vtt` or `lrc`
+  now raises a `ValueError` before the request. The call used to fail after the
+  audio was sent, because the response is not JSON. The OpenAI-compatible provider
+  used to ignore the option. (#425)
+- Jina and Transformers embeddings now honor `late_chunking` and
+  `truncate_at_max_length` given in the call, as in
+  `embed(texts, late_chunking=True)`. They were ignored without notice. The call
+  wins over `config`, in `embed()` and `aembed()`. (#492)
+- Anthropic: on Claude 4.x and older, `to_langchain()` now clamps `temperature`
+  to 0-1, like `chat_complete()` and `achat_complete()`. (#498)
+- OpenAI, OpenAI-compatible, Azure reasoning models, Groq, and Perplexity now
+  send an explicit `max_tokens=850` (passed to the constructor, via `config`,
+  assigned after creation, or passed per call) instead of treating it as the
+  inherited default and dropping it. An omitted default stays omitted, including
+  across `dataclasses.replace()`. (#490)
+- Azure: `to_langchain()` now works with v1 GA endpoints (ending in
+  `/openai/v1`). It returns a `ChatOpenAI` pointed at the endpoint with the
+  deployment as `model`, needs no `api_version`, and sends a configured one as
+  the `api-version` query parameter. Classic endpoints still return
+  `AzureChatOpenAI`, unchanged. (#413)
+- Mistral: Magistral models return `message.content` as a list of `thinking`
+  and `text` chunks. Esperanto stored the Python repr of that list in
+  `content`, which broke `cleaned_content` and schema-mode structured output.
+  The `text` chunks are now joined into `content` for complete responses and
+  streaming deltas, sync and async; `thinking` chunks are left out of
+  `content` (#470).
+- `AIFactory.get_provider_models("google")` now follows every page of Google's
+  model list instead of returning only the first 50 entries. The deprecated
+  `.models` property had the same problem and now asks Google, Cohere and
+  Anthropic for up to 1000 models. For a Google language model it now lists only
+  models that support `generateContent`, like `get_provider_models()`, and for a
+  Google embedding model only those that support `embedContent`.
+- Speech-to-text: `transcribe()` and `atranscribe()` accept file objects without
+  a usable name, such as `tempfile.TemporaryFile()` or the `.file` of a FastAPI
+  `UploadFile`. They raised a `TypeError`, or uploaded the audio without a file
+  name. They now get the same default as `io.BytesIO`: the file name `audio.mp3`,
+  or an MP3 content type or format for Deepgram, Google and OpenRouter, which
+  receive no file name.
+- Google and Vertex AI: thought summaries (parts marked `"thought": true`) no
+  longer leak into `Message.content`. `content` and `cleaned_content` now hold
+  only the answer, schema-mode structured output parses it, and a streamed
+  chunk that carries only thoughts emits no text. This applies to complete and
+  streamed responses, sync and async. Responses without thought parts are
+  unchanged. (#471)
+- Anthropic: Claude 5 and newer models (`claude-sonnet-5`, the default, and
+  every later Sonnet, Opus, Haiku, Fable and Mythos model) reject `temperature`
+  and `top_p`. Esperanto no longer sends either parameter to these models, in
+  `chat_complete()`, `achat_complete()` and `to_langchain()`, and emits a
+  `UserWarning` naming the dropped value instead of failing with a 400. The
+  implicit `temperature=1.0` is dropped silently. Claude 4.x and older models
+  are unchanged. (#459)
+- Anthropic: the static model list used for offline fallback and
+  `AIFactory.get_provider_models("anthropic")` now includes Claude Fable 5.2
+  (`claude-fable-5-2`) with its 1M-token context window.
+- Anthropic: Claude Fable 5.2 (`claude-fable-5-2`) and Claude Mythos 5.2
+  (`claude-mythos-5-2`) reject forced tool choice like Fable 5.1 and Mythos 5.1.
+  `tool_choice="required"` or a specific tool now falls back to `"auto"` with a
+  `UserWarning` instead of failing with a 400. (#369)
+- OpenAI-compatible `to_langchain()` now forwards the instance `extra_body`
+  to `ChatOpenAI(extra_body=...)`, with the same reserved keys stripped as the
+  native calls, so fields such as `chat_template_kwargs` reach vLLM and
+  similar servers through LangChain. (#333)
+- **Embedding `task_type` and `output_dimensions` (#385).** Several providers
+  silently dropped these settings although their APIs support them.
+  `output_dimensions` now reaches OpenAI, Azure, OpenRouter, OpenAI-compatible,
+  Ollama, Voyage, Mistral, Google and Vertex. `task_type` now reaches Voyage,
+  Cohere and Vertex. If you already set `output_dimensions` for one of these
+  providers, new vectors will have that size, so re-embed stored vectors or
+  remove the setting. An unknown `task_type`, or an unknown Cohere
+  `input_type`, now raises `ValueError`.
+- Google and Vertex share Gemini mapping, omit unset sampling options, reject
+  unsupported roles and match tool results by call ID. Safety stops report
+  `content_filter`. Blocked prompts raise `RuntimeError` with the reason.
+  Both providers and Anthropic preserve all system instructions. (#383, #384)
+- Vertex async calls share one credential refresh without blocking the event
+  loop or tying up a worker per caller. Embeddings recheck credentials per batch.
+  When ADC cannot load `GOOGLE_APPLICATION_CREDENTIALS`, construction now raises
+  instead of silently switching identities. Correct the credentials file or
+  unset the variable to use the default credential search. (#395)
+
+- **Transformers reranking (#376).** A failed scorer could return fabricated
+  scores of `0.5`. This data correctness fix ships in 2.x because callers
+  cannot distinguish a failed ranking from a genuine tie. Scoring failures
+  and malformed rankings now raise `RuntimeError`. Catch it around `rerank`
+  or `arerank` if you want to keep the original retrieval order on failure.
+  Generic sequence classifiers use CrossEncoder, and Mixedbread v2 scores
+  are matched to the original document indices.
+- Ollama now reports `length` for truncated responses that previously defaulted
+  to `stop` without tool calls. A tool call anywhere in the stream takes
+  precedence. Async requests now validate messages like sync requests. (#381)
+- Transformers embeddings now average only the chunks belonging to each input.
+  [Re-embed affected collections](docs/providers/transformers.md#late-chunking)
+  built with `late_chunking=True` and multiple texts per call. (#380)
+- Assistant history accepts returned `ToolCall` objects directly across LLM
+  providers and omits stream-only indices when replaying calls. (#396)
+- Structured output now skips leading `<think>...</think>` blocks when parsing
+  JSON schema responses and detecting empty answers, including Ollama responses
+  with a separate `thinking` field. (#381)
+- All providers: API errors show the reason for any response format. Most
+  providers read a single JSON shape and reported any other as a bare
+  `HTTP 400`. Now the message field is shown when there is exactly one;
+  otherwise the response body is, up to 1,000 characters, which also limits HTML
+  error pages. OpenRouter chat and Groq speech-to-text errors no longer say
+  `OpenAI API error`. Azure chat streaming also shows the reason; it used to
+  raise `httpx.ResponseNotRead`. (#504)
+- Model discovery: a failed listing shows the reason for any response format,
+  as API calls do. Most listings reported an unexpected JSON body as a bare
+  `HTTP 403`, and Ollama's never showed the reason. (#504)
+- Azure deployments named `gpt-6`, `gpt-6-*`, or `gpt-6.*` now omit sampling
+  parameters and use `max_completion_tokens` for explicit token limits. (#411)
+- Azure `o1`, `o3`, `o4` and `gpt-5` deployments now pass the model's token
+  limit to LangChain as `max_completion_tokens`, so `to_langchain()` no longer
+  triggers LangChain's `model_kwargs` warning. A `max_tokens` or
+  `max_completion_tokens` passed to `to_langchain()` now overrides the model's
+  limit, even when it is `850`. (#447)
+- ElevenLabs sync and async transcription now send `language` as `language_code`
+  and return the provider's language code unchanged, falling back to the hint
+  if the response omits the code. (#397)
+- Model discovery: `AIFactory.get_provider_models()` now lists the models of every
+  OpenAI-compatible profile, built in (`dashscope`, `novita`, `zai`, `ppq`,
+  `omlx`) or registered by the user, with the profile's key, URL, prefix filter
+  and `owned_by`. `omlx` works without a key. A registered profile wins over a
+  provider of the same name, and a `model_type` that neither supports raises
+  `ProviderCapabilityError`. `ppq` lists chat, embedding and speech models, each
+  with its type. For the other profiles and `openai-compatible`, `model_type` now
+  hides a model only when its ID clearly names another type, so names like
+  `glm-5.2`, `bge-m3` or `multilingual-e5-large-instruct` are kept.
+  `get_provider_models("openai-compatible", model_type=...)` used to ignore the
+  type and now applies it. A malformed listing raises `RuntimeError`. (#493)
+- `Choice` and `StreamChoice` now preserve a null `finish_reason` as `None`.
+  This prevents callers from mistaking the string `"None"` for an early
+  end to a stream. (#371)
+- OpenAI, OpenAI-compatible, Azure, Jina, Mistral, OpenRouter and Voyage now
+  restore embedding order from response indices and reject batches with
+  invalid indices or a different number of vectors than inputs. (#406)
+- Anthropic honors disabled tool use and parallel restrictions. Cohere now
+  requires the selected function and rejects missing or unknown names. (#382)
+- Embedding providers keep HTTP client settings and Azure endpoint options
+  out of request bodies. (#373)
+- `create_speech_to_text` and `create_text_to_speech` accept every config key,
+  including SSL settings, `response_format` and the Azure options, and no longer
+  modify the caller's dictionary. TTS providers read `config=` when constructed
+  directly, Google and Vertex TTS honor `base_url`, Vertex TTS honors
+  `vertex_project`, and Azure speech-to-text honors `api_key`. OpenAI-compatible
+  speech-to-text and embedding clients use the configured `timeout`; embedding
+  now defaults to the documented 120 seconds. `timeout: None` means "not given"
+  on every provider. (#372)
+- Config keys no longer invoke properties or overwrite provider methods or
+  private state. (#375)
+- OpenAI-compatible discovery isolates catalogs by credential. Editing a returned
+  model list no longer changes subsequent discovery results. (#407)
+- Transformers late chunking no longer downloads and loads `all-MiniLM-L6-v2`
+  next to the requested model, or encodes every sentence of long texts with it.
+  The result was never used, so chunks and vectors stay the same and nothing
+  needs re-embedding. (#453)
+- Transformers late chunking now gives the same chunks whether or not
+  `sentence-transformers` and `scikit-learn` are installed. Without them, the
+  token limit was applied as characters and texts were split into much smaller
+  chunks. If your install lacked either package,
+  [re-embed long texts](docs/providers/transformers.md#late-chunking) built with
+  `late_chunking=True`; `esperanto[transformers]` installs have both and are
+  unaffected. The missing packages warning now appears only when
+  `output_dimensions` is set. (#500)
+- Speech-to-text uploads send only the file's base name instead of its full
+  local path, on OpenAI, Groq, Azure, Mistral, ElevenLabs and OpenAI-compatible.
+  A path or file object whose name has no extension, such as
+  `tempfile.NamedTemporaryFile()`, is now treated as MP3 on every provider, like
+  one without a name; Google used to raise `ValueError`. (#503)
+- Vertex AI language and embedding models use the endpoint Google documents for
+  the location: `global` works instead of returning 404, and `us` and `eu` use
+  the multi-region hosts. An empty `VERTEX_LOCATION` means `us-central1`. (#502)
+- Vertex embedding honours `vertex_project` and `vertex_location` in `config`, as
+  the language model does. Through the factory both were ignored, so requests
+  could go to another project or region than the one configured. (#502)
+- Vertex `to_langchain()` always sends requests to the same URL as the native
+  calls. It now uses `v1` instead of the SDK's `v1beta1`, and
+  `GOOGLE_VERTEX_BASE_URL`, which the native calls never read, no longer
+  redirects only the converted model. To use another endpoint, set `base_url`.
+  (#502)
+
+### Deprecated
+
+- Cohere, Jina and Voyage rerankers warn when `normalize_scores` is omitted.
+  Set `config={"normalize_scores": True}` to keep the current per-call
+  scaling or `config={"normalize_scores": False}` to use provider scores.
+  The default stays unchanged in 2.x. The switch to provider scores is
+  planned for 3.0. (#377)
+- Jina embedding warns when `base_url` is the full endpoint, ending in
+  `/embeddings`. It keeps working in 2.x; pass the prefix instead, such as
+  `https://api.jina.ai/v1`. (#374)
+
+Field deprecation warnings require Pydantic 2.7 or later.
+The following APIs are targeted for removal in 3.0. See the
+[migration guide](docs/migrating-to-3.0.md) for replacements and prerequisites.
+
+- `LanguageModel`, `EmbeddingModel` and `RerankerModel` warn when passed the
+  ignored private constructor argument `_config=`. Use `config={"timeout": 30}`
+  to pass options before `_config=` is removed in 3.0. (#375)
+- Use `create_language`, `create_speech_to_text` and `create_text_to_speech`
+  in place of `AIFactory.create_llm`, `create_stt` and `create_tts`.
+- Reading `Message.function_call` now warns. Use `Message.tool_calls`.
+- Replace provider `.models` with `AIFactory.get_provider_models` where supported.
+- Pass `api_key` and `base_url` to `create_text_to_speech` through `config`.
+- Replace `OpenAICompatibleProfile(default_model=...)` with `default_models`.
+- Replace `DeepSeekLanguageModel` and `XAILanguageModel` with `AIFactory.create_language`.
+
+### Removed
+
+- **CI: `claude.yml` workflow** removed. The workflow that answered `@claude`
+  mentions in issues and PRs is deleted, and reviews on fork PRs no longer
+  queue a `Claude Code` run for approval. `cubic-dev-ai` covers automated PR
+  review since #138. (#452)
+
+### Documentation
+
+- **Provider matrices match the factory registry.** The matrices in `README.md`
+  and `docs/providers/README.md` listed Mistral, xAI, Deepgram, Google and
+  OpenRouter capabilities as missing and left out some providers. Novita and
+  oMLX now have their own pages, every provider page is linked, and
+  `.env.example` and the configuration guide cover the providers they lacked.
+  (#391)
+- **Examples match the API.** Embedding, speech-to-text and text-to-speech
+  examples now use the values the methods return (`List[List[float]]`,
+  `TranscriptionResponse`, `AudioResponse`), and direct instantiation examples
+  import the `stt` and `tts` classes that exist. Subtitle output (`srt`, `vtt`)
+  and `together` model discovery are no longer documented, since neither works.
+  LLM defaults and timeout validation are corrected too. (#390)
+- **Speech speed and format are shown where they work.** The text-to-speech
+  examples now pass `speed` and `response_format` to `generate_speech()`;
+  OpenAI, Azure and OpenAI-compatible providers ignore them in `config`. The
+  Jina page no longer shows `to_langchain()` on embeddings, which does not
+  exist. (#393)
+- **Shorter contributor guides.** `AGENTS.md`, `ARCHITECTURE.md` and
+  `CONTRIBUTING.md` are rewritten to match the code and the active decisions,
+  and replace the guides that were under `src/`. `REVIEW.md` says what blocks a
+  merge, and `decisions/INDEX.md` lists the decisions. (#392, #393)
 
 ## [2.28.0] - 2026-10-03
 
@@ -761,7 +1186,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Ollama Embeddings API** - Updated to use newer `/api/embed` endpoint for compatibility with recent Ollama versions (#37)
 
-## [2.9.1] - 2025-11-27
+## [2.9.1] - 2025-11-11
 
 ### Added
 
@@ -849,199 +1274,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Emits `DeprecationWarning` with migration guidance
   - Use `AIFactory.get_provider_models()` instead
 
-### Migration Guide - Static Model Discovery
-
-#### Why This Change?
-
-The new static discovery approach provides several benefits:
-1. **No Instance Creation Required** - List models without creating provider instances
-2. **Performance** - Cached results (1 hour TTL) reduce unnecessary API calls
-3. **Consistency** - Unified interface across all providers
-4. **Flexibility** - Pass configuration parameters as needed
-
-#### Quick Migration Examples
-
-**Before (Deprecated):**
-```python
-# ❌ Creating instance just to list models
-model = AIFactory.create_language("openai", "gpt-4", config={"api_key": "..."})
-available_models = model.models  # Deprecated
-```
-
-**After (Recommended):**
-```python
-# ✅ Static discovery without creating instances
-available_models = AIFactory.get_provider_models("openai", api_key="...")
-```
-
-#### Detailed Migration Examples
-
-**Basic Model Discovery:**
-```python
-# Before
-model = AIFactory.create_language(
-    "openai",
-    "gpt-4",
-    config={"api_key": "sk-..."}
-)
-models = model.models
-
-# After
-models = AIFactory.get_provider_models("openai", api_key="sk-...")
-```
-
-**Listing Embedding Models:**
-```python
-# Before
-embedder = AIFactory.create_embedding(
-    "openai",
-    "text-embedding-3-small",
-    config={"api_key": "sk-..."}
-)
-embedding_models = embedder.models
-
-# After
-embedding_models = AIFactory.get_provider_models(
-    "openai",
-    api_key="sk-...",
-    model_type="embedding"
-)
-```
-
-**Provider-Specific Classes:**
-```python
-# Before
-from esperanto.providers.llm.anthropic import AnthropicLanguageModel
-
-model = AnthropicLanguageModel(api_key="sk-ant-...")
-claude_models = model.models
-
-# After
-from esperanto import AIFactory
-
-claude_models = AIFactory.get_provider_models("anthropic")
-```
-
-**Type Filtering (OpenAI):**
-```python
-# Before
-model = OpenAILanguageModel(api_key="sk-...")
-all_models = model.models
-language_models = [m for m in all_models if m.id.startswith("gpt")]
-
-# After
-language_models = AIFactory.get_provider_models(
-    "openai",
-    api_key="sk-...",
-    model_type="language"  # or 'embedding', 'speech_to_text', 'text_to_speech'
-)
-```
-
-#### Timeline
-
-- **Version 2.8.0** (Current) - `.models` property deprecated, warnings emitted
-- **Version 3.0.0** (Future) - `.models` property will be removed
-
-#### Suppressing Warnings (Temporary)
-
-If you need time to migrate but want to suppress warnings temporarily:
-
-```python
-import warnings
-
-# Suppress only Esperanto deprecation warnings
-warnings.filterwarnings('ignore', category=DeprecationWarning, module='esperanto')
-```
-
-**Note**: Suppressing warnings is not a long-term solution. Plan to migrate your code before version 3.0.0.
-
-#### Provider-Specific Notes
-
-**OpenAI:**
-- Supports `model_type` parameter for filtering
-- Requires API key (or `OPENAI_API_KEY` environment variable)
-- Results are cached for 1 hour
-
-**Anthropic:**
-- Returns hardcoded list of Claude models
-- No API key required for discovery
-- Includes context window information
-
-**Google/Gemini:**
-- Fetches models via API
-- Requires API key (or `GOOGLE_API_KEY`/`GEMINI_API_KEY` environment variable)
-- Results are cached for 1 hour
-
-**OpenAI-Compatible:**
-- Fetches models from any OpenAI-compatible endpoint
-- Requires `base_url` parameter (e.g., `http://localhost:1234/v1` for LM Studio)
-- Optional `api_key` if the endpoint requires authentication
-- Supports type filtering
-- Results are cached for 1 hour
-- Example:
-  ```python
-  models = AIFactory.get_provider_models(
-      "openai-compatible",
-      base_url="http://localhost:1234/v1"
-  )
-  ```
-
-**Ollama:**
-- Lists locally available models
-- Requires Ollama to be running locally
-- Default base URL: `http://localhost:11434`
-
-**Transformers:**
-- Currently returns empty list (local models are not auto-discovered)
-- You need to specify model names explicitly when creating instances
-
-**Azure:**
-- Returns empty list (Azure uses deployments, not discoverable models)
-- You need to specify your deployment names explicitly
-
-#### API Reference
-
-**New Method:**
-```python
-AIFactory.get_provider_models(
-    provider: str,                    # Provider name (e.g., "openai", "anthropic")
-    model_type: Optional[str] = None, # Filter by type (OpenAI only)
-    **config                          # Provider-specific configuration (api_key, base_url, etc.)
-) -> List[Model]
-```
-
-**Model Object:**
-```python
-@dataclass(frozen=True)
-class Model:
-    id: str                           # Model identifier (e.g., "gpt-4")
-    owned_by: str                     # Owner organization (e.g., "openai")
-    context_window: Optional[int]     # Max context size in tokens
-    type: Optional[str] = None        # Model type (optional)
-```
-
-#### Migration Checklist
-
-- [ ] Replace all uses of `.models` with `AIFactory.get_provider_models()`
-- [ ] Update API key passing from instance creation to discovery method
-- [ ] Add `model_type` parameter where needed (OpenAI)
-- [ ] Test that model discovery works with your provider configuration
-- [ ] Remove any manual filtering code (use `model_type` instead)
-- [ ] Update documentation/comments in your codebase
-- [ ] Verify no deprecation warnings are emitted
-
-#### Code Search Tips
-
-To find all uses of the deprecated API in your codebase:
-
-```bash
-# Search for .models property access
-grep -r "\.models" --include="*.py" .
-
-# Search for specific providers
-grep -r "LanguageModel.*\.models" --include="*.py" .
-grep -r "EmbeddingModel.*\.models" --include="*.py" .
-```
+See the [3.0 migration guide](docs/migrating-to-3.0.md#model-discovery) for the replacement.
 
 ### Internal Changes
 
@@ -1057,3 +1290,38 @@ grep -r "EmbeddingModel.*\.models" --include="*.py" .
 ---
 
 **For older versions, see Git history.**
+
+[Unreleased]: https://github.com/lfnovo/esperanto/compare/v2.28.0...HEAD
+[2.28.0]: https://github.com/lfnovo/esperanto/compare/v2.27.0...v2.28.0
+[2.27.0]: https://github.com/lfnovo/esperanto/compare/v2.26.0...v2.27.0
+[2.26.0]: https://github.com/lfnovo/esperanto/compare/v2.25.1...v2.26.0
+[2.25.1]: https://github.com/lfnovo/esperanto/compare/v2.25.0...v2.25.1
+[2.25.0]: https://github.com/lfnovo/esperanto/compare/v2.24.0...v2.25.0
+[2.24.0]: https://github.com/lfnovo/esperanto/compare/v2.23.0...v2.24.0
+[2.23.0]: https://github.com/lfnovo/esperanto/compare/v2.22.0...v2.23.0
+[2.22.0]: https://github.com/lfnovo/esperanto/compare/v2.21.0...v2.22.0
+[2.21.0]: https://github.com/lfnovo/esperanto/compare/v2.20.1...v2.21.0
+[2.20.1]: https://github.com/lfnovo/esperanto/compare/v2.20.0...v2.20.1
+[2.20.0]: https://github.com/lfnovo/esperanto/compare/v2.19.7...v2.20.0
+[2.19.7]: https://github.com/lfnovo/esperanto/compare/v2.19.6...v2.19.7
+[2.19.6]: https://github.com/lfnovo/esperanto/compare/v2.19.5...v2.19.6
+[2.19.5]: https://github.com/lfnovo/esperanto/compare/v2.19.4...v2.19.5
+[2.19.4]: https://github.com/lfnovo/esperanto/compare/v2.19.3...v2.19.4
+[2.19.2]: https://github.com/lfnovo/esperanto/compare/v2.19.1...v2.19.2
+[2.19.1]: https://github.com/lfnovo/esperanto/compare/v2.19.0...v2.19.1
+[2.19.0]: https://github.com/lfnovo/esperanto/compare/v2.18.0...v2.19.0
+[2.17.2]: https://github.com/lfnovo/esperanto/compare/v2.17.1...v2.17.2
+[2.17.1]: https://github.com/lfnovo/esperanto/compare/v2.17.0...v2.17.1
+[2.17.0]: https://github.com/lfnovo/esperanto/compare/v2.16.0...v2.17.0
+[2.16.0]: https://github.com/lfnovo/esperanto/compare/v2.15.0...v2.16.0
+[2.15.0]: https://github.com/lfnovo/esperanto/compare/v2.14.0...v2.15.0
+[2.14.1]: https://github.com/lfnovo/esperanto/compare/v2.14.0...1b0efca7615b118067abfc9eaa3b556cf636497a
+[2.14.0]: https://github.com/lfnovo/esperanto/compare/v2.13.0...v2.14.0
+[2.13.0]: https://github.com/lfnovo/esperanto/compare/v2.12.1...v2.13.0
+[2.12.1]: https://github.com/lfnovo/esperanto/compare/v2.12.0...v2.12.1
+[2.12.0]: https://github.com/lfnovo/esperanto/compare/v2.11.0...v2.12.0
+[2.11.0]: https://github.com/lfnovo/esperanto/compare/v2.10.0...v2.11.0
+[2.10.0]: https://github.com/lfnovo/esperanto/compare/v2.9.2...v2.10.0
+[2.9.2]: https://github.com/lfnovo/esperanto/compare/v2.9.1...v2.9.2
+[2.9.1]: https://github.com/lfnovo/esperanto/compare/v2.9.0...v2.9.1
+[2.8.0]: https://github.com/lfnovo/esperanto/compare/v2.7.1...v2.8.0

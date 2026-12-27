@@ -4,12 +4,11 @@ import os
 from dataclasses import dataclass
 from typing import Any, BinaryIO, Dict, List, Optional, Union
 
-import httpx
-
 from esperanto.common_types import TranscriptionResponse
 from esperanto.providers.stt.base import (
     Model,
     SpeechToTextModel,
+    _audio_filename,
     _guess_audio_content_type,
 )
 
@@ -17,6 +16,8 @@ from esperanto.providers.stt.base import (
 @dataclass
 class ElevenLabsSpeechToTextModel(SpeechToTextModel):
     """ElevenLabs speech-to-text model implementation."""
+
+    _ERROR_PREFIX = "ElevenLabs API error"
 
     def __post_init__(self):
         """Initialize HTTP clients."""
@@ -39,16 +40,6 @@ class ElevenLabsSpeechToTextModel(SpeechToTextModel):
         return {
             "xi-api-key": self.api_key or "",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("detail", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"ElevenLabs API error: {error_message}")
 
     def _get_default_model(self) -> str:
         """Get the default model name."""
@@ -87,9 +78,10 @@ class ElevenLabsSpeechToTextModel(SpeechToTextModel):
             "model_id": self.get_model_name(),
         }
 
-        # ElevenLabs STT doesn't support language or prompt parameters
-        # according to their API docs, so we'll ignore them for now
-        
+        if language:
+            kwargs["language_code"] = language
+
+        # Leave prompt unsent because ElevenLabs keyterms require a list.
         return kwargs
 
     def transcribe(
@@ -102,10 +94,11 @@ class ElevenLabsSpeechToTextModel(SpeechToTextModel):
         kwargs = self._get_api_kwargs(language, prompt)
 
         # Handle file input
+        filename = _audio_filename(audio_file)
         if isinstance(audio_file, str):
             # For file path, open and send as multipart form data
             with open(audio_file, "rb") as f:
-                files: Dict[str, Any] = {"file": (audio_file, f, _guess_audio_content_type(audio_file))}
+                files: Dict[str, Any] = {"file": (filename, f, _guess_audio_content_type(filename))}
                 response = self.client.post(
                     f"{self.base_url}/speech-to-text",
                     headers=self._get_headers(),
@@ -114,7 +107,6 @@ class ElevenLabsSpeechToTextModel(SpeechToTextModel):
                 )
         else:
             # For BinaryIO, send the file object directly
-            filename = getattr(audio_file, 'name', 'audio.mp3')
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = self.client.post(
                 f"{self.base_url}/speech-to-text",
@@ -128,7 +120,7 @@ class ElevenLabsSpeechToTextModel(SpeechToTextModel):
 
         return TranscriptionResponse(
             text=response_data["text"],
-            language=language,  # ElevenLabs doesn't return detected language
+            language=response_data.get("language_code") or language,
             model=self.get_model_name(),
             provider=self.provider,
         )
@@ -143,10 +135,11 @@ class ElevenLabsSpeechToTextModel(SpeechToTextModel):
         kwargs = self._get_api_kwargs(language, prompt)
 
         # Handle file input
+        filename = _audio_filename(audio_file)
         if isinstance(audio_file, str):
             # For file path, open and send as multipart form data
             with open(audio_file, "rb") as f:
-                files: Dict[str, Any] = {"file": (audio_file, f, _guess_audio_content_type(audio_file))}
+                files: Dict[str, Any] = {"file": (filename, f, _guess_audio_content_type(filename))}
                 response = await self.async_client.post(
                     f"{self.base_url}/speech-to-text",
                     headers=self._get_headers(),
@@ -155,7 +148,6 @@ class ElevenLabsSpeechToTextModel(SpeechToTextModel):
                 )
         else:
             # For BinaryIO, send the file object directly
-            filename = getattr(audio_file, 'name', 'audio.mp3')
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = await self.async_client.post(
                 f"{self.base_url}/speech-to-text",
@@ -169,7 +161,7 @@ class ElevenLabsSpeechToTextModel(SpeechToTextModel):
 
         return TranscriptionResponse(
             text=response_data["text"],
-            language=language,  # ElevenLabs doesn't return detected language
+            language=response_data.get("language_code") or language,
             model=self.get_model_name(),
             provider=self.provider,
         )

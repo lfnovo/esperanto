@@ -21,19 +21,21 @@ Vertex AI is Google Cloud's enterprise AI platform, providing access to Gemini m
 ### Account Requirements
 - Google Cloud account with billing enabled
 - Vertex AI API enabled in your project
-- Service account with appropriate permissions
+- Service account with appropriate permissions, or access to Application
+  Default Credentials (ADC) or the `gcloud` CLI
 
 ### Getting Started
 1. Create a Google Cloud Project at https://console.cloud.google.com
 2. Enable the Vertex AI API
 3. Create a service account with Vertex AI User role
-4. Download the service account key JSON file
+4. Download the service account key JSON file, or authenticate with
+   `gcloud auth application-default login`
 5. Note your project ID and preferred location (region)
 
 ## Environment Variables
 
 ```bash
-# Google Application Credentials (required)
+# Optional: use a service-account key or another ADC source
 GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account-key.json"
 
 # Vertex AI project configuration (required)
@@ -44,6 +46,27 @@ VERTEX_LOCATION="us-east5"  # or us-central1, europe-west1, etc.
 **Variable Priority:**
 1. Direct parameters in config dictionary
 2. Environment variables (`GOOGLE_APPLICATION_CREDENTIALS`, `VERTEX_PROJECT`, `VERTEX_LOCATION`)
+3. Application Default Credentials, then the `gcloud` CLI as a last resort
+
+**Endpoint by location:** language and embedding models pick the host
+[Google documents](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations)
+for the location, and `to_langchain()` sends requests to the same URL:
+
+| `vertex_location` or `VERTEX_LOCATION` | Endpoint |
+|---|---|
+| A region, such as `us-central1` (the default) | `https://us-central1-aiplatform.googleapis.com/v1` |
+| `global` | `https://aiplatform.googleapis.com/v1` |
+| `us` or `eu` (multi-region) | `https://aiplatform.us.rep.googleapis.com/v1`, `https://aiplatform.eu.rep.googleapis.com/v1` |
+
+Set `base_url` to use a proxy or gateway instead. It replaces the whole endpoint,
+version included; `projects/.../locations/...` is still appended. Not every model
+is available in every location.
+
+When `google-auth` is installed, an invalid `GOOGLE_APPLICATION_CREDENTIALS`
+setting raises an ADC error. Correct the file path or its contents to keep using
+those credentials. To use the default ADC search instead, unset the variable;
+if ADC fails, Esperanto warns and tries the `gcloud` CLI. Without `google-auth`,
+Esperanto skips ADC and tries `gcloud` even when the variable is set.
 
 ## Quick Start
 
@@ -67,14 +90,14 @@ speaker = AIFactory.create_text_to_speech("vertex", "default")
 ```python
 from esperanto.providers.llm.vertex import VertexLanguageModel
 from esperanto.providers.embedding.vertex import VertexEmbeddingModel
-from esperanto.providers.text_to_speech.vertex import VertexTextToSpeech
+from esperanto.providers.tts.vertex import VertexTextToSpeechModel
 
 # Language model
 llm = VertexLanguageModel(
     model_name="gemini-1.5-pro",
     config={
-        "project": "your-project-id",
-        "location": "us-east5",
+        "vertex_project": "your-project-id",
+        "vertex_location": "us-east5",
         "credentials_file": "/path/to/service-account-key.json"
     }
 )
@@ -82,25 +105,30 @@ llm = VertexLanguageModel(
 # Embedding model
 embedder = VertexEmbeddingModel(
     model_name="text-embedding-004",
-    config={
-        "project": "your-project-id",
-        "location": "us-east5"
-    }
+    vertex_project="your-project-id",
+    vertex_location="us-east5"
 )
 
-# Text-to-speech
-tts = VertexTextToSpeech(
+# Text-to-speech (without vertex_project, the project is read from the environment)
+tts = VertexTextToSpeechModel(
     model_name="default",
-    config={
-        "project": "your-project-id",
-        "location": "us-east5"
-    }
+    vertex_project="your-project-id"
 )
 ```
 
 ## Capabilities
 
 ### Language Models (LLM)
+
+Gemini accepts `system`, `user`, `assistant` and `tool` roles. Other roles
+raise `ValueError`. Multiple system instructions are joined in order with a
+blank line. Keep the assistant tool calls in history and pass their IDs as
+`tool_call_id` so Esperanto can match each result to the correct function.
+
+A safety stop returns `finish_reason="content_filter"`, including a final
+chunk without text. If Gemini blocks the prompt before generating a candidate,
+the call raises `RuntimeError` with the block reason. For streams, handle this
+error while iterating.
 
 **Available Models:**
 - **gemini-2.5-flash** - Latest, fast and capable model
@@ -121,8 +149,8 @@ model = AIFactory.create_language(
         "top_p": 0.9,                 # Nucleus sampling
         "streaming": True,            # Enable streaming
         "structured": {"type": "json"}, # JSON mode
-        "project": "your-project-id",
-        "location": "us-east5"
+        "vertex_project": "your-project-id",
+        "vertex_location": "us-east5"
     }
 )
 ```
@@ -224,8 +252,6 @@ model = AIFactory.create_embedding(
     "vertex",
     "text-embedding-004",
     config={
-        "project": "your-project-id",
-        "location": "us-east5",
         "timeout": 60.0
     }
 )
@@ -244,8 +270,24 @@ texts = ["Cloud computing is scalable", "Enterprise AI solutions"]
 response = model.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
+```
+
+**Example - Task Type and Dimensions:**
+
+```python
+from esperanto.factory import AIFactory
+from esperanto.common_types.task_type import EmbeddingTaskType
+
+model = AIFactory.create_embedding(
+    "vertex",
+    "text-embedding-004",
+    config={
+        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,
+        "output_dimensions": 256,
+    }
+)
 ```
 
 **Example - Multilingual Embeddings:**
@@ -262,7 +304,7 @@ texts = [
 ]
 
 response = model.embed(texts)
-print(f"Generated {len(response.data)} multilingual embeddings")
+print(f"Generated {len(response)} multilingual embeddings")
 ```
 
 **Example - Batch Processing:**
@@ -276,7 +318,7 @@ documents = [f"Document {i} content..." for i in range(1000)]
 
 # Process in batches (Vertex handles batching automatically)
 response = model.embed(documents)
-print(f"Processed {len(response.data)} document embeddings")
+print(f"Processed {len(response)} document embeddings")
 ```
 
 ### Text-to-Speech
@@ -290,8 +332,6 @@ speaker = AIFactory.create_text_to_speech(
     "vertex",
     "default",
     config={
-        "project": "your-project-id",
-        "location": "us-east5",
         "timeout": 300.0  # 5 minutes timeout
     }
 )
@@ -413,8 +453,8 @@ model = AIFactory.create_language(
     "vertex",
     "gemini-1.5-pro",
     config={
-        "project": "production-project",
-        "location": "us-central1",
+        "vertex_project": "production-project",
+        "vertex_location": "us-central1",
         "credentials_file": "/secure/path/service-account.json"
     }
 )
@@ -433,8 +473,8 @@ eu_model = AIFactory.create_language(
     "vertex",
     "gemini-1.5-pro",
     config={
-        "project": "eu-project",
-        "location": "europe-west1"  # Data stays in EU
+        "vertex_project": "eu-project",
+        "vertex_location": "europe-west1"  # Data stays in EU
     }
 )
 
@@ -443,8 +483,8 @@ us_model = AIFactory.create_language(
     "vertex",
     "gemini-2.5-flash",
     config={
-        "project": "us-project",
-        "location": "us-central1"  # US region
+        "vertex_project": "us-project",
+        "vertex_location": "us-central1"  # US region
     }
 )
 ```
@@ -510,7 +550,9 @@ When `structured` is set, `to_langchain()` forwards Gemini-native structured par
 ```
 Error: Could not load credentials
 ```
-**Solution:** Verify `GOOGLE_APPLICATION_CREDENTIALS` points to a valid service account JSON file.
+**Solution:** Install `google-auth` to use ADC. If `google.auth.default()` fails with `GOOGLE_APPLICATION_CREDENTIALS` set, correct the credential configuration. With the variable unset, Esperanto warns and tries `gcloud auth application-default print-access-token`, preserving the ADC error if that also fails. Without `google-auth`, Esperanto tries the CLI directly. Use `credentials_file` / `credentials_path` for an explicit service-account key.
+
+Async Vertex calls refresh credentials outside the event loop. Concurrent calls on the same model share one refresh, so an expired token does not serialize unrelated application tasks or trigger duplicate refreshes.
 
 **Permission Error:**
 ```
@@ -631,8 +673,8 @@ eu_llm = AIFactory.create_language(
     "vertex",
     "gemini-1.5-pro",
     config={
-        "project": "eu-compliant-project",
-        "location": "europe-west1"  # Data stays in EU
+        "vertex_project": "eu-compliant-project",
+        "vertex_location": "europe-west1"  # Data stays in EU
     }
 )
 

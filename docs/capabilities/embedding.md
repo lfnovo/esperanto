@@ -47,8 +47,7 @@ texts = [
     "Deep learning uses neural networks"
 ]
 
-response = embedder.embed(texts)
-vectors = [item.embedding for item in response.data]
+vectors = embedder.embed(texts)
 ```
 
 #### `aembed(texts)`
@@ -56,8 +55,7 @@ vectors = [item.embedding for item in response.data]
 Asynchronous embedding generation (identical interface to `embed`).
 
 ```python
-response = await embedder.aembed(texts)
-vectors = [item.embedding for item in response.data]
+vectors = await embedder.aembed(texts)
 ```
 
 ## Parameters
@@ -66,7 +64,7 @@ vectors = [item.embedding for item in response.data]
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `timeout` | float | 60.0 | Request timeout in seconds |
+| `timeout` | float | 60.0 (`openai-compatible`: 120.0) | Request timeout in seconds |
 | `embed_batch_size` | int | Provider maximum | Texts to send per API request. Clamped to the provider's ceiling; values ≤ 0 raise `ValueError`. See [Automatic Batching](#automatic-batching). |
 
 ### Automatic Batching
@@ -83,6 +81,12 @@ under a token budget). `N` is clamped to the provider maximum — you can never
 exceed the API's hard limit — and `N <= 0` raises `ValueError`. Local providers
 with no cap (Ollama) send everything in one request unless you set a size.
 
+An [OpenAI-compatible profile](../providers/openai-compatible.md#multi-modality-profiles)
+can declare `max_embed_batch_size=32` (or another positive integer) for an
+endpoint with a smaller limit. Without this field the adapter keeps its
+2048-text ceiling. `embed_batch_size` can still lower the effective batch size,
+but cannot exceed the profile's ceiling.
+
 ### Input Format
 
 ```python
@@ -95,26 +99,22 @@ text = "Single text to embed"
 
 ## Response Structure
 
-All embedding providers return standardized `EmbeddingResponse` objects:
+Both `embed()` and `aembed()` return a list of vectors (`List[List[float]]`).
 
 ```python
-response = embedder.embed(texts)
-
-# Access embeddings
-response.data[0].embedding    # Vector for first text (list of floats)
-response.data[0].index         # Index of the text (0)
-
-# Metadata
-response.model                 # Model name used
-response.usage.total_tokens    # Total tokens processed
-
-# Get all vectors
-vectors = [item.embedding for item in response.data]
+vectors = embedder.embed(["First text", "Second text"])
+first_vector = vectors[0]
 ```
+
+OpenAI, OpenAI-compatible, Azure, Jina, Mistral, OpenRouter and Voyage must
+return one row per input in each batch. Esperanto uses the rows' zero-based
+`index` fields to restore input order. If all rows omit `index`, it keeps
+the response order. A wrong row count or missing, duplicate, non-integer or
+out-of-range indices in an indexed batch raise `RuntimeError`.
 
 ## Task-Aware Embeddings
 
-Esperanto supports task-specific optimization across all embedding providers. Providers either support this natively or emulate it through intelligent text processing.
+Esperanto supports task-specific optimization through one setting. Some providers support it natively, and Transformers emulates it. The others ignore it.
 
 ### Available Task Types
 
@@ -154,9 +154,10 @@ query_vector = embedder.embed(
 
 | Feature | Native Support | Emulated Support |
 |---------|---------------|------------------|
-| Task Types | Jina, Google | OpenAI, Transformers, Others |
-| Late Chunking | Jina | - |
-| Output Dimensions | Jina, OpenAI | - |
+| Task Types | Jina, Google, Vertex, Voyage, Cohere | Transformers |
+| Late Chunking | Jina | Transformers |
+| Truncate at Max Length | Jina | Transformers |
+| Output Dimensions | All API providers (the model must support it) | Transformers |
 
 → **See [Task-Aware Embeddings Guide](../advanced/task-aware-embeddings.md)** for detailed information.
 
@@ -174,7 +175,7 @@ embedder = AIFactory.create_embedding(
 )
 ```
 
-**Supported**: Jina, OpenAI (some models)
+**Supported**: API providers forward this setting, and the model must support custom dimensions. Transformers reduces or pads the vectors locally.
 
 ### Late Chunking
 
@@ -188,7 +189,31 @@ embedder = AIFactory.create_embedding(
 )
 ```
 
-**Supported**: Jina (native), potentially others via provider-specific APIs
+Jina handles late chunking natively. With `late_chunking=True`, Transformers
+splits each text locally and averages its chunk vectors, returning one vector
+per input in the original order. An inconsistent vector count raises
+`RuntimeError`.
+
+If you previously embedded multiple texts at a time with Transformers and
+late chunking enabled, earlier versions could mix chunks across documents.
+[Check existing indexes and re-embed affected documents](../providers/transformers.md#late-chunking)
+using the original texts, model and settings.
+
+With Jina and Transformers, `late_chunking` and `truncate_at_max_length` can also
+be given in one call, where they win over `config`:
+
+```python
+vectors = embedder.embed(texts, late_chunking=False)
+```
+
+### Unsupported Options
+
+Only Jina and Transformers support `late_chunking` and
+`truncate_at_max_length`. With any other provider, turning one on emits a
+`UserWarning` that names the provider and the option, because the vectors may be
+computed without it. `False` emits nothing. `None` means "not given": in a call,
+the value in `config` still applies. Esperanto 3.0 will raise an error instead,
+so remove the option or switch provider.
 
 ## Provider Selection
 
@@ -200,7 +225,7 @@ embedder = AIFactory.create_embedding(
 - **Jina**: Advanced features (task types, late chunking, dimensions control)
 - **Google**: Native task type support, competitive pricing
 - **Voyage**: Specialized for retrieval, strong performance
-- **Transformers**: Local deployment, privacy-focused, no API costs
+- **Transformers** supports local embedding and late chunking without API calls.
 - **Azure**: Enterprise compliance, private deployment
 - **Ollama**: Local models, simple setup
 
@@ -218,8 +243,7 @@ texts = [
     "Machine learning models process data"
 ]
 
-response = embedder.embed(texts)
-vectors = [item.embedding for item in response.data]
+vectors = embedder.embed(texts)
 
 print(f"Generated {len(vectors)} vectors")
 print(f"Vector dimension: {len(vectors[0])}")
@@ -268,8 +292,7 @@ embedder = AIFactory.create_embedding(
 large_corpus = [...]  # Many documents
 
 # Process asynchronously
-response = await embedder.aembed(large_corpus)
-vectors = [item.embedding for item in response.data]
+vectors = await embedder.aembed(large_corpus)
 ```
 
 ### Dimensionality Control
@@ -291,8 +314,8 @@ text = ["Sample text for embedding"]
 full_vector = embedder_full.embed(text)
 small_vector = embedder_small.embed(text)
 
-print(f"Full: {len(full_vector.data[0].embedding)} dims")
-print(f"Small: {len(small_vector.data[0].embedding)} dims")
+print(f"Full: {len(full_vector[0])} dims")
+print(f"Small: {len(small_vector[0])} dims")
 ```
 
 ## Similarity Computation
@@ -312,8 +335,8 @@ embedder = AIFactory.create_embedding("openai", "text-embedding-3-small")
 texts = ["AI and machine learning", "Artificial intelligence research"]
 response = embedder.embed(texts)
 
-vec1 = response.data[0].embedding
-vec2 = response.data[1].embedding
+vec1 = response[0]
+vec2 = response[1]
 
 similarity = cosine_similarity(vec1, vec2)
 print(f"Similarity: {similarity:.4f}")

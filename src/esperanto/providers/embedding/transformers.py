@@ -3,7 +3,6 @@
 import asyncio
 import functools
 import logging
-import os
 import re
 from dataclasses import dataclass
 from typing import List, Literal, Optional
@@ -17,6 +16,9 @@ from esperanto.providers.embedding.base import EmbeddingModel, Model
 
 # Optional dependencies for advanced features
 try:
+    # SentenceTransformer is imported only to check availability: if either package is
+    # missing, dimension reduction truncates instead of using PCA. Dropping this import
+    # would change vectors for some installs.
     from sentence_transformers import SentenceTransformer
     from sklearn.decomposition import PCA  # type: ignore[import-untyped]
     ADVANCED_FEATURES_AVAILABLE = True
@@ -39,7 +41,7 @@ class PoolingConfig:
 class TransformersEmbeddingModel(EmbeddingModel):
     """Transformers embedding model implementation with advanced local emulation features.
     
-    Supports task-specific optimization, semantic late chunking, and output dimension control
+    Supports task-specific optimization, late chunking, and output dimension control
     through local emulation techniques, providing privacy-first alternatives to cloud-based
     advanced embedding features.
     """
@@ -68,9 +70,8 @@ class TransformersEmbeddingModel(EmbeddingModel):
         """
         super().__init__(model_name=model_name, **kwargs)
 
-        # Set cache directory if provided
-        if model_cache_dir:
-            os.environ["TRANSFORMERS_CACHE"] = model_cache_dir
+        # Passed to the loaders; None keeps the Hugging Face default cache.
+        self.model_cache_dir = model_cache_dir or self._config.get("model_cache_dir")
 
         # Configure device
         config_device = kwargs.get("config", {}).get("device", device)
@@ -90,7 +91,6 @@ class TransformersEmbeddingModel(EmbeddingModel):
 
         # Initialize advanced features state
         self._pca_model = None
-        self._chunker = None
         
         # Initialize model and tokenizer
         self._initialize_model(quantize)
@@ -98,7 +98,7 @@ class TransformersEmbeddingModel(EmbeddingModel):
         # Configure max chunk size based on model (always do this)
         self._configure_model_specific_settings()
         
-        # Initialize advanced features if available
+        # Warn about missing dependencies for advanced features
         self._initialize_advanced_features()
         
         # Track if resources are cleaned up
@@ -109,7 +109,9 @@ class TransformersEmbeddingModel(EmbeddingModel):
         model_name = self.get_model_name()
 
         # Load tokenizer
-        self.tokenizer = AutoTokenizer.from_pretrained(model_name)
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            model_name, cache_dir=self.model_cache_dir
+        )
 
         # Configure quantization if requested
         if quantize:
@@ -128,11 +130,14 @@ class TransformersEmbeddingModel(EmbeddingModel):
             )
             self.model = AutoModel.from_pretrained(
                 model_name,
+                cache_dir=self.model_cache_dir,
                 device_map="auto" if self.device == "cuda" else None,
                 quantization_config=bnb_config,
             )
         else:
-            self.model = AutoModel.from_pretrained(model_name)
+            self.model = AutoModel.from_pretrained(
+                model_name, cache_dir=self.model_cache_dir
+            )
             self.model.to(self.device)
 
         self.model.eval()
@@ -156,13 +161,6 @@ class TransformersEmbeddingModel(EmbeddingModel):
             if hasattr(self, 'tokenizer'):
                 del self.tokenizer
                 self.tokenizer = None
-                
-            # Clean up chunker if exists
-            if hasattr(self, '_chunker') and self._chunker is not None:
-                if hasattr(self._chunker, 'to'):
-                    self._chunker.cpu()
-                del self._chunker
-                self._chunker = None
                 
             # Clean up PCA model
             if hasattr(self, '_pca_model') and self._pca_model is not None:
@@ -199,33 +197,14 @@ class TransformersEmbeddingModel(EmbeddingModel):
             self._max_chunk_tokens = 512  # Default/BERT-like models
 
     def _initialize_advanced_features(self):
-        """Initialize advanced features if dependencies are available."""
-        if not ADVANCED_FEATURES_AVAILABLE:
-            if any([self.task_type, self.late_chunking, self.output_dimensions]):
-                logger.warning(
-                    "Advanced features requested but dependencies not available. "
-                    "Install with: pip install esperanto[transformers]"
-                )
-            return
-
-        # Initialize semantic chunker for late chunking
-        if self.late_chunking:
-            self._initialize_chunker()
-
-    def _initialize_chunker(self):
-        """Initialize semantic chunker for intelligent text segmentation."""
-        if not ADVANCED_FEATURES_AVAILABLE or not self.late_chunking:
-            return
-
-        try:
-            # Use a lightweight sentence transformer for chunking
-            # This is separate from the main model for semantic boundaries
-            self._chunker = SentenceTransformer('all-MiniLM-L6-v2')
-            self._chunker.to(self.device)
-            logger.info("Initialized semantic chunker for late chunking")
-        except Exception as e:
-            logger.warning(f"Failed to initialize semantic chunker: {e}")
-            self._chunker = None
+        """Warn if output_dimensions is set without the packages PCA reduction needs."""
+        if not ADVANCED_FEATURES_AVAILABLE and self.output_dimensions is not None:
+            logger.warning(
+                "output_dimensions requested but PCA dependencies not available. "
+                "If the model's vectors are longer than output_dimensions, they will "
+                "be truncated instead of reduced with PCA. "
+                "Install with: pip install esperanto[transformers]"
+            )
 
     def _apply_task_optimization(self, texts: List[str]) -> List[str]:
         """Apply advanced task-specific optimization with sophisticated prefixes.
@@ -261,26 +240,18 @@ class TransformersEmbeddingModel(EmbeddingModel):
         return texts
 
     def _apply_late_chunking(self, texts: List[str], max_chunk_size: int = 8192) -> List[str]:
-        """Apply semantic late chunking with intelligent text segmentation.
+        """Split texts that exceed the token limit into chunks of whole sentences.
 
-        Uses sentence-transformers for semantic boundary detection and creates
-        chunks that respect both semantic coherence and token limits.
+        The caller decides whether late chunking is on: the option may come from
+        the call, not only from the config.
 
         Args:
             texts: List of texts to chunk.
-            max_chunk_size: Maximum tokens per chunk (uses provider default when not set).
+            max_chunk_size: Ignored; the limit is the model's `_max_chunk_tokens`.
 
         Returns:
-            List of semantically chunked texts.
+            List of chunked texts.
         """
-        if not self.late_chunking:
-            return texts
-
-        if not ADVANCED_FEATURES_AVAILABLE:
-            # Fallback to base class simple chunking
-            logger.debug("Using base class chunking (advanced features not available)")
-            return super()._apply_late_chunking(texts, max_chunk_size=self._max_chunk_tokens)
-
         chunked_texts = []
         for text in texts:
             chunks = self._semantic_chunk_text(text)
@@ -290,13 +261,13 @@ class TransformersEmbeddingModel(EmbeddingModel):
         return chunked_texts
 
     def _semantic_chunk_text(self, text: str) -> List[str]:
-        """Chunk text using semantic boundaries.
+        """Chunk text at sentence boundaries.
         
         Args:
             text: Text to chunk.
             
         Returns:
-            List of semantic chunks.
+            List of chunks.
         """
         # Estimate token count (rough approximation: 1 token ≈ 4 characters)
         estimated_tokens = len(text) // 4
@@ -310,12 +281,7 @@ class TransformersEmbeddingModel(EmbeddingModel):
         if not sentences:
             return [text]
 
-        # If we have a semantic chunker, use it for better boundaries
-        if self._chunker is not None:
-            return self._create_semantic_chunks(sentences)
-        else:
-            # Fallback to simple sentence-based chunking
-            return self._create_simple_chunks(sentences)
+        return self._create_simple_chunks(sentences)
 
     def _split_into_sentences(self, text: str) -> List[str]:
         """Split text into sentences using advanced regex patterns."""
@@ -326,51 +292,6 @@ class TransformersEmbeddingModel(EmbeddingModel):
         # Clean and filter sentences
         sentences = [s.strip() for s in sentences if s.strip()]
         return sentences
-
-    def _create_semantic_chunks(self, sentences: List[str]) -> List[str]:
-        """Create chunks using semantic similarity for better boundaries."""
-        if not sentences:
-            return []
-
-        try:
-            # Get embeddings for sentences to find semantic boundaries
-            assert self._chunker is not None
-            self._chunker.encode(sentences)
-
-            chunks = []
-            current_chunk: List[str] = []
-            current_tokens = 0
-            
-            for i, sentence in enumerate(sentences):
-                sentence_tokens = len(sentence) // 4  # Rough token estimate
-                
-                # Check if adding this sentence would exceed token limit
-                if current_tokens + sentence_tokens > self._max_chunk_tokens and current_chunk:
-                    # Find the best breaking point using semantic similarity
-                    if len(current_chunk) > 1:
-                        # For now, just break at the current point
-                        # Future enhancement: use embedding similarity to find better breaks
-                        chunks.append(" ".join(current_chunk))
-                        current_chunk = [sentence]
-                        current_tokens = sentence_tokens
-                    else:
-                        # Single long sentence, just add it
-                        chunks.append(" ".join(current_chunk))
-                        current_chunk = [sentence]
-                        current_tokens = sentence_tokens
-                else:
-                    current_chunk.append(sentence)
-                    current_tokens += sentence_tokens
-            
-            # Add the last chunk
-            if current_chunk:
-                chunks.append(" ".join(current_chunk))
-            
-            return chunks
-            
-        except Exception as e:
-            logger.warning(f"Semantic chunking failed, falling back to simple chunking: {e}")
-            return self._create_simple_chunks(sentences)
 
     def _create_simple_chunks(self, sentences: List[str]) -> List[str]:
         """Create chunks using simple token counting."""
@@ -491,7 +412,8 @@ class TransformersEmbeddingModel(EmbeddingModel):
         Args:
             texts: List of texts to create embeddings for
             batch_size: Batch size for processing
-            **kwargs: Additional arguments to pass to the model
+            **kwargs: ``late_chunking`` and ``truncate_at_max_length`` win over the
+                config; ``tokenizer_config`` is passed to the tokenizer
 
         Returns:
             List of embeddings, one for each input text
@@ -500,7 +422,9 @@ class TransformersEmbeddingModel(EmbeddingModel):
             raise ValueError("Texts cannot be empty")
 
         # Apply advanced preprocessing pipeline
-        processed_texts = self._preprocess_texts(texts)
+        processed_texts, counts = self._preprocess_texts(
+            texts, bool(self._resolve_option("late_chunking", kwargs))
+        )
 
         results = []
         for i in range(0, len(processed_texts), batch_size):
@@ -510,7 +434,7 @@ class TransformersEmbeddingModel(EmbeddingModel):
             max_length = self._max_chunk_tokens if hasattr(self, '_max_chunk_tokens') else 512
             tokenizer_config = {
                 "padding": True,
-                "truncation": self.truncate_at_max_length,
+                "truncation": self._resolve_option("truncate_at_max_length", kwargs),
                 "max_length": max_length,
                 "return_tensors": "pt",
                 **kwargs.get("tokenizer_config", {}),
@@ -531,91 +455,60 @@ class TransformersEmbeddingModel(EmbeddingModel):
             # Convert to numpy for post-processing
             embeddings_np = embeddings.cpu().numpy()
 
+            if len(embeddings_np) != len(batch_texts):
+                raise RuntimeError(
+                    f"Invalid embedding batch at chunk {i}: expected {len(batch_texts)} "
+                    f"vectors, got {len(embeddings_np)}"
+                )
+
             # Apply dimension control if configured
             embeddings_np = self._apply_dimension_control(embeddings_np)
 
             # Convert to list of floats
             results.extend([embedding.tolist() for embedding in embeddings_np])
 
-        # Handle aggregation if late chunking was applied
-        if self.late_chunking and len(processed_texts) != len(texts):
-            results = self._aggregate_chunked_embeddings(results, texts, processed_texts)
+        if counts is None:
+            return results
+        return self._aggregate_chunked_embeddings(results, counts)
 
-        return results
+    def _preprocess_texts(
+        self, texts: List[str], late_chunking: bool
+    ) -> tuple[List[str], Optional[List[int]]]:
+        """Keep the actual chunk counts for this request, before batching."""
+        cleaned = [self._clean_text(text) for text in texts]
+        optimized = self._apply_task_optimization(cleaned)
+        if not late_chunking:
+            return optimized, None
 
-    def _preprocess_texts(self, texts: List[str]) -> List[str]:
-        """Apply the complete preprocessing pipeline with advanced features.
-        
-        Args:
-            texts: Original input texts.
-            
-        Returns:
-            Preprocessed texts ready for embedding.
-        """
-        # Step 1: Clean texts
-        cleaned_texts = [self._clean_text(text) for text in texts]
-        
-        # Step 2: Apply task optimization
-        optimized_texts = self._apply_task_optimization(cleaned_texts)
-        
-        # Step 3: Apply late chunking
-        chunked_texts = self._apply_late_chunking(optimized_texts)
-        
-        return chunked_texts
+        chunks = []
+        counts = []
+        for index, text in enumerate(optimized):
+            parts = self._apply_late_chunking([text])
+            if not parts:
+                raise RuntimeError(f"No chunks produced for input at index {index}")
+            counts.append(len(parts))
+            chunks.extend(parts)
+        return chunks, counts
 
     def _aggregate_chunked_embeddings(
-        self, 
-        embeddings: List[List[float]], 
-        original_texts: List[str], 
-        processed_texts: List[str]
+        self, embeddings: List[List[float]], counts: List[int]
     ) -> List[List[float]]:
-        """Aggregate embeddings from chunked texts back to original text count.
-        
-        When late chunking splits texts into multiple chunks, this method
-        aggregates the chunk embeddings back to one embedding per original text.
-        
-        Args:
-            embeddings: All chunk embeddings.
-            original_texts: Original input texts.
-            processed_texts: Processed/chunked texts.
-            
-        Returns:
-            Aggregated embeddings, one per original text.
-        """
-        if len(embeddings) == len(original_texts):
-            return embeddings  # No chunking occurred
+        """Pool each text's contiguous slice, including slices spanning batches."""
+        expected = sum(counts)
+        if expected != len(embeddings) or any(count < 1 for count in counts):
+            raise RuntimeError(
+                f"Invalid chunk mapping: expected {expected} vectors, got {len(embeddings)}"
+            )
 
-        # Simple aggregation: mean pooling of chunks per text
-        # More sophisticated approaches could use weighted averaging
         aggregated = []
-        chunk_idx = 0
-        
-        for original_text in original_texts:
-            # Find chunks that belong to this original text
-            len(original_text)
-            
-            # Estimate how many chunks this text produced
-            # This is a simplification - in practice we'd track this explicitly
-            estimated_chunks = max(1, (len(original_text) // 4) // self._max_chunk_tokens + 1)
-            
-            # Collect embeddings for this text's chunks
-            text_embeddings = []
-            chunks_for_text = min(estimated_chunks, len(embeddings) - chunk_idx)
-            
-            for _ in range(chunks_for_text):
-                if chunk_idx < len(embeddings):
-                    text_embeddings.append(embeddings[chunk_idx])
-                    chunk_idx += 1
-            
-            if text_embeddings:
-                # Mean pooling of chunk embeddings
-                mean_embedding = np.mean(text_embeddings, axis=0).tolist()
-                aggregated.append(mean_embedding)
+        start = 0
+        for count in counts:
+            end = start + count
+            if count == 1:
+                aggregated.append(embeddings[start])
             else:
-                # Fallback: create zero embedding
-                embedding_dim = len(embeddings[0]) if embeddings else 768
-                aggregated.append([0.0] * embedding_dim)
-        
+                aggregated.append(np.mean(embeddings[start:end], axis=0).tolist())
+            start = end
         return aggregated
 
     async def aembed(self, texts: List[str], **kwargs) -> List[List[float]]:
@@ -623,7 +516,8 @@ class TransformersEmbeddingModel(EmbeddingModel):
 
         Args:
             texts: List of texts to create embeddings for
-            **kwargs: Additional arguments to pass to the model
+            **kwargs: ``late_chunking`` and ``truncate_at_max_length`` win over the
+                config; ``tokenizer_config`` is passed to the tokenizer
 
         Returns:
             List of embeddings, one for each input text

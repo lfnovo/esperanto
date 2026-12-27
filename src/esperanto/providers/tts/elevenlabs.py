@@ -3,8 +3,6 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-import httpx
-
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
 
 
@@ -17,6 +15,8 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
     - eleven_flash_v2_5 / eleven_turbo_v2_5: Faster, low-latency models
     - eleven_monolingual_v1: English-only model
     """
+
+    _ERROR_PREFIX = "ElevenLabs API error"
 
     DEFAULT_MODEL = "eleven_v3"
     DEFAULT_VOICE = "Aria"  # One of their default voices
@@ -35,25 +35,32 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
         model_name: Optional[str] = None,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
-        **kwargs
+        config: Optional[Dict[str, Any]] = None,
+        **kwargs,
     ):
         """Initialize ElevenLabs TTS provider.
-        
+
         Args:
             model_name: Name of the model to use
             api_key: ElevenLabs API key. If not provided, will try to get from ELEVENLABS_API_KEY env var
             base_url: Optional base URL for the API
-            **kwargs: Additional configuration options including voice_settings
+            config: Additional configuration options including voice_settings
+            **kwargs: The same options as keyword arguments; they win over config
         """
-        api_key = api_key or os.getenv("ELEVENLABS_API_KEY")
+        merged = {**(config or {}), **kwargs}
+        # Popped even when the argument is given: the base class would copy the
+        # config value over it.
+        config_api_key = merged.pop("api_key", None)
+        config_base_url = merged.pop("base_url", None)
+        api_key = api_key or config_api_key or os.getenv("ELEVENLABS_API_KEY")
         if not api_key:
             raise ValueError("ElevenLabs API key not provided. Set ELEVENLABS_API_KEY environment variable or pass api_key parameter.")
 
         super().__init__(
             model_name=model_name or self.DEFAULT_MODEL,
             api_key=api_key,
-            base_url=base_url or "https://api.elevenlabs.io",
-            config=kwargs
+            base_url=base_url or config_base_url or "https://api.elevenlabs.io",
+            config=merged,
         )
 
         if self.base_url:
@@ -61,7 +68,7 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
         
         self.voice_settings = {
             **self.DEFAULT_VOICE_SETTINGS,
-            **(kwargs.get("voice_settings", {}) or {})
+            **(merged.get("voice_settings", {}) or {})
         }
         
         # Initialize HTTP clients with configurable timeout
@@ -76,16 +83,6 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
             "xi-api-key": self.api_key or "",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("detail", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"ElevenLabs API error: {error_message}")
 
     def generate_speech(self, text: str, voice: str, output_file: Optional[Union[str, Path]] = None, **kwargs: Any) -> AudioResponse:
         """Generate speech synchronously."""

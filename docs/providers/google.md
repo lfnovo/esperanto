@@ -41,10 +41,12 @@ GEMINI_API_KEY="AIza..."
 ```
 
 **Custom Base URL:**
-The `GEMINI_API_BASE_URL` environment variable allows you to override the default Gemini API endpoint. This is useful when:
+The `base_url` argument (or `config={"base_url": ...}`) and the `GEMINI_API_BASE_URL` environment variable override the default Gemini API endpoint. This is useful when:
 - The default endpoint is not accessible in your network
 - You need to use a proxy or alternative routing
 - You're testing with a mock or staging environment
+
+`base_url` is the full prefix including the API version (for example `https://custom-proxy.com/v1beta`) and wins over the environment variable. `GEMINI_API_BASE_URL` is a host only; Esperanto appends `/v1beta` to it.
 
 **Variable Priority:**
 1. Direct parameter in code (`api_key="..."`)
@@ -72,7 +74,7 @@ speaker = AIFactory.create_text_to_speech("google", "gemini-3.1-flash-tts-previe
 ```python
 from esperanto.providers.llm.google import GoogleLanguageModel
 from esperanto.providers.embedding.google import GoogleEmbeddingModel
-from esperanto.providers.text_to_speech.google import GoogleTextToSpeech
+from esperanto.providers.tts.google import GoogleTextToSpeechModel
 
 # Language model
 llm = GoogleLanguageModel(
@@ -87,7 +89,7 @@ embedder = GoogleEmbeddingModel(
 )
 
 # Text-to-speech
-tts = GoogleTextToSpeech(
+tts = GoogleTextToSpeechModel(
     api_key="your-api-key",
     model_name="gemini-3.1-flash-tts-preview"
 )
@@ -96,6 +98,16 @@ tts = GoogleTextToSpeech(
 ## Capabilities
 
 ### Language Models (LLM)
+
+Gemini accepts `system`, `user`, `assistant` and `tool` roles. Other roles
+raise `ValueError`. Multiple system instructions are joined in order with a
+blank line. Keep the assistant tool calls in history and pass their IDs as
+`tool_call_id` so Esperanto can match each result to the correct function.
+
+A safety stop returns `finish_reason="content_filter"`, including a final
+chunk without text. If Gemini blocks the prompt before generating a candidate,
+the call raises `RuntimeError` with the block reason. For streams, handle this
+error while iterating.
 
 **Available Models:**
 - **gemini-2.5-flash** - Latest, fast and capable model
@@ -267,8 +279,8 @@ texts = ["Hello, world!", "Another text"]
 response = model.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
 ```
 
 **Example - Task-Optimized Embeddings:**
@@ -576,7 +588,17 @@ for task_type in task_types:
 ```
 
 ### Custom Base URL
-Override the default API endpoint:
+Override the default API endpoint per model with `base_url`, which includes the API version:
+
+```python
+model = AIFactory.create_language(
+    "google",
+    "gemini-2.5-flash",
+    config={"base_url": "https://custom-proxy.com/v1beta"},
+)
+```
+
+Or for every Google provider with `GEMINI_API_BASE_URL`, which takes a host and gets `/v1beta` appended:
 
 ```python
 import os
@@ -584,10 +606,12 @@ import os
 # Set custom base URL
 os.environ["GEMINI_API_BASE_URL"] = "https://custom-proxy.com"
 
-# All Google providers will use this URL
+# All Google providers will use https://custom-proxy.com/v1beta
 model = AIFactory.create_language("google", "gemini-2.5-flash")
 embedder = AIFactory.create_embedding("google", "text-embedding-004")
 ```
+
+An explicit `base_url` wins over `GEMINI_API_BASE_URL`.
 
 ### Timeout Configuration
 Customize request timeouts:

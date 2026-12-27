@@ -50,7 +50,7 @@ class EmptyCompletionError(EsperantoError):
         super().__init__(message)
 
 
-class ToolCallValidationError(Exception):
+class ToolCallValidationError(EsperantoError):
     """Raised when tool call arguments fail JSON schema validation.
 
     Attributes:
@@ -65,7 +65,7 @@ class ToolCallValidationError(Exception):
         super().__init__(f"Tool '{tool_name}' validation failed: {error_msg}")
 
 
-class StructuredOutputValidationError(Exception):
+class StructuredOutputValidationError(EsperantoError):
     """Raised when schema-driven structured output validation fails.
 
     Attributes:

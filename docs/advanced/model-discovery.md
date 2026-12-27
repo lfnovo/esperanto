@@ -35,18 +35,6 @@ models = AIFactory.get_provider_models("openai", api_key="your-api-key")
 - Consistent across all providers
 - Results are cached for performance
 
-### Instance-Based Discovery (Deprecated)
-
-The older approach used the `.models` property on provider instances:
-
-```python
-# ❌ Deprecated - Will be removed in version 3.0
-model = AIFactory.create_language("openai", "gpt-4o-mini", config={"api_key": "your-api-key"})
-models = model.models
-```
-
-**Note:** The `.models` property on provider instances is deprecated and will be removed in version 3.0. Please migrate to the static `get_provider_models()` method.
-
 ## Benefits of Static Discovery
 
 ### 1. No Instance Creation Required
@@ -56,10 +44,6 @@ Query models without setting up providers:
 ```python
 # No need to create a model instance first
 models = AIFactory.get_provider_models("openai", api_key="your-api-key")
-
-# vs the old way (deprecated)
-model_instance = AIFactory.create_language("openai", "gpt-4o-mini", config={"api_key": "your-api-key"})
-models = model_instance.models  # Deprecated
 ```
 
 ### 2. Cached Results
@@ -184,6 +168,47 @@ for model in lm_studio_models:
     print(f"{model.id} - {model.owned_by}")
 ```
 
+### Provider Profiles
+
+Every OpenAI-compatible profile can be listed, built in (`dashscope`, `novita`,
+`omlx`, `zai` and others) or
+[registered by you](../providers/openai-compatible.md#custom-provider-profiles).
+The key and the URL come from the arguments, then the profile's environment
+variables, then the profile:
+
+```python
+novita_models = AIFactory.get_provider_models("novita", api_key="your-api-key")
+
+# oMLX serves language and embedding models, and needs no key
+embedding_models = AIFactory.get_provider_models("omlx", model_type="embedding")
+```
+
+How `model_type` works for these profiles and for `openai-compatible`:
+
+- These endpoints rarely say what a model does, so the filter reads its ID. It
+  removes a model only when the ID clearly names another type, such as
+  `text-embedding-3-small`, `whisper-1`, `tts-1` or `gpt-4o`. A model with any
+  other name is kept, so the list can include models of another type.
+- A type the profile does not declare in `capabilities` raises
+  `ProviderCapabilityError`. If you registered a profile under the name of a
+  provider that has its own class for that type, that provider's models are
+  listed instead.
+
+A profile's `owned_by` replaces the one in the listing.
+
+`deepseek`, `edenai`, `minimax`, `ppq`, `siliconflow` and `xai` are profiles too,
+but each has its own listing function, which does not follow the rules above.
+PayPerQ has a [listing for each type](https://ppq.ai/llms.txt), so its
+`model_type` does not depend on the ID:
+
+```python
+speech_models = AIFactory.get_provider_models(
+    "ppq",
+    api_key="your-api-key",
+    model_type="speech_to_text"
+)
+```
+
 ### Anthropic (Claude)
 
 Returns hardcoded list of Claude models:
@@ -197,6 +222,7 @@ for model in models:
 # Example output:
 # claude-opus-5-5 - Context: 1000000 tokens
 # claude-sonnet-5-5 - Context: 1000000 tokens
+# claude-fable-5-2 - Context: 1000000 tokens
 # claude-fable-5-1 - Context: 1000000 tokens
 # ...
 ```
@@ -314,23 +340,13 @@ for model in models:
     print(f"{model.id}")
 ```
 
-### Together
-
-Fetches models via API:
-
-```python
-models = AIFactory.get_provider_models("together", api_key="your-api-key")
-
-for model in models:
-    print(f"{model.id}")
-```
-
 ## Provider Support Matrix
 
 | Provider | Discovery Method | Type Filtering | Authentication Required |
 |----------|------------------|----------------|-------------------------|
 | **OpenAI** | API | ✅ Yes | ✅ API Key |
-| **OpenAI-Compatible** | API | ❌ No | ⚠️ Optional |
+| **OpenAI-Compatible** | API | ⚠️ By model ID | ⚠️ Optional |
+| **Provider profiles** | API | ⚠️ Varies by profile | ⚠️ Varies by profile |
 | **Anthropic** | Hardcoded | ❌ No | ❌ No |
 | **Google** | API | ❌ No | ✅ API Key |
 | **Groq** | API | ❌ No | ✅ API Key |
@@ -339,7 +355,6 @@ for model in models:
 | **Jina** | Hardcoded | ❌ No | ❌ No |
 | **Voyage** | Hardcoded | ❌ No | ❌ No |
 | **Cohere** | API | ❌ No | ✅ API Key |
-| **Together** | API | ❌ No | ✅ API Key |
 
 ## Use Cases
 
@@ -588,38 +603,12 @@ embedding_models = get_sorted_models(
 
 ### Caching Strategy
 
-The built-in cache expires after 1 hour. For custom caching:
-
-```python
-from functools import lru_cache
-from datetime import datetime, timedelta
-
-class ModelCache:
-    def __init__(self, ttl_minutes=60):
-        self.cache = {}
-        self.ttl = timedelta(minutes=ttl_minutes)
-
-    def get_models(self, provider, **kwargs):
-        cache_key = f"{provider}:{str(kwargs)}"
-
-        # Check cache
-        if cache_key in self.cache:
-            models, timestamp = self.cache[cache_key]
-            if datetime.now() - timestamp < self.ttl:
-                return models
-
-        # Fetch fresh data
-        models = AIFactory.get_provider_models(provider, **kwargs)
-
-        # Update cache
-        self.cache[cache_key] = (models, datetime.now())
-
-        return models
-
-# Usage
-cache = ModelCache(ttl_minutes=30)  # Custom 30-minute cache
-models = cache.get_models("openai", api_key="your-key")
-```
+The built-in cache keeps a snapshot for one hour. Each lookup returns a fresh
+list, so callers can sort, append or remove entries safely. OpenAI and
+OpenAI-compatible discovery separate catalogs by endpoint, credential and
+the model type passed to the discovery function. Anonymous requests to
+OpenAI-compatible endpoints have a separate entry. API keys are hashed
+before use in cache keys.
 
 ## Error Handling
 
@@ -673,10 +662,6 @@ models = get_models_with_retry("openai", api_key="your-key", max_retries=3)
 ```python
 # ✅ Good - Use static method
 models = AIFactory.get_provider_models("openai", api_key="your-key")
-
-# ❌ Bad - Using deprecated instance property
-instance = AIFactory.create_language("openai", "gpt-4")
-models = instance.models  # Deprecated
 ```
 
 ### 2. Handle Errors Gracefully
@@ -727,20 +712,7 @@ def get_models(provider):
 
 ## Migration Guide
 
-If you're using the deprecated `.models` property:
-
-### Before (Deprecated)
-
-```python
-model = AIFactory.create_language("openai", "gpt-4o-mini", config={"api_key": "your-key"})
-available_models = model.models
-```
-
-### After (Current)
-
-```python
-available_models = AIFactory.get_provider_models("openai", api_key="your-key")
-```
+See [migrating to 3.0](../migrating-to-3.0.md#model-discovery) for discovery coverage and migration steps.
 
 ## See Also
 

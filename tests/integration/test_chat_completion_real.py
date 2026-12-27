@@ -55,8 +55,8 @@ MESSAGES = [{"role": "user", "content": "Say hello in one sentence."}]
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENAI_API_KEY"),
     reason="OPENAI_API_KEY not configured",
 )
 class TestOpenAIChat:
@@ -103,8 +103,8 @@ class TestOpenAIChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("ANTHROPIC_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("ANTHROPIC_API_KEY"),
     reason="ANTHROPIC_API_KEY not configured",
 )
 class TestAnthropicChat:
@@ -151,8 +151,8 @@ class TestAnthropicChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
     reason="GOOGLE_API_KEY or GEMINI_API_KEY not configured",
 )
 class TestGoogleChat:
@@ -204,8 +204,8 @@ class TestGoogleChat:
 
 @pytest.mark.release
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")),
     reason="Vertex AI requires VERTEX_PROJECT or GOOGLE_CLOUD_PROJECT (auth via ADC, GOOGLE_APPLICATION_CREDENTIALS, or gcloud)",
 )
 class TestVertexChat:
@@ -257,8 +257,8 @@ class TestVertexChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (
+@pytest.mark.release_skipif(
+    lambda: not (
         (os.getenv("AZURE_OPENAI_API_KEY_LLM") or os.getenv("AZURE_OPENAI_API_KEY"))
         and (os.getenv("AZURE_OPENAI_ENDPOINT_LLM") or os.getenv("AZURE_OPENAI_ENDPOINT"))
         and (
@@ -365,8 +365,8 @@ class TestAzureChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("MISTRAL_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("MISTRAL_API_KEY"),
     reason="MISTRAL_API_KEY not configured",
 )
 class TestMistralChat:
@@ -413,8 +413,8 @@ class TestMistralChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not _ollama_available(),
+@pytest.mark.release_skipif(
+    lambda: not _ollama_available(),
     reason="Ollama not reachable at configured base URL or localhost:11434",
 )
 class TestOllamaChat:
@@ -469,8 +469,8 @@ class TestOllamaChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("GROQ_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("GROQ_API_KEY"),
     reason="GROQ_API_KEY not configured",
 )
 class TestGroqChat:
@@ -517,8 +517,8 @@ class TestGroqChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENROUTER_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENROUTER_API_KEY"),
     reason="OPENROUTER_API_KEY not configured",
 )
 class TestOpenRouterChat:
@@ -565,8 +565,8 @@ class TestOpenRouterChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("PERPLEXITY_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("PERPLEXITY_API_KEY"),
     reason="PERPLEXITY_API_KEY not configured",
 )
 class TestPerplexityChat:
@@ -613,8 +613,8 @@ class TestPerplexityChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("DEEPSEEK_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("DEEPSEEK_API_KEY"),
     reason="DEEPSEEK_API_KEY not configured",
 )
 class TestDeepSeekChat:
@@ -661,8 +661,8 @@ class TestDeepSeekChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("XAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("XAI_API_KEY"),
     reason="XAI_API_KEY not configured",
 )
 class TestXAIChat:
@@ -709,8 +709,8 @@ class TestXAIChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("DASHSCOPE_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("DASHSCOPE_API_KEY"),
     reason="DASHSCOPE_API_KEY not configured",
 )
 class TestDashScopeChat:
@@ -757,8 +757,8 @@ class TestDashScopeChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("SILICONFLOW_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("SILICONFLOW_API_KEY"),
     reason="SILICONFLOW_API_KEY not configured",
 )
 class TestSiliconFlowChat:
@@ -810,8 +810,8 @@ class TestSiliconFlowChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("MINIMAX_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("MINIMAX_API_KEY"),
     reason="MINIMAX_API_KEY not configured",
 )
 class TestMiniMaxChat:
@@ -858,8 +858,8 @@ class TestMiniMaxChat:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("ZAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("ZAI_API_KEY"),
     reason="ZAI_API_KEY not configured",
 )
 class TestZaiChat:
@@ -898,3 +898,83 @@ class TestZaiChat:
             if chunk.choices[0].delta.content:
                 total_content += chunk.choices[0].delta.content
         assert len(total_content) > 0
+
+
+# =============================================================================
+# Eden AI Tests
+# =============================================================================
+
+
+@pytest.mark.release
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("EDENAI_API_KEY"),
+    reason="EDENAI_API_KEY not configured",
+)
+class TestEdenAIChat:
+    """Real integration tests for Eden AI chat and model discovery."""
+
+    MODEL = "gpt-5.5"
+    EMBEDDING_MODEL = "mistral-embed"
+
+    def test_sync_chat_complete(self):
+        model = AIFactory.create_language("edenai", self.MODEL)
+        response = model.chat_complete(messages=MESSAGES)
+        assert isinstance(response, ChatCompletion)
+        assert response.choices[0].message.content
+
+    async def test_async_chat_complete(self):
+        model = AIFactory.create_language("edenai", self.MODEL)
+        response = await model.achat_complete(messages=MESSAGES)
+        assert isinstance(response, ChatCompletion)
+        assert response.choices[0].message.content
+
+    def test_sync_streaming(self):
+        model = AIFactory.create_language("edenai", self.MODEL)
+        response = model.chat_complete(messages=MESSAGES, stream=True)
+        total_content = ""
+        for chunk in response:
+            assert isinstance(chunk, ChatCompletionChunk)
+            if chunk.choices[0].delta.content:
+                total_content += chunk.choices[0].delta.content
+        assert total_content
+
+    async def test_async_streaming(self):
+        model = AIFactory.create_language("edenai", self.MODEL)
+        response = await model.achat_complete(messages=MESSAGES, stream=True)
+        total_content = ""
+        async for chunk in response:
+            assert isinstance(chunk, ChatCompletionChunk)
+            if chunk.choices[0].delta.content:
+                total_content += chunk.choices[0].delta.content
+        assert total_content
+
+    def test_language_discovery_excludes_embeddings(self):
+        """/v3/models carries the chat catalog and no embedding ids."""
+        models = AIFactory.get_provider_models("edenai", model_type="language")
+        ids = {model.id for model in models}
+        assert self.MODEL in ids
+        assert self.EMBEDDING_MODEL not in ids
+        assert all(model.type == "language" for model in models)
+
+    def test_embedding_discovery_uses_the_embeddings_listing(self):
+        """The default embedding model comes from /v3/embeddings/models."""
+        models = AIFactory.get_provider_models("edenai", model_type="embedding")
+        ids = {model.id for model in models}
+        assert self.EMBEDDING_MODEL in ids
+        assert all(model.type == "embedding" for model in models)
+
+    def test_discovery_without_filter_returns_both_modalities(self):
+        models = AIFactory.get_provider_models("edenai")
+        types = {model.type for model in models}
+        assert types == {"language", "embedding"}
+
+    def test_eu_embedding_discovery(self):
+        """An explicit EU base_url reaches discovery and lists embeddings."""
+        eu_models = AIFactory.get_provider_models(
+            "edenai",
+            model_type="embedding",
+            base_url="https://api.eu.edenai.run/v3",
+        )
+        assert eu_models
+        assert all(model.type == "embedding" for model in eu_models)
+        assert self.EMBEDDING_MODEL in {model.id for model in eu_models}

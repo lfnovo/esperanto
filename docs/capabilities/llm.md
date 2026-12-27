@@ -90,8 +90,8 @@ asyncio.run(stream_async())
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `temperature` | float | 1.0 | Controls randomness (0.0 = deterministic, 2.0 = very random) |
-| `max_tokens` | int | Model default | Maximum tokens in response |
-| `top_p` | float | 1.0 | Nucleus sampling threshold (alternative to temperature) |
+| `max_tokens` | int | 850 | Maximum tokens in response |
+| `top_p` | float | 0.9 | Nucleus sampling threshold (alternative to temperature) |
 | `streaming` | bool | False | Enable token-by-token streaming |
 | `structured` | dict | None | Structured output config (JSON mode or schema mode) |
 | `timeout` | float | 60.0 | Request timeout in seconds |
@@ -137,6 +137,11 @@ response.usage.completion_tokens              # Output tokens
 chunk = next(model.chat_complete(messages, stream=True))
 chunk.choices[0].delta.content                # Incremental content
 ```
+
+For both `Choice` and `StreamChoice`, a null `finish_reason` stays Python
+`None`. Check `choice.finish_reason is not None` before interpreting a stop
+reason. Intermediate chunks can carry text or tool arguments while the
+reason is still absent.
 
 ### Handling Reasoning Traces
 
@@ -208,6 +213,8 @@ print(response.structured)   # parsed/validated CountryList
 
 Notes:
 - Schema mode is config-driven and currently non-streaming in Esperanto v1 (`stream=True` raises `ValueError`).
+- Esperanto skips leading `<think>...</think>` blocks when checking for an empty answer or parsing a schema response. The original `message.content` and tags inside JSON strings are preserved.
+- Schema-mode parsing or validation failures raise `StructuredOutputValidationError`. Catch `EsperantoError` to handle both validation failures and empty completions.
 - In both JSON and schema mode, a non-streaming response with empty content and no tool calls raises `EmptyCompletionError` (an `EsperantoError` carrying `model` and `finish_reason`) on every provider, instead of returning an empty string. `finish_reason="length"` usually means reasoning used up `max_tokens`.
 - Anthropic has no enforceable JSON mode: `{"type": "json"}` is prompt-guided only and emits a `UserWarning`. Use schema mode for guaranteed JSON.
 - OpenAI-compatible endpoints fail fast when `json_schema` response format is unsupported.
@@ -263,7 +270,7 @@ print(response.content)
 
 ```python
 model = AIFactory.create_language(
-    "anthropic", "claude-sonnet-5",
+    "anthropic", "claude-haiku-4-5-20251001",  # Claude 5+ does not accept temperature
     config={"streaming": True, "temperature": 0.3}
 )
 

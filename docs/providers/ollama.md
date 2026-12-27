@@ -202,6 +202,10 @@ response = model.chat_complete(messages)
 print(response.choices[0].message.content)
 ```
 
+Ollama reports `finish_reason="length"` when the token limit truncates a
+response. Tool calls take precedence, even if the tool delta arrived before
+the final chunk. Otherwise the native provider reports `"stop"` on completion.
+
 **Example - Streaming:**
 
 ```python
@@ -288,14 +292,13 @@ ollama pull all-minilm           # Small, fast
 
 ```python
 from esperanto.factory import AIFactory
-from esperanto.common_types.task_type import EmbeddingTaskType
 
 embedder = AIFactory.create_embedding(
     "ollama",
     "nomic-embed-text",
     config={
         "base_url": "http://localhost:11434",  # Custom endpoint
-        "task_type": EmbeddingTaskType.RETRIEVAL_DOCUMENT,  # Task optimization via prefixes
+        "output_dimensions": 512,               # Optional, if the model supports it
         "truncate": True,                       # Truncate long texts
         "keep_alive": "5m"                      # Keep model loaded
     }
@@ -315,33 +318,11 @@ texts = ["Hello, world!", "Another document", "More text"]
 response = embedder.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
 ```
 
-**Example - Task-Optimized Embeddings:**
-
-```python
-from esperanto.common_types.task_type import EmbeddingTaskType
-
-# Optimize for queries
-query_model = AIFactory.create_embedding(
-    "ollama",
-    "nomic-embed-text",
-    config={"task_type": EmbeddingTaskType.RETRIEVAL_QUERY}
-)
-
-# Optimize for documents
-doc_model = AIFactory.create_embedding(
-    "ollama",
-    "nomic-embed-text",
-    config={"task_type": EmbeddingTaskType.RETRIEVAL_DOCUMENT}
-)
-
-# Generate embeddings
-query = query_model.embed(["search query"])
-docs = doc_model.embed(["doc 1", "doc 2"])
-```
+`task_type` has no effect with this provider, but an unknown value still raises `ValueError`. See [Task-Aware Embeddings](../advanced/task-aware-embeddings.md) for providers that support it.
 
 **Example - Async Embeddings:**
 
@@ -352,7 +333,7 @@ async def embed_documents():
     texts = ["Document 1", "Document 2", "Document 3"]
     response = await embedder.aembed(texts)
 
-    return [item.embedding for item in response.data]
+    return response
 
 # Run async
 # embeddings = await embed_documents()

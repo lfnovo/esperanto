@@ -2,7 +2,6 @@
 
 [![PyPI version](https://badge.fury.io/py/esperanto.svg)](https://badge.fury.io/py/esperanto)
 [![PyPI Downloads](https://img.shields.io/pypi/dm/esperanto)](https://pypi.org/project/esperanto/)
-[![Coverage](https://img.shields.io/badge/coverage-87%25-brightgreen)](https://github.com/lfnovo/esperanto)
 [![Python Versions](https://img.shields.io/pypi/pyversions/esperanto)](https://pypi.org/project/esperanto/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
@@ -11,7 +10,7 @@ Esperanto is a powerful Python library that provides a unified interface for int
 ## Why Esperanto? 🚀
 
 **🪶 Ultra-Lightweight Architecture**
-- **Direct HTTP Communication**: All providers communicate directly via HTTP APIs using `httpx` - no bulky vendor SDKs required
+- **Direct API Communication**: API-backed providers talk to their APIs directly, over HTTP with `httpx` or, where an API requires it (OpenAI's Realtime text-to-speech), over a WebSocket with `websockets` - no bulky vendor SDKs required
 - **Minimal Dependencies**: Unlike LangChain and similar frameworks, Esperanto has a tiny footprint with zero overhead layers
 - **Production-Ready Performance**: Direct API calls mean faster response times and lower memory usage
 
@@ -31,7 +30,7 @@ Whether you're building a quick prototype or a production application serving mi
 
 - **Unified Interface**: Work with multiple LLM providers using a consistent API
 - **Provider Support**:
-  - OpenAI (GPT-4o, o1, o3, o4, Whisper, TTS)
+  - OpenAI (GPT-6 family, GPT-4o, o1, o3, o4, Whisper, TTS)
   - OpenAI-Compatible (LM Studio, Ollama, vLLM, custom endpoints)
   - Anthropic (Claude models)
   - OpenRouter (Access to multiple models)
@@ -48,9 +47,10 @@ Whether you're building a quick prototype or a production application serving mi
   - DeepSeek (deepseek-chat)
   - SiliconFlow (DeepSeek, Qwen, embedding and STT models, and other OpenAI-compatible models)
   - DashScope / Qwen (qwen-turbo, qwen-plus, qwen-max)
-  - MiniMax (MiniMax-M3 with 1M context, Text-to-Speech)
+  - MiniMax (MiniMax-M4 and MiniMax-M3 with 1M context, Text-to-Speech)
   - Z.ai (GLM models: glm-5.2, glm-4.5-flash)
   - PayPerQ / PPQ (pay-as-you-go gateway to hundreds of models)
+  - Eden AI (European gateway to many vendors, with a dedicated EU endpoint)
   - Voyage (Embeddings, Reranking)
   - Jina (Advanced embedding models with task optimization, Reranking)
   - Cohere (LLM, Embeddings, Reranking)
@@ -64,6 +64,8 @@ Whether you're building a quick prototype or a production application serving mi
 - **LangChain Integration**: Easy conversion to LangChain chat models
 
 ## 📚 Documentation
+
+[Prepare for Esperanto 3.0](docs/migrating-to-3.0.md)
 
 - **[Quick Start Guide](https://github.com/lfnovo/esperanto/blob/main/docs/quickstart.md)** - Get started in 5 minutes
 - **[Documentation Index](https://github.com/lfnovo/esperanto/blob/main/docs/README.md)** - Complete documentation hub
@@ -115,6 +117,20 @@ This installs:
 - `sentence-transformers` - CrossEncoder support
 - `scikit-learn` - Advanced embedding features
 - `numpy` - Numerical computations
+- `mxbai-rerank` - Mixedbread v2 reranking
+
+**MP3 from OpenAI's Realtime models**
+
+OpenAI's Realtime text-to-speech models (for example `gpt-realtime-2.1-mini`,
+used through the `openai` provider) return raw audio. MP3, the default format,
+needs the mp3 extra; WAV and PCM work without it:
+
+```bash
+pip install "esperanto[mp3]"
+```
+
+This installs:
+- `lameenc` - A small MP3 encoder
 
 **LangChain Integration**
 
@@ -127,7 +143,7 @@ pip install "langchain-core>=1.2.7,<2.0.0"
 # Provider-specific LangChain packages (install only what you need)
 pip install "langchain-openai>=1.1.7,<2.0.0"
 pip install "langchain-anthropic>=1.3.1,<2.0.0"
-pip install "langchain-google-genai>=4.2.0,<5.0.0"
+pip install "langchain-google-genai>=4.3.0,<5.0.0"
 pip install "langchain-ollama>=1.0.1,<2.0.0"
 pip install "langchain-groq>=1.1.1,<2.0.0"
 pip install "langchain-mistralai>=1.1.1,<2.0.0"
@@ -148,20 +164,23 @@ pip install "langchain-mistralai>=1.1.1,<2.0.0"
 | Perplexity   | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | Transformers | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | ElevenLabs   | ❌          | ❌               | ❌                | ✅             | ✅             | ❌        |
-| Deepgram     | ❌          | ❌               | ❌                | ❌             | ✅             | ❌        |
+| Deepgram     | ❌          | ❌               | ❌                | ✅             | ✅             | ❌        |
 | Azure OpenAI | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
-| Mistral      | ✅          | ✅               | ❌                | ❌             | ❌             | ✅        |
+| Mistral      | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | DeepSeek     | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | SiliconFlow  | ✅          | ✅               | ❌                | ✅             | ❌             | ✅        |
 | Voyage       | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | Jina         | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | Cohere       | ✅          | ✅               | ✅                | ❌             | ❌             | ✅        |
-| xAI          | ✅          | ❌               | ❌                | ❌             | ❌             | ❌        |
+| xAI          | ✅          | ❌               | ❌                | ❌             | ✅             | ❌        |
 | DashScope    | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | MiniMax      | ✅          | ❌               | ❌                | ❌             | ✅             | ✅        |
+| Novita       | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
 | Z.ai         | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
-| OpenRouter   | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
+| oMLX         | ✅          | ✅               | ❌                | ❌             | ❌             | ⚠️*       |
+| OpenRouter   | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | PayPerQ (PPQ)| ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
+| Eden AI      | ✅          | ✅               | ❌                | ❌             | ❌             | ✅        |
 
 *⚠️ OpenAI-Compatible: JSON mode support depends on the specific endpoint implementation
 
@@ -181,11 +200,11 @@ providers = AIFactory.get_available_providers()
 print(providers)
 # Output:
 # {
-#     'language': ['anthropic', 'azure', 'cohere', 'dashscope', 'deepseek', 'google', 'groq', 'minimax', 'mistral', 'ollama', 'openai', 'openai-compatible', 'openrouter', 'perplexity', 'ppq', 'siliconflow', 'vertex', 'xai', 'zai'],
-#     'embedding': ['openai', 'openai-compatible', 'google', 'ollama', 'vertex', 'transformers', 'voyage', 'mistral', 'azure', 'jina', 'openrouter', 'cohere', 'siliconflow'],
+#     'language': ['anthropic', 'azure', 'cohere', 'dashscope', 'deepseek', 'edenai', 'google', 'groq', 'minimax', 'mistral', 'novita', 'ollama', 'omlx', 'openai', 'openai-compatible', 'openrouter', 'perplexity', 'ppq', 'siliconflow', 'vertex', 'xai', 'zai'],
+#     'embedding': ['azure', 'cohere', 'edenai', 'google', 'jina', 'mistral', 'ollama', 'omlx', 'openai', 'openai-compatible', 'openrouter', 'ppq', 'siliconflow', 'transformers', 'vertex', 'voyage'],
+#     'speech_to_text': ['azure', 'deepgram', 'elevenlabs', 'google', 'groq', 'mistral', 'openai', 'openai-compatible', 'openrouter', 'ppq', 'siliconflow'],
+#     'text_to_speech': ['azure', 'deepgram', 'elevenlabs', 'google', 'minimax', 'mistral', 'openai', 'openai-compatible', 'openrouter', 'ppq', 'vertex', 'xai'],
 #     'reranker': ['jina', 'voyage', 'transformers', 'cohere'],
-#     'speech_to_text': ['openai', 'groq', 'elevenlabs', 'openai-compatible', 'azure', 'google', 'mistral', 'deepgram', 'siliconflow'],
-#     'text_to_speech': ['openai', 'elevenlabs', 'google', 'vertex', 'openai-compatible', 'azure', 'xai', 'mistral', 'deepgram', 'minimax']
 # }
 
 # Create model instances
@@ -240,6 +259,7 @@ for model in claude_models:
 # Example output:
 # claude-opus-5-5 - Context: 1000000 tokens
 # claude-sonnet-5-5 - Context: 1000000 tokens
+# claude-fable-5-2 - Context: 1000000 tokens
 # claude-fable-5-1 - Context: 1000000 tokens
 # ...
 
@@ -284,7 +304,7 @@ from esperanto.providers.llm.anthropic import AnthropicLanguageModel
 # Initialize a provider with structured output
 model = OpenAILanguageModel(
     api_key="your-api-key",
-    model_name="gpt-4",  # Optional, defaults to gpt-4
+    model_name="gpt-4",  # Optional, defaults to gpt-4o-mini
     structured={"type": "json"}  # Optional, for JSON output
 )
 
@@ -368,12 +388,9 @@ from esperanto.factory import AIFactory
 model = AIFactory.create_embedding("openai", "text-embedding-3-small")
 texts = ["Hello, world!", "Another text"]
 
-# All embedding responses follow this structure
-response = model.embed(texts)
-print(response.data[0].embedding)     # Vector for first text
-print(response.data[0].index)         # Index of the text (0)
-print(response.model)                 # The model used
-print(response.usage.total_tokens)    # Token usage information
+# Each vector corresponds to the input at the same position.
+vectors = model.embed(texts)
+print(vectors[0])  # Vector for the first text
 ```
 
 ### Reranking Responses
@@ -392,26 +409,25 @@ documents = [
 # All reranking responses follow this structure
 response = reranker.rerank(query, documents, top_k=2)
 print(response.results[0].document)          # Highest ranked document
-print(response.results[0].relevance_score)   # Normalized 0-1 relevance score
+print(response.results[0].relevance_score)   # 0-1; scaling depends on the provider (docs/capabilities/reranking.md)
 print(response.results[0].index)             # Original document index
 print(response.model)                        # The model used
 ```
 
 ### Task-Aware Embeddings 🎯
 
-Esperanto supports advanced task-aware embeddings that optimize vector representations for specific use cases. This works across **all embedding providers** through a universal interface:
+Esperanto supports advanced task-aware embeddings that optimize vector representations for specific use cases. Providers that support them share one interface:
 
 ```python
 from esperanto.factory import AIFactory
 from esperanto.common_types.task_type import EmbeddingTaskType
 
-# Task-optimized embeddings work with ANY provider
 model = AIFactory.create_embedding(
-    provider="jina",  # Also works with: "openai", "google", "transformers", etc.
+    provider="jina",  # Also works with: "google", "vertex", "voyage", "cohere", "transformers"
     model_name="jina-embeddings-v3",
     config={
         "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Optimize for search queries
-        "late_chunking": True,                           # Better long-context handling
+        "late_chunking": True,                           # Better long-context handling (Jina, Transformers)
         "output_dimensions": 512                         # Control vector size
     }
 )
@@ -434,9 +450,10 @@ embeddings = model.embed([query])
 **Provider Support:**
 - **Jina**: Native API support for all features
 - **Google**: Native task type translation to Gemini API
-- **OpenAI**: Task optimization via intelligent text prefixes
+- **Vertex**: Same native task types as Google
+- **Voyage**, **Cohere**: Native `input_type` for the task types they support
 - **Transformers**: Local emulation with task-specific processing
-- **Others**: Graceful degradation with consistent interface
+- **Others**: Accept `task_type` but do not use it
 
 The standardized response objects ensure consistency across different providers, making it easy to:
 - Switch between providers without changing your application code
@@ -569,7 +586,7 @@ Esperanto provides flexible timeout configuration across all provider types with
 
 Different provider types have optimized default timeouts based on typical operation duration:
 
-- **LLM, Embedding, Reranking**: 60 seconds (text processing operations)
+- **LLM, Embedding, Reranking**: 60 seconds (text processing operations); 120 for `openai-compatible` embedding
 - **Speech-to-Text, Text-to-Speech**: 300 seconds (audio processing operations)
 
 ### Configuration Methods
@@ -602,19 +619,13 @@ transcriber = AIFactory.create_speech_to_text(
 )
 ```
 
-#### 2. Direct Parameters (STT/TTS)
+#### 2. Direct Parameters (TTS)
 
 ```python
 # Text-to-Speech with direct timeout parameter
 speaker = AIFactory.create_text_to_speech(
     "elevenlabs",
     timeout=180.0  # 3 minutes
-)
-
-# Speech-to-Text with direct timeout parameter
-transcriber = AIFactory.create_speech_to_text(
-    "openai",
-    timeout=450.0  # 7.5 minutes
 )
 ```
 
@@ -660,11 +671,11 @@ model = AIFactory.create_language(
 All timeout values are validated with clear error messages:
 
 - **Type**: Must be a number (int or float)
-- **Range**: Must be between 1 and 3600 seconds (1 hour maximum)
+- **Range**: Must be greater than 0 and at most 3600 seconds (1 hour)
 
 ```python
-# These will raise ValueError with descriptive messages
-AIFactory.create_language("openai", "gpt-4", config={"timeout": "invalid"})  # TypeError
+# These will raise ValueError with descriptive messages on the first request
+AIFactory.create_language("openai", "gpt-4", config={"timeout": "invalid"})  # Not a number
 AIFactory.create_language("openai", "gpt-4", config={"timeout": -1})         # Out of range
 AIFactory.create_language("openai", "gpt-4", config={"timeout": 4000})       # Too large
 ```

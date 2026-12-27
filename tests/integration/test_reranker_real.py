@@ -41,8 +41,8 @@ def _transformers_available() -> bool:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("JINA_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("JINA_API_KEY"),
     reason="JINA_API_KEY not configured",
 )
 class TestJinaReranker:
@@ -73,8 +73,8 @@ class TestJinaReranker:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("VOYAGE_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("VOYAGE_API_KEY"),
     reason="VOYAGE_API_KEY not configured",
 )
 class TestVoyageReranker:
@@ -105,8 +105,8 @@ class TestVoyageReranker:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not _transformers_available(),
+@pytest.mark.release_skipif(
+    lambda: not _transformers_available(),
     reason="sentence_transformers package not installed",
 )
 class TestTransformersReranker:

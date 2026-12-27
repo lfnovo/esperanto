@@ -28,6 +28,8 @@ class VoyageRerankerModel(RerankerModel):
                 "Voyage API key not found. Set VOYAGE_API_KEY environment variable or pass api_key parameter."
             )
 
+        self._configure_score_normalization()
+
         # API configuration
         self.base_url = (self.base_url or "https://api.voyageai.com/v1").rstrip("/")
 
@@ -79,12 +81,10 @@ class VoyageRerankerModel(RerankerModel):
             RuntimeError: With details from the error response.
         """
         try:
-            error_data = response.json()
-            error_message = error_data.get("error", {}).get("message", "Unknown error")
-            error_type = error_data.get("error", {}).get("type", "Unknown")
-            raise RuntimeError(f"Voyage API error ({error_type}): {error_message}")
-        except (KeyError, ValueError):
-            raise RuntimeError(f"Voyage API error: {response.status_code} - {response.text}")
+            error_type = f" ({response.json()['error']['type']})"
+        except Exception:
+            error_type = ""
+        raise RuntimeError(f"Voyage API error{error_type}: {self._error_reason(response)}")
 
     def _parse_response(self, response_data: Dict[str, Any], documents: List[str]) -> RerankResponse:
         """Parse Voyage API response into standardized format.
@@ -99,10 +99,7 @@ class VoyageRerankerModel(RerankerModel):
         results = []
         raw_results = response_data.get("data", [])
 
-        # Extract raw scores for normalization
-        raw_scores = [result.get("relevance_score", 0.0) for result in raw_results]
-        normalized_scores = self._normalize_scores(raw_scores)
-
+        scores = self._provider_scores(raw_results)
         for i, result in enumerate(raw_results):
             index = result.get("index", i)
             document = result.get("document")
@@ -116,7 +113,7 @@ class VoyageRerankerModel(RerankerModel):
             results.append(RerankResult(
                 index=index,
                 document=document,
-                relevance_score=normalized_scores[i] if i < len(normalized_scores) else 0.0
+                relevance_score=scores[i]
             ))
 
         # Create usage info if available

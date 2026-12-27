@@ -127,8 +127,8 @@ def _ollama_available(required_model: str = "") -> bool:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENAI_API_KEY"),
     reason="OPENAI_API_KEY not configured",
 )
 class TestOpenAIEmbedding:
@@ -160,8 +160,8 @@ class TestOpenAIEmbedding:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
     reason="GOOGLE_API_KEY or GEMINI_API_KEY not configured",
 )
 class TestGoogleEmbedding:
@@ -209,8 +209,8 @@ class TestGoogleEmbedding:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")),
     reason="VERTEX_PROJECT or GOOGLE_CLOUD_PROJECT not configured",
 )
 class TestVertexEmbedding:
@@ -251,8 +251,8 @@ class TestVertexEmbedding:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (
+@pytest.mark.release_skipif(
+    lambda: not (
         (os.getenv("AZURE_OPENAI_API_KEY_EMBEDDING") or os.getenv("AZURE_OPENAI_API_KEY"))
         and (os.getenv("AZURE_OPENAI_ENDPOINT_EMBEDDING") or os.getenv("AZURE_OPENAI_ENDPOINT"))
     ),
@@ -306,8 +306,8 @@ class TestAzureEmbedding:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("JINA_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("JINA_API_KEY"),
     reason="JINA_API_KEY not configured",
 )
 class TestJinaEmbedding:
@@ -348,8 +348,8 @@ class TestJinaEmbedding:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("VOYAGE_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("VOYAGE_API_KEY"),
     reason="VOYAGE_API_KEY not configured",
 )
 class TestVoyageEmbedding:
@@ -388,8 +388,8 @@ class TestVoyageEmbedding:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("MISTRAL_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("MISTRAL_API_KEY"),
     reason="MISTRAL_API_KEY not configured",
 )
 class TestMistralEmbedding:
@@ -430,8 +430,8 @@ class TestMistralEmbedding:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not HAS_SENTENCE_TRANSFORMERS,
+@pytest.mark.release_skipif(
+    lambda: not HAS_SENTENCE_TRANSFORMERS,
     reason="sentence_transformers not installed",
 )
 class TestTransformersEmbedding:
@@ -465,8 +465,8 @@ class TestTransformersEmbedding:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not _ollama_available(),
+@pytest.mark.release_skipif(
+    lambda: not _ollama_available(),
     reason="Ollama not reachable at configured base URL or localhost:11434",
 )
 class TestOllamaEmbedding:
@@ -505,8 +505,8 @@ class TestOllamaEmbedding:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENROUTER_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENROUTER_API_KEY"),
     reason="OPENROUTER_API_KEY not configured",
 )
 class TestOpenRouterEmbedding:
@@ -538,8 +538,8 @@ class TestOpenRouterEmbedding:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (
+@pytest.mark.release_skipif(
+    lambda: not (
         (os.getenv("OPENAI_COMPATIBLE_API_KEY_EMBEDDING") or os.getenv("OPENAI_COMPATIBLE_API_KEY"))
         and (os.getenv("OPENAI_COMPATIBLE_BASE_URL_EMBEDDING") or os.getenv("OPENAI_COMPATIBLE_BASE_URL"))
     ),

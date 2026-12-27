@@ -76,9 +76,8 @@ class TestAIFactoryTimeoutIntegration:
 
                 mock_class.assert_called_once()
                 call_args = mock_class.call_args
-                # STT uses kwargs pattern, so timeout should be in kwargs
-                assert "timeout" in call_args.kwargs
-                assert call_args.kwargs["timeout"] == 600.0
+                # STT passes config as a single kwarg
+                assert call_args.kwargs["config"]["timeout"] == 600.0
 
     def test_tts_model_timeout_config(self):
         """Test that timeout config is passed through to TTS models."""
@@ -97,9 +96,8 @@ class TestAIFactoryTimeoutIntegration:
 
                     mock_class.assert_called_once()
                     call_args = mock_class.call_args
-                    # TTS uses direct parameter pattern
-                    assert "timeout" in call_args.kwargs
-                    assert call_args.kwargs["timeout"] == 300.0
+                    # TTS merges **kwargs into config
+                    assert call_args.kwargs["config"]["timeout"] == 300.0
 
                 except ValueError as e:
                     if "API key" in str(e):
@@ -320,7 +318,6 @@ class TestHTTPClientTimeoutIntegration:
                 self.model_name = kwargs.get("model_name", "test")
                 self.api_key = "test-key"
                 self.base_url = "https://api.test.com"
-                self._config = {}
                 super().__post_init__()
                 self._create_http_clients()
 
@@ -347,50 +344,41 @@ class TestHTTPClientTimeoutIntegration:
         assert model.client.timeout.read == 60.0
         assert model.async_client.timeout.read == 60.0
 
-    def test_environment_variable_timeout_http_clients(self):
+    def test_environment_variable_timeout_http_clients(self, monkeypatch):
         """Test that HTTP clients use environment variable timeouts."""
         # Set environment variable
-        os.environ["ESPERANTO_LLM_TIMEOUT"] = "90.0"
+        monkeypatch.setenv("ESPERANTO_LLM_TIMEOUT", "90.0")
 
-        try:
-            class TestLanguageModel(LanguageModel):
-                def __init__(self, **kwargs):
-                    self.model_name = kwargs.get("model_name", "test")
-                    self.api_key = "test-key"
-                    self.base_url = "https://api.test.com"
-                    self._config = {}
-                    super().__post_init__()
-                    self._create_http_clients()
+        class TestLanguageModel(LanguageModel):
+            def __init__(self, **kwargs):
+                self.model_name = kwargs.get("model_name", "test")
+                self.api_key = "test-key"
+                self.base_url = "https://api.test.com"
+                super().__post_init__()
+                self._create_http_clients()
 
-                def chat_complete(self, messages, **kwargs):
-                    pass
+            def chat_complete(self, messages, **kwargs):
+                pass
 
-                async def achat_complete(self, messages, **kwargs):
-                    pass
+            async def achat_complete(self, messages, **kwargs):
+                pass
 
-                def _get_default_model(self):
-                    return "test-model"
+            def _get_default_model(self):
+                return "test-model"
 
-                
-                def provider(self):
-                    return "test"
+            def provider(self):
+                return "test"
 
-                
-                def _get_models(self):
-                    return []
+            def _get_models(self):
+                return []
 
-                def to_langchain(self):
-                    pass
+            def to_langchain(self):
+                pass
 
-            model = TestLanguageModel()
-
-            # Check that HTTP clients use environment variable timeout
-            assert model.client.timeout.read == 90.0
-            assert model.async_client.timeout.read == 90.0
-
-        finally:
-            # Clean up environment variable
-            os.environ.pop("ESPERANTO_LLM_TIMEOUT", None)
+        model = TestLanguageModel()
+        # Check that HTTP clients use environment variable timeout
+        assert model.client.timeout.read == 90.0
+        assert model.async_client.timeout.read == 90.0
 
 
 class TestRealProviderTimeoutIntegration:
@@ -405,10 +393,11 @@ class TestRealProviderTimeoutIntegration:
 
             # Mock environment variable for API key
             with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}):
-                OpenAILanguageModel(
+                model = OpenAILanguageModel(
                     model_name="gpt-3.5-turbo",
                     config={"timeout": 150.0}
                 )
+                _ = model.client, model.async_client
 
                 # Verify httpx clients were called with correct timeout and SSL verify
                 mock_client.assert_called_once_with(timeout=150.0, verify=True)
@@ -425,10 +414,11 @@ class TestRealProviderTimeoutIntegration:
             from esperanto.providers.embedding.openai import OpenAIEmbeddingModel
 
             with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}):
-                OpenAIEmbeddingModel(
+                model = OpenAIEmbeddingModel(
                     model_name="text-embedding-3-small",
                     config={"timeout": 180.0}
                 )
+                _ = model.client, model.async_client
 
                 mock_client.assert_called_once_with(timeout=180.0, verify=True)
                 mock_async_client.assert_called_once_with(timeout=180.0, verify=True)
@@ -444,10 +434,11 @@ class TestRealProviderTimeoutIntegration:
             from esperanto.providers.stt.openai import OpenAISpeechToTextModel
 
             with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}):
-                OpenAISpeechToTextModel(
+                model = OpenAISpeechToTextModel(
                     model_name="whisper-1",
                     timeout=450.0  # STT uses direct parameter
                 )
+                _ = model.client, model.async_client
 
                 mock_client.assert_called_once_with(timeout=450.0, verify=True)
                 mock_async_client.assert_called_once_with(timeout=450.0, verify=True)

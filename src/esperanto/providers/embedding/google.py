@@ -3,8 +3,6 @@
 import os
 from typing import Any, ClassVar, Dict, List, Optional
 
-import httpx
-
 from esperanto.common_types.task_type import EmbeddingTaskType
 from esperanto.providers.embedding.base import EmbeddingModel, Model
 
@@ -12,11 +10,13 @@ from esperanto.providers.embedding.base import EmbeddingModel, Model
 class GoogleEmbeddingModel(EmbeddingModel):
     """Google GenAI embedding model implementation with native task optimization support."""
 
+    _ERROR_PREFIX = "Google API error"
+
     # Gemini's :batchEmbedContents endpoint accepts up to 250 requests per call.
     MAX_BATCH_SIZE: ClassVar[int] = 250
 
-    # Google supports native task types
-    SUPPORTED_FEATURES = ["task_type"]
+    # Google supports native task types and output dimensions
+    SUPPORTED_FEATURES = ["task_type", "output_dimensions"]
 
     # Task type mapping from universal enum to Gemini API values
     GEMINI_TASK_MAPPING = {
@@ -44,8 +44,13 @@ class GoogleEmbeddingModel(EmbeddingModel):
             raise ValueError("Google API key not found")
 
         # Set base URL
-        base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
-        self.base_url = f"{base_host}/v1beta"
+        # An explicit base_url is the full prefix (version included);
+        # GEMINI_API_BASE_URL is a host and gets /v1beta appended.
+        if self.base_url:
+            self.base_url = self.base_url.rstrip("/")
+        else:
+            base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
+            self.base_url = f"{base_host}/v1beta"
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -59,29 +64,6 @@ class GoogleEmbeddingModel(EmbeddingModel):
         return {
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Google API error: {error_message}")
-
-    def _get_api_kwargs(self) -> Dict[str, Any]:
-        """Get kwargs for API calls, filtering out provider-specific args."""
-        # Start with a copy of the config
-        kwargs = self._config.copy()
-        # Remove provider-specific kwargs that Google doesn't expect
-        kwargs.pop("model_name", None)
-        kwargs.pop("api_key", None)
-        
-        # Serialize enums to string values for JSON serialization
-        kwargs = self._serialize_config_for_api(kwargs)
-        
-        return kwargs
 
     def _get_model_path(self) -> str:
         """Get the full model path."""
@@ -116,7 +98,7 @@ class GoogleEmbeddingModel(EmbeddingModel):
         # Get native task type parameter if available
         gemini_task_type = self._get_task_type_param()
 
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             requests_payload = [
                 self._build_content_request(text, model_name, gemini_task_type)
                 for text in batch
@@ -153,7 +135,7 @@ class GoogleEmbeddingModel(EmbeddingModel):
         # Get native task type parameter if available
         gemini_task_type = self._get_task_type_param()
 
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             requests_payload = [
                 self._build_content_request(text, model_name, gemini_task_type)
                 for text in batch
@@ -196,6 +178,8 @@ class GoogleEmbeddingModel(EmbeddingModel):
         }
         if gemini_task_type:
             request["task_type"] = gemini_task_type
+        if self.output_dimensions is not None:
+            request["output_dimensionality"] = self.output_dimensions
         return request
 
     def _get_default_model(self) -> str:
@@ -211,7 +195,7 @@ class GoogleEmbeddingModel(EmbeddingModel):
         """List all available models for this provider."""
         try:
             response = self.client.get(
-                f"{self.base_url}/models?key={self.api_key}",
+                f"{self.base_url}/models?key={self.api_key}&pageSize=1000",
                 headers=self._get_headers()
             )
             self._handle_error(response)
@@ -224,6 +208,7 @@ class GoogleEmbeddingModel(EmbeddingModel):
                     context_window=model.get("inputTokenLimit"),
                 )
                 for model in models_data.get("models", [])
+                if "embedContent" in model.get("supportedGenerationMethods", [])
             ]
         except Exception:
             # Fallback to known models if API call fails

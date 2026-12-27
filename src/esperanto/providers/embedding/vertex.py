@@ -2,14 +2,19 @@
 import os
 from typing import Any, ClassVar, Dict, List, Optional
 
-import httpx
-
 from esperanto.providers.embedding.base import EmbeddingModel, Model
-from esperanto.providers.vertex_auth import VertexAuthMixin
+from esperanto.providers.embedding.google import GoogleEmbeddingModel
+from esperanto.providers.vertex_auth import (
+    VertexAuthMixin,
+    resolve_vertex_location,
+    vertex_base_url,
+)
 
 
 class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
     """Google Vertex AI embedding model implementation."""
+
+    _ERROR_PREFIX = "Vertex AI API error"
 
     # Vertex AI's :predict endpoint caps a request at 250 instances *and* 20,000
     # tokens. Since we don't count tokens, keep a conservative instance count so
@@ -18,10 +23,20 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
     # can raise it via config="embed_batch_size".
     MAX_BATCH_SIZE: ClassVar[int] = 25
 
+    SUPPORTED_FEATURES = ["task_type", "output_dimensions"]
+
     def __init__(self, vertex_project: Optional[str] = None, vertex_location: Optional[str] = None, **kwargs):
-        # Extract vertex_project before calling super().__init__
-        self.project_id = vertex_project or os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")
-        self.location = vertex_location or os.getenv("VERTEX_LOCATION", "us-central1")
+        # The factory passes the caller's options in config, so read both there too.
+        config = kwargs.get("config") or {}
+        self.project_id = (
+            vertex_project
+            or config.get("vertex_project")
+            or os.getenv("VERTEX_PROJECT")
+            or os.getenv("GOOGLE_CLOUD_PROJECT")
+        )
+        self.location = resolve_vertex_location(
+            vertex_location or config.get("vertex_location")
+        )
         
         if not self.project_id:
             raise ValueError(
@@ -31,7 +46,7 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
         super().__init__(**kwargs)
         
         # Set base URL for Vertex AI
-        self.base_url = f"https://{self.location}-aiplatform.googleapis.com/v1".rstrip("/")
+        self.base_url = (self.base_url or vertex_base_url(self.location)).rstrip("/")
         
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -54,16 +69,6 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
             "Content-Type": "application/json",
         }
 
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Vertex AI API error: {error_message}")
-
     def _get_model_path(self) -> str:
         """Get the full model path for Vertex AI."""
         model_name = self.get_model_name()
@@ -73,6 +78,22 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
         """Get kwargs for API calls, filtering out provider-specific args."""
         # Use base class implementation which handles filtering of unsupported features
         return super()._get_api_kwargs()
+
+    def _build_payload(self, texts: List[str]) -> Dict[str, Any]:
+        """Build the :predict payload for a single batch of texts."""
+        # Vertex :predict accepts multiple instances per request.
+        instances: List[Dict[str, Any]] = [{"content": text} for text in texts]
+
+        # Vertex uses the same task type values as the Gemini API.
+        task_type = GoogleEmbeddingModel.GEMINI_TASK_MAPPING.get(self.task_type)
+        if task_type:
+            for instance in instances:
+                instance["task_type"] = task_type
+
+        payload: Dict[str, Any] = {"instances": instances}
+        if self.output_dimensions is not None:
+            payload["parameters"] = {"outputDimensionality": self.output_dimensions}
+        return payload
 
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts.
@@ -90,9 +111,8 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
         results: List[List[float]] = []
         model_path = self._get_model_path()
 
-        for batch in self._iter_embed_batches(texts):
-            # Vertex :predict accepts multiple instances per request.
-            payload = {"instances": [{"content": text} for text in batch]}
+        for batch in self._iter_embed_batches(texts, kwargs):
+            payload = self._build_payload(batch)
 
             # Make HTTP request
             response = self.client.post(
@@ -125,15 +145,14 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
 
         results: List[List[float]] = []
         model_path = self._get_model_path()
-
-        for batch in self._iter_embed_batches(texts):
-            # Vertex :predict accepts multiple instances per request.
-            payload = {"instances": [{"content": text} for text in batch]}
+        for batch in self._iter_embed_batches(texts, kwargs):
+            payload = self._build_payload(batch)
 
             # Make async HTTP request
+            headers = await self._aget_headers()
             response = await self.async_client.post(
                 f"{self.base_url}/{model_path}:predict",
-                headers=self._get_headers(),
+                headers=headers,
                 json=payload
             )
             self._handle_error(response)

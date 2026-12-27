@@ -2,17 +2,20 @@
 import os
 from typing import ClassVar, Dict, List
 
-import httpx
-
 from esperanto.providers.embedding.base import EmbeddingModel, Model
-from esperanto.utils import validate_and_decode_embedding
+from esperanto.utils.embedding import decode_embedding_batch
 
 
 class MistralEmbeddingModel(EmbeddingModel):
     """Mistral embedding model implementation."""
 
+    _ERROR_PREFIX = "Mistral API error"
+
     # Mistral accepts up to 64 inputs per embeddings request.
     MAX_BATCH_SIZE: ClassVar[int] = 64
+
+    SUPPORTED_FEATURES = ["output_dimensions"]
+    OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "output_dimension"
 
     def __post_init__(self):
         """Initialize HTTP clients."""
@@ -23,7 +26,7 @@ class MistralEmbeddingModel(EmbeddingModel):
             raise ValueError("Mistral API key not found. Set MISTRAL_API_KEY environment variable.")
 
         # Set base URL
-        self.base_url = "https://api.mistral.ai/v1".rstrip("/")
+        self.base_url = (self.base_url or "https://api.mistral.ai/v1").rstrip("/")
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -35,26 +38,13 @@ class MistralEmbeddingModel(EmbeddingModel):
             "Content-Type": "application/json",
         }
 
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Mistral API error: {error_message}")
-
-    # Mistral doesn't support any advanced features, so we can use the base implementation
-    # which will automatically filter them out
-
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts."""
         # Clean texts using enhanced text cleaning
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             # Prepare request payload - Mistral uses 'input' instead of 'inputs'
             payload = {
                 "model": self.get_model_name(),
@@ -71,10 +61,9 @@ class MistralEmbeddingModel(EmbeddingModel):
             )
             self._handle_error(response)
 
-            response_data = response.json()
-            for idx, data in enumerate(response_data["data"], start=len(results)):
-                raw = data.get("embedding")
-                results.append(validate_and_decode_embedding(idx, raw))
+            results.extend(
+                decode_embedding_batch(response.json(), len(batch), offset=len(results))
+            )
         return results
 
     async def aembed(self, texts: List[str], **kwargs) -> List[List[float]]:
@@ -83,7 +72,7 @@ class MistralEmbeddingModel(EmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             # Prepare request payload - Mistral uses 'input' instead of 'inputs'
             payload = {
                 "model": self.get_model_name(),
@@ -100,10 +89,9 @@ class MistralEmbeddingModel(EmbeddingModel):
             )
             self._handle_error(response)
 
-            response_data = response.json()
-            for idx, data in enumerate(response_data["data"], start=len(results)):
-                raw = data.get("embedding")
-                results.append(validate_and_decode_embedding(idx, raw))
+            results.extend(
+                decode_embedding_batch(response.json(), len(batch), offset=len(results))
+            )
         return results
 
     def _get_default_model(self) -> str:

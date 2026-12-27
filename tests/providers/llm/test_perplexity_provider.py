@@ -1,6 +1,5 @@
 """Tests for the Perplexity AI language model provider."""
 
-import os
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -44,10 +43,10 @@ def mock_httpx_response():
     return create_response
 
 @pytest.fixture
-def perplexity_provider(mock_httpx_response):
+def perplexity_provider(mock_httpx_response, monkeypatch):
     """Fixture for PerplexityLanguageModel."""
     # Set dummy API key for testing
-    os.environ["PERPLEXITY_API_KEY"] = "test_api_key"
+    monkeypatch.setenv("PERPLEXITY_API_KEY", "test_api_key")
     provider = PerplexityLanguageModel(model_name="sonar")
     
     # Mock the HTTP clients
@@ -76,9 +75,7 @@ def perplexity_provider(mock_httpx_response):
     provider.client = mock_client
     provider.async_client = mock_async_client
     
-    # Clean up env var after test
-    yield provider
-    del os.environ["PERPLEXITY_API_KEY"]
+    return provider
 
 
 
@@ -95,8 +92,6 @@ def test_perplexity_provider_initialization(perplexity_provider):
 
 def test_perplexity_provider_initialization_no_api_key():
     """Test initialization raises error if API key is missing."""
-    if "PERPLEXITY_API_KEY" in os.environ:
-        del os.environ["PERPLEXITY_API_KEY"]  # Ensure key is not set
     with pytest.raises(ValueError, match="Perplexity API key not found"):
         PerplexityLanguageModel(model_name="test-model")
 
@@ -379,9 +374,9 @@ def mock_perplexity_tool_call_response():
 
 
 @pytest.fixture
-def perplexity_provider_with_tool_response(mock_perplexity_tool_call_response):
+def perplexity_provider_with_tool_response(mock_perplexity_tool_call_response, monkeypatch):
     """Create a Perplexity model with tool call response mocked."""
-    os.environ["PERPLEXITY_API_KEY"] = "test_api_key"
+    monkeypatch.setenv("PERPLEXITY_API_KEY", "test_api_key")
     model = PerplexityLanguageModel(model_name="sonar")
 
     mock_client = Mock()
@@ -398,8 +393,7 @@ def perplexity_provider_with_tool_response(mock_perplexity_tool_call_response):
 
     model.client = mock_client
     model.async_client = mock_async_client
-    yield model
-    del os.environ["PERPLEXITY_API_KEY"]
+    return model
 
 
 class TestToolConversion:
@@ -519,8 +513,7 @@ class TestParameterOverrides:
     """Per-call max_tokens, temperature, top_p override tests (issue #102)."""
 
     def _make_model(self):
-        os.environ["PERPLEXITY_API_KEY"] = "test_api_key"
-        provider = PerplexityLanguageModel(model_name="sonar")
+        provider = PerplexityLanguageModel(model_name="sonar", api_key="test_api_key")
         provider.client = Mock()
         response = Mock()
         response.status_code = 200

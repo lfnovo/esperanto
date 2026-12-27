@@ -11,8 +11,8 @@ We recommend always running the most recent release.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 2.25.x  | :white_check_mark: |
-| < 2.25  | :x:                |
+| 2.28.x  | :white_check_mark: |
+| < 2.28  | :x:                |
 
 When a new minor version ships, support for the previous line ends. If you are
 pinned to an older version, upgrade to receive security fixes.

@@ -45,6 +45,8 @@ if TYPE_CHECKING:
 class OpenAILanguageModel(LanguageModel):
     """OpenAI language model implementation."""
 
+    _ERROR_PREFIX = "OpenAI API error"
+
     def __post_init__(self):
         """Initialize HTTP clients."""
         # Call parent's post_init to handle config initialization
@@ -70,16 +72,6 @@ class OpenAILanguageModel(LanguageModel):
         if hasattr(self, 'organization') and self.organization:
             headers["OpenAI-Organization"] = self.organization
         return headers
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenAI API error: {error_message}")
 
     def _convert_tools_to_openai(
         self, tools: Optional[List[Tool]]
@@ -265,9 +257,6 @@ class OpenAILanguageModel(LanguageModel):
         if top_p is not None:
             config["top_p"] = top_p
         is_reasoning_model = self._is_reasoning_model()
-        # Track per-call explicit overrides so the magic-default skip below
-        # does not silently drop them (issue #102 + cubic feedback).
-        max_tokens_explicit = max_tokens is not None
 
         # Only include non-provider-specific args that were explicitly set
         for key, value in config.items():
@@ -282,9 +271,8 @@ class OpenAILanguageModel(LanguageModel):
                 "tool_choice",
                 "parallel_tool_calls",
             ]:
-                # Skip max_tokens if it's the instance default (850) on a reasoning
-                # model AND was not explicitly supplied as a per-call override.
-                if key == "max_tokens" and value == 850 and is_reasoning_model and not max_tokens_explicit:
+                # Skip max_tokens on reasoning models when left at the unset default.
+                if key == "max_tokens" and is_reasoning_model and not self._is_max_tokens_explicit(max_tokens):
                     continue
                 kwargs[key] = value
 
@@ -313,8 +301,15 @@ class OpenAILanguageModel(LanguageModel):
 
         return kwargs
 
+    def _is_gpt6_model(self) -> bool:
+        """Match GPT-6 aliases and versions without matching unrelated prefixes."""
+        model_name = self.get_model_name()
+        return model_name == "gpt-6" or model_name.startswith(("gpt-6-", "gpt-6."))
+
     def _is_reasoning_model(self) -> bool:
-        return self.get_model_name().startswith("o1") or self.get_model_name().startswith("o3") or self.get_model_name().startswith("o4") or self.get_model_name().startswith("gpt-5")
+        return self.get_model_name().startswith(
+            ("o1", "o3", "o4", "gpt-5")
+        ) or self._is_gpt6_model()
     
     def chat_complete(
         self,
@@ -358,6 +353,13 @@ class OpenAILanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
+        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
         model_name = self.get_model_name()
@@ -382,8 +384,8 @@ class OpenAILanguageModel(LanguageModel):
         resolved_tool_choice = self._resolve_tool_choice(tool_choice)
         resolved_parallel = self._resolve_parallel_tool_calls(parallel_tool_calls)
 
-        # Transform messages for o1 models
-        if is_reasoning_model:
+        # Preserve GPT-6 roles; the legacy reasoning path rewrites system messages.
+        if is_reasoning_model and not self._is_gpt6_model():
             messages = self._transform_messages_for_o1(
                 [{**msg} for msg in messages]
             )  # Deep copy each message dict
@@ -479,6 +481,13 @@ class OpenAILanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
+        messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
         model_name = self.get_model_name()
@@ -503,8 +512,8 @@ class OpenAILanguageModel(LanguageModel):
         resolved_tool_choice = self._resolve_tool_choice(tool_choice)
         resolved_parallel = self._resolve_parallel_tool_calls(parallel_tool_calls)
 
-        # Transform messages for o1 models
-        if is_reasoning_model:
+        # Preserve GPT-6 roles; the legacy reasoning path rewrites system messages.
+        if is_reasoning_model and not self._is_gpt6_model():
             messages = self._transform_messages_for_o1(
                 [{**msg} for msg in messages]
             )  # Deep copy each message dict
@@ -602,10 +611,7 @@ class OpenAILanguageModel(LanguageModel):
             "model_kwargs": model_kwargs,
         }
 
-        # Create new HTTP clients for LangChain with same SSL/timeout/proxy config
-        # We create fresh clients instead of sharing ours because when this Esperanto
-        # model is garbage collected, __del__ closes our clients - which would break
-        # LangChain if it was sharing them. Fresh clients give LangChain ownership.
+        # Reuse a separate pair so LangChain can outlive this provider.
         try:
             sync_client, async_client = self._create_langchain_http_clients()
             langchain_kwargs["http_client"] = sync_client
@@ -622,7 +628,17 @@ class OpenAILanguageModel(LanguageModel):
                 langchain_kwargs["max_completion_tokens"] = langchain_kwargs.pop(
                     "max_tokens"
                 )
+            self._warn_dropped_sampling_params(
+                self.get_model_name(), self.temperature, self.top_p
+            )
             langchain_kwargs["temperature"] = 1
             langchain_kwargs["top_p"] = None
 
-        return ChatOpenAI(**self._clean_config(langchain_kwargs))
+        langchain_kwargs = self._clean_config(langchain_kwargs)
+        if self._is_gpt6_model():
+            # Omit sampling instead of the legacy temperature=1. Keep explicit
+            # None after cleaning so LangChain cannot fill sampling defaults.
+            langchain_kwargs["temperature"] = None
+            langchain_kwargs["top_p"] = None
+
+        return ChatOpenAI(**langchain_kwargs)

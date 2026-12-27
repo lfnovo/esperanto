@@ -80,9 +80,20 @@ class OpenAICompatibleProfile:
     """Whether the endpoint requires an API key. Set False for local/no-auth
     endpoints (e.g. oMLX): a missing key then falls back to 'not-required'
     instead of raising, mirroring the generic openai-compatible path.
-    (Kept last so new fields don't shift existing positional slots.)"""
+    (New fields are appended to preserve existing positional slots.)"""
+
+    max_embed_batch_size: Optional[int] = None
+    """Maximum texts per embedding request; None uses the adapter default."""
 
     def __post_init__(self) -> None:
+        ceiling = self.max_embed_batch_size
+        if ceiling is not None and (
+            not isinstance(ceiling, int) or isinstance(ceiling, bool) or ceiling <= 0
+        ):
+            raise ValueError(
+                f"max_embed_batch_size must be a positive integer, got {ceiling!r}"
+            )
+
         # Validate declared capabilities against the known modalities, so a typo
         # can't leak an invalid category into get_available_providers().
         invalid = sorted(c for c in self.capabilities if c not in _VALID_MODALITIES)
@@ -96,8 +107,8 @@ class OpenAICompatibleProfile:
         models = dict(self.default_models)
         if self.default_model is not None:
             warnings.warn(
-                "OpenAICompatibleProfile(default_model=...) is deprecated; "
-                'use default_models={"language": ...} instead.',
+                "OpenAICompatibleProfile(default_model=...) is deprecated and will be removed in 3.0. "
+                'Use default_models={"language": ...} instead.',
                 DeprecationWarning,
                 stacklevel=3,
             )
@@ -213,9 +224,29 @@ BUILTIN_PROFILES: Dict[str, OpenAICompatibleProfile] = {
         owned_by="oMLX",
         display_name="oMLX",
     ),
+    "edenai": OpenAICompatibleProfile(
+        name="edenai",
+        base_url="https://api.edenai.run/v3",
+        api_key_env="EDENAI_API_KEY",
+        base_url_env="EDENAI_BASE_URL",
+        capabilities={"language", "embedding"},
+        # Both defaults resolve on the EU endpoint as well as the default one,
+        # so EDENAI_BASE_URL alone never invalidates them.
+        default_models={
+            "language": "gpt-5.5",
+            "embedding": "mistral-embed",
+        },
+        owned_by="Eden AI",
+        display_name="Eden AI",
+    ),
 }
 
 _USER_PROFILES: Dict[str, OpenAICompatibleProfile] = {}
+
+
+def get_user_profile(name: str) -> Optional[OpenAICompatibleProfile]:
+    """Look up a user-registered profile by name, or None if not registered."""
+    return _USER_PROFILES.get(name)
 
 
 def get_profile(name: str) -> Optional[OpenAICompatibleProfile]:

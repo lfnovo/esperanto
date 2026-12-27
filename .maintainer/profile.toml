@@ -74,14 +74,16 @@ bug = "bug"
 
 [triage]
 preset = "maturity-ladder"
-assignable = ["close", "needs-design", "ready"]
-extra_states = {}
+assignable = ["close", "needs-design", "ready", "discussion"]
+# "discussion" is an action, not a label: the issue is converted or linked to a
+# Discussion in Ideas (see triage.md), so it has no [labels] entry.
+extra_states = { discussion = "open question nobody is going to implement yet; continues in a Discussion in Ideas, not in the Issue queue" }
 rules = ".maintainer/triage.md"
 batch_approval = "one-at-a-time"
 
 [review]
-docs = ["AGENTS.md", "ARCHITECTURE.md", "CONTRIBUTING.md", "SECURITY.md"]
-reviewers = []
+docs = ["REVIEW.md", "AGENTS.md", "ARCHITECTURE.md", "CONTRIBUTING.md", "SECURITY.md"]
+reviewers = ["cubic", "codex"]
 
 [discussions]
 public_anchors = ["README.md", "docs/README.md", "ARCHITECTURE.md", "CONTRIBUTING.md", "SECURITY.md"]

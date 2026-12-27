@@ -1,19 +1,29 @@
 """Voyage AI embedding model provider."""
 
 import os
-from typing import ClassVar, Dict, List
+from typing import Any, ClassVar, Dict, List
 
-import httpx
-
+from esperanto.common_types.task_type import EmbeddingTaskType
 from esperanto.providers.embedding.base import EmbeddingModel, Model
-from esperanto.utils import validate_and_decode_embedding
+from esperanto.utils.embedding import decode_embedding_batch
 
 
 class VoyageEmbeddingModel(EmbeddingModel):
     """Voyage AI embedding model implementation."""
 
+    _ERROR_PREFIX = "Voyage API error"
+
     # Voyage accepts up to 1000 inputs per embeddings request.
     MAX_BATCH_SIZE: ClassVar[int] = 1000
+
+    SUPPORTED_FEATURES = ["task_type", "output_dimensions"]
+    OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "output_dimension"
+
+    # Voyage only distinguishes queries from documents.
+    TASK_MAPPING = {
+        EmbeddingTaskType.RETRIEVAL_QUERY: "query",
+        EmbeddingTaskType.RETRIEVAL_DOCUMENT: "document",
+    }
 
     def __init__(self, **kwargs):
         """Initialize the model.
@@ -44,18 +54,14 @@ class VoyageEmbeddingModel(EmbeddingModel):
             "Content-Type": "application/json",
         }
 
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Voyage API error: {error_message}")
-
-    # Voyage doesn't support advanced features, so we can use the base implementation
-    # which will automatically filter them out
+    def _get_api_kwargs(self) -> Dict[str, Any]:
+        """Get kwargs for API calls, with task_type sent as Voyage's input_type."""
+        kwargs = super()._get_api_kwargs()
+        kwargs.pop("task_type", None)
+        input_type = self.TASK_MAPPING.get(self.task_type)
+        if input_type:
+            kwargs.setdefault("input_type", input_type)
+        return kwargs
 
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts.
@@ -71,7 +77,7 @@ class VoyageEmbeddingModel(EmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             # Prepare request payload
             payload = {
                 "input": batch,
@@ -88,10 +94,9 @@ class VoyageEmbeddingModel(EmbeddingModel):
             )
             self._handle_error(response)
 
-            response_data = response.json()
-            for idx, data in enumerate(response_data["data"], start=len(results)):
-                raw = data.get("embedding")
-                results.append(validate_and_decode_embedding(idx, raw))
+            results.extend(
+                decode_embedding_batch(response.json(), len(batch), offset=len(results))
+            )
         return results
 
     async def aembed(self, texts: List[str], **kwargs) -> List[List[float]]:
@@ -108,7 +113,7 @@ class VoyageEmbeddingModel(EmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             # Prepare request payload
             payload = {
                 "input": batch,
@@ -125,10 +130,9 @@ class VoyageEmbeddingModel(EmbeddingModel):
             )
             self._handle_error(response)
 
-            response_data = response.json()
-            for idx, data in enumerate(response_data["data"], start=len(results)):
-                raw = data.get("embedding")
-                results.append(validate_and_decode_embedding(idx, raw))
+            results.extend(
+                decode_embedding_batch(response.json(), len(batch), offset=len(results))
+            )
         return results
 
     def _get_default_model(self) -> str:

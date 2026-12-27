@@ -49,6 +49,8 @@ MISTRAL_DEFAULT_MODEL_NAME = "mistral-large-latest"
 class MistralLanguageModel(LanguageModel):
     """Mistral language model implementation."""
 
+    _ERROR_PREFIX = "Mistral API error"
+
     def __post_init__(self):
         """Initialize HTTP clients."""
         # Call parent's post_init to handle config initialization
@@ -76,16 +78,6 @@ class MistralLanguageModel(LanguageModel):
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Mistral API error: {error_message}")
 
     def _get_models(self) -> List[Model]:
         """List available Mistral models."""
@@ -150,6 +142,23 @@ class MistralLanguageModel(LanguageModel):
             result.append(tool_dict)
         return result
 
+    @staticmethod
+    def _extract_text_content(content: Any) -> Any:
+        """Return the answer text of a Mistral content field.
+
+        Magistral models return content as a list of chunks, for example
+        ``[{"type": "thinking", ...}, {"type": "text", "text": "Paris"}]``.
+        Only ``text`` chunks are joined; ``thinking`` chunks are left out of
+        the answer. Any other value (string, None) is returned unchanged.
+        """
+        if not isinstance(content, list):
+            return content
+        return "".join(
+            chunk.get("text") or ""
+            for chunk in content
+            if isinstance(chunk, dict) and chunk.get("type") == "text"
+        )
+
     def _normalize_response(self, response_data: Dict[str, Any]) -> ChatCompletion:
         """Normalize Mistral response to our format."""
         choices = []
@@ -175,7 +184,7 @@ class MistralLanguageModel(LanguageModel):
                 Choice(
                     index=choice["index"],
                     message=Message(
-                        content=message_data.get("content") or "",
+                        content=self._extract_text_content(message_data.get("content")) or "",
                         role=message_data.get("role", "assistant"),
                         tool_calls=tool_calls,
                     ),
@@ -204,7 +213,9 @@ class MistralLanguageModel(LanguageModel):
                 StreamChoice(
                     index=choice["index"],
                     delta=DeltaMessage(
-                        content=choice.get("delta", {}).get("content", ""),
+                        content=self._extract_text_content(
+                            choice.get("delta", {}).get("content", "")
+                        ),
                         role=choice.get("delta", {}).get("role", "assistant"),
                         function_call=choice.get("delta", {}).get("function_call"),
                         tool_calls=choice.get("delta", {}).get("tool_calls"),
@@ -330,6 +341,7 @@ class MistralLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         effective_max_tokens = self._resolve_max_tokens(max_tokens)
         effective_temperature = self._resolve_temperature(temperature)
@@ -437,6 +449,7 @@ class MistralLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         effective_max_tokens = self._resolve_max_tokens(max_tokens)
         effective_temperature = self._resolve_temperature(temperature)

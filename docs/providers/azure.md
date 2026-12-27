@@ -74,6 +74,78 @@ AZURE_OPENAI_API_VERSION="2024-10-21"
 2. Modality-specific env vars (`AZURE_OPENAI_*_LLM`, `AZURE_OPENAI_*_EMBEDDING`, etc.)
 3. Generic env vars (`AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, etc.)
 
+**Endpoint and `base_url`:** every Azure provider (LLM, embedding, speech-to-text and text-to-speech) also accepts the endpoint as `base_url`, as an argument or in `config`, so the same `config={"base_url": ...}` works when you switch from another provider. The endpoint resolves in this order:
+
+1. `base_url`
+2. `azure_endpoint` in `config`
+3. `AZURE_OPENAI_ENDPOINT_{LLM,EMBEDDING,STT,TTS}`
+4. `AZURE_OPENAI_ENDPOINT`
+
+The embedding provider also takes an `azure_endpoint=` constructor argument, which wins over `base_url`.
+
+## API Modes: Classic and v1
+
+All four Azure providers (LLM, embeddings, speech-to-text, text-to-speech) support
+both Azure OpenAI request conventions. The mode is inferred from the endpoint, so
+there is no extra setting: an endpoint that ends in `/openai/v1` selects the v1 GA
+API, and anything else uses the classic deployment API.
+
+| | Classic (default) | v1 GA (endpoint ends in `/openai/v1`) |
+|---|---|---|
+| Endpoint | `https://<res>.openai.azure.com/` | `https://<res>.openai.azure.com/openai/v1` or `https://<res>.services.ai.azure.com/openai/v1` |
+| Request URL | `{endpoint}/openai/deployments/{deployment}/{path}?api-version={version}` | `{endpoint}/{path}` |
+| Deployment name | In the URL (and the `model` field) | In the `model` field |
+| `api_version` | Required | Optional |
+
+`{path}` is `chat/completions`, `embeddings`, `audio/transcriptions` or
+`audio/speech`, depending on the modality.
+
+**v1 example:**
+
+```bash
+AZURE_OPENAI_API_KEY="your-azure-api-key"
+AZURE_OPENAI_ENDPOINT="https://your-resource.openai.azure.com/openai/v1"
+# AZURE_OPENAI_API_VERSION is not needed
+```
+
+```python
+from esperanto.factory import AIFactory
+
+# Same code as classic mode; only the endpoint differs.
+model = AIFactory.create_language("azure", "your-gpt4-deployment")
+embedder = AIFactory.create_embedding("azure", "your-embedding-deployment")
+```
+
+In v1 mode `api_version` is never required, and Esperanto only appends
+`?api-version=...` to the request URL when you configure one through `api_version`,
+`AZURE_OPENAI_API_VERSION` or the modality-specific variable
+(`AZURE_OPENAI_API_VERSION_LLM`, `_EMBEDDING`, `_STT` or `_TTS`). The LLM and embedding
+providers also read the legacy `OPENAI_API_VERSION`; the speech-to-text and
+text-to-speech providers do not.
+
+A dated `api-version` is not how the v1 API exposes preview features. Per Azure's
+[v1 API documentation](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/api-version-lifecycle),
+preview features are opted into with feature-specific preview headers (for example
+`aoai-evals: preview` while `/evals` was in preview) or are marked by a path segment
+such as `alpha`. Esperanto does not currently send custom preview headers, so features
+that need one are not reachable through these providers.
+
+The mode follows the endpoint of each modality, so you can mix them, for example
+a v1 endpoint in `AZURE_OPENAI_ENDPOINT_LLM` and a classic one in
+`AZURE_OPENAI_ENDPOINT_STT`.
+
+`to_langchain()` on the Azure language model follows the same mode. With a classic
+endpoint it returns an `AzureChatOpenAI` bound to the deployment. With a v1 endpoint
+it returns a `ChatOpenAI` pointed at the endpoint, with the deployment as `model`,
+which is the client setup Microsoft documents for the v1 API. A configured
+`api_version` is sent as the `api-version` query parameter, as in the native calls.
+A per-call override such as `to_langchain(api_version="preview")` works in both modes;
+in v1 mode it replaces the configured version in the query string.
+See [LangChain Integration](#langchain-integration).
+
+See Microsoft's [API version lifecycle](https://learn.microsoft.com/en-us/azure/ai-services/openai/api-version-lifecycle)
+for details on the v1 GA API.
+
 ## Quick Start
 
 ### Via Factory (Recommended)
@@ -99,15 +171,17 @@ speaker = AIFactory.create_text_to_speech("azure", "your-tts-deployment")
 ```python
 from esperanto.providers.llm.azure import AzureLanguageModel
 from esperanto.providers.embedding.azure import AzureEmbeddingModel
-from esperanto.providers.speech_to_text.azure import AzureSpeechToText
-from esperanto.providers.text_to_speech.azure import AzureTextToSpeech
+from esperanto.providers.stt.azure import AzureSpeechToTextModel
+from esperanto.providers.tts.azure import AzureTextToSpeechModel
 
 # Language model
 llm = AzureLanguageModel(
-    api_key="your-azure-key",
-    azure_endpoint="https://your-resource.openai.azure.com/",
-    api_version="2024-10-21",
-    model_name="your-deployment-name"
+    model_name="your-deployment-name",
+    config={
+        "api_key": "your-azure-key",
+        "azure_endpoint": "https://your-resource.openai.azure.com/",
+        "api_version": "2024-10-21"
+    }
 )
 
 # Embedding model
@@ -119,15 +193,17 @@ embedder = AzureEmbeddingModel(
 )
 
 # Speech-to-text
-stt = AzureSpeechToText(
-    api_key="your-azure-key",
-    azure_endpoint="https://your-resource.openai.azure.com/",
-    api_version="2024-10-21",
-    model_name="your-whisper-deployment"
+stt = AzureSpeechToTextModel(
+    model_name="your-whisper-deployment",
+    config={
+        "api_key": "your-azure-key",
+        "azure_endpoint": "https://your-resource.openai.azure.com/",
+        "api_version": "2024-10-21"
+    }
 )
 
 # Text-to-speech
-tts = AzureTextToSpeech(
+tts = AzureTextToSpeechModel(
     api_key="your-azure-key",
     azure_endpoint="https://your-resource.openai.azure.com/",
     api_version="2024-10-21",
@@ -143,6 +219,27 @@ tts = AzureTextToSpeech(
 Same models as OpenAI, deployed through Azure:
 - **GPT-4 series** - gpt-4, gpt-4-turbo, gpt-4o
 - **GPT-3.5 series** - gpt-3.5-turbo
+
+For GPT-6, use a deployment name such as `gpt-6`, `gpt-6-luna`, or `gpt-6.1`.
+Esperanto checks the deployment name case-insensitively, so a custom name like
+`prod-chat` won't trigger GPT-6 handling. Native and LangChain requests omit
+`temperature` and `top_p`. Native calls omit the inherited default 850-token
+limit but send an explicit `max_tokens` (set on the model or passed per call) as
+`max_completion_tokens`, even for 850.
+In `to_langchain()`, either token limit overrides the instance setting. If you
+pass both, `max_completion_tokens` takes precedence over `max_tokens`.
+
+Deployments whose names start with `o1`, `o3`, `o4`, or `gpt-5` are also
+reasoning models and follow the same token-limit rules. Native requests omit
+`temperature` and `top_p`; `to_langchain()` sends `temperature=1` and omits
+`top_p`.
+
+On all of these deployments, a `temperature` or `top_p` other than Esperanto's
+default (`1.0` and `0.9`) is dropped with a `UserWarning` that names it, in
+native calls and in `to_langchain()`. An override passed to `to_langchain()`
+itself, such as `to_langchain(temperature=0.2)`, is dropped the same way on GPT-6
+and passed on to LangChain on the others. On the v1 endpoint, LangChain itself
+removes that `temperature` for `gpt-5` names; Esperanto warns when it does.
 
 **Configuration:**
 
@@ -232,14 +329,12 @@ Same as OpenAI, deployed through Azure:
 
 ```python
 from esperanto.factory import AIFactory
-from esperanto.common_types.task_type import EmbeddingTaskType
 
 model = AIFactory.create_embedding(
     "azure",
     "your-embedding-deployment",
     config={
-        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Task optimization
-        "output_dimensions": 1024,  # Reduce dimensions (3-large only)
+        "output_dimensions": 1024,  # Reduce dimensions (text-embedding-3 models)
         "api_key": "your-key",
         "azure_endpoint": "https://your-resource.openai.azure.com/",
         "api_version": "2024-12-01-preview"
@@ -260,32 +355,11 @@ texts = ["Hello, world!", "Another text"]
 response = embedder.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
 ```
 
-**Example - Task-Optimized:**
-
-```python
-from esperanto.common_types.task_type import EmbeddingTaskType
-
-# Query embeddings
-query_model = AIFactory.create_embedding(
-    "azure",
-    "my-embedding-deployment",
-    config={"task_type": EmbeddingTaskType.RETRIEVAL_QUERY}
-)
-
-# Document embeddings
-document_model = AIFactory.create_embedding(
-    "azure",
-    "my-embedding-deployment",
-    config={"task_type": EmbeddingTaskType.RETRIEVAL_DOCUMENT}
-)
-
-query_emb = query_model.embed(["search query"])
-doc_emb = document_model.embed(["document 1", "document 2"])
-```
+`task_type` has no effect with this provider, but an unknown value still raises `ValueError`. See [Task-Aware Embeddings](../advanced/task-aware-embeddings.md) for providers that support it.
 
 ### Speech-to-Text
 
@@ -524,6 +598,11 @@ response = langchain_model.invoke("Hello!")
 print(response.content)
 ```
 
+The returned class depends on the endpoint: `AzureChatOpenAI` for a classic
+endpoint, `ChatOpenAI` for a v1 endpoint (ending in `/openai/v1`). Both carry the
+model's sampling settings, reasoning-model handling, structured output, timeout
+and SSL configuration. See [API Modes](#api-modes-classic-and-v1).
+
 ## Troubleshooting
 
 ### Common Errors
@@ -554,6 +633,17 @@ Error: Invalid API version
 **Solution:** Use a valid API version. Recommended:
 - `2024-10-21` - Latest stable version (recommended for all modalities)
 - `2024-12-01-preview` - Preview features (e.g., embeddings with custom dimensions)
+
+Or avoid the problem: point the endpoint at `https://<res>.openai.azure.com/openai/v1`
+to use the v1 GA API, which does not require an API version (see
+[API Modes](#api-modes-classic-and-v1)).
+
+**Missing API Version:**
+```
+ValueError: Azure OpenAI API version not found.
+```
+**Solution:** Set `AZURE_OPENAI_API_VERSION` (or the modality-specific variable), or
+use an endpoint ending in `/openai/v1`.
 
 **Rate Limit Error:**
 ```

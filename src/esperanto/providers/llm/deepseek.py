@@ -23,7 +23,7 @@ class DeepSeekLanguageModel(OpenAICompatibleLanguageModel):
 
     def __post_init__(self):
         warnings.warn(
-            "DeepSeekLanguageModel is deprecated. "
+            "DeepSeekLanguageModel is deprecated and will be removed in 3.0. "
             "Use AIFactory.create_language('deepseek', ...) instead.",
             DeprecationWarning,
             stacklevel=2,

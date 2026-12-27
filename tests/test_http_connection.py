@@ -214,7 +214,7 @@ class TestSyncContextManager:
         with model as ctx_model:
             assert ctx_model is model
             assert not model.client.is_closed
-            assert not model.async_client.is_closed
+            assert model.__dict__.get("_async_client") is None
 
     @pytest.mark.parametrize("model_class", [
         MockEmbeddingModel,
@@ -227,11 +227,10 @@ class TestSyncContextManager:
         """Test that sync context manager closes client on exit."""
         model = model_class()
         with model:
-            pass
+            client = model.client
         # Client should be closed after context manager exit
-        assert model.client.is_closed
-        # Async client should still be open (only sync client is closed)
-        assert not model.async_client.is_closed
+        assert client.is_closed
+        assert model.__dict__.get("_async_client") is None
 
     @pytest.mark.parametrize("model_class", [
         MockEmbeddingModel,
@@ -245,11 +244,12 @@ class TestSyncContextManager:
         model = model_class()
         try:
             with model:
+                client = model.client
                 raise ValueError("Test exception")
         except ValueError:
             pass
         # Client should still be closed even if exception occurred
-        assert model.client.is_closed
+        assert client.is_closed
 
 
 class TestAsyncContextManager:
@@ -280,14 +280,12 @@ class TestAsyncContextManager:
         MockTextToSpeechModel,
     ])
     async def test_async_context_manager_closes_async_client(self, model_class):
-        """Test that async context manager closes async client on exit."""
+        """Test that async context manager closes both used clients on exit."""
         model = model_class()
         async with model:
-            pass
-        # Async client should be closed after context manager exit
-        assert model.async_client.is_closed
-        # Sync client should still be open (only async client is closed)
-        assert not model.client.is_closed
+            client, async_client = model.client, model.async_client
+        assert async_client.is_closed
+        assert client.is_closed
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("model_class", [
@@ -302,11 +300,12 @@ class TestAsyncContextManager:
         model = model_class()
         try:
             async with model:
+                async_client = model.async_client
                 raise ValueError("Test exception")
         except ValueError:
             pass
         # Async client should still be closed even if exception occurred
-        assert model.async_client.is_closed
+        assert async_client.is_closed
 
 
 class TestManualClose:
@@ -325,8 +324,7 @@ class TestManualClose:
         assert not model.client.is_closed
         model.close()
         assert model.client.is_closed
-        # Async client should still be open
-        assert not model.async_client.is_closed
+        assert model.__dict__.get("_async_client") is None
 
     @pytest.mark.parametrize("model_class", [
         MockEmbeddingModel,
@@ -338,11 +336,12 @@ class TestManualClose:
     def test_manual_close_idempotent(self, model_class):
         """Test that calling close() multiple times is safe."""
         model = model_class()
+        client = model.client
         model.close()
-        assert model.client.is_closed
+        assert client.is_closed
         # Calling close again should not raise an error
         model.close()
-        assert model.client.is_closed
+        assert client.is_closed
 
     @pytest.mark.parametrize("model_class", [
         MockEmbeddingModel,
@@ -372,8 +371,7 @@ class TestManualClose:
         assert not model.async_client.is_closed
         await model.aclose()
         assert model.async_client.is_closed
-        # Sync client should still be open
-        assert not model.client.is_closed
+        assert model.__dict__.get("_client") is None
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("model_class", [
@@ -386,11 +384,12 @@ class TestManualClose:
     async def test_manual_aclose_idempotent(self, model_class):
         """Test that calling aclose() multiple times is safe."""
         model = model_class()
+        async_client = model.async_client
         await model.aclose()
-        assert model.async_client.is_closed
+        assert async_client.is_closed
         # Calling aclose again should not raise an error
         await model.aclose()
-        assert model.async_client.is_closed
+        assert async_client.is_closed
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("model_class", [
@@ -425,7 +424,8 @@ class TestCombinedClose:
         assert not model.client.is_closed
         assert not model.async_client.is_closed
 
-        model.close()
+        with pytest.warns(ResourceWarning, match="aclose|async with"):
+            model.close()
         assert model.client.is_closed
         assert not model.async_client.is_closed
 

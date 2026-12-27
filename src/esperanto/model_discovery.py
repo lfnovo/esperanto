@@ -6,15 +6,26 @@ models from providers without instantiating provider classes.
 
 import hashlib
 import os
-from typing import Any, Callable, Dict, List, Literal, Optional
+import re
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Literal, Optional, Tuple
 
 import httpx
 
 from esperanto.common_types import Model
 from esperanto.utils import ModelCache
+from esperanto.utils.connect import read_error_reason
+
+if TYPE_CHECKING:
+    from esperanto.providers.llm.profiles import Modality, OpenAICompatibleProfile
 
 # Global cache instance for model discovery
 _model_cache = ModelCache()
+
+
+def _raise_for_error(response: httpx.Response, api: str) -> None:
+    """Raise ``RuntimeError`` with the reason ``api`` gave for a 4xx or 5xx."""
+    if response.status_code >= 400:
+        raise RuntimeError(f"{api} API error: {read_error_reason(response)}")
 
 
 def _create_cache_key(provider: str, **config) -> str:
@@ -90,13 +101,7 @@ def get_openai_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenAI API error: {error_message}")
+        _raise_for_error(response, "OpenAI")
 
         models_data = response.json()
 
@@ -115,7 +120,10 @@ def get_openai_models(
                 include = True
             elif model_type == "speech_to_text" and model_id.startswith("whisper"):
                 include = True
-            elif model_type == "text_to_speech" and model_id.startswith("tts"):
+            elif model_type == "text_to_speech" and (
+                model_id.startswith("tts") or "realtime" in model_id.lower()
+            ):
+                # Realtime models are served by the `openai` TTS provider too.
                 include = True
 
             if include:
@@ -203,36 +211,42 @@ def get_google_models(
 
     # Make request
     try:
-        response = httpx.get(
-            f"{base_url}/models",
-            params={"key": api_key},
-            timeout=60.0
-        )
-
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Google API error: {error_message}")
-
-        models_data = response.json()
-
-        # Parse models - Google returns models with "name" field like "models/gemini-1.5-pro"
         all_models = []
-        for model in models_data.get("models", []):
-            model_name = model.get("name", "")
-            # Extract just the model ID (remove "models/" prefix)
-            model_id = model_name.split("/")[-1] if "/" in model_name else model_name
+        page_token = None
 
-            # Only include generative models (skip embedding models here)
-            if model_id and "generateContent" in model.get("supportedGenerationMethods", []):
-                all_models.append(Model(
-                    id=model_id,
-                    owned_by="google",
-                    context_window=model.get("inputTokenLimit", None),
-                ))
+        # Google paginates /models via nextPageToken; follow every page.
+        while True:
+            params: Dict[str, Any] = {"key": api_key, "pageSize": 1000}
+            if page_token:
+                params["pageToken"] = page_token
+
+            response = httpx.get(
+                f"{base_url}/models",
+                params=params,
+                timeout=60.0
+            )
+
+            _raise_for_error(response, "Google")
+
+            models_data = response.json()
+
+            # Parse models - Google returns models with "name" field like "models/gemini-1.5-pro"
+            for model in models_data.get("models", []):
+                model_name = model.get("name", "")
+                # Extract just the model ID (remove "models/" prefix)
+                model_id = model_name.split("/")[-1] if "/" in model_name else model_name
+
+                # Only include generative models (skip embedding models here)
+                if model_id and "generateContent" in model.get("supportedGenerationMethods", []):
+                    all_models.append(Model(
+                        id=model_id,
+                        owned_by="google",
+                        context_window=model.get("inputTokenLimit", None),
+                    ))
+
+            page_token = models_data.get("nextPageToken")
+            if not page_token:
+                break
 
         # Cache results
         _model_cache.set(cache_key, all_models)
@@ -288,13 +302,7 @@ def get_mistral_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Mistral API error: {error_message}")
+        _raise_for_error(response, "Mistral")
 
         models_data = response.json()
 
@@ -361,13 +369,7 @@ def get_groq_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Groq API error: {error_message}")
+        _raise_for_error(response, "Groq")
 
         models_data = response.json()
 
@@ -419,8 +421,7 @@ def get_ollama_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            raise RuntimeError(f"Ollama API error: HTTP {response.status_code}")
+        _raise_for_error(response, "Ollama")
 
         models_data = response.json()
 
@@ -610,13 +611,7 @@ def get_deepseek_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"DeepSeek API error: {error_message}")
+        _raise_for_error(response, "DeepSeek")
 
         models_data = response.json()
 
@@ -680,13 +675,7 @@ def get_siliconflow_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"SiliconFlow API error: {error_message}")
+        _raise_for_error(response, "SiliconFlow")
 
         models_data = response.json()
 
@@ -704,6 +693,110 @@ def get_siliconflow_models(
 
     except httpx.HTTPError as e:
         raise RuntimeError(f"Failed to fetch SiliconFlow models: {e}")
+
+
+def _fetch_edenai_listing(
+    url: str,
+    headers: Dict[str, str],
+    model_type: Literal["language", "embedding"],
+) -> List[Model]:
+    """Fetch one Eden AI listing endpoint and tag every entry with its type."""
+    response = httpx.get(url, headers=headers, timeout=60.0)
+
+    _raise_for_error(response, "Eden AI")
+
+    return [
+        Model(
+            id=model["id"],
+            # Eden AI reports the upstream vendor separately from the id.
+            owned_by=model.get("owned_by") or "edenai",
+            context_window=model.get("context_length", None),
+            type=model_type,
+        )
+        for model in response.json().get("data", [])
+    ]
+
+
+def get_edenai_models(
+    api_key: Optional[str] = None,
+    base_url: Optional[str] = None,
+    model_type: Optional[str] = None,
+) -> List[Model]:
+    """Get available models from Eden AI.
+
+    Eden AI serves two endpoints with the same API surface and the same key:
+    ``https://api.edenai.run/v3`` and ``https://api.eu.edenai.run/v3``. Each has
+    its own catalog. Pass ``base_url`` or set ``EDENAI_BASE_URL`` to switch.
+
+    Language and embedding models are listed on two separate endpoints,
+    ``/models`` and ``/embeddings/models``. Both are queried unless
+    ``model_type`` narrows the request, and every entry is tagged with the type
+    of the listing it came from. See https://www.edenai.co/docs/v3/llms/embeddings.
+
+    Neither listing requires authentication, so ``api_key`` is optional here,
+    as it is for OpenRouter.
+
+    Args:
+        api_key: Eden AI API key (or EDENAI_API_KEY env var). Optional for
+            model listing.
+        base_url: Base URL for API (default: https://api.edenai.run/v3)
+        model_type: Restrict discovery to 'language' or 'embedding'. None
+            returns both.
+
+    Returns:
+        List of available models
+
+    Raises:
+        RuntimeError: If API request fails
+    """
+    # Get API key (optional for Eden AI model listing)
+    api_key = api_key or os.getenv("EDENAI_API_KEY")
+
+    # Set defaults
+    base_url = (
+        base_url or os.getenv("EDENAI_BASE_URL") or "https://api.edenai.run/v3"
+    ).rstrip("/")
+
+    # Check cache
+    # model_type is passed through rather than coerced: _create_cache_key drops
+    # a None value, so None (both listings) cannot collide with a narrowing value.
+    cache_key = _create_cache_key(
+        "edenai",
+        api_key=api_key or "",
+        base_url=base_url,
+        model_type=model_type,
+    )
+    cached_models = _model_cache.get(cache_key)
+    if cached_models is not None:
+        return cached_models
+
+    # Prepare headers
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    # Make request
+    try:
+        all_models: List[Model] = []
+
+        if model_type in (None, "language"):
+            all_models.extend(
+                _fetch_edenai_listing(f"{base_url}/models", headers, "language")
+            )
+
+        if model_type in (None, "embedding"):
+            all_models.extend(
+                _fetch_edenai_listing(
+                    f"{base_url}/embeddings/models", headers, "embedding"
+                )
+            )
+
+        _model_cache.set(cache_key, all_models)
+
+        return all_models
+
+    except httpx.HTTPError as e:
+        raise RuntimeError(f"Failed to fetch Eden AI models: {e}")
 
 
 def get_openrouter_models(
@@ -747,13 +840,7 @@ def get_openrouter_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenRouter API error: {error_message}")
+        _raise_for_error(response, "OpenRouter")
 
         models_data = response.json()
 
@@ -820,13 +907,7 @@ def get_xai_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"xAI API error: {error_message}")
+        _raise_for_error(response, "xAI")
 
         models_data = response.json()
 
@@ -905,6 +986,98 @@ def get_azure_models(
     return []
 
 
+_OPENAI_COMPATIBLE_MODEL_TYPES = frozenset(
+    {"language", "embedding", "speech_to_text", "text_to_speech"}
+)
+_TTS_TOKEN_RE = re.compile(r"(^|[-_/.])tts($|[-_/.0-9])")
+# OpenAI's own chat families. "gpt", "chat" and "instruct" alone prove nothing:
+# GPT-SoVITS and ChatTTS speak, and e5-mistral-7b-instruct makes embeddings.
+_GPT_CHAT_RE = re.compile(r"(^|/)(chat)?gpt-(\d|oss)")
+
+
+def _infer_openai_compatible_model_type(model_id: str) -> Optional[str]:
+    """Infer modality only when a model ID unmistakably names one, else None.
+
+    Returning None for unfamiliar or multimodal names ensures ``model_type``
+    filtering in OpenAI-compatible discovery never hides models simply because
+    their ID does not follow single-modality OpenAI naming conventions (e.g.
+    ``glm-5.2``, ``qwen-plus``, ``nova-3``, ``deepgram_aura_2``, ``bge-m3``,
+    ``gpt-realtime-2.1-mini``, ``gpt-4o-audio-preview``).
+    """
+    lower_id = model_id.lower()
+    if "embedding" in lower_id:
+        return "embedding"
+    if "whisper" in lower_id or "transcribe" in lower_id:
+        return "speech_to_text"
+    if _TTS_TOKEN_RE.search(lower_id):
+        return "text_to_speech"
+    if "realtime" in lower_id or "audio" in lower_id:
+        return None
+    if _GPT_CHAT_RE.search(lower_id):
+        return "language"
+    return None
+
+
+def _fetch_openai_compatible_listing(
+    url: str, api_key: Optional[str], params: Optional[Dict[str, str]] = None
+) -> Any:
+    """Request a listing and return its ``data``."""
+    headers = {
+        "Content-Type": "application/json",
+    }
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    try:
+        response = httpx.get(url, headers=headers, params=params, timeout=60.0)
+    except httpx.HTTPError as e:
+        raise RuntimeError(f"Failed to fetch OpenAI-compatible models: {e}")
+
+    _raise_for_error(response, "OpenAI-compatible")
+
+    try:
+        models_data = response.json()
+    except ValueError as e:
+        raise RuntimeError("OpenAI-compatible API error: the response is not JSON") from e
+    if not isinstance(models_data, dict):
+        raise RuntimeError(
+            "OpenAI-compatible API error: expected JSON object from /models endpoint"
+        )
+    return models_data.get("data")
+
+
+def _parse_openai_compatible_models(rows: Any) -> List[Model]:
+    """Read the rows of a listing. Some servers send null when they have no model."""
+    if rows is None:
+        return []
+    if not isinstance(rows, list):
+        raise RuntimeError(
+            "OpenAI-compatible API error: expected a list of models, "
+            f"got {type(rows).__name__}"
+        )
+
+    models = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        model_id = row.get("id")
+        if not isinstance(model_id, str) or not model_id:
+            continue
+
+        # OpenRouter and PPQ say context_length, Novita says context_size.
+        context_window = row.get("context_window")
+        for key in ("context_length", "context_size"):
+            if context_window is None:
+                context_window = row.get(key)
+
+        models.append(Model(
+            id=model_id,
+            owned_by=row.get("owned_by") or "unknown",
+            context_window=context_window,
+        ))
+    return models
+
+
 def get_openai_compatible_models(
     base_url: Optional[str] = None,
     api_key: Optional[str] = None,
@@ -927,6 +1100,7 @@ def get_openai_compatible_models(
         ValueError: If base_url is not provided
         RuntimeError: If API request fails
     """
+    base_url = (base_url or "").strip().rstrip("/")
     if not base_url:
         raise ValueError(
             "base_url is required for OpenAI-compatible model discovery. "
@@ -934,78 +1108,211 @@ def get_openai_compatible_models(
             "(e.g., 'http://localhost:1234/v1' for LM Studio)."
         )
 
+    api_key = (api_key or "").strip() or None
+
+    effective_model_type = (
+        model_type if model_type in _OPENAI_COMPATIBLE_MODEL_TYPES else None
+    )
+
     # Check cache
-    cache_key = _create_cache_key("openai-compatible", base_url=base_url, model_type=model_type)
+    cache_key = _create_cache_key(
+        "openai-compatible",
+        api_key=api_key,
+        base_url=base_url,
+        model_type=effective_model_type,
+    )
     cached_models = _model_cache.get(cache_key)
     if cached_models is not None:
         return cached_models
 
-    # Prepare headers
-    headers = {
-        "Content-Type": "application/json",
-    }
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
+    all_models = _parse_openai_compatible_models(
+        _fetch_openai_compatible_listing(f"{base_url}/models", api_key)
+    )
 
-    # Make request
-    try:
-        # Ensure base_url doesn't have trailing slash
-        base_url = base_url.rstrip("/")
+    # Exclude only models whose ID unmistakably matches a *different* modality;
+    # unfamiliar names always pass through.
+    if effective_model_type is not None:
+        all_models = [
+            model
+            for model in all_models
+            if _infer_openai_compatible_model_type(model.id) in (None, effective_model_type)
+        ]
 
-        response = httpx.get(
-            f"{base_url}/models",
-            headers=headers,
-            timeout=60.0
+    # Cache results
+    _model_cache.set(cache_key, all_models)
+
+    return all_models
+
+
+def _resolve_profile_listing(
+    profile: "OpenAICompatibleProfile",
+    api_key: Optional[str],
+    base_url: Optional[str],
+    model_type: Optional[str],
+) -> Tuple[Optional[str], str]:
+    """Check ``model_type`` against the profile and return its API key and base URL."""
+    display = profile.display_name or profile.name
+    if model_type is not None and model_type not in profile.capabilities:
+        from esperanto.common_types import ProviderCapabilityError
+
+        raise ProviderCapabilityError(
+            f"Provider '{profile.name}' ({display}) does not support {model_type}. "
+            f"Declared capabilities: {sorted(profile.capabilities)}."
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenAI-compatible API error: {error_message}")
+    explicit_key = (api_key or "").strip()
+    env_key = (os.getenv(profile.api_key_env) or "").strip() if profile.api_key_env else ""
+    resolved_api_key: Optional[str] = explicit_key or env_key or None
+    if not resolved_api_key and profile.requires_api_key:
+        raise ValueError(
+            f"{display} API key not found. Provide api_key or set "
+            f"{profile.api_key_env} environment variable."
+        )
 
-        models_data = response.json()
+    explicit_url = (base_url or "").strip()
+    env_url = (os.getenv(profile.base_url_env) or "").strip() if profile.base_url_env else ""
+    profile_url = (profile.base_url or "").strip()
+    resolved_base_url = (explicit_url or env_url or profile_url).rstrip("/")
+    if not resolved_base_url:
+        raise ValueError(
+            f"{display} base URL not found. Provide base_url or configure the profile."
+        )
+    return resolved_api_key, resolved_base_url
 
-        # Parse models - try to handle both OpenAI format and variations
-        all_models = []
-        models_list = models_data.get("data", [])
 
-        for model in models_list:
-            model_id = model.get("id", "")
+def get_profile_models(
+    profile: "OpenAICompatibleProfile",
+    api_key: Optional[str] = None,
+    base_url: Optional[str] = None,
+    model_type: Optional[str] = None,
+) -> List[Model]:
+    """Get available models for an OpenAI-compatible provider profile.
 
-            # Optional type filtering (if provided)
-            if model_type is not None:
-                include = False
-                if model_type == "language" and ("gpt" in model_id.lower() or "chat" in model_id.lower() or "instruct" in model_id.lower()):
-                    include = True
-                elif model_type == "embedding" and "embedding" in model_id.lower():
-                    include = True
-                elif model_type == "speech_to_text" and "whisper" in model_id.lower():
-                    include = True
-                elif model_type == "text_to_speech" and "tts" in model_id.lower():
-                    include = True
+    Resolves credentials and endpoint URL from explicit arguments, profile
+    environment variables, and profile defaults, then queries the endpoint via
+    ``get_openai_compatible_models()`` and applies the profile's
+    ``model_prefix_filter`` and ``owned_by``.
 
-                if not include:
-                    continue
+    Args:
+        profile: Registered built-in or user ``OpenAICompatibleProfile``
+        api_key: Optional API key override (falls back to ``profile.api_key_env``)
+        base_url: Optional base URL override (falls back to ``profile.base_url_env``
+            then ``profile.base_url``)
+        model_type: Optional modality filter forwarded to
+            ``get_openai_compatible_models()``. Excludes only models whose ID
+            unmistakably belongs to another modality; unfamiliar names are kept.
 
-            all_models.append(Model(
-                id=model_id,
-                owned_by=model.get("owned_by", "unknown"),
-                context_window=model.get("context_window", None),
-            ))
+    Returns:
+        List of available models
 
-        # Cache results
-        _model_cache.set(cache_key, all_models)
+    Raises:
+        ProviderCapabilityError: If ``model_type`` is not declared in
+            ``profile.capabilities``
+        ValueError: If a required API key or base URL is missing
+        RuntimeError: If the API request fails
+    """
+    resolved_api_key, resolved_base_url = _resolve_profile_listing(
+        profile, api_key, base_url, model_type
+    )
+    discovered = get_openai_compatible_models(
+        base_url=resolved_base_url,
+        api_key=resolved_api_key,
+        model_type=model_type,
+    )
 
-        return all_models
+    if profile.model_prefix_filter:
+        prefix = profile.model_prefix_filter
+        discovered = [m for m in discovered if m.id.startswith(prefix)]
 
-    except httpx.HTTPError as e:
-        raise RuntimeError(f"Failed to fetch OpenAI-compatible models: {e}")
+    return [
+        Model(
+            id=m.id,
+            owned_by=profile.owned_by or (m.owned_by if m.owned_by != "unknown" else profile.name),
+            context_window=m.context_window,
+            type=m.type,
+        )
+        for m in discovered
+    ]
+
+
+def get_ppq_models(
+    api_key: Optional[str] = None,
+    base_url: Optional[str] = None,
+    model_type: Optional[str] = None,
+) -> List[Model]:
+    """Get available models from PayPerQ.
+
+    ``/models`` lists only chat models unless ``type`` says otherwise. The speech
+    models come from ``/audio/models``: ``/models?type=audio`` mixes both
+    directions with music and realtime models, and leaves out most of the IDs the
+    speech endpoints accept. See https://ppq.ai/llms.txt.
+
+    Args:
+        api_key: PayPerQ API key (or PPQ_API_KEY env var)
+        base_url: Base URL for API (or PPQ_BASE_URL env var, default:
+            https://api.ppq.ai/v1)
+        model_type: Restrict discovery to one type. None returns every type the
+            profile declares.
+
+    Returns:
+        List of available models, each with its type
+
+    Raises:
+        ProviderCapabilityError: If the profile does not declare ``model_type``
+        ValueError: If API key is not provided
+        RuntimeError: If API request fails
+    """
+    from esperanto.providers.llm.profiles import BUILTIN_PROFILES
+
+    profile = BUILTIN_PROFILES["ppq"]
+    api_key, base_url = _resolve_profile_listing(profile, api_key, base_url, model_type)
+
+    cache_key = _create_cache_key(
+        "ppq", api_key=api_key, base_url=base_url, model_type=model_type
+    )
+    cached_models = _model_cache.get(cache_key)
+    if cached_models is not None:
+        return cached_models
+
+    listings: Dict["Modality", Any] = {}
+    if model_type in (None, "language"):
+        listings["language"] = _fetch_openai_compatible_listing(f"{base_url}/models", api_key)
+    if model_type in (None, "embedding"):
+        listings["embedding"] = _fetch_openai_compatible_listing(
+            f"{base_url}/models", api_key, {"type": "embedding"}
+        )
+    if model_type in (None, "speech_to_text", "text_to_speech"):
+        audio = _fetch_openai_compatible_listing(f"{base_url}/audio/models", api_key)
+        if not isinstance(audio, dict):
+            raise RuntimeError(
+                "PayPerQ API error: expected an object from /audio/models, "
+                f"got {type(audio).__name__}"
+            )
+        if model_type != "text_to_speech":
+            listings["speech_to_text"] = audio.get("stt")
+        if model_type != "speech_to_text":
+            listings["text_to_speech"] = audio.get("tts")
+
+    all_models = [
+        Model(
+            id=model.id,
+            owned_by=profile.owned_by or profile.name,
+            context_window=model.context_window,
+            type=listed_type,
+        )
+        for listed_type, rows in listings.items()
+        for model in _parse_openai_compatible_models(rows)
+    ]
+
+    _model_cache.set(cache_key, all_models)
+
+    return all_models
 
 
 _MINIMAX_CONTEXT_WINDOWS = {
+    "MiniMax-M4": 1_000_000,
+    "MiniMax-M4-Highspeed": 1_000_000,
+    "MiniMax-M3.1-Flash": 1_000_000,
     "MiniMax-M3": 1_000_000,
     "MiniMax-M2.7": 204_800,
     "MiniMax-M2.7-highspeed": 204_800,
@@ -1014,6 +1321,11 @@ _MINIMAX_CONTEXT_WINDOWS = {
     "MiniMax-M2.1": 204_800,
     "MiniMax-M2.1-highspeed": 204_800,
     "MiniMax-M2": 204_800,
+}
+# MiniMax writes "-Highspeed" for M4 and "-highspeed" for older models; look
+# model IDs up case-insensitively so either casing is found.
+_MINIMAX_CONTEXT_WINDOWS_BY_LOWER_ID = {
+    model_id.lower(): window for model_id, window in _MINIMAX_CONTEXT_WINDOWS.items()
 }
 
 
@@ -1044,8 +1356,8 @@ def get_minimax_models(
             Model(
                 id=model.id,
                 owned_by="MiniMax",
-                context_window=_MINIMAX_CONTEXT_WINDOWS.get(
-                    model.id, model.context_window
+                context_window=_MINIMAX_CONTEXT_WINDOWS_BY_LOWER_ID.get(
+                    model.id.lower(), model.context_window
                 ),
                 type="language",
             )
@@ -1186,13 +1498,7 @@ def get_cohere_models(
                 timeout=60.0,
             )
 
-            if response.status_code >= 400:
-                try:
-                    error_data = response.json()
-                    error_message = error_data.get("message", f"HTTP {response.status_code}")
-                except Exception:
-                    error_message = f"HTTP {response.status_code}: {response.text}"
-                raise RuntimeError(f"Cohere API error: {error_message}")
+            _raise_for_error(response, "Cohere")
 
             models_data = response.json()
 
@@ -1236,6 +1542,8 @@ PROVIDER_MODELS_REGISTRY: Dict[str, Callable[..., List[Model]]] = {
     "groq": get_groq_models,
     "deepseek": get_deepseek_models,
     "siliconflow": get_siliconflow_models,
+    "edenai": get_edenai_models,
+    "ppq": get_ppq_models,
     "ollama": get_ollama_models,
     "openrouter": get_openrouter_models,
     "xai": get_xai_models,

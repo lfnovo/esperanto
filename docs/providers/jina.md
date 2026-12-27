@@ -39,6 +39,9 @@ JINA_API_KEY="jina_..."
 1. Direct parameter in code (`api_key="..."`)
 2. Environment variable (`JINA_API_KEY`)
 
+**Custom Base URL:**
+For embeddings and reranking, `base_url` (argument or `config`) is the prefix that replaces the default `https://api.jina.ai/v1`. Esperanto appends `/embeddings` or `/rerank` to it. Passing the full embedding endpoint, ending in `/embeddings`, still works but is deprecated and will be removed in 3.0.
+
 ## Quick Start
 
 ### Via Factory (Recommended)
@@ -50,7 +53,7 @@ from esperanto.factory import AIFactory
 embedder = AIFactory.create_embedding("jina", "jina-embeddings-v3")
 
 # Reranker model
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual")
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 ```
 
 ### Direct Instantiation
@@ -68,7 +71,8 @@ embedder = JinaEmbeddingModel(
 # Reranker model
 reranker = JinaRerankerModel(
     api_key="your-api-key",
-    model_name="jina-reranker-v2-base-multilingual"
+    model_name="jina-reranker-v2-base-multilingual",
+    config={"normalize_scores": False},
 )
 ```
 
@@ -116,8 +120,8 @@ texts = ["Hello, world!", "Another text"]
 response = model.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
 ```
 
 **Example - Task-Optimized Embeddings (Native API):**
@@ -248,7 +252,7 @@ texts = [
 ]
 
 response = model.embed(texts)
-print(f"Generated {len(response.data)} multilingual embeddings")
+print(f"Generated {len(response)} multilingual embeddings")
 ```
 
 **Example - Code Search:**
@@ -288,10 +292,15 @@ reranker = AIFactory.create_reranker(
     "jina",
     "jina-reranker-v2-base-multilingual",
     config={
+        "normalize_scores": False,
         "timeout": 30.0
     }
 )
 ```
+
+Set `normalize_scores` to `False` to keep provider scores or `True` to keep
+[per-call scaling](../capabilities/reranking.md#relevance-scores). Omitting
+the option in 2.x keeps scaling and emits a deprecation warning.
 
 **Example - Basic Reranking:**
 
@@ -299,7 +308,7 @@ reranker = AIFactory.create_reranker(
 from esperanto.factory import AIFactory
 
 # Create reranker
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual")
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 
 query = "What is machine learning?"
 documents = [
@@ -323,7 +332,7 @@ for i, result in enumerate(results.results):
 
 ```python
 # Use multilingual model for international queries
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual")
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 
 # German query
 query = "Was ist maschinelles Lernen?"
@@ -341,7 +350,7 @@ print(f"Top result: {results.results[0].document}")
 
 ```python
 # Use English-only model for better performance on English texts
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v1-base-en")
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v1-base-en", config={"normalize_scores": False})
 
 query = "artificial intelligence applications"
 documents = [
@@ -372,7 +381,7 @@ embedder = AIFactory.create_embedding(
 )
 
 # Step 2: Create reranker
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual")
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 
 # Step 3: Query process
 query = "How does photosynthesis work?"
@@ -395,7 +404,7 @@ final_docs = [r.document for r in reranked.results]
 import asyncio
 
 async def rerank_async():
-    reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual")
+    reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
     results = await reranker.arerank(query, documents, top_k=3)
     return results
 
@@ -509,27 +518,19 @@ embedder = AIFactory.create_embedding(
 reranker = AIFactory.create_reranker(
     "jina",
     "jina-reranker-v2-base-multilingual",
-    config={"timeout": 60.0}  # 1 minute
+    config={"timeout": 60.0, "normalize_scores": False}  # 1 minute
 )
 ```
 
 ### LangChain Integration
 
-Convert to LangChain models:
+Convert the reranker to a LangChain compressor (Jina embeddings have no
+`to_langchain()`):
 
 ```python
 from esperanto.factory import AIFactory
 
-# Embedding model
-embedder = AIFactory.create_embedding("jina", "jina-embeddings-v3")
-langchain_embedder = embedder.to_langchain()
-
-# Use with LangChain
-from langchain.vectorstores import FAISS
-vectorstore = FAISS.from_texts(texts, langchain_embedder)
-
-# Reranker model
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual")
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 langchain_reranker = reranker.to_langchain()
 
 # Use with LangChain compression
@@ -656,7 +657,7 @@ doc_embedder = AIFactory.create_embedding(
     }
 )
 
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual")
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 
 # RAG pipeline: embed query → vector search → rerank → generate
 ```
@@ -674,7 +675,7 @@ embedder = AIFactory.create_embedding(
     }
 )
 
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual")
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 
 # Handle queries in any language
 # Automatically understand semantic meaning across languages

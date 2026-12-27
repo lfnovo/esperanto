@@ -8,7 +8,7 @@ Anthropic provides access to the Claude family of large language models, known f
 
 | Capability | Supported | Notes |
 |------------|-----------|-------|
-| Language Models (LLM) | ✅ | Claude Opus 5.5, Sonnet 5.5, Fable 5.1, Sonnet 5, Haiku 4.5 |
+| Language Models (LLM) | ✅ | Claude Opus 5.5, Sonnet 5.5, Fable 5.2, Fable 5.1, Sonnet 5, Haiku 4.5 |
 | Embeddings | ❌ | Not available |
 | Reranking | ❌ | Not available |
 | Speech-to-Text | ❌ | Not available |
@@ -75,13 +75,18 @@ print(response.choices[0].message.content)
 
 ### Language Models (LLM)
 
+When all system messages contain text strings, Esperanto joins them in order
+with a blank line between messages. If any message uses native content blocks,
+Esperanto preserves the block order and metadata and converts strings to text blocks.
+
 **Available Models:**
 
 | Model | Context Window | Best For |
 |-------|----------------|----------|
 | **claude-opus-5-5** | 1M tokens | Current Opus. Complex tasks |
 | **claude-sonnet-5-5** | 1M tokens | Current Sonnet. Fast, capable everyday work |
-| **claude-fable-5-1** | 1M tokens | Most capable model, for the hardest reasoning tasks |
+| **claude-fable-5-2** | 1M tokens | Most capable model, for the hardest reasoning tasks |
+| **claude-fable-5-1** | 1M tokens | Previous Fable |
 | **claude-sonnet-5** | 1M tokens | Default. Balanced performance and speed |
 | **claude-opus-5** | 1M tokens | Previous Opus |
 | **claude-opus-4-5-20251101** | 200K tokens | Pinned Opus 4.5 |
@@ -91,14 +96,25 @@ print(response.choices[0].message.content)
 Each id names one model generation: `claude-sonnet-5` does not move to Sonnet
 5.5. Change the id to use a newer generation.
 
-Claude Opus 5.5 and Fable 5.1 always think, and Sonnet 5.5 thinks by default.
+Claude Opus 5.5, Fable 5.2 and Fable 5.1 always think, and Sonnet 5.5 thinks by default.
 Thinking counts against `max_tokens`, so leave enough room for the answer (see
 [Empty Structured Responses](#empty-structured-responses-and-thinking-budgets)).
-These models (and Claude Mythos 5.1) also reject forced tool choice
+These models (and Claude Mythos 5.1 and Mythos 5.2) also reject forced tool choice
 (`tool_choice="required"` or a specific tool). Esperanto sends `tool_choice="auto"` instead and emits a
 `UserWarning`, so the same code keeps working, but a tool call is no longer
 guaranteed. Name the tool in the prompt to steer the model, or use
 `structured={"type": "json_schema", ...}` when you only need JSON back.
+
+Claude 5 and newer models (every family: Sonnet, Opus, Haiku, Fable, Mythos)
+reject `temperature` and `top_p`. Esperanto sends neither to these models and
+emits a `UserWarning` naming each dropped value, so the request succeeds with
+the model's default sampling. The implicit `temperature=1.0` and default
+`top_p=0.9` (when paired with a temperature) are dropped without a warning; a
+non-default `top_p` is reported even when `temperature` is left at `1.0`, and
+with `temperature=None` any `top_p` (including `0.9`) is reported. Claude 4.x
+and older models still receive them, with the existing rule: `temperature` wins
+when both are set (see
+[Temperature and Top-P Priority](#temperature-and-top-p-priority)).
 
 **Configuration:**
 
@@ -109,9 +125,9 @@ model = AIFactory.create_language(
     "anthropic",
     "claude-sonnet-5",
     config={
-        "temperature": 0.7,           # Randomness (0.0 - 1.0)
+        "temperature": 0.7,           # Randomness (0.0 - 1.0); not sent to Claude 5+
         "max_tokens": 1024,           # Maximum response length (required)
-        "top_p": 0.9,                 # Nucleus sampling
+        "top_p": 0.9,                 # Nucleus sampling; not sent to Claude 5+
         "streaming": True,            # Enable streaming
         "structured": {"type": "json"}, # JSON mode
         "timeout": 60.0               # Request timeout
@@ -232,18 +248,21 @@ print(response.choices[0].message.content)
 
 **Example - Temperature Control:**
 
+Temperature applies to Claude 4.x and older models. Claude 5 and newer
+models ignore it (see above).
+
 ```python
 # More creative (higher temperature)
 creative_model = AIFactory.create_language(
     "anthropic",
-    "claude-sonnet-5",
+    "claude-haiku-4-5-20251001",
     config={"temperature": 1.0, "max_tokens": 1024}
 )
 
 # More focused (lower temperature)
 focused_model = AIFactory.create_language(
     "anthropic",
-    "claude-sonnet-5",
+    "claude-haiku-4-5-20251001",
     config={"temperature": 0.2, "max_tokens": 1024}
 )
 
@@ -333,20 +352,38 @@ Notes:
 - A response with empty content and no tool calls raises `EmptyCompletionError` (see [Empty Structured Responses](#empty-structured-responses-and-thinking-budgets)).
 - Anthropic strict tool-use schema enforcement (`tools[].strict`) is a separate feature and is not part of this v1 schema-output path.
 
+### Temperature Range
+Claude 4.x and older models accept a `temperature` from `0.0` to `1.0`, while
+some other providers go up to `2.0`. Esperanto sends the nearest accepted value, so
+`1.5` becomes `1.0` and `-0.5` becomes `0.0`, and emits a `UserWarning` with the
+original and the sent value. This applies to `chat_complete()`,
+`achat_complete()` and `to_langchain()`.
+
 ### Temperature and Top-P Priority
-Claude prioritizes temperature over top_p when both are specified:
+Claude 4.x and older models reject requests that set both `temperature`
+and `top_p`, so Esperanto sends `temperature` when both are specified:
 
 ```python
 # Temperature takes precedence
 model = AIFactory.create_language(
     "anthropic",
-    "claude-sonnet-5",
+    "claude-haiku-4-5-20251001",
     config={
         "temperature": 0.7,  # This will be used
-        "top_p": 0.9         # This will be ignored
+        "top_p": 0.5         # This will be dropped, with a UserWarning
     }
 )
 ```
+
+Esperanto emits a `UserWarning` naming the dropped `top_p`, unless it is
+Esperanto's default (`0.9`): the default is dropped without a warning, so a
+model created with only a `temperature` stays quiet.
+
+To send only `top_p` to these models, set `model.temperature = None` (or pass
+`"temperature": None` in the config).
+
+Claude 5 and newer models receive neither parameter; Esperanto drops them with a
+`UserWarning` (see [Language Models](#language-models-llm)).
 
 ### Timeout Configuration
 Customize request timeouts:
@@ -400,14 +437,14 @@ model = AIFactory.create_language("anthropic", "claude-sonnet-5-5")  # current S
 model = AIFactory.create_language("anthropic", "claude-opus-5-5")
 ```
 
-### Claude Fable 5.1
+### Claude Fable 5.2
 **Best for:** The hardest reasoning tasks, when quality matters more than cost
-- Anthropic's most capable widely available model
+- Anthropic's most capable widely available model; successor to Fable 5.1 (`claude-fable-5-1`, still available)
 - Thinking is always on; requests can run for minutes on hard tasks
 - 1M token context window
 
 ```python
-model = AIFactory.create_language("anthropic", "claude-fable-5-1")
+model = AIFactory.create_language("anthropic", "claude-fable-5-2")
 ```
 
 ### Claude Haiku 4.5
@@ -490,7 +527,7 @@ config={"timeout": 120.0, "max_tokens": 1024}
 
 4. **Long Context:** Take advantage of the 1M-token context window (200K on Haiku 4.5) for complex tasks.
 
-5. **Temperature Settings:** Use lower temperatures (0.2-0.5) for factual tasks, higher (0.7-1.0) for creative tasks.
+5. **Temperature Settings:** On Claude 4.x and older, use lower temperatures (0.2-0.5) for factual tasks, higher (0.7-1.0) for creative tasks. Claude 5 and newer models do not accept a temperature.
 
 ## See Also
 
