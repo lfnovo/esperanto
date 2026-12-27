@@ -165,6 +165,13 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Jina, Voyage and Mistral: API errors keep the reason the provider gave. A JSON
+  body without `error.message`, such as Jina's and Voyage's `{"detail": "..."}`
+  or Mistral's top-level `message`, was reported as `Unknown error` or a bare
+  `HTTP 400`. An `error` that is not an object, such as `{"error": "boom"}`,
+  raised an `AttributeError` in the Jina models and the Voyage reranker. The
+  response body is now shown in both cases, when `error.message` is empty, and
+  in Mistral's model listing.
 - `base_url` is no longer silently ignored by ten providers: Google (LLM,
   embedding, STT, TTS), Vertex (LLM, embedding, TTS), Groq LLM, Mistral
   embedding and Azure STT. Each resolves the argument or `config` value first,

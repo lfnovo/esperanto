@@ -70,9 +70,9 @@ class MistralSpeechToTextModel(SpeechToTextModel):
         if response.status_code >= 400:
             try:
                 error_data = response.json()
-                error_message = error_data.get("error", {}).get(
-                    "message", f"HTTP {response.status_code}"
-                )
+                error_message = error_data["error"]["message"]
+                if not error_message:
+                    raise ValueError("empty error message")
             except Exception:
                 error_message = f"HTTP {response.status_code}: {response.text}"
             raise RuntimeError(f"Mistral API error: {error_message}")
