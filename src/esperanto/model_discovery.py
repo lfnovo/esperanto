@@ -206,36 +206,48 @@ def get_google_models(
 
     # Make request
     try:
-        response = httpx.get(
-            f"{base_url}/models",
-            params={"key": api_key},
-            timeout=60.0
-        )
-
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Google API error: {error_message}")
-
-        models_data = response.json()
-
-        # Parse models - Google returns models with "name" field like "models/gemini-1.5-pro"
         all_models = []
-        for model in models_data.get("models", []):
-            model_name = model.get("name", "")
-            # Extract just the model ID (remove "models/" prefix)
-            model_id = model_name.split("/")[-1] if "/" in model_name else model_name
+        page_token = None
 
-            # Only include generative models (skip embedding models here)
-            if model_id and "generateContent" in model.get("supportedGenerationMethods", []):
-                all_models.append(Model(
-                    id=model_id,
-                    owned_by="google",
-                    context_window=model.get("inputTokenLimit", None),
-                ))
+        # Google paginates /models via nextPageToken; follow every page.
+        while True:
+            params: Dict[str, Any] = {"key": api_key, "pageSize": 1000}
+            if page_token:
+                params["pageToken"] = page_token
+
+            response = httpx.get(
+                f"{base_url}/models",
+                params=params,
+                timeout=60.0
+            )
+
+            if response.status_code >= 400:
+                try:
+                    error_data = response.json()
+                    error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
+                except Exception:
+                    error_message = f"HTTP {response.status_code}: {response.text}"
+                raise RuntimeError(f"Google API error: {error_message}")
+
+            models_data = response.json()
+
+            # Parse models - Google returns models with "name" field like "models/gemini-1.5-pro"
+            for model in models_data.get("models", []):
+                model_name = model.get("name", "")
+                # Extract just the model ID (remove "models/" prefix)
+                model_id = model_name.split("/")[-1] if "/" in model_name else model_name
+
+                # Only include generative models (skip embedding models here)
+                if model_id and "generateContent" in model.get("supportedGenerationMethods", []):
+                    all_models.append(Model(
+                        id=model_id,
+                        owned_by="google",
+                        context_window=model.get("inputTokenLimit", None),
+                    ))
+
+            page_token = models_data.get("nextPageToken")
+            if not page_token:
+                break
 
         # Cache results
         _model_cache.set(cache_key, all_models)

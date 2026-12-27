@@ -224,7 +224,7 @@ class CohereRerankerModel(RerankerModel):
             response = self.client.get(
                 f"{self.base_url}/v1/models",
                 headers=self._get_headers(),
-                params={"endpoint": "rerank"},
+                params={"endpoint": "rerank", "page_size": 1000},
             )
             if response.status_code != 200:
                 self._handle_error(response)
