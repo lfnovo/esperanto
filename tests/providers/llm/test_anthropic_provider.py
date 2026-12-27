@@ -132,6 +132,67 @@ async def test_achat_complete(anthropic_model):
     assert response.choices[0].message.content == "Test response"
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "cache_usage, expected_prompt_tokens",
+    [
+        ({}, 12),
+        ({"cache_creation_input_tokens": None, "cache_read_input_tokens": 0}, 12),
+        ({"cache_creation_input_tokens": 1024}, 1036),
+        ({"cache_read_input_tokens": 3072}, 3084),
+        (
+            {
+                "cache_creation_input_tokens": 1024,
+                "cache_read_input_tokens": 3072,
+                "cache_creation": {"ephemeral_5m_input_tokens": 1024},
+            },
+            4108,
+        ),
+    ],
+)
+async def test_prompt_tokens_include_cache_reads_and_writes(
+    anthropic_model, mock_anthropic_response, cache_usage, expected_prompt_tokens, caplog
+):
+    mock_anthropic_response["usage"] = {
+        "input_tokens": 12,
+        "output_tokens": 8,
+        **cache_usage,
+    }
+    system = [{"type": "text", "text": "Context", "cache_control": {"type": "ephemeral"}}]
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": "Hi"}]
+
+    response = anthropic_model.chat_complete(messages)
+    async_response = await anthropic_model.achat_complete(messages)
+
+    for client in (anthropic_model.client, anthropic_model.async_client):
+        assert client.post.call_args.kwargs["json"]["system"] == system
+    for result in (response, async_response):
+        assert result.usage.prompt_tokens == expected_prompt_tokens
+        assert result.usage.completion_tokens == 8
+        assert result.usage.total_tokens == expected_prompt_tokens + 8
+    assert not caplog.records
+
+
+@pytest.mark.parametrize("invalid", [-1, True, False, "", "unexpected", {}])
+def test_invalid_cache_count_preserves_valid_usage(
+    anthropic_model, mock_anthropic_response, invalid, caplog
+):
+    mock_anthropic_response["usage"] = {
+        "input_tokens": 12,
+        "output_tokens": 8,
+        "cache_creation_input_tokens": invalid,
+        "cache_read_input_tokens": 3072,
+    }
+    messages = [{"role": "user", "content": "Hi"}]
+    result = anthropic_model.chat_complete(messages)
+
+    assert anthropic_model.client.post.call_args.kwargs["json"]["messages"] == messages
+    assert result.choices[0].message.content == "Test response"
+    assert result.usage.prompt_tokens == 3084
+    assert result.usage.total_tokens == 3092
+    assert caplog.messages == ["Ignoring invalid Anthropic cache_creation_input_tokens"]
+
+
 def test_to_langchain(anthropic_model):
     # Test with structured output warning
     anthropic_model.structured = "json"

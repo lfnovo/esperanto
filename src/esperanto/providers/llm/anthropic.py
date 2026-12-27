@@ -475,6 +475,20 @@ class AnthropicLanguageModel(LanguageModel):
         stop_reason = response_data.get("stop_reason", "stop")
         finish_reason = _FINISH_REASONS.get(stop_reason, stop_reason)
 
+        usage = response_data.get("usage", {})
+        prompt_tokens = usage.get("input_tokens", 0)
+        completion_tokens = usage.get("output_tokens", 0)
+        # Adding cached tokens must not hide a negative input count from Usage.
+        if type(prompt_tokens) is int and prompt_tokens >= 0:
+            # Anthropic excludes reads and writes from input_tokens. The nested
+            # cache_creation breakdown is already included in the write count.
+            for field in ("cache_creation_input_tokens", "cache_read_input_tokens"):
+                count = usage.get(field)
+                if type(count) is int and count >= 0:
+                    prompt_tokens += count
+                elif count is not None:
+                    logger.warning("Ignoring invalid Anthropic %s", field)
+
         return ChatCompletion(
             id=response_data.get("id", str(uuid.uuid4())),
             choices=[
@@ -492,9 +506,9 @@ class AnthropicLanguageModel(LanguageModel):
             model=response_data.get("model", self.get_model_name()),
             provider=self.provider,
             usage=Usage(
-                completion_tokens=response_data.get("usage", {}).get("output_tokens", 0),
-                prompt_tokens=response_data.get("usage", {}).get("input_tokens", 0),
-                total_tokens=response_data.get("usage", {}).get("input_tokens", 0) + response_data.get("usage", {}).get("output_tokens", 0),
+                completion_tokens=completion_tokens,
+                prompt_tokens=prompt_tokens,
+                total_tokens=prompt_tokens + completion_tokens,
             ),
         )
 

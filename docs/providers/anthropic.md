@@ -79,6 +79,11 @@ When all system messages contain text strings, Esperanto joins them in order
 with a blank line between messages. If any message uses native content blocks,
 Esperanto preserves the block order and metadata and converts strings to text blocks.
 
+For non-streaming responses, `usage.prompt_tokens` includes uncached input,
+cache writes and cache reads, following [Anthropic's token
+breakdown](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#tracking-cache-performance).
+`usage.total_tokens` adds the output tokens to that count.
+
 **Available Models:**
 
 | Model | Context Window | Best For |
