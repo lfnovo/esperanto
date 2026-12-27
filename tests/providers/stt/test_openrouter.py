@@ -311,3 +311,21 @@ def test_zero_duration_is_kept(stt_model):
         {"text": "", "duration": 0, "usage": {"seconds": 1}}, None
     )
     assert result.duration == 0.0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.parametrize(
+    "kwargs, sent",
+    [
+        ({"prompt": "Vocabulary: Esperanto"}, {"prompt": "Vocabulary: Esperanto"}),
+        ({"prompt": ""}, {"prompt": ""}),
+        ({"prompt": None}, {}),
+        ({}, {}),
+    ],
+)
+async def test_prompt_is_sent(stt_model, audio_path, use_async, kwargs, sent):
+    _, payload = await _transcribe(
+        stt_model, audio_path, use_async, TRANSCRIPTION_JSON, **kwargs
+    )
+    assert {k: v for k, v in payload.items() if k == "prompt"} == sent

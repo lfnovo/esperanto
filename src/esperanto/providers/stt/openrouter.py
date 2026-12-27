@@ -139,6 +139,7 @@ class OpenRouterSpeechToTextModel(SpeechToTextModel):
         self,
         audio_file: Union[str, BinaryIO],
         language: Optional[str],
+        prompt: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Build the OpenRouter transcription request payload.
 
@@ -159,6 +160,8 @@ class OpenRouterSpeechToTextModel(SpeechToTextModel):
         }
         if language:
             payload["language"] = language
+        if prompt is not None:
+            payload["prompt"] = prompt
         return payload
 
     def _build_response(
@@ -199,10 +202,10 @@ class OpenRouterSpeechToTextModel(SpeechToTextModel):
     ) -> TranscriptionResponse:
         """Transcribe audio to text using OpenRouter's transcription API.
 
-        Note: OpenRouter's transcription endpoint does not document a ``prompt``
-        parameter, so ``prompt`` is accepted for interface parity but not sent.
+        Note: ``prompt`` is sent when given, but OpenRouter forwards it only to some
+        upstream providers; the others ignore it.
         """
-        payload = self._build_payload(audio_file, language)
+        payload = self._build_payload(audio_file, language, prompt)
         response = self.client.post(
             f"{self.base_url}/audio/transcriptions",
             headers=self._get_headers(),
@@ -219,10 +222,10 @@ class OpenRouterSpeechToTextModel(SpeechToTextModel):
     ) -> TranscriptionResponse:
         """Async transcribe audio to text using OpenRouter's transcription API.
 
-        Note: OpenRouter's transcription endpoint does not document a ``prompt``
-        parameter, so ``prompt`` is accepted for interface parity but not sent.
+        Note: ``prompt`` is sent when given, but OpenRouter forwards it only to some
+        upstream providers; the others ignore it.
         """
-        payload = self._build_payload(audio_file, language)
+        payload = self._build_payload(audio_file, language, prompt)
         response = await self.async_client.post(
             f"{self.base_url}/audio/transcriptions",
             headers=self._get_headers(),

@@ -426,8 +426,10 @@ if result.usage:
 ```
 
 The audio codec is inferred from the file extension (wav, mp3, flac, m4a, ogg, webm, aac).
-OpenRouter's transcription endpoint does not document a `prompt` parameter, so `prompt`
-is accepted for interface parity but not sent.
+
+**Prompt:** `prompt` is sent as context for the transcription. OpenRouter forwards it to
+OpenAI, Azure OpenAI, Groq and Together, among others, and the remaining providers ignore
+it ([details](https://openrouter.ai/docs/guides/overview/multimodal/stt#context-prompting)).
 
 **Segments:** Whisper models are requested with `response_format=verbose_json`, so
 `result.segments`, `result.duration` and the detected `result.language` are filled when
