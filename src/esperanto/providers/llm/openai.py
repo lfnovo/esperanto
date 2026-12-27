@@ -45,6 +45,8 @@ if TYPE_CHECKING:
 class OpenAILanguageModel(LanguageModel):
     """OpenAI language model implementation."""
 
+    _ERROR_PREFIX = "OpenAI API error"
+
     def __post_init__(self):
         """Initialize HTTP clients."""
         # Call parent's post_init to handle config initialization
@@ -70,16 +72,6 @@ class OpenAILanguageModel(LanguageModel):
         if hasattr(self, 'organization') and self.organization:
             headers["OpenAI-Organization"] = self.organization
         return headers
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenAI API error: {error_message}")
 
     def _convert_tools_to_openai(
         self, tools: Optional[List[Tool]]
@@ -263,14 +255,10 @@ class OpenAILanguageModel(LanguageModel):
         if top_p is not None:
             config["top_p"] = top_p
         is_reasoning_model = self._is_reasoning_model()
-        # Track per-call explicit overrides so the magic-default skip below
-        # does not silently drop them (issue #102 + cubic feedback).
-        max_tokens_explicit = max_tokens is not None
 
         for key, value in config.items():
-            # Skip max_tokens if it's the instance default (850) on a reasoning
-            # model AND was not explicitly supplied as a per-call override.
-            if key == "max_tokens" and value == 850 and is_reasoning_model and not max_tokens_explicit:
+            # Skip max_tokens on reasoning models when left at the unset default.
+            if key == "max_tokens" and is_reasoning_model and not self._is_max_tokens_explicit(max_tokens):
                 continue
             kwargs[key] = value
 
@@ -345,6 +333,12 @@ class OpenAILanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
@@ -461,6 +455,12 @@ class OpenAILanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
@@ -589,6 +589,9 @@ class OpenAILanguageModel(LanguageModel):
                 langchain_kwargs["max_completion_tokens"] = langchain_kwargs.pop(
                     "max_tokens"
                 )
+            self._warn_dropped_sampling_params(
+                self.get_model_name(), self.temperature, self.top_p
+            )
             langchain_kwargs["temperature"] = 1
             langchain_kwargs["top_p"] = None
 

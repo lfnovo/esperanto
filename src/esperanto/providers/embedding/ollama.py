@@ -3,14 +3,14 @@
 import os
 from typing import Any, ClassVar, Dict, List
 
-import httpx
-
 from esperanto.providers.embedding.base import EmbeddingModel, Model
 from esperanto.utils import validate_and_decode_embedding
 
 
 class OllamaEmbeddingModel(EmbeddingModel):
     """Ollama embedding model implementation."""
+
+    _ERROR_PREFIX = "Ollama API error"
 
     # Ollama imposes no documented per-request cap; send the whole list in one
     # request by default (users may still lower it via embed_batch_size).
@@ -37,16 +37,6 @@ class OllamaEmbeddingModel(EmbeddingModel):
         return {
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Ollama API error: {error_message}")
 
     def _get_api_kwargs(self) -> Dict[str, Any]:
         """Get kwargs for API calls, filtering out provider-specific args."""
@@ -81,7 +71,7 @@ class OllamaEmbeddingModel(EmbeddingModel):
         cleaned_texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(cleaned_texts):
+        for batch in self._iter_embed_batches(cleaned_texts, kwargs):
             # Prepare request payload - use batch processing with input array
             payload = {
                 "model": self.get_model_name(),
@@ -134,7 +124,7 @@ class OllamaEmbeddingModel(EmbeddingModel):
         cleaned_texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(cleaned_texts):
+        for batch in self._iter_embed_batches(cleaned_texts, kwargs):
             # Prepare request payload - use batch processing with input array
             payload = {
                 "model": self.get_model_name(),

@@ -12,8 +12,6 @@ from typing import (
     Union,
 )
 
-import httpx
-
 from esperanto.common_types import (
     ChatCompletion,
     ChatCompletionChunk,
@@ -36,6 +34,8 @@ if TYPE_CHECKING:
 class GoogleLanguageModel(GeminiFormatMixin):
     """Google GenAI language model implementation."""
 
+    _ERROR_PREFIX = "Google API error"
+
     # Preserve the original private converter names during migration.
     _convert_tools_to_google = GeminiFormatMixin._convert_tools_to_gemini
     _convert_tool_choice_to_google = GeminiFormatMixin._convert_tool_choice_to_gemini
@@ -54,8 +54,13 @@ class GoogleLanguageModel(GeminiFormatMixin):
             )
 
         # Set base URL
-        base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
-        self.base_url = f"{base_host}/v1beta"
+        # An explicit base_url is the full prefix (version included);
+        # GEMINI_API_BASE_URL is a host and gets /v1beta appended.
+        if self.base_url:
+            self.base_url = self.base_url.rstrip("/")
+        else:
+            base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
+            self.base_url = f"{base_host}/v1beta"
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -68,21 +73,11 @@ class GoogleLanguageModel(GeminiFormatMixin):
             "Content-Type": "application/json",
         }
 
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Google API error: {error_message}")
-
     def _get_models(self) -> List[Model]:
         """List all available models for this provider."""
         try:
             response = self.client.get(
-                f"{self.base_url}/models?key={self.api_key}",
+                f"{self.base_url}/models?key={self.api_key}&pageSize=1000",
                 headers=self._get_headers()
             )
             self._handle_error(response)
@@ -95,6 +90,7 @@ class GoogleLanguageModel(GeminiFormatMixin):
                     context_window=model.get("inputTokenLimit"),
                 )
                 for model in models_data.get("models", [])
+                if "generateContent" in model.get("supportedGenerationMethods", [])
             ]
         except Exception:
             # Fallback to known models if API call fails
@@ -149,6 +145,12 @@ class GoogleLanguageModel(GeminiFormatMixin):
                 "top_p": self.top_p,
                 "google_api_key": self.api_key,
                 "timeout": self._get_timeout(),
+                # Always explicit: without it the SDK reads
+                # GOOGLE_GEMINI_BASE_URL, and it inserts its own version
+                # (v1beta) unless given an empty one. This way it requests
+                # {base_url}/models/..., the same URL chat_complete() uses.
+                "base_url": self.base_url,
+                "api_version": "",
             }
             resolved_structured = resolve_structured_output(self.structured)
             if resolved_structured:
@@ -161,11 +163,6 @@ class GoogleLanguageModel(GeminiFormatMixin):
                     )
                     if isinstance(schema_payload, dict):
                         kwargs["response_schema"] = schema_payload
-
-            _DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
-            if self.base_url != _DEFAULT_BASE_URL:
-                custom_host = self.base_url[:-len("/v1beta")] if self.base_url.endswith("/v1beta") else self.base_url
-                kwargs["base_url"] = custom_host
 
             self._langchain_model = ChatGoogleGenerativeAI(**kwargs)
         return self._langchain_model

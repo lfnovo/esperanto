@@ -12,8 +12,6 @@ from typing import (
     Union,
 )
 
-import httpx
-
 from esperanto.common_types import (
     ChatCompletion,
     ChatCompletionChunk,
@@ -28,12 +26,18 @@ from esperanto.providers.llm.structured_output import (
     apply_structured_output,
     resolve_structured_output,
 )
-from esperanto.providers.vertex_auth import VertexAuthMixin
+from esperanto.providers.vertex_auth import (
+    VertexAuthMixin,
+    resolve_vertex_location,
+    vertex_base_url,
+)
 
 
 @dataclass
 class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
     """Google Vertex AI language model implementation."""
+
+    _ERROR_PREFIX = "Vertex AI API error"
 
     vertex_project: Optional[str] = None
     vertex_location: Optional[str] = None
@@ -49,7 +53,7 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
 
         # Get project and location
         self.project_id = self.vertex_project or os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")
-        self.location = self.vertex_location or os.getenv("VERTEX_LOCATION", "us-central1")
+        self.location = resolve_vertex_location(self.vertex_location)
 
         if not self.project_id:
             raise ValueError(
@@ -57,7 +61,7 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
             )
 
         # Set base URL for Vertex AI
-        self.base_url = f"https://{self.location}-aiplatform.googleapis.com/v1".rstrip("/")
+        self.base_url = (self.base_url or vertex_base_url(self.location)).rstrip("/")
 
         # Load credentials (service account file, ADC, or None for gcloud fallback)
         self._load_credentials()
@@ -78,16 +82,6 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
             "Authorization": f"Bearer {self._get_access_token()}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Vertex AI API error: {error_message}")
 
     def _get_model_path(self) -> str:
         """Get the full model path for Vertex AI."""
@@ -395,6 +389,12 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
                 max_tokens=self.max_tokens,
                 top_p=self.top_p,
                 timeout=self._get_timeout(),
+                # Always explicit: without it the SDK reads
+                # GOOGLE_VERTEX_BASE_URL, and it inserts its own version
+                # (v1beta1) unless given an empty one. This way it requests
+                # {base_url}/projects/..., the same URL chat_complete() uses.
+                base_url=self.base_url,
+                api_version="",
             )
             resolved_structured = resolve_structured_output(self.structured)
             if resolved_structured:

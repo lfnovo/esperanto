@@ -5,7 +5,7 @@ import re
 import warnings
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Dict, Iterator, List, Optional
+from typing import Any, ClassVar, Dict, Iterator, List, Mapping, Optional
 
 from esperanto.common_types import Model
 from esperanto.common_types.task_type import EmbeddingTaskType
@@ -24,11 +24,13 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
     # contain. 0 means the provider imposes no cap (send the whole list in one
     # request). Providers override this with their API's documented limit; the
     # base class uses it to auto-batch large inputs so switching providers never
-    # breaks otherwise-correct user code (ARCHITECTURE.md "Hot-Swap-First Defaults").
+    # breaks otherwise-correct user code (decision D-004).
     MAX_BATCH_SIZE: ClassVar[int] = 0
     # Name of the provider's request field for ``output_dimensions``. Used by
     # ``_get_api_kwargs`` when "output_dimensions" is in SUPPORTED_FEATURES.
     OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "output_dimensions"
+    # Options consumed on our side. ``_get_api_kwargs`` keeps them out of the
+    # request body; a provider with local options of its own extends the set.
     CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = HttpConnectionMixin.CLIENT_CONFIG_KEYS | frozenset(
         {"model_name", "api_key", "base_url", "organization", "embed_batch_size", "_profile_name", "_config"}
     )
@@ -296,7 +298,11 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         return kwargs
 
     def _max_embed_batch_size(self) -> int:
-        """Return the provider's ceiling, or zero when it has no ceiling."""
+        """Return the provider's ceiling, or zero when it has no ceiling.
+
+        This is ``MAX_BATCH_SIZE`` unless a subclass overrides it: the
+        OpenAI-compatible provider returns its profile's value when set.
+        """
         return self.MAX_BATCH_SIZE
 
     def _get_embed_batch_size(self) -> Optional[int]:
@@ -332,14 +338,56 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
             return override
         return ceiling if ceiling > 0 else None
 
-    def _iter_embed_batches(self, texts: List[str]) -> Iterator[List[str]]:
+    def _resolve_option(self, option: str, call_options: Mapping[str, Any]) -> Any:
+        """Return the option given in the call, or the model's own value.
+
+        ``None`` in the call means "not given"; ``False`` turns the option off.
+        """
+        value = call_options.get(option)
+        return getattr(self, option) if value is None else value
+
+    def _warn_unsupported_options(self, call_options: Mapping[str, Any]) -> None:
+        """Warn about options the caller turned on and this provider lacks.
+
+        Support comes from ``SUPPORTED_FEATURES``. An option of the call wins over
+        the config, and ``None`` means "not given" in both.
+        """
+        supported = getattr(type(self), "SUPPORTED_FEATURES", ())
+        for option in ("late_chunking", "truncate_at_max_length"):
+            value = call_options.get(option)
+            if value is None:
+                value = self._config.get(option)
+            if value and option not in supported:
+                # stacklevel=4: this helper, then _iter_embed_batches, then
+                # embed/aembed, then the caller.
+                warnings.warn(
+                    f"The {self.provider!r} embedding provider does not support "
+                    f"{option!r} in Esperanto, so the vectors may be computed "
+                    f"without it. Esperanto 3.0 will raise an error. Remove the "
+                    f"option, or use a provider that supports it.",
+                    UserWarning,
+                    stacklevel=4,
+                )
+
+    def _iter_embed_batches(
+        self, texts: List[str], call_options: Optional[Mapping[str, Any]] = None
+    ) -> Iterator[List[str]]:
         """Yield successive slices of ``texts`` respecting the resolved batch size.
+
+        Warns first about options this provider does not support. Pass the
+        ``**kwargs`` of ``embed``/``aembed`` as ``call_options`` so options given
+        in the call are checked along with the config.
 
         Empty input yields nothing, so callers make zero API calls. When batching
         is disabled or the input already fits, the whole list is yielded once.
+
+        Every provider that calls an API sends its requests through this loop
+        instead of writing its own. Moving the loop itself into the base class, as decision D-024
+        asks, is discussed in #398.
         """
         if not texts:
             return
+        self._warn_unsupported_options(call_options or {})
         size = self._get_embed_batch_size()
         if not size or size >= len(texts):
             yield list(texts)

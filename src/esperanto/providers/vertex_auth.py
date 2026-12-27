@@ -31,6 +31,29 @@ _TOKEN_LOCK_INIT = threading.Lock()
 _REFRESH_GUARD = threading.Lock()
 logger = logging.getLogger(__name__)
 
+_DEFAULT_LOCATION = "us-central1"
+_MULTI_REGIONS = {"us", "eu"}
+
+
+def resolve_vertex_location(location: Optional[str]) -> str:
+    """Return the given location, then ``VERTEX_LOCATION``, then the default."""
+    return location or os.getenv("VERTEX_LOCATION") or _DEFAULT_LOCATION
+
+
+def vertex_base_url(location: str) -> str:
+    """Return the Vertex AI endpoint, version included, that serves a location.
+
+    ``global`` and the multi-regions do not follow the regional host pattern:
+    https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations
+    """
+    if location == "global":
+        host = "aiplatform.googleapis.com"
+    elif location in _MULTI_REGIONS:
+        host = f"aiplatform.{location}.rep.googleapis.com"
+    else:
+        host = f"{location}-aiplatform.googleapis.com"
+    return f"https://{host}/v1"
+
 
 class VertexAuthMixin:
     """Google Cloud auth shared across the Vertex provider modalities."""

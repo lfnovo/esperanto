@@ -4,8 +4,6 @@ import os
 from dataclasses import dataclass
 from typing import Any, BinaryIO, Dict, List, Optional, Union
 
-import httpx
-
 from esperanto.common_types import (
     Model,
     TranscriptionResponse,
@@ -13,6 +11,7 @@ from esperanto.common_types import (
 from esperanto.providers.stt.base import (
     _WHISPER_SEGMENT_METADATA_KEYS,
     SpeechToTextModel,
+    _audio_filename,
     _build_transcription_response,
     _guess_audio_content_type,
     _resolve_transcription_response_format,
@@ -23,19 +22,26 @@ from esperanto.providers.stt.base import (
 class AzureSpeechToTextModel(SpeechToTextModel):
     """Azure OpenAI Speech-to-Text implementation using direct HTTP."""
 
+    _ERROR_PREFIX = "Azure OpenAI API error"
+
     def __post_init__(self):
         """Initialize with Azure-specific configuration."""
+        # Saved first: the parent's post_init copies the config value over it
+        api_key = self.api_key
+
         # Call parent's post_init to handle config initialization
         super().__post_init__()
 
-        # Resolve configuration with priority: config dict → modality env var → generic env var
+        # Resolve configuration with priority: argument → config dict → modality env var → generic env var
         self.api_key = (
+            api_key or
             self._config.get("api_key") or
             os.getenv("AZURE_OPENAI_API_KEY_STT") or
             os.getenv("AZURE_OPENAI_API_KEY")
         )
 
         self.azure_endpoint = (
+            self.base_url or
             self._config.get("azure_endpoint") or
             os.getenv("AZURE_OPENAI_ENDPOINT_STT") or
             os.getenv("AZURE_OPENAI_ENDPOINT")
@@ -99,16 +105,6 @@ class AzureSpeechToTextModel(SpeechToTextModel):
                 url += f"?api-version={self.api_version}"
             return url
         return f"{endpoint}/openai/deployments/{self.deployment_name}/{path}?api-version={self.api_version}"
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Azure OpenAI API error: {error_message}")
 
     def _get_default_model(self) -> str:
         """Get the default model name."""
@@ -191,10 +187,11 @@ class AzureSpeechToTextModel(SpeechToTextModel):
         data = self._get_api_kwargs(language=language, prompt=prompt)
 
         # Handle file input
+        filename = _audio_filename(audio_file)
         if isinstance(audio_file, str):
             # For file path, open and send as multipart form data
             with open(audio_file, "rb") as f:
-                files: Dict[str, Any] = {"file": (audio_file, f, _guess_audio_content_type(audio_file))}
+                files: Dict[str, Any] = {"file": (filename, f, _guess_audio_content_type(filename))}
                 response = self.client.post(
                     url,
                     headers=self._get_headers(),
@@ -203,7 +200,6 @@ class AzureSpeechToTextModel(SpeechToTextModel):
                 )
         else:
             # For BinaryIO, send the file object directly
-            filename = getattr(audio_file, 'name', 'audio.mp3')
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = self.client.post(
                 url,
@@ -230,10 +226,11 @@ class AzureSpeechToTextModel(SpeechToTextModel):
         data = self._get_api_kwargs(language=language, prompt=prompt)
 
         # Handle file input
+        filename = _audio_filename(audio_file)
         if isinstance(audio_file, str):
             # For file path, open and send as multipart form data
             with open(audio_file, "rb") as f:
-                files: Dict[str, Any] = {"file": (audio_file, f, _guess_audio_content_type(audio_file))}
+                files: Dict[str, Any] = {"file": (filename, f, _guess_audio_content_type(filename))}
                 response = await self.async_client.post(
                     url,
                     headers=self._get_headers(),
@@ -242,7 +239,6 @@ class AzureSpeechToTextModel(SpeechToTextModel):
                 )
         else:
             # For BinaryIO, send the file object directly
-            filename = getattr(audio_file, 'name', 'audio.mp3')
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = await self.async_client.post(
                 url,

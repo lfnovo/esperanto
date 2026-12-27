@@ -47,6 +47,8 @@ if TYPE_CHECKING:
 class OllamaLanguageModel(LanguageModel):
     """Ollama language model implementation."""
 
+    _ERROR_PREFIX = "Ollama API error"
+
     def __post_init__(self):
         """Initialize HTTP clients."""
         # Call parent's post_init to handle config initialization
@@ -65,16 +67,6 @@ class OllamaLanguageModel(LanguageModel):
         return {
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Ollama API error: {error_message}")
 
     def _get_api_kwargs(
         self,

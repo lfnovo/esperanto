@@ -2,14 +2,14 @@
 import os
 from typing import ClassVar, Dict, List
 
-import httpx
-
 from esperanto.providers.embedding.base import EmbeddingModel, Model
 from esperanto.utils.embedding import decode_embedding_batch
 
 
 class OpenAIEmbeddingModel(EmbeddingModel):
     """OpenAI embedding model implementation."""
+
+    _ERROR_PREFIX = "OpenAI API error"
 
     # OpenAI accepts up to 2048 inputs per embeddings request.
     MAX_BATCH_SIZE: ClassVar[int] = 2048
@@ -48,16 +48,6 @@ class OpenAIEmbeddingModel(EmbeddingModel):
             headers["OpenAI-Organization"] = self.organization
         return headers
 
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenAI API error: {error_message}")
-
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts.
 
@@ -72,7 +62,7 @@ class OpenAIEmbeddingModel(EmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             # Prepare request payload
             payload = {
                 "input": batch,
@@ -108,7 +98,7 @@ class OpenAIEmbeddingModel(EmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             # Prepare request payload
             payload = {
                 "input": batch,

@@ -2,9 +2,7 @@
 import base64
 import os
 from pathlib import Path
-from typing import Dict, List, Optional, Union
-
-import httpx
+from typing import Any, Dict, List, Optional, Union
 
 from esperanto.providers.vertex_auth import VertexAuthMixin
 
@@ -16,13 +14,17 @@ class VertexTextToSpeechModel(VertexAuthMixin, TextToSpeechModel):
     
     Uses the Cloud Text-to-Speech API for text-to-speech generation.
     """
+
+    _ERROR_PREFIX = "Cloud Text-to-Speech API error"
+
     
     def __init__(
         self,
         model_name: str = "standard",
         base_url: Optional[str] = None,
         vertex_project: Optional[str] = None,
-        **kwargs
+        config: Optional[Dict[str, Any]] = None,
+        **kwargs,
     ) -> None:
         """Initialize Google Cloud TTS model.
 
@@ -30,9 +32,14 @@ class VertexTextToSpeechModel(VertexAuthMixin, TextToSpeechModel):
             model_name: Model name to use
             base_url: Base URL for the API
             vertex_project: Google Cloud project ID
+            config: Additional configuration options
             **kwargs: Additional arguments passed to the provider
         """
-        super().__init__(model_name=model_name, **kwargs)
+        # As in the base class, config wins over an argument naming the same option.
+        merged = {**kwargs, **(config or {})}
+        # Set before super().__init__(), which reads config and runs __post_init__.
+        self.vertex_project = vertex_project
+        super().__init__(model_name=model_name, base_url=base_url, config=merged)
         
     def __post_init__(self):
         """Initialize HTTP clients and authentication."""
@@ -46,8 +53,10 @@ class VertexTextToSpeechModel(VertexAuthMixin, TextToSpeechModel):
                 "Google Cloud project ID not found. Please set VERTEX_PROJECT or GOOGLE_CLOUD_PROJECT environment variable."
             )
 
-        # Set base URL for Cloud Text-to-Speech API
-        self.base_url = "https://texttospeech.googleapis.com/v1".rstrip("/")
+        # Set base URL for Cloud Text-to-Speech API, honouring an explicit base_url.
+        self.base_url = (
+            self.base_url or "https://texttospeech.googleapis.com/v1"
+        ).rstrip("/")
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -65,16 +74,6 @@ class VertexTextToSpeechModel(VertexAuthMixin, TextToSpeechModel):
             "Authorization": f"Bearer {self._get_access_token()}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Cloud Text-to-Speech API error: {error_message}")
 
     def _get_default_model(self) -> str:
         """Get the default model name."""

@@ -13,7 +13,7 @@ Install `langchain-core` plus the LangChain integration package for each provide
 ```bash
 pip install langchain-core langchain-openai   # OpenAI, Azure, OpenAI-compatible, OpenRouter, xAI, ...
 pip install langchain-anthropic               # Anthropic
-pip install langchain-google-genai            # Google (Gemini)
+pip install "langchain-google-genai>=4.3.0,<5.0.0"  # Google (Gemini), Vertex AI
 pip install langchain-groq                    # Groq
 pip install langchain-ollama                  # Ollama
 pip install langchain-mistralai               # Mistral
@@ -50,7 +50,7 @@ model = AIFactory.create_language(
 
 ## Supported Providers
 
-The `.to_langchain()` method works with all language model providers in Esperanto. The model, temperature, max tokens and base URL you set in Esperanto carry over to the LangChain model (except temperature and top_p on Claude 5 and newer, which reject them; Esperanto drops them with a `UserWarning`, see the [Anthropic guide](../providers/anthropic.md)), and so does schema-mode structured output (`{"type": "json_schema", ...}`, except on Cohere). JSON mode (`{"type": "json"}`) carries over only where the provider enforces it; on Anthropic it is prompt-guided. The resolved timeout (`config["timeout"]`, then `ESPERANTO_LLM_TIMEOUT`, then 60 seconds) carries over on every provider; Mistral takes whole seconds, so a fractional timeout is rounded up (12.5 becomes 13).
+The `.to_langchain()` method works with all language model providers in Esperanto. The model, temperature, max tokens and base URL you set in Esperanto carry over to the LangChain model (except temperature and top_p on Claude 5 and newer, which reject them, and top_p on Claude 4.x and older when a temperature is also set, since they reject the two together; Esperanto drops them with a `UserWarning`, see the [Anthropic guide](../providers/anthropic.md); OpenAI, Azure and OpenAI-compatible reasoning models drop both the same way, see the [OpenAI guide](../providers/openai.md)), and so does schema-mode structured output (`{"type": "json_schema", ...}`, except on Cohere). JSON mode (`{"type": "json"}`) carries over only where the provider enforces it; on Anthropic it is prompt-guided. The resolved timeout (`config["timeout"]`, then `ESPERANTO_LLM_TIMEOUT`, then 60 seconds) carries over on every provider; Mistral takes whole seconds, so a fractional timeout is rounded up (12.5 becomes 13).
 
 ### OpenAI
 

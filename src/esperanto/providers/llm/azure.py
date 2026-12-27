@@ -40,11 +40,13 @@ from esperanto.providers.llm.structured_output import (
 )
 
 if TYPE_CHECKING:
-    from langchain_openai import AzureChatOpenAI
+    from langchain_openai import AzureChatOpenAI, ChatOpenAI
 
 
 class AzureLanguageModel(LanguageModel):
     """Azure OpenAI language model implementation using direct HTTP."""
+
+    _ERROR_PREFIX = "Azure OpenAI API error"
 
     def __post_init__(self):
         """Initialize with Azure-specific configuration."""
@@ -128,16 +130,6 @@ class AzureLanguageModel(LanguageModel):
                 url += f"?api-version={self.api_version}"
             return url
         return f"{endpoint}/openai/deployments/{self.deployment_name}/{path}?api-version={self.api_version}"
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Azure OpenAI API error: {error_message}")
 
     def _get_models(self) -> List[Model]:
         """List available models for this provider.
@@ -297,10 +289,6 @@ class AzureLanguageModel(LanguageModel):
         """Get kwargs for Azure API calls, using current instance attributes and overrides."""
         is_reasoning_model = self._is_reasoning_model()
 
-        # Track per-call explicit overrides so the magic-default skip below
-        # does not silently drop them (issue #102 + cubic feedback).
-        max_tokens_explicit = max_tokens is not None
-
         effective_max_tokens = max_tokens if max_tokens is not None else self.max_tokens
         effective_temperature = temperature if temperature is not None else self.temperature
         effective_top_p = top_p if top_p is not None else self.top_p
@@ -311,9 +299,8 @@ class AzureLanguageModel(LanguageModel):
 
         # Handle token parameters
         if is_reasoning_model:
-            # Skip max_tokens if it's the instance default (850) on reasoning models
-            # AND was not explicitly supplied as a per-call override.
-            if effective_max_tokens != 850 or max_tokens_explicit:
+            # Skip max_tokens on reasoning models when left at the unset default.
+            if self._is_max_tokens_explicit(max_tokens):
                 effective_kwargs["max_completion_tokens"] = effective_max_tokens
         else:
             effective_kwargs["max_tokens"] = effective_max_tokens
@@ -346,6 +333,8 @@ class AzureLanguageModel(LanguageModel):
             headers=self._get_headers(),
             json={"messages": messages, "stream": True, **api_kwargs},
         ) as response:
+            if response.status_code >= 400:
+                response.read()  # a streamed error has no body until it is read
             self._handle_error(response)
             for chunk_data in self._parse_sse_stream(response):
                 # Azure can emit metadata-only chunks (e.g., content-filter
@@ -400,6 +389,12 @@ class AzureLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.deployment_name,
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
         resolved_structured = resolve_structured_output(self.structured)
         effective_stream_setting = stream if stream is not None else self.streaming
@@ -474,6 +469,8 @@ class AzureLanguageModel(LanguageModel):
             headers=self._get_headers(),
             json={"messages": messages, "stream": True, **api_kwargs},
         ) as response:
+            if response.status_code >= 400:
+                await response.aread()  # a streamed error has no body until it is read
             self._handle_error(response)
             async for chunk_data in self._parse_sse_stream_async(response):
                 # See sync variant above — Azure metadata-only chunks have
@@ -524,6 +521,12 @@ class AzureLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.deployment_name,
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
         resolved_structured = resolve_structured_output(self.structured)
         effective_stream_setting = stream if stream is not None else self.streaming
@@ -589,14 +592,19 @@ class AzureLanguageModel(LanguageModel):
 
     def to_langchain(
         self, **kwargs: Any
-    ) -> "AzureChatOpenAI":
+    ) -> Union["AzureChatOpenAI", "ChatOpenAI"]:
         """Convert to a LangChain chat model.
+
+        Classic endpoints return an ``AzureChatOpenAI`` bound to the deployment.
+        v1 endpoints (ending in ``/openai/v1``) return a ``ChatOpenAI`` pointed at
+        the endpoint, with the deployment as ``model`` and ``api-version`` sent
+        as a query parameter only when configured, matching the native path.
 
         Raises:
             ImportError: If langchain_openai is not installed.
         """
         try:
-            from langchain_openai import AzureChatOpenAI
+            from langchain_openai import AzureChatOpenAI, ChatOpenAI
         except ImportError as e:
             raise ImportError(
                 "LangChain or langchain-openai not installed. "
@@ -610,16 +618,35 @@ class AzureLanguageModel(LanguageModel):
 
         is_gpt6 = self._is_gpt6_model()
 
-        langchain_kwargs = {
+        langchain_kwargs: Dict[str, Any] = {
             "temperature": self.temperature,
             "top_p": self.top_p,
             "streaming": self.streaming,
             "api_key": SecretStr(self.api_key) if self.api_key else None,
-            "azure_deployment": self.deployment_name,
-            "api_version": self.api_version,
-            "azure_endpoint": self.azure_endpoint,
             "model_kwargs": model_kwargs,
         }
+        if self._is_v1_endpoint:
+            # v1 GA API: plain OpenAI client against {endpoint}, deployment as model.
+            langchain_kwargs["base_url"] = self.azure_endpoint
+            langchain_kwargs["model"] = self.deployment_name
+            # ChatOpenAI has no api_version field: route a caller override to the
+            # query string, as classic mode accepts it. Precedence: api_version
+            # override, then a caller default_query, then the instance setting.
+            query = dict(kwargs.pop("default_query", None) or {})
+            if "api_version" in kwargs:
+                override = kwargs.pop("api_version")
+                if override:
+                    query["api-version"] = override
+                else:
+                    query.pop("api-version", None)
+            elif self.api_version:
+                query.setdefault("api-version", self.api_version)
+            if query:
+                langchain_kwargs["default_query"] = query
+        else:
+            langchain_kwargs["azure_deployment"] = self.deployment_name
+            langchain_kwargs["api_version"] = self.api_version
+            langchain_kwargs["azure_endpoint"] = self.azure_endpoint
 
         # Reuse a separate pair so LangChain can outlive this provider.
         sync_client, async_client = self._create_langchain_http_clients()
@@ -632,8 +659,16 @@ class AzureLanguageModel(LanguageModel):
             if "max_tokens" in kwargs:
                 limit = kwargs.pop("max_tokens")
                 kwargs.setdefault("max_completion_tokens", limit)
-            elif "max_completion_tokens" not in kwargs and self.max_tokens != 850:
+            elif "max_completion_tokens" not in kwargs and self._is_max_tokens_explicit():
                 langchain_kwargs["max_completion_tokens"] = self.max_tokens
+            # GPT-6 drops a sampling override too. The other models hand it to
+            # LangChain, so the instance value it replaces is not reported.
+            overrides = kwargs if is_gpt6 else dict.fromkeys(kwargs)
+            self._warn_dropped_sampling_params(
+                self.deployment_name,
+                overrides.get("temperature", self.temperature),
+                overrides.get("top_p", self.top_p),
+            )
             if not is_gpt6:
                 langchain_kwargs["temperature"] = 1
                 langchain_kwargs["top_p"] = None
@@ -654,7 +689,12 @@ class AzureLanguageModel(LanguageModel):
             final_lc_kwargs["temperature"] = None
             final_lc_kwargs["top_p"] = None
 
-        return AzureChatOpenAI(**final_lc_kwargs)
+        chat_class = ChatOpenAI if self._is_v1_endpoint else AzureChatOpenAI
+        chat_model = chat_class(**final_lc_kwargs)
+        self._warn_if_langchain_dropped_temperature(
+            self.deployment_name, chat_model, final_lc_kwargs.get("temperature")
+        )
+        return chat_model
 
     @property
     def provider(self) -> str:

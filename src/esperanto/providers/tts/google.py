@@ -5,9 +5,7 @@ import os
 import re
 import wave
 from pathlib import Path
-from typing import Dict, List, Optional, Union
-
-import httpx
+from typing import Any, Dict, List, Optional, Union
 
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
 
@@ -34,20 +32,26 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
     Supports single voice and multi-speaker conversations.
     """
 
+    _ERROR_PREFIX = "Google API error"
+
     def __init__(
         self,
         model_name: str = DEFAULT_MODEL,
         base_url: Optional[str] = None,
-        **kwargs
+        config: Optional[Dict[str, Any]] = None,
+        **kwargs,
     ) -> None:
         """Initialize Google GenAI TTS model.
 
         Args:
             model_name: Model name to use
             base_url: Base URL for the API
+            config: Additional configuration options
             **kwargs: Additional arguments passed to the provider
         """
-        super().__init__(model_name=model_name, **kwargs)
+        # As in the base class, config wins over an argument naming the same option.
+        merged = {**kwargs, **(config or {})}
+        super().__init__(model_name=model_name, base_url=base_url, config=merged)
         
     def __post_init__(self):
         """Initialize HTTP clients."""
@@ -62,9 +66,12 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
                 "Google API key not found. Please set GOOGLE_API_KEY environment variable."
             )
 
-        # Set base URL
-        base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
-        self.base_url = f"{base_host}/v1beta"
+        # Set base URL, honouring an explicit base_url (argument or config).
+        if self.base_url:
+            self.base_url = self.base_url.rstrip("/")
+        else:
+            base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
+            self.base_url = f"{base_host}/v1beta"
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -74,16 +81,6 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
         return {
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Google API error: {error_message}")
 
     def _get_default_model(self) -> str:
         """Get the default model name."""
