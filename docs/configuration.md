@@ -335,7 +335,7 @@ AZURE_OPENAI_API_VERSION_TTS=...
 
 ```bash
 VERTEX_PROJECT=your-gcp-project-id
-VERTEX_LOCATION=us-east5
+VERTEX_LOCATION=us-east5  # optional; language models default to global
 GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
 ```
 

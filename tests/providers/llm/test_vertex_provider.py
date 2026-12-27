@@ -255,12 +255,12 @@ class TestVertexProviderBasic:
         assert vertex_model.provider == "vertex"
 
     def test_default_model(self, mock_gcloud_auth):
-        """Test default model is gemini-2.5-flash."""
+        """Test default model is gemini-3.8-flash."""
         with patch.dict(os.environ, {"VERTEX_PROJECT": "test-project"}):
             model = VertexLanguageModel()
             # Override client to avoid actual HTTP calls
             model.client = Mock()
-            assert model._get_default_model() == "gemini-2.5-flash"
+            assert model._get_default_model() == "gemini-3.8-flash"
 
 
 class TestToolConversion:
@@ -1077,7 +1077,7 @@ class TestLangChainIntegration:
                         call_kwargs = mock_lc_class.call_args[1]
                         assert call_kwargs["model"] == "gemini-2.0-flash"
                         assert call_kwargs["project"] == "test-project"
-                        assert call_kwargs["location"] == "us-central1"
+                        assert call_kwargs["location"] == "global"
                         assert call_kwargs["credentials"] is mock_creds
 
     def test_to_langchain_caches_model(self, mock_google_auth):

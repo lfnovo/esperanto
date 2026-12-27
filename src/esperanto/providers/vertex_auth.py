@@ -35,9 +35,9 @@ _DEFAULT_LOCATION = "us-central1"
 _MULTI_REGIONS = {"us", "eu"}
 
 
-def resolve_vertex_location(location: Optional[str]) -> str:
+def resolve_vertex_location(location: Optional[str], default: str = _DEFAULT_LOCATION) -> str:
     """Return the given location, then ``VERTEX_LOCATION``, then the default."""
-    return location or os.getenv("VERTEX_LOCATION") or _DEFAULT_LOCATION
+    return location or os.getenv("VERTEX_LOCATION") or default
 
 
 def vertex_base_url(location: str) -> str:
