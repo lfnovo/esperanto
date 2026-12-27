@@ -130,6 +130,9 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Speech-to-text: a segment returned with a null `start` or `end` no longer fails
+  the whole transcription with a `TypeError`. The text is returned, `segments` is
+  `None` and a warning says so. (#324)
 - Azure: `to_langchain()` now works with v1 GA endpoints (ending in
   `/openai/v1`). It returns a `ChatOpenAI` pointed at the endpoint with the
   deployment as `model`, needs no `api_version`, and sends a configured one as
