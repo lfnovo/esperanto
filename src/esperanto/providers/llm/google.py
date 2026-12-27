@@ -152,10 +152,7 @@ class GoogleLanguageModel(GeminiFormatMixin):
                 "base_url": self.base_url,
                 "api_version": "",
             }
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
             if resolved_structured:
                 kwargs["response_mime_type"] = "application/json"
                 if resolved_structured.is_schema_mode:
@@ -215,10 +212,7 @@ class GoogleLanguageModel(GeminiFormatMixin):
         messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
@@ -344,10 +338,7 @@ class GoogleLanguageModel(GeminiFormatMixin):
         messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "

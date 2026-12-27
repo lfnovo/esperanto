@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
+from esperanto.utils.deprecation import DeprecatedClassAttribute
+
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
 
 
@@ -18,7 +20,10 @@ class XAITextToSpeechModel(TextToSpeechModel):
     _ERROR_PREFIX = "xAI API error"
 
     DEFAULT_VOICE = "eve"
-    AVAILABLE_VOICES = ["eve", "ara", "rex", "sal", "leo"]
+    AVAILABLE_VOICES = DeprecatedClassAttribute(
+        ["eve", "ara", "rex", "sal", "leo"],
+        "Use the available_voices property instead.",
+    )
     PROVIDER = "xai"
     DEFAULT_BASE_URL = "https://api.x.ai"
     RESPONSE_FORMAT_TO_CONTENT_TYPE = {
@@ -177,8 +182,10 @@ class XAITextToSpeechModel(TextToSpeechModel):
             AudioResponse containing the audio data and metadata
 
         Raises:
+            ValueError: If text or voice is not a non-empty string
             RuntimeError: If speech generation fails
         """
+        self.validate_parameters(text, voice)
         try:
             response_format = kwargs.pop("response_format", "mp3")
             # Allow codec kwarg to override response_format for consistency
@@ -220,9 +227,7 @@ class XAITextToSpeechModel(TextToSpeechModel):
 
             # Save to file if specified
             if output_file:
-                output_file = Path(output_file)
-                output_file.parent.mkdir(parents=True, exist_ok=True)
-                output_file.write_bytes(audio_data)
+                self.save_audio(audio_data, output_file)
 
             content_type = self.RESPONSE_FORMAT_TO_CONTENT_TYPE.get(
                 response_format, f"audio/{response_format}"
@@ -258,8 +263,10 @@ class XAITextToSpeechModel(TextToSpeechModel):
             AudioResponse containing the audio data and metadata
 
         Raises:
+            ValueError: If text or voice is not a non-empty string
             RuntimeError: If speech generation fails
         """
+        self.validate_parameters(text, voice)
         try:
             response_format = kwargs.pop("response_format", "mp3")
             # Allow codec kwarg to override response_format for consistency
@@ -301,13 +308,7 @@ class XAITextToSpeechModel(TextToSpeechModel):
 
             # Save to file if specified (non-blocking)
             if output_file:
-                output_file = Path(output_file)
-
-                def _write_file():
-                    output_file.parent.mkdir(parents=True, exist_ok=True)
-                    output_file.write_bytes(audio_data)
-
-                await asyncio.to_thread(_write_file)
+                await asyncio.to_thread(self.save_audio, audio_data, output_file)
 
             content_type = self.RESPONSE_FORMAT_TO_CONTENT_TYPE.get(
                 response_format, f"audio/{response_format}"

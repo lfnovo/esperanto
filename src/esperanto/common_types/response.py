@@ -163,10 +163,8 @@ class Message(BaseModel):
         if not isinstance(data, dict):
             data = to_dict(data)
 
-        # If a separate 'thinking' field is provided (e.g., from Ollama thinking models),
-        # merge it into content using <think> tags so that Message.thinking and
-        # Message.cleaned_content properties work consistently across all providers.
-        # Convert mock objects to strings for content field
+        # Coerce non-string content with str(). 2.x keeps this for compatibility;
+        # #417 tracks strict validation for 3.0.
         if "content" in data and data["content"] is not None:
             try:
                 data["content"] = str(data["content"])

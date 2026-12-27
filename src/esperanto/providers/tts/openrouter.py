@@ -162,9 +162,9 @@ class OpenRouterTextToSpeechModel(OpenAILegacyTextToSpeechModel):
         **kwargs,
     ) -> AudioResponse:
         """Generate speech, defaulting to a voice valid for the default model."""
-        return super().generate_speech(
-            text, voice or self.DEFAULT_VOICE, output_file, **kwargs
-        )
+        if voice is None:
+            voice = self.DEFAULT_VOICE
+        return super().generate_speech(text, voice, output_file, **kwargs)
 
     async def agenerate_speech(
         self,
@@ -174,6 +174,6 @@ class OpenRouterTextToSpeechModel(OpenAILegacyTextToSpeechModel):
         **kwargs,
     ) -> AudioResponse:
         """Async generate speech, defaulting to a voice valid for the default model."""
-        return await super().agenerate_speech(
-            text, voice or self.DEFAULT_VOICE, output_file, **kwargs
-        )
+        if voice is None:
+            voice = self.DEFAULT_VOICE
+        return await super().agenerate_speech(text, voice, output_file, **kwargs)

@@ -13,6 +13,8 @@ import warnings
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
+from esperanto.utils.deprecation import DeprecatedClassAttribute
+
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
 from .openai_realtime import OpenAIRealtimeSpeechMixin, is_realtime_model
 
@@ -49,7 +51,10 @@ class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
     
     DEFAULT_MODEL = "tts-1"
     DEFAULT_VOICE = "alloy"
-    AVAILABLE_VOICES = ["alloy", "echo", "fable", "onyx", "nova", "shimmer"]
+    AVAILABLE_VOICES = DeprecatedClassAttribute(
+        ["alloy", "echo", "fable", "onyx", "nova", "shimmer"],
+        "Use the available_voices property instead.",
+    )
     PROVIDER = "openai"
     
     def __init__(
@@ -203,8 +208,10 @@ class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
             AudioResponse containing the audio data and metadata
 
         Raises:
+            ValueError: If text or voice is not a non-empty string
             RuntimeError: If speech generation fails
         """
+        self.validate_parameters(text, voice)
         try:
             response_format = kwargs.pop("response_format", "mp3")
 
@@ -230,9 +237,7 @@ class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
 
             # Save to file if specified
             if output_file:
-                output_file = Path(output_file)
-                output_file.parent.mkdir(parents=True, exist_ok=True)
-                output_file.write_bytes(audio_data)
+                self.save_audio(audio_data, output_file)
 
             content_type = RESPONSE_FORMAT_TO_CONTENT_TYPE.get(
                 response_format, f"audio/{response_format}"
@@ -268,8 +273,10 @@ class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
             AudioResponse containing the audio data and metadata
 
         Raises:
+            ValueError: If text or voice is not a non-empty string
             RuntimeError: If speech generation fails
         """
+        self.validate_parameters(text, voice)
         try:
             response_format = kwargs.pop("response_format", "mp3")
 
@@ -295,9 +302,7 @@ class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
 
             # Save to file if specified
             if output_file:
-                output_file = Path(output_file)
-                output_file.parent.mkdir(parents=True, exist_ok=True)
-                output_file.write_bytes(audio_data)
+                self.save_audio(audio_data, output_file)
 
             content_type = RESPONSE_FORMAT_TO_CONTENT_TYPE.get(
                 response_format, f"audio/{response_format}"
