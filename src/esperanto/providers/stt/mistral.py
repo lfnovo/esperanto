@@ -1,6 +1,7 @@
 """Mistral speech-to-text provider."""
 
 import os
+import re
 from dataclasses import dataclass
 from typing import Any, BinaryIO, Dict, List, Optional, Union
 
@@ -19,14 +20,20 @@ from esperanto.providers.stt.base import (
 )
 
 # Mistral-specific per-segment fields routed through TranscriptionSegment.metadata
-# rather than promoted to first-class fields. See ARCHITECTURE.md
-# ("Per-item Metadata Escape Hatch").
+# rather than promoted to first-class fields. See decision D-010
+# (per-item metadata).
 _MISTRAL_SEGMENT_METADATA_KEYS = (
     "id",
     "confidence",
+    "score",
     "speaker",
+    "speaker_id",
     "language",
 )
+
+# Voxtral Transcribe 3 and later. Transcribe 2, which "voxtral-mini-latest" and
+# "voxtral-mini-transcribe-26-02" name, does not match.
+_TRANSCRIBE_3_OR_LATER = re.compile(r"-transcribe-(latest|[3-9])(\D|$)")
 
 
 @dataclass
@@ -76,10 +83,24 @@ class MistralSpeechToTextModel(SpeechToTextModel):
             Model(id="voxtral-small-latest", owned_by="mistralai", context_window=None),
         ]
 
+    def _accepts_timestamps_with_language(self) -> bool:
+        """Whether the model takes ``timestamp_granularities`` and ``language`` together.
+
+        Mistral documents the two as incompatible up to Voxtral Transcribe 2 and
+        lists no such limit from Transcribe 3 on. An unrecognized model counts as
+        incompatible: it transcribes without segments instead of failing.
+        """
+        return bool(_TRANSCRIBE_3_OR_LATER.search(self.get_model_name().lower()))
+
     def _build_request_data(
         self, language: Optional[str], prompt: Optional[str]
     ) -> Dict[str, Any]:
+        # No response_format: the endpoint has no such field. Segments come only
+        # when timestamps are requested, and "segment" is the granularity that
+        # every Voxtral generation accepts.
         data: Dict[str, Any] = {"model": self.get_model_name()}
+        if not language or self._accepts_timestamps_with_language():
+            data["timestamp_granularities"] = "segment"
         if language:
             data["language"] = language
         if prompt:
@@ -98,7 +119,9 @@ class MistralSpeechToTextModel(SpeechToTextModel):
             total_tokens=usage_data.get("total_tokens"),
         )
 
-    def _build_response(self, response_data: Dict[str, Any]) -> TranscriptionResponse:
+    def _build_response(
+        self, response_data: Dict[str, Any], language: Optional[str]
+    ) -> TranscriptionResponse:
         """Build a TranscriptionResponse from a Mistral Voxtral payload."""
         return _build_transcription_response(
             response_data,
@@ -106,6 +129,8 @@ class MistralSpeechToTextModel(SpeechToTextModel):
             provider=self.provider,
             metadata_keys=_MISTRAL_SEGMENT_METADATA_KEYS,
             usage=self._build_usage(response_data.get("usage")),
+            # Mistral returns a null language when the caller pins one.
+            language_fallback=language,
         )
 
     def transcribe(
@@ -139,7 +164,7 @@ class MistralSpeechToTextModel(SpeechToTextModel):
         self._handle_error(response)
         response_data = response.json()
 
-        return self._build_response(response_data)
+        return self._build_response(response_data, language)
 
     async def atranscribe(
         self,
@@ -172,4 +197,4 @@ class MistralSpeechToTextModel(SpeechToTextModel):
         self._handle_error(response)
         response_data = response.json()
 
-        return self._build_response(response_data)
+        return self._build_response(response_data, language)

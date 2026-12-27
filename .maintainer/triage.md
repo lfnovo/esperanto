@@ -57,8 +57,8 @@ a discussion, stating the missing product decision.
 
 ## Ready criteria and design fit
 
-Require a reproducible problem or concrete use case, files/patterns to follow,
-acceptance criteria, a known external contract and no unresolved design choices.
+An issue is ready when it meets the list in
+[CONTRIBUTING.md](../CONTRIBUTING.md#before-you-start).
 For provider additions, check admission first and on its own, by
 [D-009](../decisions/D-009-provider-notability-bar.md); a working
 OpenAI-compatible endpoint does not admit a provider by itself. The form of an

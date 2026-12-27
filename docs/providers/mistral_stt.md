@@ -94,7 +94,7 @@ asyncio.run(main())
 ```python
 TranscriptionResponse(
     text="Transcribed text here",
-    language="en",       # detected language from Mistral
+    language="en",       # as reported by Mistral, otherwise the one you passed
     duration=12.4,        # audio duration in seconds (when provided)
     model="voxtral-mini-latest",
     provider="mistral",
@@ -104,10 +104,7 @@ TranscriptionResponse(
             start=0.0,
             end=12.4,
             metadata={
-                "id": 0,
-                "confidence": 0.95,
-                "speaker": "speaker_0",
-                "language": "en",
+                "score": 0.95,       # only the keys that Mistral returns
             },
         ),
         # ... more segments
@@ -123,20 +120,28 @@ TranscriptionResponse(
 
 ### Iterating over segments
 
-Mistral natively returns timestamped segments. Esperanto exposes them on
-`response.segments` so you can render captions, build subtitles, or extract
-per-speaker turns:
+Esperanto requests segment timestamps from Mistral and exposes them on
+`response.segments` so you can render captions or build subtitles:
 
 ```python
 response = transcriber.transcribe("interview.mp3")
 
 if response.segments:
     for segment in response.segments:
-        speaker = segment.metadata.get("speaker") if segment.metadata else None
-        print(f"[{segment.start:.2f}s - {segment.end:.2f}s] {speaker}: {segment.text}")
+        print(f"[{segment.start:.2f}s - {segment.end:.2f}s] {segment.text}")
 
 if response.usage and response.usage.input_seconds:
     print(f"Billed for {response.usage.input_seconds:.2f}s of audio")
+```
+
+**With `language`:** Mistral does not accept timestamps together with `language`
+before Voxtral Transcribe 3. On those models, including the default
+`voxtral-mini-latest`, a call that passes `language` returns `segments=None`. To
+get both, use a newer model:
+
+```python
+transcriber = AIFactory.create_speech_to_text("mistral", "voxtral-mini-transcribe-3")
+response = transcriber.transcribe("interview.mp3", language="fr")
 ```
 
 ## Error Handling

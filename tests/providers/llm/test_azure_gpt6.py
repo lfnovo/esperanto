@@ -70,6 +70,8 @@ def test_langchain_gpt6_disables_sampling(azure_model, overrides):
     assert "max_completion_tokens" not in kwargs.get("model_kwargs", {})
 
 
+# The model sets sampling values, which Esperanto reports dropping (#489).
+@pytest.mark.filterwarnings("ignore:Model .* is handled as a reasoning model")
 @pytest.mark.filterwarnings("error::UserWarning")
 @pytest.mark.parametrize(
     "config, overrides, expected_limit",
