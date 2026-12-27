@@ -218,7 +218,8 @@ after a minor release with migration guidance.
   model list instead of returning only the first 50 entries. The deprecated
   `.models` property had the same problem and now asks Google, Cohere and
   Anthropic for up to 1000 models. For a Google language model it now lists only
-  models that support `generateContent`, like `get_provider_models()`.
+  models that support `generateContent`, like `get_provider_models()`, and for a
+  Google embedding model only those that support `embedContent`.
 - Speech-to-text: `transcribe()` and `atranscribe()` accept file objects without
   a usable name, such as `tempfile.TemporaryFile()` or the `.file` of a FastAPI
   `UploadFile`. They raised a `TypeError`, or uploaded the audio without a file
