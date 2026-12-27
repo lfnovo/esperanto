@@ -52,17 +52,18 @@ def _sdk_path_rewrite_hooks(base_url: str) -> tuple[Any, Any]:
 
     The SDK requests ``{base_url}/openai/v1/chat/completions``, while the
     native provider requests ``{base_url}/chat/completions``. The hooks drop
-    the ``/openai/v1`` the SDK added so both reach the same endpoint.
+    the ``/openai/v1`` the SDK added so both reach the same endpoint. They work
+    on ``raw_path``, because ``path`` decodes escapes such as ``%2F``.
     """
     parsed = httpx.URL(base_url)
-    prefix = parsed.path.rstrip("/")
-    sdk_prefix = f"{prefix}{_SDK_PATH_SUFFIX}/"
+    prefix = parsed.raw_path.rstrip(b"/")
+    sdk_prefix = prefix + _SDK_PATH_SUFFIX.encode("ascii") + b"/"
 
     def rewrite(request: httpx.Request) -> None:
         url = request.url
-        if url.host == parsed.host and url.path.startswith(sdk_prefix):
+        if url.host == parsed.host and url.raw_path.startswith(sdk_prefix):
             request.url = url.copy_with(
-                path=f"{prefix}/{url.path[len(sdk_prefix):]}"
+                raw_path=prefix + b"/" + url.raw_path[len(sdk_prefix):]
             )
 
     async def arewrite(request: httpx.Request) -> None:

@@ -294,6 +294,15 @@ GROQ_LANGCHAIN_URLS = [
     ),
     ("https://proxy.example.test/v1", "https://proxy.example.test/v1/chat/completions"),
     ("https://proxy.example.test", "https://proxy.example.test/chat/completions"),
+    # An encoded slash stays encoded, with and without the suffix the SDK adds.
+    (
+        "https://proxy.example.test/a%2Fb/v1",
+        "https://proxy.example.test/a%2Fb/v1/chat/completions",
+    ),
+    (
+        "https://proxy.example.test/a%2Fb/openai/v1",
+        "https://proxy.example.test/a%2Fb/openai/v1/chat/completions",
+    ),
 ]
 
 
@@ -438,6 +447,28 @@ async def test_google_to_langchain_requests_the_native_url(
         else:
             model.chat_complete([{"role": "user", "content": "hi"}])
     assert wire[-1].startswith(expected), wire[-1]
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+async def test_google_to_langchain_default_requests_the_native_url(
+    asynchronous: bool,
+    provider_env: None,
+    wire: List[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pytest.importorskip("langchain_google_genai")
+    from esperanto.providers.llm.google import GoogleLanguageModel
+
+    # google-genai reads this variable; the native calls do not.
+    monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", "https://ambient.example.test")
+    model = GoogleLanguageModel()
+    with pytest.raises(Exception):
+        await _call(model, "language", asynchronous)
+    native = wire.pop().split("?")[0]
+    assert native.startswith("https://generativelanguage.googleapis.com/v1beta/")
+
+    await _invoke(model.to_langchain(), asynchronous)
+    assert {url.split("?")[0] for url in wire} == {native}
 
 
 VERTEX_MODEL_PATH = (

@@ -181,8 +181,8 @@ after a minor release with migration guidance.
   default included. `GROQ_API_BASE`, which the native calls never read, no
   longer redirects only the converted model. To use another endpoint, set
   `base_url`. (#374)
-- Azure STT honours the `api_key=` constructor argument, as Azure LLM and TTS
-  do. It was ignored in favour of `config` and the environment. (#374)
+- Google `to_langchain()` does the same: `GOOGLE_GEMINI_BASE_URL`, which the
+  native calls never read, no longer redirects only the converted model. (#374)
 - Speech-to-text: a segment returned with a null `start` or `end` no longer fails
   the whole transcription with a `TypeError`. The text is returned, `segments` is
   `None` and a warning says so. (#324)

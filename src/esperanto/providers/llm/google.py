@@ -154,6 +154,12 @@ class GoogleLanguageModel(GeminiFormatMixin):
                 "top_p": self.top_p,
                 "google_api_key": self.api_key,
                 "timeout": self._get_timeout(),
+                # Always explicit: without it the SDK reads
+                # GOOGLE_GEMINI_BASE_URL, and it inserts its own version
+                # (v1beta) unless given an empty one. This way it requests
+                # {base_url}/models/..., the same URL chat_complete() uses.
+                "base_url": self.base_url,
+                "api_version": "",
             }
             resolved_structured = resolve_structured_output(
                 self.structured,
@@ -169,14 +175,6 @@ class GoogleLanguageModel(GeminiFormatMixin):
                     )
                     if isinstance(schema_payload, dict):
                         kwargs["response_schema"] = schema_payload
-
-            _DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
-            if self.base_url != _DEFAULT_BASE_URL:
-                # The SDK inserts api_version (v1beta by default) after the
-                # base URL; an empty version makes it request
-                # {base_url}/models/..., the same URL chat_complete() uses.
-                kwargs["base_url"] = self.base_url
-                kwargs["api_version"] = ""
 
             self._langchain_model = ChatGoogleGenerativeAI(**kwargs)
         return self._langchain_model
