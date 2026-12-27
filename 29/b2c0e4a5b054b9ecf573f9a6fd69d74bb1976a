@@ -1,0 +1,21 @@
+src/esperanto/common_types/response.py
+  s_f89202d5c929a1::t_1e1e77183694b9 246-247,258
+tests/providers/llm/test_ollama_provider.py
+  s_f89202d5c929a1::t_b0f61afc47294e 1097-1115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "29b2c0e4a5b054b9ecf573f9a6fd69d74bb1976a",
+  "prompts": {},
+  "sessions": {
+    "s_f89202d5c929a1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7b1e5bcc-f5fb-469c-83d4-c9f47dc21bb3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
