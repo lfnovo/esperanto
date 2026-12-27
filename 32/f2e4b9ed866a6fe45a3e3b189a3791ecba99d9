@@ -1,0 +1,25 @@
+docs/providers/openrouter.md
+  s_568a8e11cbd51e::t_2ef2e2ef023c2e 429-432
+tests/providers/stt/test_openrouter.py
+  s_568a8e11cbd51e::t_2ef2e2ef023c2e 314-331
+CHANGELOG.md
+  s_568a8e11cbd51e::t_2ef2e2ef023c2e 136-137
+src/esperanto/providers/stt/openrouter.py
+  s_568a8e11cbd51e::t_2ef2e2ef023c2e 142,163-164,205-206,208,225-226,228
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "32f2e4b9ed866a6fe45a3e3b189a3791ecba99d9",
+  "prompts": {},
+  "sessions": {
+    "s_568a8e11cbd51e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3f7b2bea-bb2f-4aac-a60d-990d720a6455",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
