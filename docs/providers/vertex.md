@@ -131,6 +131,8 @@ Gemini accepts `system`, `user`, `assistant` and `tool` roles. Other roles
 raise `ValueError`. Multiple system instructions are joined in order with a
 blank line. Keep the assistant tool calls in history and pass their IDs as
 `tool_call_id` so Esperanto can match each result to the correct function.
+Keep each call's `metadata` as well: Gemini 3 and later need the thought signature
+in it ([details](../features/tool-calling.md#google-gemini)).
 
 A safety stop returns `finish_reason="content_filter"`, including a final
 chunk without text. If Gemini blocks the prompt before generating a candidate,

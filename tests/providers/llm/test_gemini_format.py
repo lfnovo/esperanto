@@ -126,9 +126,10 @@ def test_tool_results_match_by_id_across_out_of_order_responses(model):
             {"role": "tool", "tool_call_id": "legacy", "content": "{}"},
         ]
     )
-    assert [item["parts"][0]["functionResponse"]["name"] for item in contents[1:]] == [
-        "time",
+    assert len(contents) == 2
+    assert [part["functionResponse"]["name"] for part in contents[1]["parts"]] == [
         "weather",
+        "time",
         "fallback",
         "legacy",
     ]
@@ -323,3 +324,146 @@ def test_structured_output_ignores_thought_parts(model):
     response = model.chat_complete([{"role": "user", "content": "capital?"}])
     assert response.choices[0].message.content == CAPITAL_JSON
     assert isinstance(response.structured, Capital)
+
+
+_SKIP = "skip_thought_signature_validator"
+
+
+def _call_part(name, signature=None):
+    part = {"functionCall": {"name": name, "args": {}}}
+    return {**part, "thoughtSignature": signature} if signature else part
+
+
+def _capture(model, events, stream):
+    """Answer every request with ``events`` and record the request bodies."""
+    requests = []
+
+    def respond(request):
+        requests.append(json.loads(request.content))
+        if stream:
+            body = "".join(f"data: {json.dumps(event)}\n\n" for event in events)
+            return httpx.Response(200, text=body)
+        return httpx.Response(200, json=events[0])
+
+    transport = httpx.MockTransport(respond)
+    model.client = httpx.Client(transport=transport)
+    model.async_client = httpx.AsyncClient(transport=transport)
+    return requests
+
+
+async def _tool_calls(model, messages, use_async, stream):
+    if use_async:
+        result = await model.achat_complete(messages, stream=stream)
+        chunks = [chunk async for chunk in result] if stream else []
+    else:
+        result = model.chat_complete(messages, stream=stream)
+        chunks = list(result) if stream else []
+    if stream:
+        return [c for chunk in chunks for c in chunk.choices[0].delta.tool_calls or []]
+    return result.choices[0].message.tool_calls
+
+
+@pytest.mark.parametrize("use_async", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("stream", [False, True], ids=["whole", "stream"])
+@pytest.mark.parametrize("dump", [False, True], ids=["object", "dict"])
+async def test_signature_returns_on_the_part_that_carried_it(
+    model, use_async, stream, dump
+):
+    model._config["model_name"] = "gemini-3.8-flash"
+    parts = [_call_part("weather", "SIG+/="), _call_part("time"), _call_part("news", "B")]
+    groups = [parts[:1], parts[1:]] if stream else [parts]
+    requests = _capture(model, [_thought_response(group) for group in groups], stream)
+    question = {"role": "user", "content": "weather?"}
+
+    calls = await _tool_calls(model, [question], use_async, stream)
+    assert [call.index for call in calls] == ([0, 1, 2] if stream else [None] * 3)
+    assert calls[1].metadata is None
+    if dump:
+        calls = [json.loads(call.model_dump_json()) for call in calls]
+    history = [question, {"role": "assistant", "tool_calls": calls}]
+    await _tool_calls(model, history, use_async, stream)
+
+    assert requests[1]["contents"][1]["parts"] == parts
+
+
+@pytest.mark.parametrize(
+    "model_name, expected",
+    [
+        ("gemini-3-flash", _SKIP),
+        ("gemini-3.8-flash", _SKIP),
+        ("gemini-4-pro", _SKIP),
+        ("gemini-flash-latest", _SKIP),
+        ("gemini-10-pro", _SKIP),
+        ("gemini-2.5-flash", _SKIP),
+        ("gemini-2.5-pro", _SKIP),
+        ("gemini-2.5-flash-lite", None),
+        ("models/gemini-2.0-flash", None),
+        ("gemini-1.5-pro", None),
+        ("gemma-3-27b-it", None),
+    ],
+)
+@pytest.mark.parametrize("metadata", [None, {}, {"thought_signature": ""}, {"other": 1}])
+def test_history_without_signature(model, model_name, expected, metadata):
+    model._config["model_name"] = model_name
+    function = {"name": "weather", "arguments": "{}"}
+    calls = [
+        {"id": f"call_{i}", "function": function, "metadata": metadata} for i in range(2)
+    ]
+    contents, _ = model._format_messages([{"role": "assistant", "tool_calls": calls}])
+    first, second = contents[0]["parts"]
+    assert first.get("thoughtSignature") == expected
+    assert "thoughtSignature" not in second
+
+
+@pytest.mark.parametrize("metadata", ["SIG", ["SIG"], {"thought_signature": 1}])
+def test_malformed_signature_rejected_before_request(model, metadata):
+    call = {"id": "c", "function": {"name": "f", "arguments": "{}"}, "metadata": metadata}
+    with pytest.raises(ValueError, match="metadata"):
+        model.chat_complete([{"role": "assistant", "tool_calls": [call]}])
+    model.client.post.assert_not_called()
+
+
+def test_parallel_results_of_one_function_follow_the_order_of_the_calls(model):
+    """The request has no call id, so the order is what links result and call."""
+
+    def turn(*ids):
+        function = {"name": "weather", "arguments": "{}"}
+        return {"role": "assistant", "tool_calls": [{"id": i, "function": function} for i in ids]}
+
+    def result(call_id, city):
+        return {"role": "tool", "tool_call_id": call_id, "content": json.dumps({"city": city})}
+
+    contents, _ = model._format_messages(
+        [
+            turn("a", "b"),
+            result("b", "Tokyo"),
+            result("a", "Paris"),
+            turn("b", "a"),  # ids used again in a later turn
+            result("a", "Lima"),
+            result("b", "Oslo"),
+        ]
+    )
+    assert [
+        [part["functionResponse"]["response"]["city"] for part in item["parts"]]
+        for item in contents
+        if item["role"] == "user"
+    ] == [["Paris", "Tokyo"], ["Oslo", "Lima"]]
+
+
+def test_only_consecutive_tool_results_share_a_message(model):
+    def result(name):
+        return {"role": "tool", "name": name, "content": "{}"}
+
+    contents, _ = model._format_messages(
+        [
+            result("a"),
+            {"role": "system", "content": "guidance"},
+            result("b"),
+            {"role": "user", "content": "and now?"},
+            result("c"),
+        ]
+    )
+    assert [
+        [part.get("functionResponse", {}).get("name") for part in item["parts"]]
+        for item in contents
+    ] == [["a", "b"], [None], ["c"]]

@@ -32,6 +32,10 @@ class ToolCall(BaseModel):
     index: Optional[int] = Field(
         default=None, description="Index for streaming tool calls"
     )
+    metadata: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="Provider-specific data. Keep it when replaying the call in history.",
+    )
 
     model_config = ConfigDict(frozen=True)
 
