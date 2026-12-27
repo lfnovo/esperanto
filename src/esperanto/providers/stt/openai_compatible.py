@@ -11,7 +11,12 @@ from esperanto.providers.llm.profiles import OpenAICompatibleProfile
 from esperanto.providers.profile_mixin import ProfileAwareMixin
 from esperanto.utils.logging import logger
 
-from .base import SpeechToTextModel
+from .base import (
+    _WHISPER_SEGMENT_METADATA_KEYS,
+    SpeechToTextModel,
+    _build_transcription_response,
+    _resolve_transcription_response_format,
+)
 
 
 class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
@@ -54,6 +59,8 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             base_url: Base URL for the OpenAI-compatible endpoint
             config: Additional configuration options including:
                 - timeout: Request timeout in seconds (default: 300)
+                - response_format: "json" or "verbose_json". By default it follows
+                  the model name (see ``_get_api_kwargs``)
             **kwargs: Additional configuration options
         """
         # Merge config and kwargs into a fresh dict (don't mutate caller's)
@@ -187,9 +194,19 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
     def _get_api_kwargs(
         self, language: Optional[str] = None, prompt: Optional[str] = None
     ) -> Dict[str, Any]:
-        """Get kwargs for API calls."""
-        kwargs = {
-            "model": self.get_model_name(),
+        """Get kwargs for API calls.
+
+        Whisper-named models get ``verbose_json`` so segments and duration come
+        back; any other model gets ``json`` because servers reject
+        ``verbose_json`` for non-Whisper models. ``config["response_format"]``
+        overrides both.
+        """
+        model_name = self.get_model_name()
+        kwargs: Dict[str, Any] = {
+            "model": model_name,
+            "response_format": _resolve_transcription_response_format(
+                model_name, self._config.get("response_format")
+            ),
         }
 
         if language:
@@ -198,6 +215,18 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             kwargs["prompt"] = prompt
 
         return kwargs
+
+    def _build_response(
+        self, response_data: Dict[str, Any], language: Optional[str]
+    ) -> TranscriptionResponse:
+        """Map a transcription payload (``json`` or ``verbose_json``) to a response."""
+        return _build_transcription_response(
+            response_data,
+            model=self.get_model_name(),
+            provider=self.provider,
+            metadata_keys=_WHISPER_SEGMENT_METADATA_KEYS,
+            language_fallback=language,
+        )
 
     def _get_audio_mime_type(self, filename: str) -> str:
         """Detect MIME type for audio file.
@@ -245,11 +274,12 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             TranscriptionResponse containing the transcribed text and metadata
 
         Raises:
+            ValueError: If ``config["response_format"]`` is not a JSON format
             RuntimeError: If transcription fails
         """
-        try:
-            kwargs = self._get_api_kwargs(language, prompt)
+        kwargs = self._get_api_kwargs(language, prompt)
 
+        try:
             # Handle file input
             if isinstance(audio_file, str):
                 # For file path, open and send as multipart form data
@@ -277,11 +307,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             self._handle_error(response)
             response_data = response.json()
 
-            return TranscriptionResponse(
-                text=response_data["text"],
-                language=language,  # OpenAI-compatible endpoints may not return detected language
-                model=self.get_model_name(),
-            )
+            return self._build_response(response_data, language)
 
         except Exception as e:
             raise RuntimeError(f"Failed to transcribe audio: {str(e)}") from e
@@ -303,11 +329,12 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             TranscriptionResponse containing the transcribed text and metadata
 
         Raises:
+            ValueError: If ``config["response_format"]`` is not a JSON format
             RuntimeError: If transcription fails
         """
-        try:
-            kwargs = self._get_api_kwargs(language, prompt)
+        kwargs = self._get_api_kwargs(language, prompt)
 
+        try:
             # Handle file input
             if isinstance(audio_file, str):
                 # For file path, open and send as multipart form data
@@ -335,11 +362,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             self._handle_error(response)
             response_data = response.json()
 
-            return TranscriptionResponse(
-                text=response_data["text"],
-                language=language,  # OpenAI-compatible endpoints may not return detected language
-                model=self.get_model_name(),
-            )
+            return self._build_response(response_data, language)
 
         except Exception as e:
             raise RuntimeError(f"Failed to transcribe audio: {str(e)}") from e

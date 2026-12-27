@@ -11,6 +11,9 @@ from esperanto.providers.stt.deepgram import DeepgramSpeechToTextModel
 from esperanto.providers.stt.groq import GroqSpeechToTextModel
 from esperanto.providers.stt.mistral import MistralSpeechToTextModel
 from esperanto.providers.stt.openai import OpenAISpeechToTextModel
+from esperanto.providers.stt.openai_compatible import (
+    OpenAICompatibleSpeechToTextModel,
+)
 from esperanto.providers.stt.openrouter import OpenRouterSpeechToTextModel
 
 GOOD = {"start": 0, "end": 1.5}
@@ -31,6 +34,9 @@ PROVIDERS = {
     "openai": lambda: OpenAISpeechToTextModel(api_key="test-key"),
     "groq": lambda: GroqSpeechToTextModel(api_key="test-key"),
     "azure": _azure,
+    "openai-compatible": lambda: OpenAICompatibleSpeechToTextModel(
+        base_url="http://localhost:8000"
+    ),
     "mistral": lambda: MistralSpeechToTextModel(api_key="test-key"),
     "openrouter": lambda: OpenRouterSpeechToTextModel(api_key="test-key"),
     "deepgram": lambda: DeepgramSpeechToTextModel(api_key="test-key"),

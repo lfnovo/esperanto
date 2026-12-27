@@ -105,10 +105,11 @@ response.provider    # Provider name
 
 ### Verbose JSON Format
 
-Whisper models on the OpenAI, Groq, Azure and OpenRouter providers auto-opt-in to
-verbose JSON so that segments and duration are available on the returned
-`TranscriptionResponse`. You don't need to pass any config. On OpenRouter this
-depends on the upstream provider ([details](../providers/openrouter.md#speech-to-text-stt)):
+Whisper models on the OpenAI, Groq, Azure, OpenRouter and OpenAI-compatible
+providers auto-opt-in to verbose JSON so that segments and duration are available on
+the returned `TranscriptionResponse`. You don't need to pass any config. On OpenRouter
+this depends on the upstream provider
+([details](../providers/openrouter.md#speech-to-text-stt)):
 
 ```python
 transcriber = AIFactory.create_speech_to_text("openai", "whisper-1")
@@ -131,16 +132,21 @@ served through the same endpoints (`gpt-4o-transcribe`, `gpt-4o-mini-transcribe`
 `gpt-transcribe`, …) reject it, so Esperanto sends `response_format=json` for
 them: they transcribe normally, but `response.segments` and `response.duration`
 come back as `None`. Reach for a Whisper model when you need timestamps, or
-force the format explicitly. The factory doesn't accept `response_format` for
-speech-to-text yet, so create the model directly:
+force the format explicitly:
 
 ```python
-from esperanto.providers.stt.azure import AzureSpeechToTextModel
-
-transcriber = AzureSpeechToTextModel(
-    model_name="prod-stt", config={"response_format": "verbose_json"}
+transcriber = AIFactory.create_speech_to_text(
+    "azure", "prod-stt", config={"response_format": "verbose_json"}
 )
 ```
+
+On Azure and OpenAI-compatible servers, Esperanto recognizes a Whisper model by
+"whisper" in the deployment or model name. If yours is named differently (e.g.
+`my-finetune`), it gets `json`, so set `verbose_json` as above to get segments
+and duration.
+
+`response_format` must be a JSON format. `text`, `srt`, `vtt` and `lrc` raise a
+`ValueError`: build subtitles from `response.segments` instead.
 
 Mistral returns segments as well, except when you pass `language` to a model
 older than Voxtral Transcribe 3 ([details](../providers/mistral_stt.md#iterating-over-segments)),

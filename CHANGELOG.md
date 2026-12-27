@@ -98,6 +98,12 @@ after a minor release with migration guidance.
 
 ### Added
 
+- **Segments and duration for the OpenAI-compatible STT provider.** Whisper-named
+  models now request `response_format=verbose_json`, so `TranscriptionResponse`
+  carries `segments`, `duration` and the detected `language` from servers such as
+  Speaches, LocalAI and whisper.cpp. Other models get `json` (segments stay
+  `None`), and `config["response_format"]` overrides the choice: set it to `json`
+  if your server rejects `verbose_json`. (#324)
 - **Realtime models under the `openai` TTS provider.**
   `AIFactory.create_text_to_speech("openai", "gpt-realtime-2.1-mini")` generates
   speech with OpenAI's Realtime API, OpenAI's recommended replacement for the
@@ -151,6 +157,10 @@ after a minor release with migration guidance.
   `None` and a warning says so. (#324)
 - OpenRouter speech-to-text: `prompt` is now sent. It was accepted and silently
   dropped. (#510)
+- Speech-to-text: `config["response_format"]` set to `text`, `srt`, `vtt` or `lrc`
+  now raises a `ValueError` before the request. The call used to fail after the
+  audio was sent, because the response is not JSON. The OpenAI-compatible provider
+  used to ignore the option. (#425)
 - Jina and Transformers embeddings now honor `late_chunking` and
   `truncate_at_max_length` given in the call, as in
   `embed(texts, late_chunking=True)`. They were ignored without notice. The call

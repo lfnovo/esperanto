@@ -37,6 +37,10 @@ _WHISPER_SEGMENT_METADATA_KEYS = (
 )
 
 
+# Formats whose response body is not JSON, so no provider can map them.
+_NON_JSON_RESPONSE_FORMATS = ("text", "srt", "vtt", "lrc")
+
+
 def _resolve_transcription_response_format(
     model_name: str,
     override: Optional[str] = None,
@@ -54,7 +58,15 @@ def _resolve_transcription_response_format(
     outright. ``override`` — ``config["response_format"]`` — wins over both, and
     is the escape hatch for Azure deployments whose user-chosen name doesn't
     reveal the underlying model.
+
+    Raises:
+        ValueError: If ``override`` asks for a format that is not JSON.
     """
+    if override in _NON_JSON_RESPONSE_FORMATS:
+        raise ValueError(
+            f"response_format={override!r} is not supported for speech-to-text: "
+            "the response must be JSON. Use 'json' or 'verbose_json'."
+        )
     if override:
         return override
     return "verbose_json" if "whisper" in model_name.lower() else "json"
