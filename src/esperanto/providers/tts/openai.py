@@ -13,8 +13,6 @@ import warnings
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-import httpx
-
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
 from .openai_realtime import OpenAIRealtimeSpeechMixin, is_realtime_model
 
@@ -45,6 +43,9 @@ class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
 
     Available voices: alloy, echo, fable, onyx, nova, shimmer
     """
+
+    _ERROR_PREFIX = "OpenAI API error"
+
     
     DEFAULT_MODEL = "tts-1"
     DEFAULT_VOICE = "alloy"
@@ -96,16 +97,6 @@ class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
         if hasattr(self, 'organization') and self.organization:
             headers["OpenAI-Organization"] = self.organization
         return headers
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenAI API error: {error_message}")
 
     @property
     def available_voices(self) -> Dict[str, Voice]:

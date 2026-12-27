@@ -4,8 +4,6 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-import httpx
-
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
 
 RESPONSE_FORMAT_TO_CONTENT_TYPE = {
@@ -19,6 +17,8 @@ RESPONSE_FORMAT_TO_CONTENT_TYPE = {
 
 class MistralTextToSpeechModel(TextToSpeechModel):
     """Mistral Text-to-Speech provider (Voxtral)."""
+
+    _ERROR_PREFIX = "Mistral API error"
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -38,17 +38,6 @@ class MistralTextToSpeechModel(TextToSpeechModel):
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data["error"]["message"]
-                if not error_message:
-                    raise ValueError("empty error message")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Mistral API error: {error_message}")
 
     @property
     def provider(self) -> str:

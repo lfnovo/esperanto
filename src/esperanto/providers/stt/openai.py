@@ -4,8 +4,6 @@ import os
 from dataclasses import dataclass
 from typing import Any, BinaryIO, Dict, List, Optional, Union
 
-import httpx
-
 from esperanto.common_types import TranscriptionResponse
 from esperanto.providers.stt.base import (
     _WHISPER_SEGMENT_METADATA_KEYS,
@@ -21,6 +19,8 @@ from esperanto.providers.stt.base import (
 @dataclass
 class OpenAISpeechToTextModel(SpeechToTextModel):
     """OpenAI speech-to-text model implementation."""
+
+    _ERROR_PREFIX = "OpenAI API error"
 
     def __post_init__(self):
         """Initialize HTTP clients."""
@@ -47,16 +47,6 @@ class OpenAISpeechToTextModel(SpeechToTextModel):
         if hasattr(self, 'organization') and self.organization:
             headers["OpenAI-Organization"] = self.organization
         return headers
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenAI API error: {error_message}")
 
     def _get_default_model(self) -> str:
         """Get the default model name."""

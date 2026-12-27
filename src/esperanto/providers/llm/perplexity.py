@@ -58,6 +58,8 @@ PERPLEXITY_MODELS = (
 class PerplexityLanguageModel(LanguageModel):
     """Perplexity AI language model implementation using httpx."""
 
+    _ERROR_PREFIX = "Perplexity API error"
+
     base_url: Optional[str] = None
     api_key: Optional[str] = field(default=None, repr=False)
     search_domain_filter: Optional[List[str]] = field(default=None)
@@ -95,16 +97,6 @@ class PerplexityLanguageModel(LanguageModel):
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Perplexity API error: {error_message}")
 
     def _parse_sse_stream(self, response: httpx.Response) -> Generator[Dict[str, Any], None, None]:
         """Parse Server-Sent Events stream from Perplexity chat completions."""

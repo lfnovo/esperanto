@@ -4,8 +4,6 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-import httpx
-
 from esperanto.providers.vertex_auth import VertexAuthMixin
 
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
@@ -16,6 +14,9 @@ class VertexTextToSpeechModel(VertexAuthMixin, TextToSpeechModel):
     
     Uses the Cloud Text-to-Speech API for text-to-speech generation.
     """
+
+    _ERROR_PREFIX = "Cloud Text-to-Speech API error"
+
     
     def __init__(
         self,
@@ -73,16 +74,6 @@ class VertexTextToSpeechModel(VertexAuthMixin, TextToSpeechModel):
             "Authorization": f"Bearer {self._get_access_token()}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Cloud Text-to-Speech API error: {error_message}")
 
     def _get_default_model(self) -> str:
         """Get the default model name."""

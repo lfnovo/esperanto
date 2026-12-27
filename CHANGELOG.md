@@ -293,6 +293,13 @@ after a minor release with migration guidance.
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
+- All providers: API errors show the reason for any response format. Most
+  providers read a single JSON shape and reported any other as a bare
+  `HTTP 400`. Now the message field is shown when there is exactly one;
+  otherwise the response body is, up to 1,000 characters, which also limits HTML
+  error pages. OpenRouter chat and Groq speech-to-text errors no longer say
+  `OpenAI API error`. Azure chat streaming also shows the reason; it used to
+  raise `httpx.ResponseNotRead`. (#504)
 - Azure deployments named `gpt-6`, `gpt-6-*`, or `gpt-6.*` now omit sampling
   parameters and use `max_completion_tokens` for explicit token limits. (#411)
 - Azure `o1`, `o3`, `o4` and `gpt-5` deployments now pass the model's token

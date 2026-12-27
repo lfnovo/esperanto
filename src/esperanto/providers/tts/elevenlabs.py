@@ -3,8 +3,6 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-import httpx
-
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
 
 
@@ -17,6 +15,8 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
     - eleven_flash_v2_5 / eleven_turbo_v2_5: Faster, low-latency models
     - eleven_monolingual_v1: English-only model
     """
+
+    _ERROR_PREFIX = "ElevenLabs API error"
 
     DEFAULT_MODEL = "eleven_v3"
     DEFAULT_VOICE = "Aria"  # One of their default voices
@@ -83,16 +83,6 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
             "xi-api-key": self.api_key or "",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("detail", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"ElevenLabs API error: {error_message}")
 
     def generate_speech(self, text: str, voice: str, output_file: Optional[Union[str, Path]] = None, **kwargs: Any) -> AudioResponse:
         """Generate speech synchronously."""

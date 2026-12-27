@@ -5,8 +5,6 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-import httpx
-
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
 
 
@@ -16,6 +14,8 @@ class XAITextToSpeechModel(TextToSpeechModel):
     Supports xAI TTS deployments with multiple voice options.
     Available voices: eve, ara, rex, sal, leo
     """
+
+    _ERROR_PREFIX = "xAI API error"
 
     DEFAULT_VOICE = "eve"
     AVAILABLE_VOICES = ["eve", "ara", "rex", "sal", "leo"]
@@ -99,16 +99,6 @@ class XAITextToSpeechModel(TextToSpeechModel):
         if base.endswith('/v1'):
             base = base[:-3]
         return f"{base}/{path}"
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"xAI API error: {error_message}")
 
     @property
     def available_voices(self) -> Dict[str, Voice]:

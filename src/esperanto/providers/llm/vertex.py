@@ -12,8 +12,6 @@ from typing import (
     Union,
 )
 
-import httpx
-
 from esperanto.common_types import (
     ChatCompletion,
     ChatCompletionChunk,
@@ -38,6 +36,8 @@ from esperanto.providers.vertex_auth import (
 @dataclass
 class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
     """Google Vertex AI language model implementation."""
+
+    _ERROR_PREFIX = "Vertex AI API error"
 
     vertex_project: Optional[str] = None
     vertex_location: Optional[str] = None
@@ -82,16 +82,6 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
             "Authorization": f"Bearer {self._get_access_token()}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Vertex AI API error: {error_message}")
 
     def _get_model_path(self) -> str:
         """Get the full model path for Vertex AI."""

@@ -26,6 +26,8 @@ class OpenRouterTextToSpeechModel(OpenAILegacyTextToSpeechModel):
     the model supports (see its page on https://openrouter.ai/models).
     """
 
+    _ERROR_PREFIX = "OpenRouter API error"
+
     DEFAULT_MODEL = "microsoft/mai-voice-2"
     DEFAULT_VOICE = "en-US-AvaNeural"
     DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
@@ -95,18 +97,6 @@ class OpenRouterTextToSpeechModel(OpenAILegacyTextToSpeechModel):
             }
         )
         return headers
-
-    def _handle_error(self, response) -> None:
-        """Handle HTTP error responses with OpenRouter-specific messaging."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get(
-                    "message", f"HTTP {response.status_code}"
-                )
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenRouter API error: {error_message}")
 
     @property
     def provider(self) -> str:

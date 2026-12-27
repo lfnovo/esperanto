@@ -4,8 +4,6 @@ import os
 from dataclasses import dataclass
 from typing import Any, BinaryIO, Dict, List, Optional, Union
 
-import httpx
-
 from esperanto.common_types import TranscriptionResponse
 from esperanto.providers.stt.base import (
     Model,
@@ -28,6 +26,8 @@ _DEEPGRAM_UTTERANCE_METADATA_KEYS = (
 @dataclass
 class DeepgramSpeechToTextModel(SpeechToTextModel):
     """Deepgram speech-to-text provider."""
+
+    _ERROR_PREFIX = "Deepgram API error"
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -65,18 +65,6 @@ class DeepgramSpeechToTextModel(SpeechToTextModel):
             "Authorization": f"Token {self.api_key}",
             "Content-Type": content_type,
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get(
-                    "err_msg",
-                    error_data.get("message", f"HTTP {response.status_code}"),
-                )
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Deepgram API error: {error_message}")
 
     def _build_params(self, language: Optional[str]) -> Dict[str, Any]:
         params: Dict[str, Any] = {

@@ -7,8 +7,6 @@ import wave
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-import httpx
-
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
 
 DEFAULT_MODEL = "gemini-3.1-flash-tts-preview"
@@ -33,6 +31,8 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
     Uses the Gemini API for text-to-speech generation.
     Supports single voice and multi-speaker conversations.
     """
+
+    _ERROR_PREFIX = "Google API error"
 
     def __init__(
         self,
@@ -81,16 +81,6 @@ class GoogleTextToSpeechModel(TextToSpeechModel):
         return {
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Google API error: {error_message}")
 
     def _get_default_model(self) -> str:
         """Get the default model name."""

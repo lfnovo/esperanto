@@ -46,6 +46,8 @@ if TYPE_CHECKING:
 class AzureLanguageModel(LanguageModel):
     """Azure OpenAI language model implementation using direct HTTP."""
 
+    _ERROR_PREFIX = "Azure OpenAI API error"
+
     def __post_init__(self):
         """Initialize with Azure-specific configuration."""
         # Call parent's post_init to handle config initialization
@@ -128,16 +130,6 @@ class AzureLanguageModel(LanguageModel):
                 url += f"?api-version={self.api_version}"
             return url
         return f"{endpoint}/openai/deployments/{self.deployment_name}/{path}?api-version={self.api_version}"
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Azure OpenAI API error: {error_message}")
 
     def _get_models(self) -> List[Model]:
         """List available models for this provider.
@@ -344,6 +336,8 @@ class AzureLanguageModel(LanguageModel):
             headers=self._get_headers(),
             json={"messages": messages, "stream": True, **api_kwargs},
         ) as response:
+            if response.status_code >= 400:
+                response.read()  # a streamed error has no body until it is read
             self._handle_error(response)
             for chunk_data in self._parse_sse_stream(response):
                 # Azure can emit metadata-only chunks (e.g., content-filter
@@ -481,6 +475,8 @@ class AzureLanguageModel(LanguageModel):
             headers=self._get_headers(),
             json={"messages": messages, "stream": True, **api_kwargs},
         ) as response:
+            if response.status_code >= 400:
+                await response.aread()  # a streamed error has no body until it is read
             self._handle_error(response)
             async for chunk_data in self._parse_sse_stream_async(response):
                 # See sync variant above — Azure metadata-only chunks have

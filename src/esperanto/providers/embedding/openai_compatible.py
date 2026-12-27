@@ -34,6 +34,8 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
         >>> embeddings = embedder.embed(["Hello world", "How are you?"])
     """
 
+    _ERROR_PREFIX = "OpenAI-compatible embedding endpoint error"
+
     # Mirror OpenAI's per-request ceiling; a profile may lower it if its backend
     # needs a smaller batch, and users can override via config="embed_batch_size".
     MAX_BATCH_SIZE: ClassVar[int] = 2048
@@ -130,28 +132,10 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
         }
 
     def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses with graceful degradation."""
+        """Handle HTTP error responses, keeping the whole body in the debug log."""
         if response.status_code >= 400:
-            # Log original response for debugging
             logger.debug(f"OpenAI-compatible endpoint error: {response.text}")
-
-            # Try to parse error message from multiple common formats
-            try:
-                error_data = response.json()
-                # Try multiple error message formats
-                error_message = (
-                    error_data.get("error", {}).get("message")
-                    or error_data.get("detail", {}).get("message")  # Some APIs use this
-                    or error_data.get("message")  # Direct message field
-                    or f"HTTP {response.status_code}"
-                )
-            except Exception:
-                # Fall back to HTTP status code
-                error_message = f"HTTP {response.status_code}: {response.text}"
-
-            raise RuntimeError(
-                f"OpenAI-compatible embedding endpoint error: {error_message}"
-            )
+        super()._handle_error(response)
 
     def _get_models(self) -> List[Model]:
         """List all available models for this provider.

@@ -75,6 +75,8 @@ def _sdk_path_rewrite_hooks(base_url: str) -> tuple[Any, Any]:
 class GroqLanguageModel(LanguageModel):
     """Groq language model implementation."""
 
+    _ERROR_PREFIX = "Groq API error"
+
     def __post_init__(self):
         """Initialize HTTP clients."""
         # Call parent's post_init to handle config initialization
@@ -127,16 +129,6 @@ class GroqLanguageModel(LanguageModel):
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Groq API error: {error_message}")
 
     def _get_models(self) -> List[Model]:
         """List all available models for this provider."""

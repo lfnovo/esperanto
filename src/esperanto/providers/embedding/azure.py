@@ -3,14 +3,14 @@
 import os
 from typing import ClassVar, Dict, List
 
-import httpx
-
 from esperanto.providers.embedding.base import EmbeddingModel, Model
 from esperanto.utils.embedding import decode_embedding_batch
 
 
 class AzureEmbeddingModel(EmbeddingModel):
     """Azure OpenAI embedding model implementation using direct HTTP."""
+
+    _ERROR_PREFIX = "Azure OpenAI API error"
 
     # Azure OpenAI accepts up to 2048 inputs per embeddings request.
     MAX_BATCH_SIZE: ClassVar[int] = 2048
@@ -110,16 +110,6 @@ class AzureEmbeddingModel(EmbeddingModel):
                 url += f"?api-version={self.api_version}"
             return url
         return f"{endpoint}/openai/deployments/{self.deployment_name}/embeddings?api-version={self.api_version}"
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Azure OpenAI API error: {error_message}")
 
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts.

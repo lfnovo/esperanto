@@ -3,8 +3,6 @@
 import os
 from typing import Any, ClassVar, Dict, List
 
-import httpx
-
 from esperanto.common_types.task_type import EmbeddingTaskType
 from esperanto.providers.embedding.base import EmbeddingModel, Model
 from esperanto.utils.embedding import decode_embedding_batch
@@ -12,6 +10,8 @@ from esperanto.utils.embedding import decode_embedding_batch
 
 class VoyageEmbeddingModel(EmbeddingModel):
     """Voyage AI embedding model implementation."""
+
+    _ERROR_PREFIX = "Voyage API error"
 
     # Voyage accepts up to 1000 inputs per embeddings request.
     MAX_BATCH_SIZE: ClassVar[int] = 1000
@@ -53,18 +53,6 @@ class VoyageEmbeddingModel(EmbeddingModel):
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data["error"]["message"]
-                if not error_message:
-                    raise ValueError("empty error message")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Voyage API error: {error_message}")
 
     def _get_api_kwargs(self) -> Dict[str, Any]:
         """Get kwargs for API calls, with task_type sent as Voyage's input_type."""
