@@ -193,7 +193,7 @@ def test_provider_without_a_prefix_uses_its_name():
     "body, expected",
     [
         ({"message": "Invalid API Key"}, "^Mistral API error: Invalid API Key$"),
-        ({"detail": "Invalid API Key"}, "^Mistral API error: HTTP 401: .*Invalid API Key"),
+        ({"detail": "Invalid API Key"}, "^Mistral API error: Invalid API Key$"),
         ({"message": None, "code": "1500"}, "^Mistral API error: HTTP 401: .*1500"),
         ({"message": "", "code": "1500"}, "^Mistral API error: HTTP 401: .*1500"),
     ],

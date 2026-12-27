@@ -13,12 +13,19 @@ import httpx
 
 from esperanto.common_types import Model
 from esperanto.utils import ModelCache
+from esperanto.utils.connect import read_error_reason
 
 if TYPE_CHECKING:
     from esperanto.providers.llm.profiles import Modality, OpenAICompatibleProfile
 
 # Global cache instance for model discovery
 _model_cache = ModelCache()
+
+
+def _raise_for_error(response: httpx.Response, api: str) -> None:
+    """Raise ``RuntimeError`` with the reason ``api`` gave for a 4xx or 5xx."""
+    if response.status_code >= 400:
+        raise RuntimeError(f"{api} API error: {read_error_reason(response)}")
 
 
 def _create_cache_key(provider: str, **config) -> str:
@@ -94,13 +101,7 @@ def get_openai_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenAI API error: {error_message}")
+        _raise_for_error(response, "OpenAI")
 
         models_data = response.json()
 
@@ -225,13 +226,7 @@ def get_google_models(
                 timeout=60.0
             )
 
-            if response.status_code >= 400:
-                try:
-                    error_data = response.json()
-                    error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-                except Exception:
-                    error_message = f"HTTP {response.status_code}: {response.text}"
-                raise RuntimeError(f"Google API error: {error_message}")
+            _raise_for_error(response, "Google")
 
             models_data = response.json()
 
@@ -307,15 +302,7 @@ def get_mistral_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data["message"]
-                if not error_message:
-                    raise ValueError("empty error message")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Mistral API error: {error_message}")
+        _raise_for_error(response, "Mistral")
 
         models_data = response.json()
 
@@ -382,13 +369,7 @@ def get_groq_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Groq API error: {error_message}")
+        _raise_for_error(response, "Groq")
 
         models_data = response.json()
 
@@ -440,8 +421,7 @@ def get_ollama_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            raise RuntimeError(f"Ollama API error: HTTP {response.status_code}")
+        _raise_for_error(response, "Ollama")
 
         models_data = response.json()
 
@@ -631,13 +611,7 @@ def get_deepseek_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"DeepSeek API error: {error_message}")
+        _raise_for_error(response, "DeepSeek")
 
         models_data = response.json()
 
@@ -701,13 +675,7 @@ def get_siliconflow_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"SiliconFlow API error: {error_message}")
+        _raise_for_error(response, "SiliconFlow")
 
         models_data = response.json()
 
@@ -735,13 +703,7 @@ def _fetch_edenai_listing(
     """Fetch one Eden AI listing endpoint and tag every entry with its type."""
     response = httpx.get(url, headers=headers, timeout=60.0)
 
-    if response.status_code >= 400:
-        try:
-            error_data = response.json()
-            error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-        except Exception:
-            error_message = f"HTTP {response.status_code}: {response.text}"
-        raise RuntimeError(f"Eden AI API error: {error_message}")
+    _raise_for_error(response, "Eden AI")
 
     return [
         Model(
@@ -878,13 +840,7 @@ def get_openrouter_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenRouter API error: {error_message}")
+        _raise_for_error(response, "OpenRouter")
 
         models_data = response.json()
 
@@ -951,13 +907,7 @@ def get_xai_models(
             timeout=60.0
         )
 
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"xAI API error: {error_message}")
+        _raise_for_error(response, "xAI")
 
         models_data = response.json()
 
@@ -1083,13 +1033,7 @@ def _fetch_openai_compatible_listing(
     except httpx.HTTPError as e:
         raise RuntimeError(f"Failed to fetch OpenAI-compatible models: {e}")
 
-    if response.status_code >= 400:
-        try:
-            error_data = response.json()
-            error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-        except Exception:
-            error_message = f"HTTP {response.status_code}: {response.text}"
-        raise RuntimeError(f"OpenAI-compatible API error: {error_message}")
+    _raise_for_error(response, "OpenAI-compatible")
 
     try:
         models_data = response.json()
@@ -1554,13 +1498,7 @@ def get_cohere_models(
                 timeout=60.0,
             )
 
-            if response.status_code >= 400:
-                try:
-                    error_data = response.json()
-                    error_message = error_data.get("message", f"HTTP {response.status_code}")
-                except Exception:
-                    error_message = f"HTTP {response.status_code}: {response.text}"
-                raise RuntimeError(f"Cohere API error: {error_message}")
+            _raise_for_error(response, "Cohere")
 
             models_data = response.json()
 

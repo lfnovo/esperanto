@@ -300,6 +300,9 @@ after a minor release with migration guidance.
   error pages. OpenRouter chat and Groq speech-to-text errors no longer say
   `OpenAI API error`. Azure chat streaming also shows the reason; it used to
   raise `httpx.ResponseNotRead`. (#504)
+- Model discovery: a failed listing shows the reason for any response format,
+  as API calls do. Most listings reported an unexpected JSON body as a bare
+  `HTTP 403`, and Ollama's never showed the reason. (#504)
 - Azure deployments named `gpt-6`, `gpt-6-*`, or `gpt-6.*` now omit sampling
   parameters and use `max_completion_tokens` for explicit token limits. (#411)
 - Azure `o1`, `o3`, `o4` and `gpt-5` deployments now pass the model's token
