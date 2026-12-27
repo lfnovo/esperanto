@@ -35,11 +35,12 @@ _FINISH_REASONS = {
     "IMAGE_RECITATION": "content_filter",
 }
 
-# Gemini 3 and later answer 400 when the first functionCall of a step has no
-# thoughtSignature. Google documents this value for calls that never had one:
+# Thinking models answer 400 when the first functionCall of a step has no
+# thoughtSignature. The docs say Gemini 3 and later, but 2.5 does it too.
+# Google documents this value for calls that never had one:
 # https://ai.google.dev/gemini-api/docs/generate-content/thought-signatures
 _SKIP_SIGNATURE = "skip_thought_signature_validator"
-_NO_SIGNATURE_CHECK = re.compile(r"gemini-[12](?!\d)|gemma")
+_NO_SIGNATURE_CHECK = re.compile(r"gemini-(1\.|2\.0)|gemma")
 
 
 def _signature(call: Dict[str, Any]) -> Optional[str]:
@@ -110,7 +111,8 @@ class GeminiFormatMixin(LanguageModel):
 
         Converts messages to Gemini format, including handling:
         - System messages (extracted as system_instruction)
-        - Tool result messages (converted to functionResponse format)
+        - Tool result messages (converted to functionResponse parts, in one message
+          when consecutive)
         - Assistant messages with tool_calls (converted to functionCall format)
 
         Args:
@@ -119,9 +121,11 @@ class GeminiFormatMixin(LanguageModel):
         Returns:
             Tuple of (formatted_messages, system_instruction) for Gemini API.
         """
-        formatted = []
+        formatted: List[Dict[str, Any]] = []
+        previous_role: Optional[str] = None
         instructions: List[str] = []
         call_names: Dict[str, str] = {}
+        part: Dict[str, Any]
 
         for msg in messages:
             role = msg.get("role", "")
@@ -144,21 +148,19 @@ class GeminiFormatMixin(LanguageModel):
                 if not isinstance(response_content, dict):
                     response_content = {"result": response_content}
 
-                formatted.append(
-                    {
-                        "role": "user",
-                        "parts": [
-                            {
-                                "functionResponse": {
-                                    "name": call_names.get(tool_call_id)
-                                    or msg.get("name")
-                                    or tool_call_id,
-                                    "response": response_content,
-                                }
-                            }
-                        ],
+                part = {
+                    "functionResponse": {
+                        "name": call_names.get(tool_call_id)
+                        or msg.get("name")
+                        or tool_call_id,
+                        "response": response_content,
                     }
-                )
+                }
+                # Vertex requires the results of parallel calls in one message
+                if previous_role == "tool":
+                    formatted[-1]["parts"].append(part)
+                else:
+                    formatted.append({"role": "user", "parts": [part]})
 
             elif role == "assistant" and msg.get("tool_calls"):
                 # Convert assistant tool_calls to Gemini's functionCall format
@@ -187,7 +189,7 @@ class GeminiFormatMixin(LanguageModel):
                     except json.JSONDecodeError:
                         args_dict = {}
 
-                    part: Dict[str, Any] = {
+                    part = {
                         "functionCall": {"name": func_name, "args": args_dict}
                     }
                     signature = _signature(call)
@@ -207,6 +209,9 @@ class GeminiFormatMixin(LanguageModel):
 
             else:
                 raise ValueError(f"Unsupported Gemini message role: {role!r}")
+
+            if role != "system":  # sent apart, so it does not split the results
+                previous_role = role
 
         system_instruction = (
             {"parts": [{"text": "\n\n".join(instructions)}]} if instructions else None

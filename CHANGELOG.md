@@ -183,12 +183,14 @@ after a minor release with migration guidance.
 
 ### Fixed
 
-- **Multi-turn tool calling on Gemini 3 and later, on Google and Vertex.** The
+- **Multi-turn tool calling on Gemini 2.5 and later, on Google and Vertex.** The
   thought signature of a function call was dropped, and Google rejects the next
   request without it. It is now in the new `ToolCall.metadata` and goes back
   when you send `message.tool_calls` in the history. If you rebuild the calls by
   hand, copy `metadata` too; without it, the request carries the value Google
   documents to skip the check. (#522)
+- Vertex: parallel tool calls no longer fail when their results are sent back. Each
+  result went in its own message, and Vertex requires them together. (#522)
 - Google and Vertex streaming: tool calls that arrive in separate chunks have
   different `index` values. All of them could have the same one, so code that joins
   chunks by `index` merged the calls. (#522)

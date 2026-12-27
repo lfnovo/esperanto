@@ -126,7 +126,8 @@ def test_tool_results_match_by_id_across_out_of_order_responses(model):
             {"role": "tool", "tool_call_id": "legacy", "content": "{}"},
         ]
     )
-    assert [item["parts"][0]["functionResponse"]["name"] for item in contents[1:]] == [
+    assert len(contents) == 2
+    assert [part["functionResponse"]["name"] for part in contents[1]["parts"]] == [
         "time",
         "weather",
         "fallback",
@@ -393,7 +394,7 @@ async def test_signature_returns_on_the_part_that_carried_it(
         ("gemini-4-pro", _SKIP),
         ("gemini-flash-latest", _SKIP),
         ("gemini-10-pro", _SKIP),
-        ("gemini-2.5-flash", None),
+        ("gemini-2.5-flash", _SKIP),
         ("models/gemini-2.0-flash", None),
         ("gemini-1.5-pro", None),
         ("gemma-3-27b-it", None),
@@ -418,3 +419,22 @@ def test_malformed_signature_rejected_before_request(model, metadata):
     with pytest.raises(ValueError, match="metadata"):
         model.chat_complete([{"role": "assistant", "tool_calls": [call]}])
     model.client.post.assert_not_called()
+
+
+def test_only_consecutive_tool_results_share_a_message(model):
+    def result(name):
+        return {"role": "tool", "name": name, "content": "{}"}
+
+    contents, _ = model._format_messages(
+        [
+            result("a"),
+            {"role": "system", "content": "guidance"},
+            result("b"),
+            {"role": "user", "content": "and now?"},
+            result("c"),
+        ]
+    )
+    assert [
+        [part.get("functionResponse", {}).get("name") for part in item["parts"]]
+        for item in contents
+    ] == [["a", "b"], [None], ["c"]]

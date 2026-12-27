@@ -100,7 +100,7 @@ class ToolCallAccumulator:
                 self.tool_calls[index]["id"] = tc_id
             if tc_type:
                 self.tool_calls[index]["type"] = tc_type
-            if metadata:
+            if metadata is not None:
                 # Gemini needs it back with the call in the next request
                 self.tool_calls[index]["metadata"] = metadata
 
