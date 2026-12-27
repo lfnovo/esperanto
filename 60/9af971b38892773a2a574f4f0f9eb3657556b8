@@ -1,0 +1,31 @@
+docs/advanced/model-discovery.md
+  s_7e3e5005599ca7::t_ca09dc9810c494 174,182-183,199-209
+docs/providers/ppq.md
+  s_7e3e5005599ca7::t_ca09dc9810c494 143
+docs/providers/openai-compatible.md
+  s_7e3e5005599ca7::t_ca09dc9810c494 145
+CHANGELOG.md
+  s_7e3e5005599ca7::t_ca09dc9810c494 298-303
+src/esperanto/factory.py
+  s_7e3e5005599ca7::t_ca09dc9810c494 296-299
+src/esperanto/model_discovery.py
+  s_7e3e5005599ca7::t_ca09dc9810c494 10,1057-1119,1167-1169,1171-1178,1180-1181,1183,1186-1195,1197-1200,1202-1209,1211-1219,1232-1233,1253-1254,1256,1277-1349,1590
+tests/test_model_discovery.py
+  s_7e3e5005599ca7::t_ec47863d0c9bf5 1206,1637-1654,1657-1658,1662,1664-1674,1676,1679-1680,1682-1699,1701-1756,1855-1861
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "609af971b38892773a2a574f4f0f9eb3657556b8",
+  "prompts": {},
+  "sessions": {
+    "s_7e3e5005599ca7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2eb50f36-1e95-4bc8-97ef-26f1574a746e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
