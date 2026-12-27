@@ -456,6 +456,7 @@ for chunk in model.chat_complete(messages, tools=tools, stream=True):
 #### Gemini through an OpenAI-compatible endpoint
 - The thought signature is in `tool_call.metadata["thought_signature"]` too, and goes back when the model name contains `gemini`. If the endpoint uses another name for the model, the signature is not sent
 - A history without a signature is sent as it is, and Gemini 3 and later may reject it
+- In a stream, Google's endpoint sends the calls without `index`. Esperanto numbers them in the order they arrive
 
 #### Vertex AI
 - Same request format as Google, thought signatures included

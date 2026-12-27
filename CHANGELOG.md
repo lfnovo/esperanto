@@ -196,6 +196,10 @@ after a minor release with migration guidance.
   documents to skip the check. (#522)
 - Gemini through an OpenAI-compatible endpoint also keeps the thought signature and
   sends it back, when the model name contains `gemini`. (#532)
+- OpenAI-compatible streaming: tool calls that the endpoint sends without `index`, as
+  Gemini's does, are now numbered in the order they arrive. Code that joins chunks by
+  `index` merged parallel calls into one. The last chunk of a Gemini stream with tool
+  calls has `finish_reason="tool_calls"`, as in the other providers. (#532)
 - Vertex: parallel tool calls no longer fail when their results are sent back. Each
   result went in its own message, and Vertex requires them together. (#522)
 - Google and Vertex: results of parallel tool calls are sent in the order of the
