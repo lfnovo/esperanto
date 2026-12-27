@@ -55,7 +55,7 @@ print(response.choices[0].message.content)
 ## Available Models
 
 Choose an explicit model ID from the [Novita catalog](https://novita.ai/models).
-`AIFactory.get_provider_models("novita")` is not supported yet.
+`AIFactory.get_provider_models("novita")` lists the ones your key can use.
 
 ## Features
 

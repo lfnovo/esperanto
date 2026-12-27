@@ -238,7 +238,15 @@ class AIFactory:
             >>> models = AIFactory.get_provider_models('google', api_key='...')
         """
         # Import here to avoid circular imports
-        from esperanto.model_discovery import PROVIDER_MODELS_REGISTRY
+        from esperanto.model_discovery import (
+            PROVIDER_MODELS_REGISTRY,
+            get_profile_models,
+        )
+        from esperanto.providers.llm.profiles import (
+            get_all_profile_names,
+            get_profile,
+            get_user_profile,
+        )
 
         missing_config = object()
         nested_config = config.pop("config", missing_config)
@@ -250,9 +258,32 @@ class AIFactory:
         # Normalize provider name to lowercase
         provider = provider.lower().replace("_", "-")
 
-        # Check if provider is supported
+        # User-registered profiles take precedence over built-ins and static
+        # registry entries, matching register_openai_compatible_profile() and create_*().
+        profile = get_user_profile(provider)
+        if profile is None and provider not in PROVIDER_MODELS_REGISTRY:
+            profile = get_profile(provider)
+
+        # A type the profile leaves to the provider's own class is listed by that
+        # provider, as in _profile_for_modality().
+        requested_type = model_type if model_type is not None else config.get("model_type")
+        if (
+            profile is not None
+            and requested_type is not None
+            and requested_type not in profile.capabilities
+            and provider in cls._provider_modules.get(requested_type, {})
+        ):
+            profile = None
+
+        if profile is not None:
+            if model_type is not None:
+                config["model_type"] = model_type
+            return get_profile_models(profile, **config)
+
         if provider not in PROVIDER_MODELS_REGISTRY:
-            available = list(PROVIDER_MODELS_REGISTRY.keys())
+            available = sorted(
+                set(PROVIDER_MODELS_REGISTRY.keys()) | get_all_profile_names()
+            )
             raise ValueError(
                 f"Provider '{provider}' not supported for model discovery. "
                 f"Supported providers: {available}"
@@ -262,7 +293,10 @@ class AIFactory:
         discovery_func = PROVIDER_MODELS_REGISTRY[provider]
 
         # Providers with multi-modality discovery use model_type for filtering.
-        if provider in {"openai", "minimax", "edenai"} and model_type is not None:
+        if (
+            provider in {"openai", "openai-compatible", "minimax", "edenai", "ppq"}
+            and model_type is not None
+        ):
             config["model_type"] = model_type
 
         # Call the discovery function with config

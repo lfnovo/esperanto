@@ -303,6 +303,17 @@ after a minor release with migration guidance.
 - ElevenLabs sync and async transcription now send `language` as `language_code`
   and return the provider's language code unchanged, falling back to the hint
   if the response omits the code. (#397)
+- Model discovery: `AIFactory.get_provider_models()` now lists the models of every
+  OpenAI-compatible profile, built in (`dashscope`, `novita`, `zai`, `ppq`,
+  `omlx`) or registered by the user, with the profile's key, URL, prefix filter
+  and `owned_by`. `omlx` works without a key. A registered profile wins over a
+  provider of the same name, and a `model_type` that neither supports raises
+  `ProviderCapabilityError`. `ppq` lists chat, embedding and speech models, each
+  with its type. For the other profiles and `openai-compatible`, `model_type` now
+  hides a model only when its ID clearly names another type, so names like
+  `glm-5.2`, `bge-m3` or `multilingual-e5-large-instruct` are kept.
+  `get_provider_models("openai-compatible", model_type=...)` used to ignore the
+  type and now applies it. A malformed listing raises `RuntimeError`. (#493)
 - `Choice` and `StreamChoice` now preserve a null `finish_reason` as `None`.
   This prevents callers from mistaking the string `"None"` for an early
   end to a stream. (#371)

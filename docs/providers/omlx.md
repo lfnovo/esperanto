@@ -57,7 +57,7 @@ vectors = embedder.embed(["Hello, world!"])
 ## Available Models
 
 Pass the name of a model on your server; there is no default.
-`AIFactory.get_provider_models("omlx")` is not supported yet.
+`AIFactory.get_provider_models("omlx")` lists them.
 
 ## Features
 
