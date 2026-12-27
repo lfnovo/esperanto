@@ -340,7 +340,7 @@ for model in models:
 |----------|------------------|----------------|-------------------------|
 | **OpenAI** | API | ✅ Yes | ✅ API Key |
 | **OpenAI-Compatible** | API | ⚠️ By model ID | ⚠️ Optional |
-| **Provider profiles** | API | ⚠️ By model ID | ✅ API Key (not for oMLX) |
+| **Provider profiles** | API | ⚠️ Varies by profile | ⚠️ Varies by profile |
 | **Anthropic** | Hardcoded | ❌ No | ❌ No |
 | **Google** | API | ❌ No | ✅ API Key |
 | **Groq** | API | ❌ No | ✅ API Key |

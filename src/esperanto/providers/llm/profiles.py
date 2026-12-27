@@ -124,7 +124,11 @@ class OpenAICompatibleProfile:
         # for every caller. Store immutable copies instead.
         object.__setattr__(self, "capabilities", frozenset(self.capabilities))
         object.__setattr__(self, "default_models", MappingProxyType(models))
-        object.__setattr__(self, "listing_params", MappingProxyType(dict(self.listing_params)))
+        listing_params = {
+            modality: MappingProxyType(dict(params))
+            for modality, params in self.listing_params.items()
+        }
+        object.__setattr__(self, "listing_params", MappingProxyType(listing_params))
 
     def default_model_for(self, modality: Modality) -> Optional[str]:
         """Return the default model for a modality, or None if none is set."""
