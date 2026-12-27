@@ -13,6 +13,7 @@ from esperanto.common_types import (
 from esperanto.providers.stt.base import (
     _WHISPER_SEGMENT_METADATA_KEYS,
     SpeechToTextModel,
+    _audio_filename,
     _build_transcription_response,
     _guess_audio_content_type,
     _resolve_transcription_response_format,
@@ -25,12 +26,15 @@ class AzureSpeechToTextModel(SpeechToTextModel):
 
     def __post_init__(self):
         """Initialize with Azure-specific configuration."""
+        # Saved first: the parent's post_init copies the config value over it
+        api_key = self.api_key
+
         # Call parent's post_init to handle config initialization
         super().__post_init__()
 
         # Resolve configuration with priority: argument → config dict → modality env var → generic env var
         self.api_key = (
-            self.api_key or
+            api_key or
             self._config.get("api_key") or
             os.getenv("AZURE_OPENAI_API_KEY_STT") or
             os.getenv("AZURE_OPENAI_API_KEY")
@@ -193,10 +197,11 @@ class AzureSpeechToTextModel(SpeechToTextModel):
         data = self._get_api_kwargs(language=language, prompt=prompt)
 
         # Handle file input
+        filename = _audio_filename(audio_file)
         if isinstance(audio_file, str):
             # For file path, open and send as multipart form data
             with open(audio_file, "rb") as f:
-                files: Dict[str, Any] = {"file": (audio_file, f, _guess_audio_content_type(audio_file))}
+                files: Dict[str, Any] = {"file": (filename, f, _guess_audio_content_type(filename))}
                 response = self.client.post(
                     url,
                     headers=self._get_headers(),
@@ -205,7 +210,6 @@ class AzureSpeechToTextModel(SpeechToTextModel):
                 )
         else:
             # For BinaryIO, send the file object directly
-            filename = getattr(audio_file, 'name', 'audio.mp3')
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = self.client.post(
                 url,
@@ -232,10 +236,11 @@ class AzureSpeechToTextModel(SpeechToTextModel):
         data = self._get_api_kwargs(language=language, prompt=prompt)
 
         # Handle file input
+        filename = _audio_filename(audio_file)
         if isinstance(audio_file, str):
             # For file path, open and send as multipart form data
             with open(audio_file, "rb") as f:
-                files: Dict[str, Any] = {"file": (audio_file, f, _guess_audio_content_type(audio_file))}
+                files: Dict[str, Any] = {"file": (filename, f, _guess_audio_content_type(filename))}
                 response = await self.async_client.post(
                     url,
                     headers=self._get_headers(),
@@ -244,7 +249,6 @@ class AzureSpeechToTextModel(SpeechToTextModel):
                 )
         else:
             # For BinaryIO, send the file object directly
-            filename = getattr(audio_file, 'name', 'audio.mp3')
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = await self.async_client.post(
                 url,

@@ -223,3 +223,109 @@ async def test_atranscribe(stt_model, audio_path):
 def test_get_models_returns_list(stt_model):
     """Model discovery is not filterable for STT; returns a list."""
     assert isinstance(stt_model._get_models(), list)
+
+
+VERBOSE_JSON = {
+    "task": "transcribe",
+    "text": "Hello there.",
+    "language": "english",
+    "duration": 8.5,
+    "segments": [
+        {"id": 0, "start": 0.0, "end": 1.5, "text": "Hello", "avg_logprob": -0.2},
+        {"id": 1, "start": 1.5, "end": 8.5, "text": " there.", "speaker": 0},
+    ],
+    "usage": {"seconds": 9, "cost": 0.0005},
+}
+
+
+async def _transcribe(model, audio_path, use_async, response_data, **kwargs):
+    """Run one call against ``response_data`` and return (response, sent payload)."""
+    raw = Mock(status_code=200)
+    raw.json.return_value = response_data
+    if use_async:
+        model.async_client = AsyncMock()
+        model.async_client.post.return_value = raw
+        result = await model.atranscribe(audio_path, **kwargs)
+        return result, model.async_client.post.call_args[1]["json"]
+    model.client = Mock()
+    model.client.post.return_value = raw
+    result = model.transcribe(audio_path, **kwargs)
+    return result, model.client.post.call_args[1]["json"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("use_async", [False, True])
+async def test_whisper_model_returns_segments(stt_model, audio_path, use_async):
+    result, payload = await _transcribe(
+        stt_model, audio_path, use_async, VERBOSE_JSON, language="en"
+    )
+
+    assert payload["response_format"] == "verbose_json"
+    assert [(s.text, s.start, s.end) for s in result.segments] == [
+        ("Hello", 0.0, 1.5),
+        (" there.", 1.5, 8.5),
+    ]
+    assert result.segments[0].metadata == {"id": 0, "avg_logprob": -0.2}
+    assert result.segments[1].metadata == {"id": 1, "speaker": 0}
+    # The response's own duration wins over the billed seconds.
+    assert result.duration == 8.5
+    assert result.usage.input_seconds == 9
+    assert result.language == "english"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.parametrize("extra", [{}, {"segments": None}, {"segments": []}])
+async def test_non_whisper_model_requests_json(audio_path, use_async, extra):
+    model = OpenRouterSpeechToTextModel(
+        api_key="test-key", model_name="openai/gpt-4o-transcribe"
+    )
+    result, payload = await _transcribe(
+        model, audio_path, use_async, {**TRANSCRIPTION_JSON, **extra}, language="en"
+    )
+
+    assert payload["response_format"] == "json"
+    assert result.segments is None
+    assert result.duration == 9.2
+    assert result.language == "en"
+
+
+@pytest.mark.parametrize(
+    "model_name, override, expected",
+    [
+        ("deepgram/nova-3", "verbose_json", "verbose_json"),
+        ("openai/whisper-1", "json", "json"),
+        ("openai/whisper-1", None, "verbose_json"),
+    ],
+)
+def test_response_format_override(audio_path, model_name, override, expected):
+    model = OpenRouterSpeechToTextModel(
+        api_key="test-key", model_name=model_name, config={"response_format": override}
+    )
+    payload = model._build_payload(audio_path, None)
+    assert payload["response_format"] == expected
+
+
+def test_zero_duration_is_kept(stt_model):
+    result = stt_model._build_response(
+        {"text": "", "duration": 0, "usage": {"seconds": 1}}, None
+    )
+    assert result.duration == 0.0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.parametrize(
+    "kwargs, sent",
+    [
+        ({"prompt": "Vocabulary: Esperanto"}, {"prompt": "Vocabulary: Esperanto"}),
+        ({"prompt": ""}, {"prompt": ""}),
+        ({"prompt": None}, {}),
+        ({}, {}),
+    ],
+)
+async def test_prompt_is_sent(stt_model, audio_path, use_async, kwargs, sent):
+    _, payload = await _transcribe(
+        stt_model, audio_path, use_async, TRANSCRIPTION_JSON, **kwargs
+    )
+    assert {k: v for k, v in payload.items() if k == "prompt"} == sent

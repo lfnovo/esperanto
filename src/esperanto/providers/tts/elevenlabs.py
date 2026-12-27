@@ -35,25 +35,32 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
         model_name: Optional[str] = None,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
-        **kwargs
+        config: Optional[Dict[str, Any]] = None,
+        **kwargs,
     ):
         """Initialize ElevenLabs TTS provider.
-        
+
         Args:
             model_name: Name of the model to use
             api_key: ElevenLabs API key. If not provided, will try to get from ELEVENLABS_API_KEY env var
             base_url: Optional base URL for the API
-            **kwargs: Additional configuration options including voice_settings
+            config: Additional configuration options including voice_settings
+            **kwargs: The same options as keyword arguments; they win over config
         """
-        api_key = api_key or os.getenv("ELEVENLABS_API_KEY")
+        merged = {**(config or {}), **kwargs}
+        # Popped even when the argument is given: the base class would copy the
+        # config value over it.
+        config_api_key = merged.pop("api_key", None)
+        config_base_url = merged.pop("base_url", None)
+        api_key = api_key or config_api_key or os.getenv("ELEVENLABS_API_KEY")
         if not api_key:
             raise ValueError("ElevenLabs API key not provided. Set ELEVENLABS_API_KEY environment variable or pass api_key parameter.")
 
         super().__init__(
             model_name=model_name or self.DEFAULT_MODEL,
             api_key=api_key,
-            base_url=base_url or "https://api.elevenlabs.io",
-            config=kwargs
+            base_url=base_url or config_base_url or "https://api.elevenlabs.io",
+            config=merged,
         )
 
         if self.base_url:
@@ -61,7 +68,7 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
         
         self.voice_settings = {
             **self.DEFAULT_VOICE_SETTINGS,
-            **(kwargs.get("voice_settings", {}) or {})
+            **(merged.get("voice_settings", {}) or {})
         }
         
         # Initialize HTTP clients with configurable timeout

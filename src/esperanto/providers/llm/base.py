@@ -13,6 +13,13 @@ from esperanto.utils.connect import (
 )
 
 
+class _DefaultMaxTokens(int):
+    """Sentinel int marking an omitted max_tokens default."""
+
+
+_DEFAULT_MAX_TOKENS: int = _DefaultMaxTokens(850)
+
+
 def _request_tool_call(tc: Any) -> Dict[str, Any]:
     if isinstance(tc, dict):
         return {key: value for key, value in tc.items() if key != "index"}
@@ -36,7 +43,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
     api_key: Optional[str] = field(default=None, repr=False)
     base_url: Optional[str] = None
     model_name: Optional[str] = None
-    max_tokens: int = 850
+    max_tokens: int = _DEFAULT_MAX_TOKENS
     temperature: float = 1.0
     streaming: bool = False
     top_p: float = 0.9
@@ -159,6 +166,12 @@ class LanguageModel(HttpConnectionMixin, ABC):
             return parallel_tool_calls
         return self.parallel_tool_calls
 
+    def _is_max_tokens_explicit(self, max_tokens: Optional[int] = None) -> bool:
+        """Return True when max_tokens was explicitly supplied by the caller."""
+        return max_tokens is not None or not isinstance(
+            self.max_tokens, _DefaultMaxTokens
+        )
+
     def _resolve_max_tokens(self, max_tokens: Optional[int] = None) -> int:
         """Resolve max_tokens from parameter or instance config.
 
@@ -238,6 +251,54 @@ class LanguageModel(HttpConnectionMixin, ABC):
             warnings.warn(
                 "validate_tool_calls=True is ignored when streaming is enabled. "
                 "Tool call validation requires the complete response.",
+                UserWarning,
+                stacklevel=3,
+            )
+
+    def _warn_dropped_sampling_params(
+        self,
+        model_name: str,
+        temperature: Optional[float],
+        top_p: Optional[float],
+    ) -> None:
+        """Warn that sampling values are not sent to a reasoning model (D-003).
+
+        Takes the resolved values. Esperanto's own defaults are dropped on every
+        call that sets nothing, so a value equal to its default is not reported,
+        even when it is passed explicitly. Call this directly from the public
+        method, once per call, so the warning points at the caller.
+        """
+        dropped = []
+        if temperature is not None and temperature != LanguageModel.temperature:
+            dropped.append(f"temperature={temperature}")
+        if top_p is not None and top_p != LanguageModel.top_p:
+            dropped.append(f"top_p={top_p}")
+        if dropped:
+            warnings.warn(
+                f"Model '{model_name}' is handled as a reasoning model, which takes "
+                f"no temperature or top_p; dropping {' and '.join(dropped)} and "
+                "using the model's default sampling.",
+                UserWarning,
+                stacklevel=3,
+            )
+
+    def _warn_if_langchain_dropped_temperature(
+        self, model_name: str, chat_model: Any, temperature: Optional[float]
+    ) -> None:
+        """Warn when the LangChain model discarded the temperature it was given.
+
+        ChatOpenAI removes it by itself for some model names, such as gpt-5. The
+        rule has exceptions and belongs to LangChain, so compare the result
+        instead of copying it. Call this directly from ``to_langchain()``, so the
+        warning points at the caller.
+        """
+        if temperature is None or temperature == LanguageModel.temperature:
+            return
+        if getattr(chat_model, "temperature", temperature) is None:
+            warnings.warn(
+                f"LangChain sends no temperature to the reasoning model "
+                f"'{model_name}'; dropping temperature={temperature} and using the "
+                "model's default sampling.",
                 UserWarning,
                 stacklevel=3,
             )

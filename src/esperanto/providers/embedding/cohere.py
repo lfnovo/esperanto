@@ -119,7 +119,7 @@ class CohereEmbeddingModel(EmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             payload = self._build_payload(batch, **kwargs)
 
             response = self.client.post(
@@ -137,7 +137,7 @@ class CohereEmbeddingModel(EmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             payload = self._build_payload(batch, **kwargs)
 
             response = await self.async_client.post(

@@ -11,13 +11,14 @@ repository policy and maintenance context; it is not a list of maintainers.
 | `triage.md` | Project-specific maturity and close criteria |
 | `release/runbook.md` | Release sequence and distribution boundary |
 | `release/test-matrix.md` | Automated, future and manual verification |
+| `release/paid-tests.md` | Credentials and steps for the tests that call paid APIs |
 | `decisions.md` | Append-only maintenance decisions |
 | `profile.local.toml` | Ignored machine-specific preferences |
 | `state/` | Ignored run records and evidence |
 
-Commands remain canonical in `AGENTS.md` and `Makefile`; contribution and
-architecture policy remain in `CONTRIBUTING.md` and `ARCHITECTURE.md`.
-Read the relevant module-level `AGENTS.md` when reviewing its implementation.
+Commands remain canonical in `AGENTS.md` and `Makefile`; how work enters and
+leaves is in `CONTRIBUTING.md`, what a change reaches in `ARCHITECTURE.md`, and
+what blocks a merge in `REVIEW.md`.
 
 Review, triage, Discussions and release are configured. The owner confirmed
 `make tag` as the release trigger. `make package-check` is the canonical
@@ -44,9 +45,9 @@ Where a design choice goes depends on its state:
 `needs-design` measures how ready an issue is for implementation; it is not a
 place to hold a conversation.
 
-Agent instructions live in `AGENTS.md`, at the root and in each documented
-module. Each corresponding `CLAUDE.md` contains only `@AGENTS.md`, importing the
-same instructions without duplication. The root instructions point to this profile.
+Agent instructions live in the root `AGENTS.md` only; `CLAUDE.md` contains
+`@AGENTS.md`. There are no guides per module: a rule for several files goes to the
+root documents, and a trap in one file is a comment in that file.
 
 The plugin's init validator requires Python 3.11+, independently of the library's
 Python >=3.10,<3.14 support. Run the installed plugin's
