@@ -341,7 +341,8 @@ after a minor release with migration guidance.
   `HTTP 400`. Now the message field is shown when there is exactly one;
   otherwise the response body is, up to 1,000 characters, which also limits HTML
   error pages. OpenRouter chat and Groq speech-to-text errors no longer say
-  `OpenAI API error`. (#504)
+  `OpenAI API error`. Azure chat streaming also shows the reason; it used to
+  raise `httpx.ResponseNotRead`. (#504)
 
 ### Deprecated
 

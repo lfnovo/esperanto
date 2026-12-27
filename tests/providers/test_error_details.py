@@ -134,6 +134,46 @@ def test_reason_reaches_the_caller_sync_and_async():
     assert SECRET not in str(sync_error.value)
 
 
+class _Unread(httpx.SyncByteStream, httpx.AsyncByteStream):
+    """A body that, as over the network, is not loaded until someone reads it."""
+
+    def __iter__(self):
+        yield b'{"error": {"message": "Model foo not found"}}'
+
+    async def __aiter__(self):
+        for part in self:
+            yield part
+
+
+@pytest.mark.parametrize("provider", [
+    p for p in AIFactory._provider_modules["language"] if p != "transformers"
+])
+def test_streaming_shows_the_reason_sync_and_async(provider, monkeypatch):
+    if provider == "vertex":
+        auth = "esperanto.providers.vertex_auth.VertexAuthMixin._read_or_refresh_token"
+        monkeypatch.setattr(auth, lambda self: "token")
+    config = {
+        "api_key": SECRET,
+        "base_url": "http://localhost/v1",
+        "api_version": "2024-10-21",
+        "vertex_project": "project",
+    }
+    model = AIFactory.create_language(provider, "foo", config=config)
+    transport = httpx.MockTransport(lambda request: httpx.Response(400, stream=_Unread()))
+    model.client = httpx.Client(transport=transport)
+    model.async_client = httpx.AsyncClient(transport=transport)
+    messages = [{"role": "user", "content": "hi"}]
+
+    async def consume():
+        async for _ in await model.achat_complete(messages, stream=True):
+            pass
+
+    with pytest.raises(RuntimeError, match="error: Model foo not found$"):
+        list(model.chat_complete(messages, stream=True))
+    with pytest.raises(RuntimeError, match="error: Model foo not found$"):
+        asyncio.run(consume())
+
+
 def test_provider_without_a_prefix_uses_its_name():
     from esperanto.providers.llm.openai import OpenAILanguageModel
 
