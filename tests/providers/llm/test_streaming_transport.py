@@ -350,21 +350,34 @@ def test_error_event_without_a_plain_message_is_shown(error: Any, expected: str)
     assert str(exc.value) == f"OpenAI API error: {expected}"
 
 
-def test_cohere_failed_generation_without_a_message_raises():
+async def _collect(model: Any, mode: str, received: List[Any]) -> None:
+    if mode == "sync":
+        for chunk in model.chat_complete(MESSAGES, stream=True):
+            received.append(chunk)
+    else:
+        async for chunk in await model.achat_complete(MESSAGES, stream=True):
+            received.append(chunk)
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("finish_reason", ["ERROR", "TIMEOUT"])
+async def test_cohere_failed_generation_without_a_message_raises(mode: str, finish_reason: str):
     model = CohereLanguageModel(api_key="k")
-    serve(model, [sse({"type": "message-end", "delta": {"finish_reason": "ERROR"}})])
-    with pytest.raises(RuntimeError, match="Cohere API error: the generation failed"):
-        list(model.chat_complete(MESSAGES, stream=True))
+    serve(model, [sse({"type": "message-end", "delta": {"finish_reason": finish_reason}})])
+    expected = f"^Cohere API error: the generation stopped with {finish_reason}$"
+    with pytest.raises(RuntimeError, match=expected):
+        await _collect(model, mode, [])
 
 
-def test_groq_error_inside_a_chunk_raises():
+@pytest.mark.parametrize("mode", ["sync", "async"])
+async def test_groq_error_inside_a_chunk_raises(mode: str):
     model = GroqLanguageModel(api_key="k")
     last = json.loads(openai_events([])[0].split(b"data: ", 1)[1])
     serve(model, [*openai_events(["Hi"])[:1], sse({**last, "x_groq": {"error": "Overloaded"}})])
-    stream = model.chat_complete(MESSAGES, stream=True)
-    assert texts_of([next(stream)]) == ["Hi"]
-    with pytest.raises(RuntimeError, match="Groq API error: Overloaded"):
-        next(stream)
+    received: List[Any] = []
+    with pytest.raises(RuntimeError, match="^Groq API error: Overloaded$"):
+        await _collect(model, mode, received)
+    assert texts_of(received) == ["Hi"]
 
 
 # --- Events split across network reads ----------------------------------------

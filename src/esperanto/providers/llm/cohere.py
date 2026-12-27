@@ -416,8 +416,10 @@ class CohereLanguageModel(LanguageModel):
         if event_type == "message-end":
             # Cohere reports a failed generation here, not in an error event.
             reason = read_stream_error(delta)
-            if reason or delta.get("finish_reason") == "ERROR":
-                raise self._api_error(reason or "the generation failed")
+            if reason or delta.get("finish_reason") in ("ERROR", "TIMEOUT"):
+                raise self._api_error(
+                    reason or f"the generation stopped with {delta['finish_reason']}"
+                )
             finish_reason = self._map_finish_reason(delta.get("finish_reason"))
             return ChatCompletionChunk(
                 id=chunk_id,
