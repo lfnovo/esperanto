@@ -470,6 +470,11 @@ after a minor release with migration guidance.
   `<think></think>`, so the joined text had hundreds of blocks. It now equals
   the content of the same response without streaming. `delta.thinking` keeps the
   spaces of each piece, so the pieces can be joined. (#524)
+- Google and Vertex language models now include `thoughtsTokenCount` in
+  `usage.completion_tokens` (treating missing or `null` counts as `0`), so
+  reported completion token counts go up for thinking models and match
+  `totalTokenCount`. Responses without `thoughtsTokenCount` keep their existing
+  counts. (#540)
 
 ### Deprecated
 

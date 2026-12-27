@@ -467,3 +467,103 @@ def test_only_consecutive_tool_results_share_a_message(model):
         [part.get("functionResponse", {}).get("name") for part in item["parts"]]
         for item in contents
     ] == [["a", "b"], [None], ["c"]]
+
+
+@pytest.mark.parametrize("use_async", [False, True])
+@pytest.mark.parametrize(
+    ("usage_metadata", "expected_prompt", "expected_completion", "expected_total"),
+    [
+        (
+            {
+                "promptTokenCount": 10,
+                "candidatesTokenCount": 20,
+                "thoughtsTokenCount": 300,
+                "totalTokenCount": 330,
+            },
+            10,
+            320,
+            330,
+        ),
+        (
+            {"promptTokenCount": 10, "candidatesTokenCount": 20, "totalTokenCount": 30},
+            10,
+            20,
+            30,
+        ),
+        (
+            {
+                "promptTokenCount": 10,
+                "candidatesTokenCount": 20,
+                "thoughtsTokenCount": None,
+                "totalTokenCount": 30,
+            },
+            10,
+            20,
+            30,
+        ),
+        (
+            {
+                "promptTokenCount": 10,
+                "candidatesTokenCount": 20,
+                "thoughtsTokenCount": 0,
+                "totalTokenCount": 30,
+            },
+            10,
+            20,
+            30,
+        ),
+        (
+            {
+                "promptTokenCount": 10,
+                "thoughtsTokenCount": 50,
+                "totalTokenCount": 60,
+            },
+            10,
+            50,
+            60,
+        ),
+        (
+            {
+                "promptTokenCount": 10,
+                "candidatesTokenCount": None,
+                "thoughtsTokenCount": 50,
+                "totalTokenCount": 60,
+            },
+            10,
+            50,
+            60,
+        ),
+    ],
+)
+async def test_completion_tokens_include_thinking_tokens(
+    model, use_async, usage_metadata, expected_prompt, expected_completion, expected_total
+):
+    data = {**_thought_response([{"text": "Paris"}]), "usageMetadata": usage_metadata}
+    response = httpx.Response(200, json=data)
+    model.client.post.return_value = response
+    model.async_client.post.return_value = response
+    messages = [{"role": "user", "content": "capital of France?"}]
+    result = (
+        await model.achat_complete(messages)
+        if use_async
+        else model.chat_complete(messages)
+    )
+    assert result.usage.prompt_tokens == expected_prompt
+    assert result.usage.completion_tokens == expected_completion
+    assert result.usage.total_tokens == expected_total
+
+
+def test_negative_candidates_token_count_is_not_hidden_by_thinking_tokens(model):
+    from pydantic import ValidationError
+
+    data = {
+        **_thought_response([{"text": "Paris"}]),
+        "usageMetadata": {
+            "promptTokenCount": 10,
+            "candidatesTokenCount": -1,
+            "thoughtsTokenCount": 300,
+            "totalTokenCount": 309,
+        },
+    }
+    with pytest.raises(ValidationError):
+        model._normalize_response(data)
