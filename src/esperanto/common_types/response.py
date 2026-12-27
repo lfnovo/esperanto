@@ -217,7 +217,9 @@ class DeltaMessage(Message):
     A ``<think>`` block may span many deltas, so one delta can hold reasoning
     without holding both tags. A provider that receives reasoning in a separate
     field builds the delta with ``_from_parts()``, so ``thinking`` and
-    ``cleaned_content`` do not depend on finding the tags.
+    ``cleaned_content`` do not depend on finding the tags. The separation is not
+    a field, so ``model_dump()`` carries only ``content``: after a round trip,
+    split the joined content instead of each delta.
     """
 
     _thinking: Optional[str] = PrivateAttr(default=None)

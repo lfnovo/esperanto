@@ -233,6 +233,8 @@ reasoning from the answer as it arrives, and `Message` to split the joined text:
 ```python
 from esperanto.common_types import Message
 
+model = AIFactory.create_language("ollama", "qwen3.5")
+
 content = ""
 for chunk in model.chat_complete(messages, stream=True):
     delta = chunk.choices[0].delta
