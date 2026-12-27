@@ -1,0 +1,48 @@
+docs/providers/openai.md
+  s_90118b45e46470::t_7d5b8026564b9e 99
+tests/integration/test_structured_output_release.py
+  s_90118b45e46470::t_7d5b8026564b9e 53,162,178
+examples/tool_calling/multiple_tools.py
+  s_90118b45e46470::t_7d5b8026564b9e 124
+docs/advanced/langchain-integration.md
+  s_90118b45e46470::t_7d5b8026564b9e 33,47,60,159,213,259,299,322,387,404,421,439,465-466,478-479
+README.md
+  s_90118b45e46470::t_7d5b8026564b9e 306
+CHANGELOG.md
+  s_90118b45e46470::t_7d5b8026564b9e 18-21
+examples/tool_calling/provider_examples/openai_tools.py
+  s_90118b45e46470::t_7d5b8026564b9e 81
+examples/tool_calling/streaming_tools.py
+  s_90118b45e46470::t_7d5b8026564b9e 175
+examples/tool_calling/provider_comparison.py
+  s_90118b45e46470::t_7d5b8026564b9e 79
+tests/integration/test_tool_calling_real.py
+  s_90118b45e46470::t_7d5b8026564b9e 119,149
+tests/integration/test_chat_completion_real.py
+  s_90118b45e46470::t_7d5b8026564b9e 66,73,80,90
+tests/providers/llm/test_openai_default_model.py
+  s_90118b45e46470::t_7d5b8026564b9e 1-8,10-33,41,43-55,57-120
+  s_90118b45e46470::t_60cefa0caaaac6 9,34-40,42,56
+examples/tool_calling/basic_tool.py
+  s_90118b45e46470::t_7d5b8026564b9e 58
+src/esperanto/providers/llm/openai.py
+  s_90118b45e46470::t_7d5b8026564b9e 507
+examples/tool_calling/multi_turn.py
+  s_90118b45e46470::t_7d5b8026564b9e 235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "297e947c614cf2535a8570d1bca8fa96eadbb32e",
+  "prompts": {},
+  "sessions": {
+    "s_90118b45e46470": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ac5318d-86dd-404c-a151-b69c5b294cfe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
