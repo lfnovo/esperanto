@@ -335,8 +335,9 @@ AZURE_OPENAI_API_VERSION_TTS=...
 
 ```bash
 VERTEX_PROJECT=your-gcp-project-id
-VERTEX_LOCATION=us-east5  # optional; language models default to global
 GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
+# Optional: language models default to global, embeddings to us-central1
+# VERTEX_LOCATION=global
 ```
 
 → **[Full Vertex AI Setup Guide](./providers/vertex.md)**

@@ -40,7 +40,9 @@ GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account-key.json"
 
 # Vertex AI project configuration (required)
 VERTEX_PROJECT="your-project-id"
-VERTEX_LOCATION="us-east5"  # optional; see "Default location" below
+
+# Optional: applies to language and embedding models; see "Default location" below
+# VERTEX_LOCATION="global"
 ```
 
 **Variable Priority:**
@@ -534,7 +536,13 @@ When `structured` is set, `to_langchain()` forwards Gemini-native structured par
 
 ## Region Availability
 
-**Recommended Regions:**
+**Language models:** use `global` when the processing region does not matter. Use
+the `us` or `eu` multi-region to keep processing in the United States or the
+European Union. These are the pay-as-you-go locations Google lists
+for [`gemini-3.8-flash`](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini/3-8-flash);
+check that page before you use a single region.
+
+**Regions for embedding models:**
 - **us-central1** - Iowa, USA (lowest latency for US)
 - **us-east5** - Ohio, USA
 - **europe-west1** - Belgium
@@ -576,7 +584,7 @@ Error: Project not found
 ```
 Error: Model not available in region
 ```
-**Solution:** Check in [Google's table](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations) if the location you set serves your model. Current Gemini models may be available only in `global`. The API reports this case as "Publisher model ... was not found".
+**Solution:** Check in [Google's table](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations) if the location you set serves your model. Current Gemini models may be available only in `global`, `us` and `eu`. The API reports this case as "Publisher model ... was not found".
 
 **API Not Enabled:**
 ```
