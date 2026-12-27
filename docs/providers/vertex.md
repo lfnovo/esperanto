@@ -8,7 +8,7 @@ Vertex AI is Google Cloud's enterprise AI platform, providing access to Gemini m
 
 | Capability | Supported | Notes |
 |------------|-----------|-------|
-| Language Models (LLM) | ✅ | Gemini 1.5 Pro, Gemini 2.0 Flash |
+| Language Models (LLM) | ✅ | Gemini 3.8 Flash, Gemini 3.5 Flash-Lite |
 | Embeddings | ✅ | text-embedding-004, text-multilingual-embedding-002 |
 | Reranking | ❌ | Not available |
 | Speech-to-Text | ❌ | Not available |
@@ -99,10 +99,10 @@ from esperanto.providers.tts.vertex import VertexTextToSpeechModel
 
 # Language model
 llm = VertexLanguageModel(
-    model_name="gemini-1.5-pro",
+    model_name="gemini-3.8-flash",
     config={
         "vertex_project": "your-project-id",
-        "vertex_location": "us-east5",
+        "vertex_location": "global",
         "credentials_file": "/path/to/service-account-key.json"
     }
 )
@@ -146,7 +146,7 @@ from esperanto.factory import AIFactory
 
 model = AIFactory.create_language(
     "vertex",
-    "gemini-1.5-pro",
+    "gemini-3.8-flash",
     config={
         "temperature": 0.7,           # Randomness (0.0 - 2.0)
         "max_tokens": 8000,           # Maximum response length
@@ -154,7 +154,7 @@ model = AIFactory.create_language(
         "streaming": True,            # Enable streaming
         "structured": {"type": "json"}, # JSON mode
         "vertex_project": "your-project-id",
-        "vertex_location": "us-east5"
+        "vertex_location": "global"
     }
 )
 ```
@@ -455,10 +455,10 @@ Vertex AI provides enterprise-grade security features:
 # Use service account with minimal permissions
 model = AIFactory.create_language(
     "vertex",
-    "gemini-1.5-pro",
+    "gemini-3.8-flash",
     config={
         "vertex_project": "production-project",
-        "vertex_location": "us-central1",
+        "vertex_location": "us",
         "credentials_file": "/secure/path/service-account.json"
     }
 )
@@ -469,26 +469,28 @@ response = model.chat_complete(messages)
 
 ### Regional Deployment
 
-Choose regions for data residency and compliance:
+Choose a region, or the `us` or `eu` multi-region, for data residency and
+compliance. Check in [Google's table](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations)
+that it serves your model:
 
 ```python
 # EU data residency
 eu_model = AIFactory.create_language(
     "vertex",
-    "gemini-1.5-pro",
+    "gemini-3.8-flash",
     config={
         "vertex_project": "eu-project",
-        "vertex_location": "europe-west1"  # Data stays in EU
+        "vertex_location": "eu"  # EU multi-region
     }
 )
 
 # US deployment
 us_model = AIFactory.create_language(
     "vertex",
-    "gemini-2.5-flash",
+    "gemini-3.8-flash",
     config={
         "vertex_project": "us-project",
-        "vertex_location": "us-central1"  # US region
+        "vertex_location": "us"  # US multi-region
     }
 )
 ```
@@ -501,7 +503,7 @@ Customize request timeouts:
 # LLM with custom timeout
 model = AIFactory.create_language(
     "vertex",
-    "gemini-1.5-pro",
+    "gemini-3.8-flash",
     config={"timeout": 180.0}  # 3 minutes
 )
 
@@ -676,10 +678,10 @@ embeddings = embedder.embed(list(texts.values()))
 # GDPR-compliant EU deployment
 eu_llm = AIFactory.create_language(
     "vertex",
-    "gemini-1.5-pro",
+    "gemini-3.8-flash",
     config={
         "vertex_project": "eu-compliant-project",
-        "vertex_location": "europe-west1"  # Data stays in EU
+        "vertex_location": "eu"  # EU multi-region
     }
 )
 
