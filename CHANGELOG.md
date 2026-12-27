@@ -20,9 +20,9 @@ after a minor release with migration guidance.
   answered "not found" for its replacement in the old default location,
   `us-central1`. Requests with no location now go to `global`, also when you
   name a model, and you cannot control which region processes them. If that
-  matters, set `vertex_location` or `VERTEX_LOCATION`. If you already set a location but no model, check that it
-  serves `gemini-3.8-flash`, or name a model that it does serve. Embeddings
-  still default to `us-central1`. (#520)
+  matters, set `vertex_location` or `VERTEX_LOCATION`. If you already set a
+  location but no model, check that it serves `gemini-3.8-flash`, or name a
+  model that it does serve. Embeddings still default to `us-central1`. (#520)
 - **`to_langchain()` for Google and Vertex requires
   `langchain-google-genai>=4.3.0`.** The adapters set `api_version`, a field
   that 4.2.x silently ignores, which would send requests to the wrong path.
@@ -419,7 +419,7 @@ after a minor release with migration guidance.
   one without a name; Google used to raise `ValueError`. (#503)
 - Vertex AI language and embedding models use the endpoint Google documents for
   the location: `global` works instead of returning 404, and `us` and `eu` use
-  the multi-region hosts. An empty `VERTEX_LOCATION` means `us-central1`. (#502)
+  the multi-region hosts. An empty `VERTEX_LOCATION` counts as not set. (#502)
 - Vertex embedding honours `vertex_project` and `vertex_location` in `config`, as
   the language model does. Through the factory both were ignored, so requests
   could go to another project or region than the one configured. (#502)
