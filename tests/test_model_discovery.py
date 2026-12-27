@@ -24,6 +24,7 @@ from esperanto.model_discovery import (
     get_openai_models,
     get_siliconflow_models,
 )
+from esperanto.providers.llm.profiles import BUILTIN_PROFILES
 
 
 class TestCacheKeyCreation:
@@ -1069,7 +1070,7 @@ class TestModelCacheIntegration:
     def get(self):
         with patch("esperanto.model_discovery.httpx.get") as request:
             request.side_effect = [
-                httpx.Response(200, json={"data": [{"id": f"gpt-{i}"}, {"id": "gpt-z"}, {"id": "text-embedding-test"}]})
+                httpx.Response(200, json={"data": [{"id": f"gpt-{i}"}, {"id": "gpt-9"}, {"id": "text-embedding-test"}]})
                 for i in range(4)
             ]
             yield request
@@ -1247,7 +1248,7 @@ class TestProfileModelDiscovery:
         models = AIFactory.get_provider_models(provider)
 
         assert [m.id for m in models] == [sample_id]
-        assert models[0].owned_by == "upstream"
+        assert models[0].owned_by == BUILTIN_PROFILES[provider].owned_by
         assert mock_get.call_args.args[0] == f"{custom_url.rstrip('/')}/models"
         assert mock_get.call_args.kwargs["headers"]["Authorization"] == "Bearer env-secret"
 
@@ -1507,6 +1508,13 @@ class TestProfileModelDiscovery:
                 {"id": "gpt-4o-mini-tts", "owned_by": "openai"},
                 {"id": "gpt-realtime-2.1-mini", "owned_by": "openai"},
                 {"id": "gpt-4o-audio-preview", "owned_by": "openai"},
+                {"id": "openai/gpt-oss-120b", "owned_by": "openai"},
+                {"id": "chatgpt-4o-latest", "owned_by": "openai"},
+                {"id": "intfloat/multilingual-e5-large-instruct", "owned_by": "custom"},
+                {"id": "e5-mistral-7b-instruct", "owned_by": "custom"},
+                {"id": "hkunlp/instructor-large", "owned_by": "custom"},
+                {"id": "GPT-SoVITS-v2", "owned_by": "custom"},
+                {"id": "ChatTTS", "owned_by": "custom"},
             ]
         }
         mock_get.return_value = mock_response
@@ -1587,6 +1595,20 @@ class TestProfileModelDiscovery:
             compat_tts
         )
 
+        # "gpt", "chat" and "instruct" in a name do not make it a language model.
+        ambiguous = {
+            "intfloat/multilingual-e5-large-instruct",
+            "e5-mistral-7b-instruct",
+            "hkunlp/instructor-large",
+            "GPT-SoVITS-v2",
+            "ChatTTS",
+        }
+        gpt_chat = {"gpt-4o", "openai/gpt-oss-120b", "chatgpt-4o-latest"}
+        assert ambiguous | gpt_chat <= compat_lang
+        for listed in (compat_emb, compat_stt, compat_tts):
+            assert ambiguous <= listed
+            assert gpt_chat.isdisjoint(listed)
+
         # Empty or unknown model_type must not drop all models.
         for passthrough_type in ("", "image"):
             all_ids = {
@@ -1595,7 +1617,7 @@ class TestProfileModelDiscovery:
                     base_url="https://compat.example/v1", model_type=passthrough_type
                 )
             }
-            assert len(all_ids) == 17
+            assert len(all_ids) == 24
 
         # Factory discovery on profiles forwards model_type with direct kwarg beating nested config.
         ds = {m.id for m in AIFactory.get_provider_models("dashscope", api_key="k", model_type="language")}
@@ -1626,11 +1648,120 @@ class TestProfileModelDiscovery:
         }
         assert {"bge-m3", "text-embedding-3-small"} <= omlx_emb and "gpt-4o" not in omlx_emb
 
+    @pytest.mark.parametrize(
+        "model_type, listing",
+        [
+            (None, None),
+            ("language", None),
+            ("embedding", "embedding"),
+            ("speech_to_text", "audio"),
+            ("text_to_speech", "audio"),
+        ],
+    )
+    def test_ppq_requests_the_listing_of_the_type(self, monkeypatch, model_type, listing):
+        """`/v1/models` lists only chat models unless `type` says otherwise."""
+        rows = {None: ["auto"], "embedding": ["bge-m3"], "audio": ["nova-3", "whisper-1", "tts-1"]}
+        urls = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            urls.append(str(request.url))
+            ids = rows[request.url.params.get("type")]
+            return httpx.Response(200, json={"data": [{"id": model_id} for model_id in ids]})
+
+        client = httpx.Client(transport=httpx.MockTransport(handler))
+        monkeypatch.setattr("esperanto.model_discovery.httpx.get", client.get)
+
+        # Another type first: the listings must not share a cache entry.
+        for other in ("language", "embedding", "speech_to_text", "text_to_speech"):
+            if other != model_type:
+                AIFactory.get_provider_models("ppq", api_key="k", model_type=other)
+        models = AIFactory.get_provider_models("ppq", api_key="k", model_type=model_type)
+
+        query = f"?type={listing}" if listing else ""
+        assert urls[-1] == f"https://api.ppq.ai/v1/models{query}"
+        hidden = {"speech_to_text": {"tts-1"}, "text_to_speech": {"whisper-1"}}
+        assert {m.id for m in models} == set(rows[listing]) - hidden.get(model_type, set())
+
+    @pytest.mark.parametrize("as_config", [False, True], ids=["argument", "config"])
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_user_profile_leaves_other_types_to_the_provider(self, mock_get, as_config):
+        """A language-only profile named `mistral` must not hide Mistral's other models."""
+        from esperanto.providers.llm.profiles import OpenAICompatibleProfile
+
+        AIFactory.register_openai_compatible_profile(
+            OpenAICompatibleProfile(
+                name="mistral",
+                base_url="https://gateway.example/v1",
+                api_key_env="CUSTOM_PROFILE_KEY",
+            )
+        )
+        mock_get.return_value = httpx.Response(200, json={"data": [{"id": "mistral-embed"}]})
+
+        def discover(model_type):
+            if as_config:
+                config = {"api_key": "k", "model_type": model_type}
+                return AIFactory.get_provider_models("mistral", config=config)
+            return AIFactory.get_provider_models("mistral", api_key="k", model_type=model_type)
+
+        assert [m.id for m in discover("embedding")] == ["mistral-embed"]
+        assert mock_get.call_args.args[0] == "https://api.mistral.ai/v1/models"
+
+        discover("language")
+        assert mock_get.call_args.args[0] == "https://gateway.example/v1/models"
+
+    @pytest.mark.parametrize(
+        "row, expected",
+        [
+            ({"context_window": 1, "context_length": 2, "context_size": 3}, 1),
+            ({"context_length": 2, "context_size": 3}, 2),
+            ({"context_size": 3}, 3),
+            ({"context_window": None, "context_size": 3}, 3),
+            ({}, None),
+        ],
+    )
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_context_window_field_names(self, mock_get, row, expected):
+        """Novita sends `context_size`, PPQ and OpenRouter `context_length`."""
+        mock_get.return_value = httpx.Response(200, json={"data": [{"id": "m", **row}]})
+
+        [model] = AIFactory.get_provider_models("novita", api_key="k")
+
+        assert model.context_window == expected
+
+    @pytest.mark.parametrize(
+        "profile_owner, upstream, expected",
+        [
+            ("Gateway", "upstream", "Gateway"),
+            (None, "upstream", "upstream"),
+            (None, None, "my-gateway"),
+        ],
+    )
+    @patch("esperanto.model_discovery.httpx.get")
+    def test_profile_owned_by_overrides_the_listing(
+        self, mock_get, profile_owner, upstream, expected
+    ):
+        from esperanto.providers.llm.profiles import OpenAICompatibleProfile
+
+        AIFactory.register_openai_compatible_profile(
+            OpenAICompatibleProfile(
+                name="my-gateway",
+                base_url="https://gateway.example/v1",
+                api_key_env="CUSTOM_PROFILE_KEY",
+                owned_by=profile_owner,
+            )
+        )
+        mock_get.return_value = httpx.Response(
+            200, json={"data": [{"id": "m", "owned_by": upstream}]}
+        )
+
+        [model] = AIFactory.get_provider_models("my-gateway", api_key="k")
+
+        assert model.owned_by == expected
+
     @patch("esperanto.model_discovery.httpx.get")
     def test_every_builtin_profile_has_model_discovery(self, mock_get, monkeypatch):
         """Guardrail: every profile in BUILTIN_PROFILES must work with AIFactory.get_provider_models()."""
         from esperanto.model_discovery import _model_cache
-        from esperanto.providers.llm.profiles import BUILTIN_PROFILES
 
         for name, profile in BUILTIN_PROFILES.items():
             _model_cache.clear()

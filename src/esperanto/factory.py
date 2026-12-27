@@ -264,6 +264,17 @@ class AIFactory:
         if profile is None and provider not in PROVIDER_MODELS_REGISTRY:
             profile = get_profile(provider)
 
+        # A type the profile leaves to the provider's own class is listed by that
+        # provider, as in _profile_for_modality().
+        requested_type = model_type if model_type is not None else config.get("model_type")
+        if (
+            profile is not None
+            and requested_type is not None
+            and requested_type not in profile.capabilities
+            and provider in cls._provider_modules.get(requested_type, {})
+        ):
+            profile = None
+
         if profile is not None:
             if model_type is not None:
                 config["model_type"] = model_type

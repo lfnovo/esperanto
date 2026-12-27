@@ -165,17 +165,6 @@ after a minor release with migration guidance.
 
 ### Fixed
 
-- Model discovery: `AIFactory.get_provider_models()` now resolves built-in and
-  user-registered OpenAI-compatible profiles (`dashscope`, `novita`, `zai`,
-  `ppq`, `omlx`, and custom profiles, with user-registered profiles taking
-  precedence over static registry entries) via `get_profile_models()`, applying
-  `base_url_env`, `api_key_env`, `requires_api_key`, `model_prefix_filter`, and
-  `owned_by` defaults (`omlx` works without an API key) and raising
-  `ProviderCapabilityError` when `model_type` is not declared in the profile's
-  `capabilities`. In `get_openai_compatible_models()`, `model_type` filtering
-  now excludes only IDs that unmistakably indicate a different modality so
-  unfamiliar model names (such as `glm-5.2`, `qwen-plus`, `nova-3`,
-  `deepgram_aura_2`, and `bge-m3`) are no longer hidden. (#493)
 - `base_url` is no longer silently ignored by ten providers: Google (LLM,
   embedding, STT, TTS), Vertex (LLM, embedding, TTS), Groq LLM, Mistral
   embedding and Azure STT. Each resolves the argument or `config` value first,
@@ -301,6 +290,16 @@ after a minor release with migration guidance.
 - ElevenLabs sync and async transcription now send `language` as `language_code`
   and return the provider's language code unchanged, falling back to the hint
   if the response omits the code. (#397)
+- Model discovery: `AIFactory.get_provider_models()` now lists the models of every
+  OpenAI-compatible profile, built in (`dashscope`, `novita`, `zai`, `ppq`,
+  `omlx`) or registered by the user, with the profile's key, URL, prefix filter
+  and `owned_by`. `omlx` works without a key. A registered profile wins over a
+  provider of the same name, and a `model_type` that neither supports raises
+  `ProviderCapabilityError`. The new profile option `listing_params` is for
+  endpoints that list some model types only on request, such as `ppq`. For
+  profiles and `openai-compatible`, `model_type` now hides a model only when its
+  ID clearly names another type, so names like `glm-5.2`, `bge-m3` or
+  `multilingual-e5-large-instruct` are kept. (#493)
 - `Choice` and `StreamChoice` now preserve a null `finish_reason` as `None`.
   This prevents callers from mistaking the string `"None"` for an early
   end to a stream. (#371)

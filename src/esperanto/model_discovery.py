@@ -1026,6 +1026,9 @@ _OPENAI_COMPATIBLE_MODEL_TYPES = frozenset(
     {"language", "embedding", "speech_to_text", "text_to_speech"}
 )
 _TTS_TOKEN_RE = re.compile(r"(^|[-_/.])tts($|[-_/.0-9])")
+# OpenAI's own chat families. "gpt", "chat" and "instruct" alone prove nothing:
+# GPT-SoVITS and ChatTTS speak, and e5-mistral-7b-instruct makes embeddings.
+_GPT_CHAT_RE = re.compile(r"(^|/)(chat)?gpt-(\d|oss)")
 
 
 def _infer_openai_compatible_model_type(model_id: str) -> Optional[str]:
@@ -1046,7 +1049,7 @@ def _infer_openai_compatible_model_type(model_id: str) -> Optional[str]:
         return "text_to_speech"
     if "realtime" in lower_id or "audio" in lower_id:
         return None
-    if any(marker in lower_id for marker in ("gpt", "chat", "instruct")):
+    if _GPT_CHAT_RE.search(lower_id):
         return "language"
     return None
 
@@ -1073,6 +1076,16 @@ def get_openai_compatible_models(
         ValueError: If base_url is not provided
         RuntimeError: If API request fails
     """
+    return _list_openai_compatible_models(base_url, api_key, model_type)
+
+
+def _list_openai_compatible_models(
+    base_url: Optional[str],
+    api_key: Optional[str],
+    model_type: Optional[str],
+    params: Optional[Dict[str, str]] = None,
+) -> List[Model]:
+    """``get_openai_compatible_models()`` with extra query parameters."""
     base_url = (base_url or "").strip().rstrip("/")
     if not base_url:
         raise ValueError(
@@ -1093,6 +1106,7 @@ def get_openai_compatible_models(
         api_key=api_key,
         base_url=base_url,
         model_type=effective_model_type,
+        params=sorted(params.items()) if params else None,
     )
     cached_models = _model_cache.get(cache_key)
     if cached_models is not None:
@@ -1110,6 +1124,7 @@ def get_openai_compatible_models(
         response = httpx.get(
             f"{base_url}/models",
             headers=headers,
+            params=params,
             timeout=60.0
         )
 
@@ -1149,9 +1164,11 @@ def get_openai_compatible_models(
                 if inferred is not None and inferred != model_type:
                     continue
 
+            # OpenRouter and PPQ say context_length, Novita says context_size.
             context_window = model.get("context_window")
-            if context_window is None:
-                context_window = model.get("context_length")
+            for key in ("context_length", "context_size"):
+                if context_window is None:
+                    context_window = model.get(key)
 
             all_models.append(Model(
                 id=model_id,
@@ -1178,8 +1195,8 @@ def get_profile_models(
 
     Resolves credentials and endpoint URL from explicit arguments, profile
     environment variables, and profile defaults, then queries the endpoint via
-    ``get_openai_compatible_models()`` and applies profile-specific filtering
-    (``model_prefix_filter``) and ``owned_by`` defaults.
+    ``get_openai_compatible_models()``, with the profile's ``listing_params`` for
+    ``model_type``, and applies its ``model_prefix_filter`` and ``owned_by``.
 
     Args:
         profile: Registered built-in or user ``OpenAICompatibleProfile``
@@ -1226,21 +1243,25 @@ def get_profile_models(
             f"{display} base URL not found. Provide base_url or configure the profile."
         )
 
-    discovered = get_openai_compatible_models(
+    listing_params = next(
+        (params for modality, params in profile.listing_params.items() if modality == model_type),
+        None,
+    )
+    discovered = _list_openai_compatible_models(
         base_url=resolved_base_url,
         api_key=resolved_api_key,
         model_type=model_type,
+        params=listing_params,
     )
 
     if profile.model_prefix_filter:
         prefix = profile.model_prefix_filter
         discovered = [m for m in discovered if m.id.startswith(prefix)]
 
-    default_owner = profile.owned_by or profile.name
     return [
         Model(
             id=m.id,
-            owned_by=m.owned_by if (m.owned_by and m.owned_by != "unknown") else default_owner,
+            owned_by=profile.owned_by or (m.owned_by if m.owned_by != "unknown" else profile.name),
             context_window=m.context_window,
             type=m.type,
         )
