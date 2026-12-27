@@ -140,7 +140,7 @@ if response.choices[0].message.tool_calls:
 # After getting tool calls, execute them and send results:
 messages.append({
     "role": "assistant",
-    "tool_calls": [...]  # From response
+    "tool_calls": message.tool_calls  # As received, with metadata
 })
 
 messages.append({

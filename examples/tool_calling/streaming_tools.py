@@ -81,11 +81,13 @@ class ToolCallAccumulator:
                 tc_id = tc.id if hasattr(tc, "id") else None
                 tc_type = tc.type if hasattr(tc, "type") else "function"
                 func = tc.function if hasattr(tc, "function") else None
+                metadata = getattr(tc, "metadata", None)
             else:
                 index = tc.get("index", 0)
                 tc_id = tc.get("id")
                 tc_type = tc.get("type", "function")
                 func = tc.get("function", {})
+                metadata = tc.get("metadata")
 
             if index not in self.tool_calls:
                 self.tool_calls[index] = {
@@ -98,6 +100,9 @@ class ToolCallAccumulator:
                 self.tool_calls[index]["id"] = tc_id
             if tc_type:
                 self.tool_calls[index]["type"] = tc_type
+            if metadata:
+                # Gemini needs it back with the call in the next request
+                self.tool_calls[index]["metadata"] = metadata
 
             if func:
                 if hasattr(func, "name") and func.name:

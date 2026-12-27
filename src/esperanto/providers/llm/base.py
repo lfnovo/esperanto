@@ -8,6 +8,7 @@ from typing import (
     Any,
     AsyncGenerator,
     Callable,
+    ClassVar,
     Dict,
     Generator,
     List,
@@ -35,9 +36,12 @@ class _DefaultMaxTokens(int):
 _DEFAULT_MAX_TOKENS: int = _DefaultMaxTokens(850)
 
 
-def _request_tool_call(tc: Any) -> Dict[str, Any]:
+def _request_tool_call(tc: Any, keep_metadata: bool) -> Dict[str, Any]:
+    metadata = tc.get("metadata") if isinstance(tc, dict) else getattr(tc, "metadata", None)
+    extra = {"metadata": metadata} if keep_metadata and metadata is not None else {}
     if isinstance(tc, dict):
-        return {key: value for key, value in tc.items() if key != "index"}
+        call = {key: value for key, value in tc.items() if key not in ("index", "metadata")}
+        return {**call, **extra}
     try:
         return {
             "id": getattr(tc, "id", ""),
@@ -46,6 +50,7 @@ def _request_tool_call(tc: Any) -> Dict[str, Any]:
                 "name": tc.function.name,
                 "arguments": tc.function.arguments,
             },
+            **extra,
         }
     except AttributeError as exc:
         raise TypeError("Expected a tool call with function.name and function.arguments") from exc
@@ -232,8 +237,11 @@ class LanguageModel(HttpConnectionMixin, ABC):
             return top_p
         return self.top_p
 
-    @staticmethod
-    def _normalize_tool_calls(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    # True when the provider reads ``ToolCall.metadata`` from the history. The
+    # others never see it: their APIs may reject the unknown field.
+    _READS_TOOL_CALL_METADATA: ClassVar[bool] = False
+
+    def _normalize_tool_calls(self, messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Replay response objects as request dicts without changing caller history."""
         normalized = []
         for message in messages:
@@ -241,7 +249,10 @@ class LanguageModel(HttpConnectionMixin, ABC):
             if item.get("role") == "assistant" and item.get("tool_calls"):
                 # SDK calls also expose attributes. Only replay request fields,
                 # never the index used to assemble streaming deltas.
-                item["tool_calls"] = [_request_tool_call(tc) for tc in item["tool_calls"]]
+                item["tool_calls"] = [
+                    _request_tool_call(tc, self._READS_TOOL_CALL_METADATA)
+                    for tc in item["tool_calls"]
+                ]
             normalized.append(item)
         return normalized
 

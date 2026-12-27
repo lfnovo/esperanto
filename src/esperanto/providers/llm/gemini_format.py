@@ -1,6 +1,7 @@
 """Shared Gemini wire format for Google and Vertex language models."""
 
 import json
+import re
 import time
 import uuid
 from typing import Any, Callable, Dict, List, Optional, Union
@@ -34,6 +35,24 @@ _FINISH_REASONS = {
     "IMAGE_RECITATION": "content_filter",
 }
 
+# Gemini 3 and later answer 400 when the first functionCall of a step has no
+# thoughtSignature. Google documents this value for calls that never had one:
+# https://ai.google.dev/gemini-api/docs/generate-content/thought-signatures
+_SKIP_SIGNATURE = "skip_thought_signature_validator"
+_NO_SIGNATURE_CHECK = re.compile(r"gemini-[12](?!\d)|gemma")
+
+
+def _signature(call: Dict[str, Any]) -> Optional[str]:
+    metadata = call.get("metadata")
+    if metadata is None:
+        return None
+    if not isinstance(metadata, dict):
+        raise ValueError("Tool call metadata must be a dict")
+    signature = metadata.get("thought_signature")
+    if signature is not None and not isinstance(signature, str):
+        raise ValueError("Tool call metadata['thought_signature'] must be a string")
+    return signature or None
+
 
 def _finish_reason(reason: str, has_calls: bool) -> str:
     if has_calls and reason.upper() == "STOP":
@@ -42,26 +61,28 @@ def _finish_reason(reason: str, has_calls: bool) -> str:
 
 
 def _read_parts(
-    candidate: Dict[str, Any], *, streaming: bool
+    candidate: Dict[str, Any], *, streaming: bool, first_index: int = 0
 ) -> tuple[Optional[str], List[ToolCall]]:
     """Decode text and calls consistently for whole responses and deltas.
 
     Parts marked ``"thought": true`` carry thought summaries, not the answer,
-    so they never reach ``content``.
+    so they never reach ``content``. In a stream, ``first_index`` is the number
+    of calls already sent, so that calls in separate chunks keep separate indexes.
     """
     text = []
-    calls = []
+    calls: List[ToolCall] = []
     parts = (candidate.get("content") or {}).get("parts") or []
-    for index, part in enumerate(parts):
+    for part in parts:
         if "text" in part:
             if not part.get("thought"):
                 text.append(part["text"])
         elif "functionCall" in part:
             call = part["functionCall"]
             args = call.get("args", {})
+            signature = part.get("thoughtSignature")
             calls.append(
                 ToolCall(
-                    index=index if streaming else None,
+                    index=first_index + len(calls) if streaming else None,
                     id=f"call_{uuid.uuid4().hex[:12]}",
                     function=FunctionCall(
                         name=call.get("name", ""),
@@ -69,6 +90,7 @@ def _read_parts(
                         if isinstance(args, dict)
                         else str(args),
                     ),
+                    metadata={"thought_signature": signature} if signature else None,
                 )
             )
     return "".join(text) if text else None, calls
@@ -76,6 +98,12 @@ def _read_parts(
 
 class GeminiFormatMixin(LanguageModel):
     """Map Gemini messages and responses independently of auth and transport."""
+
+    _READS_TOOL_CALL_METADATA = True
+
+    def _checks_signatures(self) -> bool:
+        """Whether the model rejects a function call without a signature."""
+        return not _NO_SIGNATURE_CHECK.search(self.get_model_name().lower())
 
     def _format_messages(self, messages: List[Dict[str, Any]]) -> tuple:
         """Return (formatted_messages, system_instruction) tuple.
@@ -141,7 +169,7 @@ class GeminiFormatMixin(LanguageModel):
                     parts.append({"text": content})
 
                 # Add functionCall parts for each tool call
-                for tc in msg["tool_calls"]:
+                for position, tc in enumerate(msg["tool_calls"]):
                     call = to_dict(tc)
                     function = to_dict(call.get("function", {}))
                     func_name = function.get("name", "")
@@ -159,14 +187,15 @@ class GeminiFormatMixin(LanguageModel):
                     except json.JSONDecodeError:
                         args_dict = {}
 
-                    parts.append(
-                        {
-                            "functionCall": {
-                                "name": func_name,
-                                "args": args_dict,
-                            }
-                        }
-                    )
+                    part: Dict[str, Any] = {
+                        "functionCall": {"name": func_name, "args": args_dict}
+                    }
+                    signature = _signature(call)
+                    if signature is None and position == 0 and self._checks_signatures():
+                        signature = _SKIP_SIGNATURE
+                    if signature:
+                        part["thoughtSignature"] = signature
+                    parts.append(part)
 
                 formatted.append({"role": "model", "parts": parts})
 
@@ -334,12 +363,12 @@ class GeminiFormatMixin(LanguageModel):
     def _stream_normalizer(self) -> Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]]:
         """Return a per-stream normalizer.
 
-        It remembers whether a tool call was seen, so the final chunk reports
-        ``tool_calls``, and stamps every chunk with one id: the response's
+        It counts the tool calls seen, so the final chunk reports ``tool_calls``
+        and each call gets its own index, and stamps every chunk with one id: the response's
         ``responseId`` when the API sends it before the first chunk, otherwise
         one generated id. The id never changes once a chunk has been emitted.
         """
-        seen_tools = False
+        seen_tools = 0
         generated_id = str(uuid.uuid4())
         stream_id: Optional[str] = None
 
@@ -349,7 +378,7 @@ class GeminiFormatMixin(LanguageModel):
             chunk = self._normalize_chunk(chunk_data, seen_tools=seen_tools, stream_id=chunk_id)
             if chunk is not None:
                 stream_id = chunk_id
-                seen_tools = seen_tools or bool(chunk.choices[0].delta.tool_calls)
+                seen_tools += len(chunk.choices[0].delta.tool_calls or [])
             return chunk
 
         return normalize
@@ -358,18 +387,20 @@ class GeminiFormatMixin(LanguageModel):
         self,
         chunk_data: Dict[str, Any],
         *,
-        seen_tools: bool = False,
+        seen_tools: int = 0,
         stream_id: Optional[str] = None,
     ) -> Optional[ChatCompletionChunk]:
         candidate = self._candidate(chunk_data, streaming=True)
         if candidate is None:
             return None
-        text_content, tool_calls_data = _read_parts(candidate, streaming=True)
+        text_content, tool_calls_data = _read_parts(
+            candidate, streaming=True, first_index=seen_tools
+        )
         reason = candidate.get("finishReason")
         if not reason and text_content is None and not tool_calls_data:
             return None
         finish_reason = (
-            _finish_reason(reason, seen_tools or bool(tool_calls_data))
+            _finish_reason(reason, bool(seen_tools or tool_calls_data))
             if reason
             else None
         )
