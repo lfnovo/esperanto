@@ -533,6 +533,16 @@ def test_only_consecutive_tool_results_share_a_message(model):
             50,
             60,
         ),
+        (
+            {
+                "promptTokenCount": None,
+                "candidatesTokenCount": 20,
+                "totalTokenCount": None,
+            },
+            0,
+            20,
+            0,
+        ),
     ],
 )
 async def test_completion_tokens_include_thinking_tokens(
