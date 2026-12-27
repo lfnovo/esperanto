@@ -53,7 +53,9 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
 
         # Get project and location
         self.project_id = self.vertex_project or os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")
-        self.location = resolve_vertex_location(self.vertex_location)
+        # Not the regional default of the other Vertex types: current Gemini
+        # models, the default one included, are not served in every region.
+        self.location = resolve_vertex_location(self.vertex_location, default="global")
 
         if not self.project_id:
             raise ValueError(
@@ -110,7 +112,7 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
 
     def _get_default_model(self) -> str:
         """Get the default model name."""
-        return "gemini-2.5-flash"
+        return "gemini-3.8-flash"
 
     def chat_complete(
         self,
