@@ -15,6 +15,14 @@ after a minor release with migration guidance.
 
 ### Changed
 
+- **`to_langchain()` for Google and Vertex requires
+  `langchain-google-genai>=4.3.0`.** The adapters set `api_version`, a field
+  that 4.2.x silently ignores, which would send requests to the wrong path.
+  Upgrade with `pip install "langchain-google-genai>=4.3.0,<5.0.0"`. (#374)
+- Jina embedding: `base_url` is now a prefix, as in every other provider. It
+  defaults to `https://api.jina.ai/v1` and `/embeddings` is appended. See
+  Deprecated for URLs that already end in `/embeddings`; any other full
+  endpoint URL needs to become a prefix. (#374)
 - **Claude 4.x warns when it drops `top_p`.** Claude 4.x and older models
   reject `temperature` and `top_p` together, so Esperanto sends `temperature`
   only. Dropping a `top_p` other than Esperanto's default (`0.9`) now emits a
@@ -164,6 +172,24 @@ after a minor release with migration guidance.
   raised an `AttributeError` in the Jina models and the Voyage reranker. The
   response body is now shown in both cases, when `error.message` is empty, and
   in Mistral's model listing.
+- `base_url` is no longer silently ignored by ten providers: Google (LLM,
+  embedding, STT, TTS), Vertex (LLM, embedding, TTS), Groq LLM, Mistral
+  embedding and Azure STT. Each resolves the argument or `config` value first,
+  then its existing environment variable, then its default, as the other
+  providers do. For Google, `base_url` is the full prefix including the version
+  (e.g. `https://proxy.example/v1beta`), while `GEMINI_API_BASE_URL` keeps
+  meaning a host with `/v1beta` appended. For Vertex, `base_url` replaces the
+  regional host and version; the `projects/.../locations/...` path is still built
+  from the configured project and location. Azure STT accepts `base_url` as the
+  endpoint, as Azure LLM, embedding and TTS already did. `to_langchain()` for
+  Groq, Google and Vertex now sends requests to the same URL as the native
+  calls when a custom `base_url` is set. (#374)
+- Groq `to_langchain()` always sends requests to the model's own endpoint, the
+  default included. `GROQ_API_BASE`, which the native calls never read, no
+  longer redirects only the converted model. To use another endpoint, set
+  `base_url`. (#374)
+- Google `to_langchain()` does the same: `GOOGLE_GEMINI_BASE_URL`, which the
+  native calls never read, no longer redirects only the converted model. (#374)
 - Speech-to-text: a segment returned with a null `start` or `end` no longer fails
   the whole transcription with a `TypeError`. The text is returned, `segments` is
   `None` and a warning says so. (#324)
@@ -318,6 +344,9 @@ after a minor release with migration guidance.
   scaling or `config={"normalize_scores": False}` to use provider scores.
   The default stays unchanged in 2.x. The switch to provider scores is
   planned for 3.0. (#377)
+- Jina embedding warns when `base_url` is the full endpoint, ending in
+  `/embeddings`. It keeps working in 2.x; pass the prefix instead, such as
+  `https://api.jina.ai/v1`. (#374)
 
 Field deprecation warnings require Pydantic 2.7 or later.
 The following APIs are targeted for removal in 3.0. See the

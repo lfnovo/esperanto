@@ -796,7 +796,7 @@ dev = [
     { name = "langchain-cohere", specifier = ">=0.4.0" },
     { name = "langchain-core", specifier = ">=1.2.7,<2.0.0" },
     { name = "langchain-deepseek", specifier = ">=1.0.1,<2.0.0" },
-    { name = "langchain-google-genai", specifier = ">=4.2.0,<5.0.0" },
+    { name = "langchain-google-genai", specifier = ">=4.3.0,<5.0.0" },
     { name = "langchain-groq", specifier = ">=1.1.1,<2.0.0" },
     { name = "langchain-mistralai", specifier = ">=1.1.1,<2.0.0" },
     { name = "langchain-ollama", specifier = ">=1.0.1,<2.0.0" },

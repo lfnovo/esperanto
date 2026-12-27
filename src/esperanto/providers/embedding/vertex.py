@@ -34,7 +34,9 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
         super().__init__(**kwargs)
         
         # Set base URL for Vertex AI
-        self.base_url = f"https://{self.location}-aiplatform.googleapis.com/v1".rstrip("/")
+        self.base_url = (
+            self.base_url or f"https://{self.location}-aiplatform.googleapis.com/v1"
+        ).rstrip("/")
         
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()

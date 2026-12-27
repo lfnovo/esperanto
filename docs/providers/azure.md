@@ -74,6 +74,15 @@ AZURE_OPENAI_API_VERSION="2024-10-21"
 2. Modality-specific env vars (`AZURE_OPENAI_*_LLM`, `AZURE_OPENAI_*_EMBEDDING`, etc.)
 3. Generic env vars (`AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, etc.)
 
+**Endpoint and `base_url`:** every Azure provider (LLM, embedding, speech-to-text and text-to-speech) also accepts the endpoint as `base_url`, as an argument or in `config`, so the same `config={"base_url": ...}` works when you switch from another provider. The endpoint resolves in this order:
+
+1. `base_url`
+2. `azure_endpoint` in `config`
+3. `AZURE_OPENAI_ENDPOINT_{LLM,EMBEDDING,STT,TTS}`
+4. `AZURE_OPENAI_ENDPOINT`
+
+The embedding provider also takes an `azure_endpoint=` constructor argument, which wins over `base_url`.
+
 ## API Modes: Classic and v1
 
 All four Azure providers (LLM, embeddings, speech-to-text, text-to-speech) support
