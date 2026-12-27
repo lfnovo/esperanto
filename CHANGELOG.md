@@ -462,6 +462,9 @@ after a minor release with migration guidance.
   `<think></think>`, so the joined text had hundreds of blocks. It now equals
   the content of the same response without streaming. `delta.thinking` keeps the
   spaces of each piece, so the pieces can be joined. (#524)
+- Anthropic non-streaming `chat_complete()` and `achat_complete()` now include
+  tokens written to and read from the prompt cache in `usage.prompt_tokens`
+  and `usage.total_tokens`. No configuration changes are needed.
 
 ### Deprecated
 
