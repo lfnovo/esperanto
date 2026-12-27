@@ -10,7 +10,14 @@ from esperanto.factory import AIFactory
 
 
 @pytest.fixture
-def model():
+def transformers_dependencies():
+    pytest.importorskip("torch")
+    pytest.importorskip("transformers")
+    pytest.importorskip("numpy")
+
+
+@pytest.fixture
+def model(transformers_dependencies):
     """Create a test model instance."""
     return AIFactory.create_embedding(
         provider="transformers",
@@ -22,6 +29,7 @@ def model():
     )
 
 
+@pytest.mark.hf_model
 def test_initialization(model):
     """Test model initialization."""
     assert model.provider == "transformers"
@@ -31,6 +39,7 @@ def test_initialization(model):
     assert model.pooling_config.attention_mask is True
 
 
+@pytest.mark.hf_model
 def test_embed(model):
     """Test embedding generation."""
     texts = ["Hello world", "This is a test"]
@@ -44,6 +53,7 @@ def test_embed(model):
 
 
 @pytest.mark.asyncio
+@pytest.mark.hf_model
 async def test_aembed(model):
     """Test async embedding generation."""
     texts = ["Hello world", "This is a test"]
@@ -56,6 +66,7 @@ async def test_aembed(model):
     assert all(len(emb) == 768 for emb in embeddings)
 
 
+@pytest.mark.hf_model
 def test_pooling_strategies(model):
     """Test different pooling strategies."""
     text = ["Test text"]
@@ -78,6 +89,7 @@ def test_pooling_strategies(model):
     assert max_embeddings != cls_embeddings
 
 
+@pytest.mark.hf_model
 def test_invalid_texts(model):
     """Test error handling for invalid inputs."""
     with pytest.raises(ValueError, match="Texts cannot be empty"):
@@ -90,7 +102,8 @@ def test_model_list():
     assert "transformers" in models["embedding"]
 
 
-def test_quantization():
+@pytest.mark.hf_model
+def test_quantization(transformers_dependencies):
     """Test model initialization with quantization."""
     pytest.importorskip("bitsandbytes")
 
@@ -122,7 +135,9 @@ def _mock_metadata_version(name: str) -> str:
         ("8bit", False, True),
     ],
 )
-def test_quantization_uses_bits_and_bytes_config(quantize, expected_4bit, expected_8bit):
+def test_quantization_uses_bits_and_bytes_config(
+    transformers_dependencies, quantize, expected_4bit, expected_8bit
+):
     """Test that quantization passes a BitsAndBytesConfig with the correct flags to from_pretrained."""
     from transformers import BitsAndBytesConfig
 

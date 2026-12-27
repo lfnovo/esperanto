@@ -5,11 +5,15 @@ import re
 import warnings
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Dict, Iterator, List, Optional
+from typing import Any, ClassVar, Dict, Iterator, List, Mapping, Optional
 
 from esperanto.common_types import Model
 from esperanto.common_types.task_type import EmbeddingTaskType
-from esperanto.utils.connect import HttpConnectionMixin
+from esperanto.utils.connect import (
+    HttpConnectionMixin,
+    _DefaultConfig,
+    _warn_private_config,
+)
 
 
 @dataclass
@@ -20,18 +24,27 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
     # contain. 0 means the provider imposes no cap (send the whole list in one
     # request). Providers override this with their API's documented limit; the
     # base class uses it to auto-batch large inputs so switching providers never
-    # breaks otherwise-correct user code (ARCHITECTURE.md "Hot-Swap-First Defaults").
+    # breaks otherwise-correct user code (decision D-004).
     MAX_BATCH_SIZE: ClassVar[int] = 0
+    # Name of the provider's request field for ``output_dimensions``. Used by
+    # ``_get_api_kwargs`` when "output_dimensions" is in SUPPORTED_FEATURES.
+    OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "output_dimensions"
+    # Options consumed on our side. ``_get_api_kwargs`` keeps them out of the
+    # request body; a provider with local options of its own extends the set.
+    CLIENT_CONFIG_KEYS: ClassVar[frozenset[str]] = HttpConnectionMixin.CLIENT_CONFIG_KEYS | frozenset(
+        {"model_name", "api_key", "base_url", "organization", "embed_batch_size", "_profile_name", "_config"}
+    )
 
     api_key: Optional[str] = field(default=None, repr=False)
     base_url: Optional[str] = None
     model_name: Optional[str] = None
     organization: Optional[str] = None
     config: Optional[Dict[str, Any]] = field(default=None, repr=False)
-    _config: Dict[str, Any] = field(default_factory=dict, repr=False)
+    _config: Dict[str, Any] = field(default_factory=_DefaultConfig, repr=False)
 
     def __post_init__(self):
         """Initialize configuration after dataclass initialization."""
+        _warn_private_config(self)
         # Initialize config with default values
         self._config = {
             "model_name": self.model_name,
@@ -40,11 +53,7 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         # Update with any provided config
         if hasattr(self, "config") and self.config:
             self._config.update(self.config)
-
-            # Update instance attributes from config
-            for key, value in self._config.items():
-                if hasattr(self, key):
-                    setattr(self, key, value)
+            self._apply_config_attributes(self._config)
 
         # Extract task-aware settings from config
         self.task_type = self._config.get("task_type")
@@ -52,18 +61,23 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         self.output_dimensions = self._config.get("output_dimensions")
         self.truncate_at_max_length = self._config.get("truncate_at_max_length", True)
 
-        # Convert string task_type to enum if needed
-        if self.task_type and isinstance(self.task_type, str):
+        if self.task_type is not None:
+            self.task_type = self._parse_task_type(self.task_type)
+
+    @staticmethod
+    def _parse_task_type(task_type: Any) -> EmbeddingTaskType:
+        """Convert a configured task_type to the enum, or raise ``ValueError``."""
+        candidates = [task_type]
+        if isinstance(task_type, str):
+            # Accept underscores instead of dots for backward compatibility
+            candidates.append(task_type.replace("_", "."))
+        for candidate in candidates:
             try:
-                self.task_type = EmbeddingTaskType(self.task_type)
+                return EmbeddingTaskType(candidate)
             except ValueError:
-                # Try with underscore to dot conversion for backward compatibility
-                try:
-                    normalized_task = self.task_type.replace("_", ".")
-                    self.task_type = EmbeddingTaskType(normalized_task)
-                except ValueError:
-                    # Invalid task type, use default behavior
-                    self.task_type = None
+                continue
+        valid = ", ".join(repr(task.value) for task in EmbeddingTaskType)
+        raise ValueError(f"Invalid task_type {task_type!r}. Valid values: {valid}")
 
     @abstractmethod
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
@@ -275,66 +289,114 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         Returns:
             Filtered and serialized kwargs ready for API calls.
         """
-        # Start with a copy of the config
-        kwargs = self._config.copy()
-
-        # Remove common provider-specific kwargs
-        kwargs.pop("model_name", None)
-        kwargs.pop("api_key", None)
-        kwargs.pop("base_url", None)
-        kwargs.pop("organization", None)
-        # Client-side batching control — never send it in the request body, or
-        # providers that reject unknown fields would fail on a valid override.
-        kwargs.pop("embed_batch_size", None)
+        # Preserve provider-specific API options unless consumed locally.
+        kwargs = {key: value for key, value in self._config.items() if key not in self.CLIENT_CONFIG_KEYS}
 
         # Filter out unsupported advanced features
         kwargs = self._filter_unsupported_params(kwargs)
+
+        # Send output_dimensions under the provider's own field name. A field
+        # already set by its native name in the config wins.
+        output_dimensions = kwargs.pop("output_dimensions", None)
+        if output_dimensions is not None:
+            kwargs.setdefault(self.OUTPUT_DIMENSIONS_PARAM, output_dimensions)
 
         # Serialize enums to string values
         kwargs = self._serialize_config_for_api(kwargs)
 
         return kwargs
 
+    def _max_embed_batch_size(self) -> int:
+        """Return the provider's ceiling, or zero when it has no ceiling.
+
+        This is ``MAX_BATCH_SIZE`` unless a subclass overrides it: the
+        OpenAI-compatible provider returns its profile's value when set.
+        """
+        return self.MAX_BATCH_SIZE
+
     def _get_embed_batch_size(self) -> Optional[int]:
         """Resolve the effective number of texts to send per embedding request.
 
         Returns the batch size, or ``None`` when no chunking should be applied
         (the whole input goes in a single request). The provider ceiling comes
-        from ``MAX_BATCH_SIZE`` (0 = no cap); users may lower it via
+        from ``_max_embed_batch_size()`` (0 = no cap); users may lower it via
         ``config={"embed_batch_size": N}``.
 
         Resolution rules:
-        - unset → ``MAX_BATCH_SIZE`` (or ``None`` when that is 0);
-        - ``N > MAX_BATCH_SIZE`` → silently clamped to ``MAX_BATCH_SIZE`` with a
-          ``logging.debug`` message (a request-shape sanitize, not a feature drop);
-        - ``N <= 0`` → ``ValueError``.
+        - unset → the ceiling from ``_max_embed_batch_size()`` (or ``None`` if zero);
+        - ``N`` above the ceiling → clamped to the ceiling with a
+          ``logging.debug`` message;
+        - ``N`` not a positive integer → ``ValueError``.
         """
+        ceiling = self._max_embed_batch_size()
         override = self._config.get("embed_batch_size")
         if override is not None:
             if not isinstance(override, int) or isinstance(override, bool) or override <= 0:
                 raise ValueError(
                     f"embed_batch_size must be a positive integer, got {override!r}"
                 )
-            if 0 < self.MAX_BATCH_SIZE < override:
+            if 0 < ceiling < override:
                 logging.debug(
-                    "embed_batch_size=%s exceeds %s MAX_BATCH_SIZE=%s; clamping to %s",
+                    "embed_batch_size=%s exceeds %s batch ceiling=%s; clamping to %s",
                     override,
                     type(self).__name__,
-                    self.MAX_BATCH_SIZE,
-                    self.MAX_BATCH_SIZE,
+                    ceiling,
+                    ceiling,
                 )
-                return self.MAX_BATCH_SIZE
+                return ceiling
             return override
-        return self.MAX_BATCH_SIZE if self.MAX_BATCH_SIZE > 0 else None
+        return ceiling if ceiling > 0 else None
 
-    def _iter_embed_batches(self, texts: List[str]) -> Iterator[List[str]]:
+    def _resolve_option(self, option: str, call_options: Mapping[str, Any]) -> Any:
+        """Return the option given in the call, or the model's own value.
+
+        ``None`` in the call means "not given"; ``False`` turns the option off.
+        """
+        value = call_options.get(option)
+        return getattr(self, option) if value is None else value
+
+    def _warn_unsupported_options(self, call_options: Mapping[str, Any]) -> None:
+        """Warn about options the caller turned on and this provider lacks.
+
+        Support comes from ``SUPPORTED_FEATURES``. An option of the call wins over
+        the config, and ``None`` means "not given" in both.
+        """
+        supported = getattr(type(self), "SUPPORTED_FEATURES", ())
+        for option in ("late_chunking", "truncate_at_max_length"):
+            value = call_options.get(option)
+            if value is None:
+                value = self._config.get(option)
+            if value and option not in supported:
+                # stacklevel=4: this helper, then _iter_embed_batches, then
+                # embed/aembed, then the caller.
+                warnings.warn(
+                    f"The {self.provider!r} embedding provider does not support "
+                    f"{option!r} in Esperanto, so the vectors may be computed "
+                    f"without it. Esperanto 3.0 will raise an error. Remove the "
+                    f"option, or use a provider that supports it.",
+                    UserWarning,
+                    stacklevel=4,
+                )
+
+    def _iter_embed_batches(
+        self, texts: List[str], call_options: Optional[Mapping[str, Any]] = None
+    ) -> Iterator[List[str]]:
         """Yield successive slices of ``texts`` respecting the resolved batch size.
+
+        Warns first about options this provider does not support. Pass the
+        ``**kwargs`` of ``embed``/``aembed`` as ``call_options`` so options given
+        in the call are checked along with the config.
 
         Empty input yields nothing, so callers make zero API calls. When batching
         is disabled or the input already fits, the whole list is yielded once.
+
+        Every provider that calls an API sends its requests through this loop
+        instead of writing its own. Moving the loop itself into the base class, as decision D-024
+        asks, is discussed in #398.
         """
         if not texts:
             return
+        self._warn_unsupported_options(call_options or {})
         size = self._get_embed_batch_size()
         if not size or size >= len(texts):
             yield list(texts)
@@ -353,7 +415,7 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
         """List all available models for this provider.
 
         .. deprecated:: 2.8.0
-            The `.models` property is deprecated and will be removed in version 3.0.
+            The `.models` property is deprecated and will be removed in 3.0.
             Use `AIFactory.get_provider_models(provider_name)` instead for static
             model discovery without creating provider instances.
 
@@ -361,7 +423,7 @@ class EmbeddingModel(HttpConnectionMixin, ABC):
             List[Model]: List of available models
         """
         warnings.warn(
-            f"The `.models` property is deprecated and will be removed in version 3.0. "
+            f"The `.models` property is deprecated and will be removed in 3.0. "
             f"Use AIFactory.get_provider_models('{self.provider}') instead for static "
             f"model discovery without creating provider instances.",
             DeprecationWarning,

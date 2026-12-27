@@ -56,7 +56,7 @@ transcriber = AIFactory.create_speech_to_text("groq", "whisper-large-v3")
 
 ```python
 from esperanto.providers.llm.groq import GroqLanguageModel
-from esperanto.providers.speech_to_text.groq import GroqSpeechToText
+from esperanto.providers.stt.groq import GroqSpeechToTextModel
 
 # Language model
 llm = GroqLanguageModel(
@@ -65,7 +65,7 @@ llm = GroqLanguageModel(
 )
 
 # Speech-to-text
-stt = GroqSpeechToText(
+stt = GroqSpeechToTextModel(
     api_key="your-api-key",
     model_name="whisper-large-v3"
 )

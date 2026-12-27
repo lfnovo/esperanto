@@ -87,8 +87,7 @@ texts = [
     "Python is a programming language"
 ]
 
-response = embedder.embed(texts)
-vectors = [item.embedding for item in response.data]
+vectors = embedder.embed(texts)
 
 print(f"Generated {len(vectors)} vectors")
 print(f"Vector dimension: {len(vectors[0])}")
@@ -106,7 +105,7 @@ transcriber = AIFactory.create_speech_to_text("openai", "whisper-1")
 
 # Transcribe audio
 transcript = transcriber.transcribe("meeting_recording.mp3")
-print(transcript)
+print(transcript.text)
 ```
 
 ### Text-to-Speech
@@ -120,14 +119,14 @@ from esperanto.factory import AIFactory
 speaker = AIFactory.create_text_to_speech("openai", "tts-1")
 
 # Generate speech
-audio_bytes = speaker.generate_speech(
+response = speaker.generate_speech(
     text="Hello! This is Esperanto text to speech.",
     voice="nova"
 )
 
 # Save to file
 with open("output.mp3", "wb") as f:
-    f.write(audio_bytes)
+    f.write(response.audio_data)
 ```
 
 ### Reranking
@@ -138,7 +137,7 @@ Improve search relevance:
 from esperanto.factory import AIFactory
 
 # Create a reranker
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual")
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 
 # Rerank documents
 query = "What is machine learning?"
@@ -272,10 +271,10 @@ embeddings = embedder.embed(texts)
 # 3. Convert to speech
 audio = speaker.generate_speech(explanation, voice="nova")
 with open("explanation.mp3", "wb") as f:
-    f.write(audio)
+    f.write(audio.audio_data)
 
 print(f"Generated explanation: {explanation}")
-print(f"Created {len(embeddings.data)} embeddings")
+print(f"Created {len(embeddings)} embeddings")
 print("Saved audio to explanation.mp3")
 ```
 
@@ -314,7 +313,7 @@ from esperanto.factory import AIFactory
 
 # Setup models
 embedder = AIFactory.create_embedding("openai", "text-embedding-3-small")
-reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual")
+reranker = AIFactory.create_reranker("jina", "jina-reranker-v2-base-multilingual", config={"normalize_scores": False})
 llm = AIFactory.create_language("anthropic", "claude-sonnet-5")
 
 # Your knowledge base

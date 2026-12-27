@@ -161,12 +161,10 @@ def mock_httpx_clients(mock_google_chat_response, mock_google_models_response, m
         return response
 
     def mock_post_side_effect(url, **kwargs):
+        if "streamGenerateContent" in url:
+            return make_response(200, stream_lines=mock_google_chat_stream_chunks)
         if "generateContent" in url:
-            kwargs.get("json", {})
-            if "streamGenerateContent" in url:
-                return make_response(200, stream_lines=mock_google_chat_stream_chunks)
-            else:
-                return make_response(200, json_data=mock_google_chat_response)
+            return make_response(200, json_data=mock_google_chat_response)
         return make_response(404, json_data={"error": {"message": "Not found"}})
 
     def mock_get_side_effect(url, **kwargs):
@@ -175,12 +173,10 @@ def mock_httpx_clients(mock_google_chat_response, mock_google_models_response, m
         return make_response(404, json_data={"error": {"message": "Not found"}})
 
     async def mock_async_post_side_effect(url, **kwargs):
+        if "streamGenerateContent" in url:
+            return make_async_response(200, stream_lines=mock_google_chat_stream_chunks)
         if "generateContent" in url:
-            kwargs.get("json", {})
-            if "streamGenerateContent" in url:
-                return make_async_response(200, stream_lines=mock_google_chat_stream_chunks)
-            else:
-                return make_async_response(200, json_data=mock_google_chat_response)
+            return make_async_response(200, json_data=mock_google_chat_response)
         return make_async_response(404, json_data={"error": {"message": "Not found"}})
 
     client.post.side_effect = mock_post_side_effect
@@ -293,6 +289,24 @@ class TestGoogleProviderBasic:
         # Override client to avoid actual HTTP calls
         model.client = Mock()
         assert model._get_default_model() == "gemini-2.5-flash"
+
+
+class TestStreaming:
+    def test_chat_complete_streaming(self, google_model):
+        messages = [{"role": "user", "content": "Hello!"}]
+        chunks = list(google_model.chat_complete(messages, stream=True))
+        assert len(chunks) == 3
+        assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
+        assert chunks[-1].choices[0].finish_reason == "stop"
+
+    @pytest.mark.asyncio
+    async def test_achat_complete_streaming(self, google_model):
+        messages = [{"role": "user", "content": "Hello!"}]
+        stream = await google_model.achat_complete(messages, stream=True)
+        chunks = [chunk async for chunk in stream]
+        assert len(chunks) == 3
+        assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
+        assert chunks[-1].choices[0].finish_reason == "stop"
 
 
 class TestToolConversion:
@@ -681,7 +695,7 @@ class TestMessageFormatting:
             },
             {
                 "role": "tool",
-                "tool_call_id": "get_weather",
+                "tool_call_id": "call_123",
                 "content": '{"temperature": 72, "condition": "sunny"}'
             }
         ]

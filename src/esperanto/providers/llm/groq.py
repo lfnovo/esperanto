@@ -236,10 +236,6 @@ class GroqLanguageModel(LanguageModel):
         kwargs = {}
         config = self.get_completion_kwargs()
 
-        # Track per-call explicit overrides so the magic-default skip below
-        # does not silently drop them (issue #102 + cubic feedback).
-        max_tokens_explicit = max_tokens is not None
-
         if max_tokens is not None:
             config["max_tokens"] = max_tokens
         if temperature is not None:
@@ -260,9 +256,8 @@ class GroqLanguageModel(LanguageModel):
                 "tool_choice",
                 "parallel_tool_calls",
             ]:
-                # Skip max_tokens if it's the instance default (850) and was not
-                # explicitly supplied as a per-call override.
-                if key == "max_tokens" and value == 850 and not max_tokens_explicit:
+                # Skip max_tokens when it was left at the unset default.
+                if key == "max_tokens" and not self._is_max_tokens_explicit(max_tokens):
                     continue
                 kwargs[key] = value
 
@@ -322,6 +317,7 @@ class GroqLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         # Per-call values flow raw into _get_api_kwargs which tracks
         # explicit-ness for the magic-default skip (issue #102 + cubic feedback).
@@ -428,6 +424,7 @@ class GroqLanguageModel(LanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        messages = self._normalize_tool_calls(messages)
 
         # Per-call values flow raw into _get_api_kwargs which tracks
         # explicit-ness for the magic-default skip (issue #102 + cubic feedback).
@@ -548,10 +545,7 @@ class GroqLanguageModel(LanguageModel):
                 resolved_structured.response_format
             )
 
-        # Create new HTTP clients for LangChain with same SSL/timeout/proxy config
-        # We create fresh clients instead of sharing ours because when this Esperanto
-        # model is garbage collected, __del__ closes our clients - which would break
-        # LangChain if it was sharing them. Fresh clients give LangChain ownership.
+        # Reuse a separate pair so LangChain can outlive this provider.
         try:
             sync_client, async_client = self._create_langchain_http_clients()
             langchain_kwargs["http_client"] = sync_client

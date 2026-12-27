@@ -465,3 +465,111 @@ class TestToolCallValidation:
 
         with pytest.raises(ToolCallValidationError):
             model.chat_complete(messages, tools=sample_tools, validate_tool_calls=True)
+
+
+# Magistral returns content as a list of chunks (thinking + text). Only the
+# text chunks belong in content; thinking chunks must not leak into it (#470).
+
+MAGISTRAL_CONTENT = [
+    {"type": "thinking", "thinking": [{"type": "text", "text": "The user asks for the capital."}]},
+    {"type": "text", "text": "Par"},
+    {"type": "text", "text": "is"},
+]
+
+
+def _magistral_response(content):
+    response = Mock()
+    response.status_code = 200
+    response.json.return_value = {
+        "id": "cmpl-magistral",
+        "object": "chat.completion",
+        "created": 123,
+        "model": "magistral-medium-latest",
+        "choices": [
+            {"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}
+        ],
+        "usage": {"prompt_tokens": 2, "completion_tokens": 3, "total_tokens": 5},
+    }
+    return response
+
+
+def _magistral_sse_lines():
+    events = [
+        {"id": "s1", "created": 1, "model": "magistral-medium-latest", "choices": [
+            {"index": 0, "delta": {"role": "assistant", "content": [
+                {"type": "thinking", "thinking": [{"type": "text", "text": "Thinking about it"}]}
+            ]}, "finish_reason": None}]},
+        {"id": "s1", "created": 1, "model": "magistral-medium-latest", "choices": [
+            {"index": 0, "delta": {"content": [
+                {"type": "text", "text": "P"}, {"type": "text", "text": "ar"}
+            ]}, "finish_reason": None}]},
+        {"id": "s1", "created": 1, "model": "magistral-medium-latest", "choices": [
+            {"index": 0, "delta": {"content": "is"}, "finish_reason": "stop"}]},
+    ]
+    import json as _json
+
+    return "".join(f"data: {_json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n\n"
+
+
+def test_magistral_list_content_joins_text_chunks(mistral_model):
+    mistral_model.client.post = Mock(return_value=_magistral_response(MAGISTRAL_CONTENT))
+    response = mistral_model.chat_complete([{"role": "user", "content": "Capital?"}])
+    message = response.choices[0].message
+    assert message.content == "Paris"
+    assert message.cleaned_content == "Paris"
+
+
+@pytest.mark.asyncio
+async def test_magistral_list_content_joins_text_chunks_async(mistral_model):
+    mistral_model.async_client.post = AsyncMock(return_value=_magistral_response(MAGISTRAL_CONTENT))
+    response = await mistral_model.achat_complete([{"role": "user", "content": "Capital?"}])
+    message = response.choices[0].message
+    assert message.content == "Paris"
+    assert message.cleaned_content == "Paris"
+
+
+def test_magistral_list_content_structured_output(mistral_model):
+    mistral_model.structured = {"type": "json_schema", "schema": MistralCapitalResponse}
+    content = [
+        MAGISTRAL_CONTENT[0],
+        {"type": "text", "text": '{"capital":'},
+        {"type": "text", "text": '"Paris"}'},
+    ]
+    mistral_model.client.post = Mock(return_value=_magistral_response(content))
+    response = mistral_model.chat_complete([{"role": "user", "content": "Capital?"}])
+    assert response.content == '{"capital":"Paris"}'
+    assert response.structured == MistralCapitalResponse(capital="Paris")
+
+
+def test_magistral_list_content_without_text_chunks_is_empty(mistral_model):
+    mistral_model.client.post = Mock(return_value=_magistral_response([MAGISTRAL_CONTENT[0]]))
+    response = mistral_model.chat_complete([{"role": "user", "content": "Capital?"}])
+    assert response.choices[0].message.content == ""
+
+
+def test_magistral_list_content_streaming(mistral_model):
+    stream_response = Mock()
+    stream_response.status_code = 200
+    stream_response.iter_text.return_value = iter([_magistral_sse_lines()])
+    mistral_model.client.post = Mock(return_value=stream_response)
+
+    chunks = list(mistral_model.chat_complete([{"role": "user", "content": "Capital?"}], stream=True))
+    deltas = [c.choices[0].delta.content for c in chunks]
+    assert deltas == ["", "Par", "is"]
+    assert "".join(deltas) == "Paris"
+
+
+@pytest.mark.asyncio
+async def test_magistral_list_content_streaming_async(mistral_model):
+    async def aiter_text():
+        yield _magistral_sse_lines()
+
+    stream_response = Mock()
+    stream_response.status_code = 200
+    stream_response.aiter_text = aiter_text
+    mistral_model.async_client.post = AsyncMock(return_value=stream_response)
+
+    stream = await mistral_model.achat_complete([{"role": "user", "content": "Capital?"}], stream=True)
+    deltas = [c.choices[0].delta.content async for c in stream]
+    assert deltas == ["", "Par", "is"]
+    assert "".join(deltas) == "Paris"

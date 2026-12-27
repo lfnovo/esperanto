@@ -138,7 +138,7 @@ def test_embed(azure_openai_model):
 @pytest.mark.asyncio
 async def test_aembed(azure_openai_model):
     """Test async embedding creation."""
-    texts = ["Hello"]
+    texts = ["Hello", "World"]
     embeddings = await azure_openai_model.aembed(texts)
 
     assert len(embeddings) == 2
@@ -171,6 +171,9 @@ def test_text_cleaning(azure_openai_model):
     "Spaces before . commas , and dots . ",  # Spaces before punctuation
     " Leading and trailing spaces ",   # Leading/trailing spaces
 ]
+    azure_openai_model.client.post.return_value.json.return_value = {
+        "data": [{"embedding": [float(i)]} for i in range(len(texts))]
+    }
     azure_openai_model.embed(texts)
 
     # Check that the input was cleaned

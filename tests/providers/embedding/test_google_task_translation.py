@@ -261,18 +261,14 @@ class TestBackwardsCompatibility:
 class TestErrorCases:
     """Test error handling and edge cases."""
 
-    def test_invalid_task_type_graceful_handling(self):
-        """Test that invalid task types are handled gracefully."""
-        # This should not raise an error (base class handles conversion)
-        model = GoogleEmbeddingModel(
-            api_key="test-key",
-            model_name="text-embedding-004",
-            config={"task_type": "invalid_task_type"}
-        )
-        
-        # Invalid task type should result in None
-        assert model.task_type is None
-        assert model._get_task_type_param() is None
+    def test_invalid_task_type_raises(self):
+        """Test that invalid task types raise an error."""
+        with pytest.raises(ValueError, match="Invalid task_type 'invalid_task_type'"):
+            GoogleEmbeddingModel(
+                api_key="test-key",
+                model_name="text-embedding-004",
+                config={"task_type": "invalid_task_type"}
+            )
 
     @patch('httpx.Client.post')
     def test_multiple_texts_with_task_types(self, mock_post):

@@ -6,6 +6,7 @@ from typing import ClassVar, Dict, List, Optional
 
 from esperanto.common_types import Model
 from esperanto.providers.embedding.openai import OpenAIEmbeddingModel
+from esperanto.utils.embedding import decode_embedding_batch
 
 
 @dataclass
@@ -76,7 +77,7 @@ class OpenRouterEmbeddingModel(OpenAIEmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             # Prepare request payload
             payload = {
                 "input": batch,
@@ -92,10 +93,8 @@ class OpenRouterEmbeddingModel(OpenAIEmbeddingModel):
             self._handle_error(response)
 
             # Parse response
-            response_data = response.json()
             results.extend(
-                [float(value) for value in data["embedding"]]
-                for data in response_data["data"]
+                decode_embedding_batch(response.json(), len(batch), offset=len(results))
             )
         return results
 
@@ -113,7 +112,7 @@ class OpenRouterEmbeddingModel(OpenAIEmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             # Prepare request payload
             payload = {
                 "input": batch,
@@ -129,10 +128,8 @@ class OpenRouterEmbeddingModel(OpenAIEmbeddingModel):
             self._handle_error(response)
 
             # Parse response
-            response_data = response.json()
             results.extend(
-                [float(value) for value in data["embedding"]]
-                for data in response_data["data"]
+                decode_embedding_batch(response.json(), len(batch), offset=len(results))
             )
         return results
 

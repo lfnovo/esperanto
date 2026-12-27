@@ -15,8 +15,8 @@ class GoogleEmbeddingModel(EmbeddingModel):
     # Gemini's :batchEmbedContents endpoint accepts up to 250 requests per call.
     MAX_BATCH_SIZE: ClassVar[int] = 250
 
-    # Google supports native task types
-    SUPPORTED_FEATURES = ["task_type"]
+    # Google supports native task types and output dimensions
+    SUPPORTED_FEATURES = ["task_type", "output_dimensions"]
 
     # Task type mapping from universal enum to Gemini API values
     GEMINI_TASK_MAPPING = {
@@ -70,19 +70,6 @@ class GoogleEmbeddingModel(EmbeddingModel):
                 error_message = f"HTTP {response.status_code}: {response.text}"
             raise RuntimeError(f"Google API error: {error_message}")
 
-    def _get_api_kwargs(self) -> Dict[str, Any]:
-        """Get kwargs for API calls, filtering out provider-specific args."""
-        # Start with a copy of the config
-        kwargs = self._config.copy()
-        # Remove provider-specific kwargs that Google doesn't expect
-        kwargs.pop("model_name", None)
-        kwargs.pop("api_key", None)
-        
-        # Serialize enums to string values for JSON serialization
-        kwargs = self._serialize_config_for_api(kwargs)
-        
-        return kwargs
-
     def _get_model_path(self) -> str:
         """Get the full model path."""
         model_name = self.get_model_name()
@@ -116,7 +103,7 @@ class GoogleEmbeddingModel(EmbeddingModel):
         # Get native task type parameter if available
         gemini_task_type = self._get_task_type_param()
 
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             requests_payload = [
                 self._build_content_request(text, model_name, gemini_task_type)
                 for text in batch
@@ -153,7 +140,7 @@ class GoogleEmbeddingModel(EmbeddingModel):
         # Get native task type parameter if available
         gemini_task_type = self._get_task_type_param()
 
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             requests_payload = [
                 self._build_content_request(text, model_name, gemini_task_type)
                 for text in batch
@@ -196,6 +183,8 @@ class GoogleEmbeddingModel(EmbeddingModel):
         }
         if gemini_task_type:
             request["task_type"] = gemini_task_type
+        if self.output_dimensions is not None:
+            request["output_dimensionality"] = self.output_dimensions
         return request
 
     def _get_default_model(self) -> str:

@@ -44,6 +44,16 @@ model = AIFactory.create_language(
 
 ## Provider Configuration
 
+Use `config=` for provider options. Public instance fields such as `temperature`
+can be set this way. Keys matching methods, properties or private attributes
+do not replace those members. The language, embedding and reranker bases
+ignore `_config=` and warn about its removal in 3.0.
+
+Embedding requests keep client options such as `timeout`, `verify_ssl`,
+`ssl_ca_bundle` and `embed_batch_size` out of the JSON body. Azure also keeps
+`azure_endpoint` and `api_version` in the URL configuration. Other options may
+be forwarded to the provider, so only include supported request parameters.
+
 ### Cloud API Providers
 
 #### OpenAI
@@ -72,7 +82,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 ```python
 model = AIFactory.create_language("anthropic", "claude-sonnet-5", config={
     "api_key": "sk-ant-...",  # Or from env var
-    "temperature": 0.7,
+    "temperature": 0.7,  # Not sent to Claude 5+ (dropped with a warning)
     "max_tokens": 1000,
     "timeout": 60.0
 })
@@ -211,6 +221,13 @@ MINIMAX_BASE_URL=https://api.minimax.cn/v1
 
 → **[Full MiniMax Setup Guide](./providers/minimax.md)**
 
+#### Novita
+```bash
+NOVITA_API_KEY=...
+```
+
+→ **[Full Novita Setup Guide](./providers/novita.md)**
+
 #### Z.ai
 ```bash
 ZAI_API_KEY=...
@@ -224,6 +241,13 @@ OPENROUTER_API_KEY=...
 ```
 
 → **[Full OpenRouter Setup Guide](./providers/openrouter.md)**
+
+#### PayPerQ (PPQ)
+```bash
+PPQ_API_KEY=...
+```
+
+→ **[Full PayPerQ Setup Guide](./providers/ppq.md)**
 
 #### Jina
 ```bash
@@ -239,12 +263,26 @@ VOYAGE_API_KEY=...
 
 → **[Full Voyage Setup Guide](./providers/voyage.md)**
 
+#### Cohere
+```bash
+COHERE_API_KEY=...
+```
+
+→ **[Full Cohere Setup Guide](./providers/cohere.md)**
+
 #### ElevenLabs
 ```bash
 ELEVENLABS_API_KEY=...
 ```
 
 → **[Full ElevenLabs Setup Guide](./providers/elevenlabs.md)**
+
+#### Deepgram
+```bash
+DEEPGRAM_API_KEY=...
+```
+
+→ **[Full Deepgram Setup Guide](./providers/deepgram.md)**
 
 ### Enterprise Providers
 
@@ -326,6 +364,16 @@ No API key needed. Models downloaded from HuggingFace.
 
 → **[Full Transformers Setup Guide](./providers/transformers.md)**
 
+#### oMLX
+
+```bash
+OMLX_API_BASE=http://localhost:11435/v1
+```
+
+No API key needed. Requires a running oMLX server.
+
+→ **[Full oMLX Setup Guide](./providers/omlx.md)**
+
 #### OpenAI-Compatible
 
 **Generic configuration (works for all modalities):**
@@ -367,7 +415,7 @@ Control request timeouts globally or per-provider-type.
 
 ### Default Timeouts
 
-- **LLM, Embedding, Reranking:** 60 seconds
+- **LLM, Embedding, Reranking:** 60 seconds (`openai-compatible` embedding: 120)
 - **Speech-to-Text, Text-to-Speech:** 300 seconds (5 minutes)
 
 ### Global Timeout Configuration
@@ -394,9 +442,9 @@ model = AIFactory.create_language(
     config={"timeout": 120.0}  # 2 minutes
 )
 
-# For STT/TTS, also via direct parameter
-transcriber = AIFactory.create_speech_to_text(
-    "openai",
+# For TTS, also via direct parameter
+speaker = AIFactory.create_text_to_speech(
+    "elevenlabs",
     timeout=600.0  # 10 minutes
 )
 ```
@@ -629,9 +677,10 @@ embedder = AIFactory.create_embedding(
         "embed_batch_size": 32, # Texts per request (clamped to the provider max)
 
         # Advanced (provider-specific)
-        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Jina, Google
-        "late_chunking": True,  # Jina only
-        "output_dimensions": 512,  # Jina, OpenAI (some models)
+        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY,  # Jina, Google, Vertex, Voyage, Cohere, Transformers
+        "late_chunking": True,  # Jina, Transformers (others warn)
+        "truncate_at_max_length": True,  # Jina, Transformers (others warn)
+        "output_dimensions": 512,  # All providers (the model must support it)
 
         # Authentication
         "api_key": "...",
@@ -646,6 +695,7 @@ reranker = AIFactory.create_reranker(
     provider="jina",
     model_name="jina-reranker-v2-base-multilingual",
     config={
+        "normalize_scores": False,
         "timeout": 60.0,
         "api_key": "...",
     }
@@ -660,9 +710,6 @@ transcriber = AIFactory.create_speech_to_text(
     model_name="whisper-1",
     config={
         "timeout": 300.0,       # Longer for audio processing
-        "language": "en",       # ISO-639-1 code
-        "response_format": "json",  # "json", "text", "srt", "vtt", "verbose_json"
-        "temperature": 0.0,     # Sampling (0.0 = deterministic)
         "api_key": "...",
     }
 )
@@ -676,11 +723,13 @@ speaker = AIFactory.create_text_to_speech(
     model_name="tts-1",
     config={
         "timeout": 300.0,       # Longer for audio generation
-        "voice": "nova",        # Default voice
-        "speed": 1.0,           # 0.25-4.0, speech rate
-        "response_format": "mp3",  # "mp3", "opus", "aac", "flac", "wav", "pcm"
         "api_key": "...",
     }
+)
+
+# Speed and audio format are arguments of the call
+audio = speaker.generate_speech(
+    "Hello", voice="alloy", speed=1.0, response_format="mp3"
 )
 ```
 
@@ -824,7 +873,7 @@ def llm():
 
 Esperanto validates configuration parameters:
 
-- **Timeout:** Must be 1-3600 seconds
+- **Timeout:** Must be greater than 0 and at most 3600 seconds
 - **Temperature:** Must be 0.0-2.0 (LLM)
 - **API Keys:** Must be provided (via env var or config)
 - **Model Names:** Validated against available models (where possible)

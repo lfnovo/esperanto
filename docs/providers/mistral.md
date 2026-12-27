@@ -11,8 +11,8 @@ Mistral AI provides high-performance language models and embeddings with a focus
 | Language Models (LLM) | ✅ | Mistral Large, Small, Codestral, etc. |
 | Embeddings | ✅ | mistral-embed |
 | Reranking | ❌ | Not available |
-| Speech-to-Text | ❌ | Not available |
-| Text-to-Speech | ❌ | Not available |
+| Speech-to-Text | ✅ | Voxtral, see [Mistral Speech-to-Text](./mistral_stt.md) |
+| Text-to-Speech | ✅ | Voxtral, see [Mistral Text-to-Speech](./mistral_tts.md) |
 
 **Official Documentation:** https://docs.mistral.ai
 
@@ -239,6 +239,8 @@ print(response.choices[0].message.content)
 **Available Models:**
 - **mistral-embed** - High-quality embeddings (1024 dimensions)
 
+For models with a configurable vector size, set `output_dimensions` in `config`. It is sent as `output_dimension`.
+
 **Configuration:**
 
 ```python
@@ -266,9 +268,9 @@ texts = ["Hello, world!", "Mistral embeddings are great"]
 response = embedder.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
-    print(f"First 5 values: {embedding_obj.embedding[:5]}")
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
+    print(f"First 5 values: {vector[:5]}")
 ```
 
 **Example - Batch Processing:**
@@ -277,8 +279,7 @@ for i, embedding_obj in enumerate(response.data):
 # Process many documents
 documents = [f"Document {i} content here" for i in range(100)]
 
-response = embedder.embed(documents)
-embeddings = [item.embedding for item in response.data]
+embeddings = embedder.embed(documents)
 
 print(f"Generated {len(embeddings)} embeddings")
 ```
@@ -292,7 +293,7 @@ async def embed_documents():
     texts = ["Document 1", "Document 2", "Document 3"]
     response = await embedder.aembed(texts)
 
-    return [item.embedding for item in response.data]
+    return response
 
 # Run async
 # embeddings = await embed_documents()

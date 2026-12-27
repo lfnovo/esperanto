@@ -23,7 +23,7 @@ The OpenAI-Compatible provider enables you to use any service that implements th
 **Local Deployments:**
 - [LM Studio](https://lmstudio.ai/) - User-friendly local model server with GUI
 - [Ollama](https://ollama.ai/) - Simple local model deployment (via OpenAI-compatible mode)
-- [vLLM](https://docs.vllm.ai/) - High-performance inference server
+- [vLLM](https://docs.vllm.ai/) - High-performance inference server (see the [vLLM guide](./vllm.md))
 - [LocalAI](https://localai.io/) - Self-hosted OpenAI alternative
 - [text-generation-webui](https://github.com/oobabooga/text-generation-webui) - Popular WebUI for local LLMs
 
@@ -95,8 +95,18 @@ model = AIFactory.create_language("my-company", "llama-3-70b")
 response = model.chat_complete(messages)
 ```
 
-Several OpenAI-compatible providers are already registered as built-in profiles: **DeepSeek**, **xAI**, **DashScope** (Qwen), **MiniMax**, **Novita**, and **Z.ai**. Use `AIFactory.create_language("novita", "moonshotai/kimi-k2.5")` with `NOVITA_API_KEY` for the built-in Novita profile, or `AIFactory.create_language("zai", "glm-5.2")` with `ZAI_API_KEY` for the built-in Z.ai profile.
-Several OpenAI-compatible providers are already registered as built-in profiles: **DeepSeek**, **xAI**, **DashScope** (Qwen), **MiniMax**, **Novita**, **PayPerQ (PPQ)**, and **oMLX**. Use `AIFactory.create_language("novita", "moonshotai/kimi-k2.5")` with `NOVITA_API_KEY` for the built-in Novita profile.
+These OpenAI-compatible providers are already registered as built-in profiles. Pass the name to the factory, for example `AIFactory.create_language("novita", "moonshotai/kimi-k2.5")` with `NOVITA_API_KEY`:
+
+- [DashScope (Qwen)](./dashscope.md): `dashscope`
+- [DeepSeek](./deepseek.md): `deepseek`
+- [Eden AI](./edenai.md): `edenai`
+- [MiniMax](./minimax.md): `minimax`
+- [Novita](./novita.md): `novita`
+- [oMLX](./omlx.md): `omlx`
+- [PayPerQ (PPQ)](./ppq.md): `ppq`
+- [SiliconFlow](./siliconflow.md): `siliconflow`
+- [xAI](./xai.md): `xai`
+- [Z.ai](./zai.md): `zai`
 
 ### Multi-Modality Profiles
 
@@ -119,7 +129,7 @@ AIFactory.register_openai_compatible_profile(
 )
 
 llm = AIFactory.create_language("my-gateway", "llama-3-70b")
-emb = AIFactory.create_embedding("my-gateway")   # uses the embedding default
+emb = AIFactory.create_embedding("my-gateway", "bge-large-en")
 ```
 
 Notes:
@@ -127,6 +137,10 @@ Notes:
 - **Opt-in.** Requesting a modality a profile doesn't declare raises
   `ProviderCapabilityError` (e.g. `create_embedding("deepseek", ...)` — DeepSeek
   is language-only). This keeps the provider matrix honest.
+- **Embedding batch ceiling.** Set `max_embed_batch_size` to a positive
+  integer in `OpenAICompatibleProfile(...)` if the endpoint accepts fewer
+  than 2048 texts per request. The model's `embed_batch_size` option can
+  lower the profile's ceiling but cannot raise it.
 - **Hybrid providers.** If a first-class class already exists for a name+modality
   (e.g. xAI has a first-class TTS class), a language-only profile of the same
   name leaves that class untouched — `create_text_to_speech("xai", ...)` still
@@ -139,7 +153,7 @@ Notes:
   `default_models={"language": "..."}`; it still works as a language alias and
   emits a `DeprecationWarning`.
 - **No-auth / local endpoints.** For a local server that needs no API key (e.g.
-  [oMLX](https://github.com/madroidmaq/omlx)), set `requires_api_key=False`; a
+  [oMLX](./omlx.md)), set `requires_api_key=False`; a
   missing key then falls back to `"not-required"` instead of raising. The
   built-in **oMLX** profile (`omlx`, `capabilities={"language", "embedding"}`,
   base URL `http://localhost:11435/v1`, override via `OMLX_API_BASE`) uses this.
@@ -187,8 +201,8 @@ speaker = AIFactory.create_text_to_speech(
 ```python
 from esperanto.providers.llm.openai_compatible import OpenAICompatibleLanguageModel
 from esperanto.providers.embedding.openai_compatible import OpenAICompatibleEmbeddingModel
-from esperanto.providers.speech_to_text.openai_compatible import OpenAICompatibleSpeechToText
-from esperanto.providers.text_to_speech.openai_compatible import OpenAICompatibleTextToSpeech
+from esperanto.providers.stt.openai_compatible import OpenAICompatibleSpeechToTextModel
+from esperanto.providers.tts.openai_compatible import OpenAICompatibleTextToSpeechModel
 
 # Language model
 llm = OpenAICompatibleLanguageModel(
@@ -204,13 +218,13 @@ embedder = OpenAICompatibleEmbeddingModel(
 )
 
 # Speech-to-text
-stt = OpenAICompatibleSpeechToText(
+stt = OpenAICompatibleSpeechToTextModel(
     base_url="http://localhost:8000",
     model_name="faster-whisper-large-v3"
 )
 
 # Text-to-speech
-tts = OpenAICompatibleTextToSpeech(
+tts = OpenAICompatibleTextToSpeechModel(
     base_url="http://localhost:8000",
     model_name="piper-tts"
 )
@@ -243,6 +257,11 @@ model = AIFactory.create_language(
     }
 )
 ```
+
+Model names that start with `o1`, `o3`, `o4` or `gpt-5`, and the GPT-6 family, are
+handled as reasoning models: a `temperature` or `top_p` other than Esperanto's
+default is dropped with a `UserWarning` that names it (see the
+[OpenAI guide](openai.md)).
 
 **Example - LM Studio:**
 
@@ -338,7 +357,6 @@ response = model.chat_complete(messages)
 
 ```python
 from esperanto.factory import AIFactory
-from esperanto.common_types.task_type import EmbeddingTaskType
 
 embedder = AIFactory.create_embedding(
     "openai-compatible",
@@ -347,7 +365,7 @@ embedder = AIFactory.create_embedding(
         "base_url": "http://localhost:1234/v1",
         "api_key": "not-required",              # Often not needed
         "timeout": 120,                          # Default: 120 seconds
-        "task_type": EmbeddingTaskType.RETRIEVAL_DOCUMENT  # Task optimization via prefixes
+        "output_dimensions": 512                 # Optional, sent as `dimensions` if set
     }
 )
 ```
@@ -369,8 +387,8 @@ texts = ["Hello, world!", "Local embeddings are great"]
 response = embedder.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
 ```
 
 **Example - Large Batch Processing:**
@@ -391,31 +409,9 @@ large_batch = [f"Document {i}" for i in range(1000)]
 response = embedder.embed(large_batch)
 ```
 
-**Example - Task-Optimized:**
+Set `output_dimensions` only if your endpoint and model accept `dimensions`.
 
-```python
-from esperanto.common_types.task_type import EmbeddingTaskType
-
-# Query embeddings
-query_model = AIFactory.create_embedding(
-    "openai-compatible",
-    "nomic-embed-text",
-    config={
-        "base_url": "http://localhost:1234/v1",
-        "task_type": EmbeddingTaskType.RETRIEVAL_QUERY
-    }
-)
-
-# Document embeddings
-doc_model = AIFactory.create_embedding(
-    "openai-compatible",
-    "nomic-embed-text",
-    config={
-        "base_url": "http://localhost:1234/v1",
-        "task_type": EmbeddingTaskType.RETRIEVAL_DOCUMENT
-    }
-)
-```
+`task_type` has no effect with this provider, but an unknown value still raises `ValueError`. See [Task-Aware Embeddings](../advanced/task-aware-embeddings.md) for providers that support it.
 
 ### Speech-to-Text
 
@@ -647,6 +643,8 @@ Passing `extra_body=None` or `extra_body={}` at call time leaves the instance-le
 - `tools`, `tool_choice`, `parallel_tool_calls` — controlled by the `tools=` / `tool_choice=` / `parallel_tool_calls=` arguments; the tool-call validator (`validate_tool_calls=True`) checks responses against the resolved tool set, so overriding via `extra_body` would validate against the wrong schema.
 
 If you pass any of these inside `extra_body`, they are dropped with a debug log. Use the dedicated arguments instead.
+
+**LangChain** — `to_langchain()` forwards the instance-level `extra_body` to `ChatOpenAI(extra_body=...)`, with the same reserved keys stripped. Per-call extras only apply to `chat_complete` / `achat_complete`.
 
 ### Multi-Endpoint Configuration
 

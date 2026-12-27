@@ -16,6 +16,9 @@ class OllamaEmbeddingModel(EmbeddingModel):
     # request by default (users may still lower it via embed_batch_size).
     MAX_BATCH_SIZE: ClassVar[int] = 0
 
+    SUPPORTED_FEATURES = ["output_dimensions"]
+    OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "dimensions"
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
@@ -78,7 +81,7 @@ class OllamaEmbeddingModel(EmbeddingModel):
         cleaned_texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(cleaned_texts):
+        for batch in self._iter_embed_batches(cleaned_texts, kwargs):
             # Prepare request payload - use batch processing with input array
             payload = {
                 "model": self.get_model_name(),
@@ -131,7 +134,7 @@ class OllamaEmbeddingModel(EmbeddingModel):
         cleaned_texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(cleaned_texts):
+        for batch in self._iter_embed_batches(cleaned_texts, kwargs):
             # Prepare request payload - use batch processing with input array
             payload = {
                 "model": self.get_model_name(),

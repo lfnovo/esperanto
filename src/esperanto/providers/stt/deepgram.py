@@ -6,15 +6,16 @@ from typing import Any, BinaryIO, Dict, List, Optional, Union
 
 import httpx
 
-from esperanto.common_types import TranscriptionResponse, TranscriptionSegment
+from esperanto.common_types import TranscriptionResponse
 from esperanto.providers.stt.base import (
     Model,
     SpeechToTextModel,
+    _build_segments,
     _guess_audio_content_type,
 )
 
 # Deepgram-specific per-utterance fields routed through TranscriptionSegment.metadata.
-# See ARCHITECTURE.md ("Per-item Metadata Escape Hatch").
+# See decision D-010 (per-item metadata).
 _DEEPGRAM_UTTERANCE_METADATA_KEYS = (
     "channel",
     "confidence",
@@ -95,23 +96,12 @@ class DeepgramSpeechToTextModel(SpeechToTextModel):
         duration_raw = metadata.get("duration")
         duration = float(duration_raw) if duration_raw is not None else None
 
-        raw_utterances = results.get("utterances")
-        segments: Optional[List[TranscriptionSegment]] = None
-        if raw_utterances:
-            segments = [
-                TranscriptionSegment(
-                    text=u.get("transcript", ""),
-                    start=float(u.get("start", 0.0)),
-                    end=float(u.get("end", 0.0)),
-                    metadata={
-                        key: u[key]
-                        for key in _DEEPGRAM_UTTERANCE_METADATA_KEYS
-                        if key in u
-                    }
-                    or None,
-                )
-                for u in raw_utterances
-            ]
+        segments = _build_segments(
+            results.get("utterances"),
+            provider=self.provider,
+            metadata_keys=_DEEPGRAM_UTTERANCE_METADATA_KEYS,
+            text_key="transcript",
+        )
 
         return TranscriptionResponse(
             text=text,

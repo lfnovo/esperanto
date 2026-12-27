@@ -18,6 +18,7 @@ from esperanto.common_types import (
 
 class TestLanguageModel(LanguageModel):
     """Test implementation of LanguageModel."""
+    __test__ = False
 
     def _get_models(self):
         """Get available models (internal method)."""

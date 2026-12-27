@@ -6,8 +6,10 @@ the profile-vs-class precedence (including the live xAI hybrid), the typed
 capability error, and the "no default beats a wrong default" rule.
 """
 
+import json
 import warnings
 
+import httpx
 import pytest
 
 from esperanto.common_types import EsperantoError, ProviderCapabilityError
@@ -395,3 +397,68 @@ class TestCollisionWarning:
                 )
             )
         assert not [x for x in w if "shadows" in str(x.message)]
+
+
+class TestProfileEmbeddingBatchCeiling:
+    @pytest.mark.parametrize("ceiling", [0, -1, "32", 3.5, True])
+    def test_rejects_invalid_ceiling(self, ceiling):
+        with pytest.raises(ValueError, match="max_embed_batch_size"):
+            OpenAICompatibleProfile(
+                name="multi",
+                base_url="https://embedding.example/v1",
+                api_key_env="MULTI_KEY",
+                max_embed_batch_size=ceiling,
+            )
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("asynchronous", [False, True])
+    @pytest.mark.parametrize(
+        "ceiling, override, sizes",
+        [
+            (32, None, [32, 1]),
+            (32, 16, [16, 16, 1]),
+            (32, 64, [32, 1]),
+            (None, None, [2048, 1]),
+        ],
+    )
+    async def test_sends_ordered_batches(
+        self, _env, asynchronous, ceiling, override, sizes
+    ):
+        kwargs = {"max_embed_batch_size": ceiling} if ceiling is not None else {}
+        _register(
+            name="multi",
+            base_url="https://embedding.example/v1",
+            api_key_env="MULTI_KEY",
+            capabilities={"embedding"},
+            default_models={"embedding": "e"},
+            **kwargs,
+        )
+        config = {"embed_batch_size": override} if override is not None else {}
+        model = AIFactory.create_embedding("multi", None, config=config)
+        texts = [str(i) for i in range(sum(sizes))]
+        batches = []
+
+        def handle(request: httpx.Request) -> httpx.Response:
+            payload = json.loads(request.content)
+            assert "embed_batch_size" not in payload
+            assert "max_embed_batch_size" not in payload
+            batch = payload["input"]
+            batches.append(batch)
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {"index": i, "embedding": [float(text)]}
+                        for i, text in enumerate(batch)
+                    ]
+                },
+            )
+
+        transport = httpx.MockTransport(handle)
+        with httpx.Client(transport=transport) as client:
+            async with httpx.AsyncClient(transport=transport) as async_client:
+                model.client, model.async_client = client, async_client
+                result = await model.aembed(texts) if asynchronous else model.embed(texts)
+        assert [len(batch) for batch in batches] == sizes
+        assert [text for batch in batches for text in batch] == texts
+        assert result == [[float(text)] for text in texts]

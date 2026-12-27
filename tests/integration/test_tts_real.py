@@ -26,8 +26,8 @@ TEST_TEXT = "Hello, Esperanto."
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENAI_API_KEY"),
     reason="OPENAI_API_KEY not configured",
 )
 class TestOpenAITTS:
@@ -52,14 +52,85 @@ class TestOpenAITTS:
         assert response.content_type.startswith("audio/")
 
 
+@pytest.mark.release
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENAI_API_KEY"),
+    reason="OPENAI_API_KEY not configured",
+)
+class TestOpenAIRealtimeTTS:
+    """Real tests for a Realtime model under the `openai` provider (#365).
+
+    The main risk raised in #351 is the conversational model answering the
+    text instead of reading it, so one test reads a question aloud and
+    transcribes the audio back.
+    """
+
+    MODEL = "gpt-realtime-2.1-mini"
+    QUESTION = "What is the capital of France?"
+
+    def _model(self):
+        return AIFactory.create_text_to_speech("openai", self.MODEL)
+
+    @staticmethod
+    def _assert_mp3(response):
+        assert response.content_type == "audio/mp3"
+        data = response.audio_data
+        assert data[:3] == b"ID3" or (data[0] == 0xFF and data[1] & 0xE0 == 0xE0)
+
+    @staticmethod
+    def _assert_wav(response):
+        assert response.content_type == "audio/wav"
+        assert response.audio_data[:4] == b"RIFF"
+        assert response.duration and response.duration > 0.3
+
+    def test_sync_mp3(self):
+        pytest.importorskip("lameenc", reason='needs the "mp3" extra')
+        self._assert_mp3(self._model().generate_speech(TEST_TEXT, voice="alloy"))
+
+    def test_sync_wav(self):
+        response = self._model().generate_speech(
+            TEST_TEXT, voice="alloy", response_format="wav"
+        )
+        self._assert_wav(response)
+
+    def test_async_mp3(self):
+        pytest.importorskip("lameenc", reason='needs the "mp3" extra')
+        model = self._model()
+
+        async def _run() -> object:
+            return await model.agenerate_speech(TEST_TEXT, voice="alloy")
+
+        self._assert_mp3(asyncio.run(_run()))
+
+    def test_async_wav(self):
+        model = self._model()
+
+        async def _run() -> object:
+            return await model.agenerate_speech(
+                TEST_TEXT, voice="alloy", response_format="wav"
+            )
+
+        self._assert_wav(asyncio.run(_run()))
+
+    def test_reads_a_question_instead_of_answering_it(self, tmp_path):
+        target = tmp_path / "question.wav"
+        self._model().generate_speech(
+            self.QUESTION, voice="alloy", response_format="wav", output_file=target
+        )
+        stt = AIFactory.create_speech_to_text("openai", "whisper-1")
+        heard = stt.transcribe(str(target)).text.lower()
+        assert "capital of france" in heard, heard
+        assert "paris" not in heard, heard
+
+
 # =============================================================================
 # ElevenLabs Tests
 # =============================================================================
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("ELEVENLABS_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("ELEVENLABS_API_KEY"),
     reason="ELEVENLABS_API_KEY not configured",
 )
 class TestElevenLabsTTS:
@@ -92,8 +163,8 @@ class TestElevenLabsTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")),
     reason="GOOGLE_API_KEY or GEMINI_API_KEY not configured",
 )
 class TestGoogleTTS:
@@ -130,8 +201,8 @@ class TestGoogleTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (
+@pytest.mark.release_skipif(
+    lambda: not (
         os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
         and (os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT"))
     ),
@@ -165,8 +236,8 @@ class TestVertexTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (
+@pytest.mark.release_skipif(
+    lambda: not (
         (os.getenv("AZURE_OPENAI_API_KEY_TTS") or os.getenv("AZURE_OPENAI_API_KEY"))
         and (os.getenv("AZURE_OPENAI_ENDPOINT_TTS") or os.getenv("AZURE_OPENAI_ENDPOINT"))
         and (os.getenv("AZURE_OPENAI_API_VERSION_TTS") or os.getenv("AZURE_OPENAI_API_VERSION"))
@@ -216,8 +287,8 @@ class TestAzureTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("XAI_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("XAI_API_KEY"),
     reason="XAI_API_KEY not configured",
 )
 class TestXAITTS:
@@ -248,8 +319,8 @@ class TestXAITTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("MINIMAX_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("MINIMAX_API_KEY"),
     reason="MINIMAX_API_KEY not configured",
 )
 class TestMiniMaxTTS:
@@ -288,8 +359,8 @@ class TestMiniMaxTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("MISTRAL_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("MISTRAL_API_KEY"),
     reason="MISTRAL_API_KEY not configured",
 )
 class TestMistralTTS:
@@ -322,8 +393,8 @@ class TestMistralTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("DEEPGRAM_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("DEEPGRAM_API_KEY"),
     reason="DEEPGRAM_API_KEY not configured",
 )
 class TestDeepgramTTS:
@@ -354,8 +425,8 @@ class TestDeepgramTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not os.getenv("OPENROUTER_API_KEY"),
+@pytest.mark.release_skipif(
+    lambda: not os.getenv("OPENROUTER_API_KEY"),
     reason="OPENROUTER_API_KEY not configured",
 )
 class TestOpenRouterTTS:
@@ -391,8 +462,8 @@ class TestOpenRouterTTS:
 
 
 @pytest.mark.release
-@pytest.mark.skipif(
-    not (os.getenv("OPENAI_COMPATIBLE_BASE_URL_TTS") or os.getenv("OPENAI_COMPATIBLE_BASE_URL")),
+@pytest.mark.release_skipif(
+    lambda: not (os.getenv("OPENAI_COMPATIBLE_BASE_URL_TTS") or os.getenv("OPENAI_COMPATIBLE_BASE_URL")),
     reason="OpenAI-compatible TTS requires OPENAI_COMPATIBLE_BASE_URL_TTS or OPENAI_COMPATIBLE_BASE_URL",
 )
 class TestOpenAICompatibleTTS:

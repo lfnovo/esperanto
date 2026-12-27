@@ -72,7 +72,7 @@ speaker = AIFactory.create_text_to_speech("google", "gemini-3.1-flash-tts-previe
 ```python
 from esperanto.providers.llm.google import GoogleLanguageModel
 from esperanto.providers.embedding.google import GoogleEmbeddingModel
-from esperanto.providers.text_to_speech.google import GoogleTextToSpeech
+from esperanto.providers.tts.google import GoogleTextToSpeechModel
 
 # Language model
 llm = GoogleLanguageModel(
@@ -87,7 +87,7 @@ embedder = GoogleEmbeddingModel(
 )
 
 # Text-to-speech
-tts = GoogleTextToSpeech(
+tts = GoogleTextToSpeechModel(
     api_key="your-api-key",
     model_name="gemini-3.1-flash-tts-preview"
 )
@@ -96,6 +96,16 @@ tts = GoogleTextToSpeech(
 ## Capabilities
 
 ### Language Models (LLM)
+
+Gemini accepts `system`, `user`, `assistant` and `tool` roles. Other roles
+raise `ValueError`. Multiple system instructions are joined in order with a
+blank line. Keep the assistant tool calls in history and pass their IDs as
+`tool_call_id` so Esperanto can match each result to the correct function.
+
+A safety stop returns `finish_reason="content_filter"`, including a final
+chunk without text. If Gemini blocks the prompt before generating a candidate,
+the call raises `RuntimeError` with the block reason. For streams, handle this
+error while iterating.
 
 **Available Models:**
 - **gemini-2.5-flash** - Latest, fast and capable model
@@ -267,8 +277,8 @@ texts = ["Hello, world!", "Another text"]
 response = model.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
 ```
 
 **Example - Task-Optimized Embeddings:**

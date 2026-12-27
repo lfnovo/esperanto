@@ -29,37 +29,35 @@ transcriber = AIFactory.create_speech_to_text(
     provider="groq",
     model_name="whisper-large-v3",
     config={
-        "timeout": 300.0,  # Longer timeout for large files
-        "language": "en",
-        "response_format": "json"
+        "timeout": 300.0  # Longer timeout for large files
     }
 )
 ```
 
 ### Core Methods
 
-#### `transcribe(audio_file, **kwargs)`
+#### `transcribe(audio_file, language=None, prompt=None)`
 
-Synchronous audio transcription from file path.
+Synchronous audio transcription from a file path or file object, returning a `TranscriptionResponse`.
 
 ```python
 # From file path
 transcript = transcriber.transcribe("/path/to/audio.mp3")
-print(transcript)
+print(transcript.text)
 
 # From file object
 with open("/path/to/audio.mp3", "rb") as f:
     transcript = transcriber.transcribe(f)
-print(transcript)
+print(transcript.text)
 ```
 
-#### `atranscribe(audio_file, **kwargs)`
+#### `atranscribe(audio_file, language=None, prompt=None)`
 
 Asynchronous transcription (identical interface to `transcribe`).
 
 ```python
 transcript = await transcriber.atranscribe("/path/to/audio.mp3")
-print(transcript)
+print(transcript.text)
 ```
 
 ## Parameters
@@ -69,15 +67,13 @@ print(transcript)
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `timeout` | float | 300.0 | Request timeout in seconds (STT operations take longer) |
-| `language` | str | None | Source language (ISO-639-1 code, e.g., "en", "es") |
-| `response_format` | str | "verbose_json" for Whisper models, otherwise "json" | Output format: "json", "text", "srt", "vtt", "verbose_json" (OpenAI, Azure, Groq and OpenAI-compatible only) |
-| `temperature` | float | 0.0 | Sampling temperature (0.0 = deterministic) |
 
 ### Method Parameters
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `audio_file` | str or file | Required | File path or file object to transcribe |
+| `language` | str | None | Source language (ISO-639-1 code, e.g., "en", "es") |
 | `prompt` | str | None | Optional context to guide transcription |
 
 ### Supported Audio Formats
@@ -92,36 +88,28 @@ Common supported formats (varies by provider):
 
 ## Response Structure
 
-### Text Format (Default)
-
-Most providers return plain text:
+All STT providers return standardized `TranscriptionResponse` objects:
 
 ```python
 transcriber = AIFactory.create_speech_to_text("openai", "whisper-1")
-transcript = transcriber.transcribe("audio.mp3")
-print(transcript)
-# Output: "This is the transcribed text from the audio file."
-```
+response = transcriber.transcribe("audio.mp3")
 
-### JSON Format
-
-Request structured output:
-
-```python
-transcriber = AIFactory.create_speech_to_text(
-    "openai", "whisper-1",
-    config={"response_format": "json"}
-)
-
-result = transcriber.transcribe("audio.mp3")
-# Returns: {"text": "Transcribed content..."}
+response.text        # Transcribed text
+response.language    # Detected or specified language
+response.duration    # Audio duration in seconds (None if not reported)
+response.segments    # Timestamped segments (None if not reported)
+response.usage       # Usage statistics (None if not reported)
+response.model       # Model name used
+response.provider    # Provider name
 ```
 
 ### Verbose JSON Format
 
-Whisper models on the OpenAI, Groq, Azure and OpenAI-compatible providers
-auto-opt-in to verbose JSON so that segments and duration are available on the
-returned `TranscriptionResponse`. You don't need to pass any config:
+Whisper models on the OpenAI, Groq, Azure, OpenRouter and OpenAI-compatible
+providers auto-opt-in to verbose JSON so that segments and duration are available on
+the returned `TranscriptionResponse`. You don't need to pass any config. On OpenRouter
+this depends on the upstream provider
+([details](../providers/openrouter.md#speech-to-text-stt)):
 
 ```python
 transcriber = AIFactory.create_speech_to_text("openai", "whisper-1")
@@ -157,34 +145,14 @@ On Azure and OpenAI-compatible servers, Esperanto recognizes a Whisper model by
 `my-finetune`), it gets `json`, so set `verbose_json` as above to get segments
 and duration.
 
-Mistral natively returns segments as well, and exposes per-audio billing on
+Mistral returns segments as well, except when you pass `language` to a model
+older than Voxtral Transcribe 3 ([details](../providers/mistral_stt.md#iterating-over-segments)),
+and exposes per-audio billing on
 `response.usage.input_seconds`. Providers that don't return segments
 (ElevenLabs, Google) leave `response.segments` as `None` — Esperanto never
-synthesizes segments from text alone.
-
-### Subtitle Formats
-
-Generate subtitle files directly:
-
-```python
-# SRT format (SubRip)
-transcriber = AIFactory.create_speech_to_text(
-    "openai", "whisper-1",
-    config={"response_format": "srt"}
-)
-
-srt_content = transcriber.transcribe("audio.mp3")
-# Returns SRT format string
-
-# VTT format (WebVTT)
-transcriber = AIFactory.create_speech_to_text(
-    "openai", "whisper-1",
-    config={"response_format": "vtt"}
-)
-
-vtt_content = transcriber.transcribe("audio.mp3")
-# Returns VTT format string
-```
+synthesizes segments from text alone. If a provider returns a segment without its
+start or end time, `response.segments` is `None` and Esperanto warns; the text is
+still returned.
 
 ## Provider Selection
 
@@ -210,35 +178,16 @@ transcriber = AIFactory.create_speech_to_text("openai", "whisper-1")
 
 # Transcribe audio file
 transcript = transcriber.transcribe("meeting_recording.mp3")
-print(transcript)
+print(transcript.text)
 ```
 
 ### With Language Specification
 
 ```python
-transcriber = AIFactory.create_speech_to_text(
-    "openai", "whisper-1",
-    config={"language": "es"}  # Spanish
-)
+transcriber = AIFactory.create_speech_to_text("openai", "whisper-1")
 
-transcript = transcriber.transcribe("spanish_audio.mp3")
-print(transcript)
-```
-
-### Generate Subtitles
-
-```python
-transcriber = AIFactory.create_speech_to_text(
-    "openai", "whisper-1",
-    config={"response_format": "srt"}
-)
-
-# Get SRT subtitle content
-srt_content = transcriber.transcribe("video_audio.mp3")
-
-# Save to file
-with open("subtitles.srt", "w") as f:
-    f.write(srt_content)
+transcript = transcriber.transcribe("spanish_audio.mp3", language="es")  # Spanish
+print(transcript.text)
 ```
 
 ### With Context Prompt
@@ -253,7 +202,7 @@ transcript = transcriber.transcribe(
     "tech_talk.mp3",
     prompt=prompt
 )
-print(transcript)
+print(transcript.text)
 ```
 
 ### Google (Gemini) Transcription
@@ -306,27 +255,24 @@ async def transcribe_all():
 transcripts = await transcribe_all()
 for i, transcript in enumerate(transcripts, 1):
     print(f"\n=== Episode {i} ===")
-    print(transcript[:200], "...")
+    print(transcript.text[:200], "...")
 ```
 
 ### Detailed Transcription with Timestamps
 
 ```python
-transcriber = AIFactory.create_speech_to_text(
-    "openai", "whisper-1",
-    config={"response_format": "verbose_json"}
-)
+transcriber = AIFactory.create_speech_to_text("openai", "whisper-1")
 
 result = transcriber.transcribe("interview.mp3")
 
-print(f"Language detected: {result['language']}")
-print(f"Duration: {result['duration']:.2f} seconds")
+print(f"Language detected: {result.language}")
+print(f"Duration: {result.duration:.2f} seconds")
 print("\nSegments:")
 
-for segment in result['segments']:
-    start = segment['start']
-    end = segment['end']
-    text = segment['text']
+for segment in result.segments:
+    start = segment.start
+    end = segment.end
+    text = segment.text
     print(f"[{start:.2f}s - {end:.2f}s] {text}")
 ```
 
@@ -339,7 +285,7 @@ transcriber = AIFactory.create_speech_to_text("openai", "whisper-1")
 
 try:
     transcript = transcriber.transcribe("audio.mp3")
-    print(transcript)
+    print(transcript.text)
 except FileNotFoundError:
     print("Audio file not found")
 except Exception as e:

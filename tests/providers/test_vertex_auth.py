@@ -96,6 +96,15 @@ def test_token_falls_back_to_gcloud_without_credentials():
     mock_run.assert_called_once()
 
 
+def test_gcloud_disabled_by_default():
+    d = _Dummy()
+    d._credentials = None
+    d._access_token = None
+    d._token_expiry = 0
+    with pytest.raises(RuntimeError, match="gcloud is disabled in tests"):
+        d._get_access_token()
+
+
 def test_gcloud_missing_raises_clear_error():
     """gcloud not installed (container) → clear error naming the key options."""
     d = _Dummy()

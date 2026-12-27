@@ -26,19 +26,11 @@ Install Esperanto with transformers extras:
 pip install "esperanto[transformers]"
 ```
 
-This installs:
-- `transformers>=4.40.0` - Core Hugging Face library
-- `torch>=2.2.2` - PyTorch framework
-- `sentence-transformers>=2.2.0` - Enhanced embedding features
-- `scikit-learn>=1.3.0` - PCA dimension reduction
-- `numpy>=1.21.0` - Numerical operations
+The Transformers extra includes `mxbai-rerank` for Mixedbread v2 alongside
+PyTorch, Transformers, Sentence Transformers, scikit-learn and NumPy.
+See [pyproject.toml](../../pyproject.toml) for supported versions.
 
 ### Optional Dependencies
-
-**For Mixedbread v2 Reranking:**
-```bash
-pip install mxbai-rerank
-```
 
 **For GPU Support:**
 ```bash
@@ -61,7 +53,7 @@ pip install torch --index-url https://download.pytorch.org/whl/cu118
 # HF_TOKEN="your-huggingface-token"
 
 # Optional: Custom model cache directory
-# TRANSFORMERS_CACHE="/path/to/model/cache"
+# HF_HUB_CACHE="/path/to/model/cache"
 
 # Optional: Disable tokenizer parallelism warnings in notebooks
 # TOKENIZERS_PARALLELISM="false"
@@ -159,9 +151,9 @@ texts = ["Hello, world!", "Another text"]
 response = model.embed(texts)
 
 # Access embeddings
-for i, embedding_obj in enumerate(response.data):
-    print(f"Text {i}: {len(embedding_obj.embedding)} dimensions")
-    print(f"Vector: {embedding_obj.embedding[:5]}...")  # First 5 values
+for i, vector in enumerate(response):
+    print(f"Text {i}: {len(vector)} dimensions")
+    print(f"Vector: {vector[:5]}...")  # First 5 values
 ```
 
 **Example - GPU Acceleration:**
@@ -278,14 +270,20 @@ texts = [
 ]
 
 response = model.embed(texts)
-print(f"Generated {len(response.data)} multilingual embeddings")
+print(f"Generated {len(response)} multilingual embeddings")
 ```
 
 ### Reranking
 
 **Universal Model Support - 4 Strategies:**
 
-The Transformers reranker **automatically detects** the correct strategy for any model:
+The reranker selects a strategy by model name, then by checkpoint architecture.
+Generic sequence classifiers use CrossEncoder. Jina rerankers require a
+`compute_score` method. Only enable `trust_remote_code=True` for code you trust.
+
+If scoring fails or the ranking is incomplete, `rerank` and `arerank` raise
+`RuntimeError` with the model and strategy. The original exception is available
+as `__cause__`. Valid ties still receive equal scores.
 
 | Strategy | Models | Use Case |
 |----------|--------|----------|
@@ -363,7 +361,9 @@ query = "artificial intelligence applications"
 documents = ["AI doc 1", "AI doc 2", "unrelated doc"]
 
 for model_name in models:
-    reranker = AIFactory.create_reranker("transformers", model_name)
+    # Only enable remote code after reviewing and trusting the Jina checkpoint.
+    config = {"trust_remote_code": True} if model_name.startswith("jinaai/") else {}
+    reranker = AIFactory.create_reranker("transformers", model_name, config=config)
     results = reranker.rerank(query, documents, top_k=2)
     print(f"{model_name}: {results.results[0].relevance_score:.3f}")
 ```
@@ -388,7 +388,8 @@ results = reranker.rerank(query, large_document_list, top_k=10)
 # Use multilingual model for international queries
 reranker = AIFactory.create_reranker(
     "transformers",
-    "jinaai/jina-reranker-v2-base-multilingual"
+    "jinaai/jina-reranker-v2-base-multilingual",
+    config={"trust_remote_code": True},  # Only for trusted checkpoint code.
 )
 
 # Works with 100+ languages
@@ -403,11 +404,6 @@ results = reranker.rerank(query, documents)
 ```
 
 **Example - Mixedbread v2 (Latest Performance):**
-
-```bash
-# First install the dependency
-pip install mxbai-rerank
-```
 
 ```python
 # Use latest high-performance models
@@ -449,7 +445,29 @@ model = AIFactory.create_embedding(
 )
 ```
 
-### Semantic Late Chunking
+### Late Chunking
+
+With `late_chunking=True`, Esperanto returns the mean of each input's own
+chunk vectors, in input order. A missing chunk or a mismatch between the
+number of chunks and vectors raises `RuntimeError`.
+
+**Checking existing indexes.** Check ingestion settings for collections built
+with the Transformers provider and late chunking enabled. Earlier versions
+estimated chunk counts from text length. A multi-text call that split any
+input could mix vectors between documents or return zeros, especially for
+long passages without sentence boundaries. Zero vectors are a warning sign,
+but mixed vectors can look valid. Re-embed affected calls from the original
+texts using the same model and settings, and replace the indexed vectors by
+document ID. If you cannot reconstruct call boundaries, rebuild the affected
+collection. Calls with late chunking disabled are unaffected.
+
+Earlier versions also split texts into much smaller chunks when
+`sentence-transformers` or `scikit-learn` was missing, because the token limit
+was applied as characters. If your install lacked either package, re-embed
+texts longer than 512 characters (1,024 for E5 and multilingual models, 8,192
+for Qwen3) that were embedded with late chunking. The prefix added by
+`task_type`, up to 56 characters, counts towards that length. Installs made with
+`esperanto[transformers]` include both packages and are unaffected.
 
 Intelligently segment long texts that exceed model context:
 
@@ -469,10 +487,10 @@ embeddings = model.embed([long_document])  # Single aggregated embedding
 ```
 
 **How it works:**
-- Uses sentence-transformers for semantic boundary detection
+- Splits at sentence boundaries, without loading a second model
 - Model-aware chunk sizing (512-8192 tokens based on model)
 - Mean aggregation of chunk embeddings
-- Fallback to simple sentence chunking if dependencies unavailable
+- Same chunks with or without `sentence-transformers` and `scikit-learn`
 
 ### Output Dimension Control
 
@@ -535,7 +553,7 @@ model = AIFactory.create_embedding(
 
 # Or use environment variable
 import os
-os.environ["TRANSFORMERS_CACHE"] = "/path/to/cache"
+os.environ["HF_HUB_CACHE"] = "/path/to/cache"  # set before transformers / huggingface_hub is imported
 ```
 
 ### Async Operations
@@ -677,7 +695,7 @@ Models loading slowly
 ```
 ImportError: No module named 'mxbai_rerank'
 ```
-**Solution:** Install dependency: `pip install mxbai-rerank`
+Install the Transformers extra with `pip install "esperanto[transformers]"`.
 
 ### Best Practices
 

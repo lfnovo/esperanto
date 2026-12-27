@@ -7,7 +7,13 @@ on:
   workflow_dispatch:
 
 jobs:
+  tests:
+    uses: ./.github/workflows/test.yml
+    with:
+      offline_only: true
+
   publish:
+    needs: tests
     runs-on: ubuntu-latest
     
     steps:

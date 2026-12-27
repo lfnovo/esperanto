@@ -5,7 +5,7 @@ from typing import ClassVar, Dict, List
 import httpx
 
 from esperanto.providers.embedding.base import EmbeddingModel, Model
-from esperanto.utils import validate_and_decode_embedding
+from esperanto.utils.embedding import decode_embedding_batch
 
 
 class OpenAIEmbeddingModel(EmbeddingModel):
@@ -13,6 +13,9 @@ class OpenAIEmbeddingModel(EmbeddingModel):
 
     # OpenAI accepts up to 2048 inputs per embeddings request.
     MAX_BATCH_SIZE: ClassVar[int] = 2048
+
+    SUPPORTED_FEATURES = ["output_dimensions"]
+    OUTPUT_DIMENSIONS_PARAM: ClassVar[str] = "dimensions"
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -55,9 +58,6 @@ class OpenAIEmbeddingModel(EmbeddingModel):
                 error_message = f"HTTP {response.status_code}: {response.text}"
             raise RuntimeError(f"OpenAI API error: {error_message}")
 
-    # OpenAI doesn't support advanced features, so we can use the base implementation
-    # which will automatically filter them out
-
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts.
 
@@ -72,7 +72,7 @@ class OpenAIEmbeddingModel(EmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             # Prepare request payload
             payload = {
                 "input": batch,
@@ -89,10 +89,9 @@ class OpenAIEmbeddingModel(EmbeddingModel):
             self._handle_error(response)
 
             # Parse response
-            response_data = response.json()
-            for idx, data in enumerate(response_data["data"], start=len(results)):
-                raw = data.get("embedding")
-                results.append(validate_and_decode_embedding(idx, raw))
+            results.extend(
+                decode_embedding_batch(response.json(), len(batch), offset=len(results))
+            )
         return results
 
     async def aembed(self, texts: List[str], **kwargs) -> List[List[float]]:
@@ -109,7 +108,7 @@ class OpenAIEmbeddingModel(EmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             # Prepare request payload
             payload = {
                 "input": batch,
@@ -126,10 +125,9 @@ class OpenAIEmbeddingModel(EmbeddingModel):
             self._handle_error(response)
 
             # Parse response
-            response_data = response.json()
-            for idx, data in enumerate(response_data["data"], start=len(results)):
-                raw = data.get("embedding")
-                results.append(validate_and_decode_embedding(idx, raw))
+            results.extend(
+                decode_embedding_batch(response.json(), len(batch), offset=len(results))
+            )
         return results
 
     def _get_default_model(self) -> str:

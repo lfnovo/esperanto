@@ -28,6 +28,8 @@ class CohereRerankerModel(RerankerModel):
                 "Cohere API key not found. Set the COHERE_API_KEY environment variable."
             )
 
+        self._configure_score_normalization()
+
         # API configuration (endpoints carry their own version segment)
         self.base_url = (self.base_url or "https://api.cohere.com").rstrip("/")
 
@@ -82,9 +84,7 @@ class CohereRerankerModel(RerankerModel):
         results = []
         raw_results = response_data.get("results", [])
 
-        raw_scores = [result.get("relevance_score", 0.0) for result in raw_results]
-        normalized_scores = self._normalize_scores(raw_scores)
-
+        scores = self._provider_scores(raw_results)
         for i, result in enumerate(raw_results):
             index = result.get("index", i)
             document = documents[index] if index < len(documents) else ""
@@ -93,9 +93,7 @@ class CohereRerankerModel(RerankerModel):
                 RerankResult(
                     index=index,
                     document=document,
-                    relevance_score=(
-                        normalized_scores[i] if i < len(normalized_scores) else 0.0
-                    ),
+                    relevance_score=scores[i],
                 )
             )
 

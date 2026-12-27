@@ -138,10 +138,16 @@ if origin == checkout or checkout in origin.parents:
     raise RuntimeError(f"import resolved inside checkout: {origin}")
 if importlib.metadata.version("esperanto") != os.environ["ESPERANTO_EXPECTED_VERSION"]:
     raise RuntimeError("installed metadata version does not match candidate")
+if importlib.util.find_spec("mxbai_rerank") is not None:
+    raise RuntimeError("bare wheel unexpectedly installed mxbai-rerank")
 if importlib.util.find_spec("transformers") is not None:
     raise RuntimeError("bare wheel unexpectedly installed the transformers extra")
 if importlib.util.find_spec("jsonschema") is not None:
     raise RuntimeError("bare wheel unexpectedly installed the validation extra")
+if importlib.util.find_spec("lameenc") is not None:
+    raise RuntimeError("bare wheel unexpectedly installed the mp3 extra")
+if importlib.util.find_spec("websockets") is None:
+    raise RuntimeError("bare wheel is missing websockets, a base dependency")
 providers = AIFactory.get_available_providers()
 if not providers.get("language") or not providers.get("text_to_speech"):
     raise RuntimeError("credential-free factory discovery returned incomplete surfaces")
@@ -233,10 +239,12 @@ def main() -> int:
                 "numpy",
                 "einops",
                 "accelerate",
+                "mxbai-rerank",
             ],
             clean_room,
         )
         check_extra(wheel, "validation", ["jsonschema"], clean_room)
+        check_extra(wheel, "mp3", ["lameenc"], clean_room)
 
         result = {
             "package": PACKAGE,

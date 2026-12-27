@@ -6,7 +6,34 @@ from dataclasses import dataclass, field
 from typing import Any, AsyncGenerator, Dict, Generator, List, Optional, Union
 
 from esperanto.common_types import ChatCompletion, ChatCompletionChunk, Model, Tool
-from esperanto.utils.connect import HttpConnectionMixin
+from esperanto.utils.connect import (
+    HttpConnectionMixin,
+    _DefaultConfig,
+    _warn_private_config,
+)
+
+
+class _DefaultMaxTokens(int):
+    """Sentinel int marking an omitted max_tokens default."""
+
+
+_DEFAULT_MAX_TOKENS: int = _DefaultMaxTokens(850)
+
+
+def _request_tool_call(tc: Any) -> Dict[str, Any]:
+    if isinstance(tc, dict):
+        return {key: value for key, value in tc.items() if key != "index"}
+    try:
+        return {
+            "id": getattr(tc, "id", ""),
+            "type": getattr(tc, "type", "function"),
+            "function": {
+                "name": tc.function.name,
+                "arguments": tc.function.arguments,
+            },
+        }
+    except AttributeError as exc:
+        raise TypeError("Expected a tool call with function.name and function.arguments") from exc
 
 
 @dataclass
@@ -16,7 +43,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
     api_key: Optional[str] = field(default=None, repr=False)
     base_url: Optional[str] = None
     model_name: Optional[str] = None
-    max_tokens: int = 850
+    max_tokens: int = _DEFAULT_MAX_TOKENS
     temperature: float = 1.0
     streaming: bool = False
     top_p: float = 0.9
@@ -27,14 +54,14 @@ class LanguageModel(HttpConnectionMixin, ABC):
     tools: Optional[List[Tool]] = None
     tool_choice: Optional[Union[str, Dict[str, Any]]] = None
     parallel_tool_calls: Optional[bool] = None
-    _config: Dict[str, Any] = field(default_factory=dict, repr=False)
+    _config: Dict[str, Any] = field(default_factory=_DefaultConfig, repr=False)
 
     @property
     def models(self) -> List[Model]:
         """List all available models for this provider.
 
         .. deprecated:: 2.8.0
-            The `.models` property is deprecated and will be removed in version 3.0.
+            The `.models` property is deprecated and will be removed in 3.0.
             Use `AIFactory.get_provider_models(provider_name)` instead for static
             model discovery without creating provider instances.
 
@@ -42,7 +69,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
             List[Model]: List of available models
         """
         warnings.warn(
-            f"The `.models` property is deprecated and will be removed in version 3.0. "
+            f"The `.models` property is deprecated and will be removed in 3.0. "
             f"Use AIFactory.get_provider_models('{self.provider}') instead for static "
             f"model discovery without creating provider instances.",
             DeprecationWarning,
@@ -64,6 +91,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
 
     def __post_init__(self):
         """Initialize configuration after dataclass initialization."""
+        _warn_private_config(self)
         # Initialize config with default values
         self._config = {
             "model_name": self.model_name,
@@ -80,11 +108,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
         # Update with any provided config
         if hasattr(self, "config") and self.config:
             self._config.update(self.config)
-
-            # Update instance attributes from config
-            for key, value in self._config.items():
-                if hasattr(self, key):
-                    setattr(self, key, value)
+            self._apply_config_attributes(self._config)
 
     def _clean_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
         """Remove None values from config dictionary."""
@@ -142,6 +166,12 @@ class LanguageModel(HttpConnectionMixin, ABC):
             return parallel_tool_calls
         return self.parallel_tool_calls
 
+    def _is_max_tokens_explicit(self, max_tokens: Optional[int] = None) -> bool:
+        """Return True when max_tokens was explicitly supplied by the caller."""
+        return max_tokens is not None or not isinstance(
+            self.max_tokens, _DefaultMaxTokens
+        )
+
     def _resolve_max_tokens(self, max_tokens: Optional[int] = None) -> int:
         """Resolve max_tokens from parameter or instance config.
 
@@ -187,6 +217,19 @@ class LanguageModel(HttpConnectionMixin, ABC):
             return top_p
         return self.top_p
 
+    @staticmethod
+    def _normalize_tool_calls(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Replay response objects as request dicts without changing caller history."""
+        normalized = []
+        for message in messages:
+            item = message.copy()
+            if item.get("role") == "assistant" and item.get("tool_calls"):
+                # SDK calls also expose attributes. Only replay request fields,
+                # never the index used to assemble streaming deltas.
+                item["tool_calls"] = [_request_tool_call(tc) for tc in item["tool_calls"]]
+            normalized.append(item)
+        return normalized
+
     def _warn_if_validate_with_streaming(
         self,
         validate_tool_calls: bool,
@@ -208,6 +251,54 @@ class LanguageModel(HttpConnectionMixin, ABC):
             warnings.warn(
                 "validate_tool_calls=True is ignored when streaming is enabled. "
                 "Tool call validation requires the complete response.",
+                UserWarning,
+                stacklevel=3,
+            )
+
+    def _warn_dropped_sampling_params(
+        self,
+        model_name: str,
+        temperature: Optional[float],
+        top_p: Optional[float],
+    ) -> None:
+        """Warn that sampling values are not sent to a reasoning model (D-003).
+
+        Takes the resolved values. Esperanto's own defaults are dropped on every
+        call that sets nothing, so a value equal to its default is not reported,
+        even when it is passed explicitly. Call this directly from the public
+        method, once per call, so the warning points at the caller.
+        """
+        dropped = []
+        if temperature is not None and temperature != LanguageModel.temperature:
+            dropped.append(f"temperature={temperature}")
+        if top_p is not None and top_p != LanguageModel.top_p:
+            dropped.append(f"top_p={top_p}")
+        if dropped:
+            warnings.warn(
+                f"Model '{model_name}' is handled as a reasoning model, which takes "
+                f"no temperature or top_p; dropping {' and '.join(dropped)} and "
+                "using the model's default sampling.",
+                UserWarning,
+                stacklevel=3,
+            )
+
+    def _warn_if_langchain_dropped_temperature(
+        self, model_name: str, chat_model: Any, temperature: Optional[float]
+    ) -> None:
+        """Warn when the LangChain model discarded the temperature it was given.
+
+        ChatOpenAI removes it by itself for some model names, such as gpt-5. The
+        rule has exceptions and belongs to LangChain, so compare the result
+        instead of copying it. Call this directly from ``to_langchain()``, so the
+        warning points at the caller.
+        """
+        if temperature is None or temperature == LanguageModel.temperature:
+            return
+        if getattr(chat_model, "temperature", temperature) is None:
+            warnings.warn(
+                f"LangChain sends no temperature to the reasoning model "
+                f"'{model_name}'; dropping temperature={temperature} and using the "
+                "model's default sampling.",
                 UserWarning,
                 stacklevel=3,
             )

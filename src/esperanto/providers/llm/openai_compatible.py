@@ -1,5 +1,6 @@
 """OpenAI-compatible language model implementation."""
 
+from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import (
     TYPE_CHECKING,
@@ -444,6 +445,13 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             have tool_calls populated.
         """
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
+        messages = self._normalize_tool_calls(messages)
         should_stream = stream if stream is not None else self.streaming
         is_reasoning_model = self._is_reasoning_model()
 
@@ -603,6 +611,13 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             have tool_calls populated.
         """
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
+        messages = self._normalize_tool_calls(messages)
         should_stream = stream if stream is not None else self.streaming
         is_reasoning_model = self._is_reasoning_model()
 
@@ -747,10 +762,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             "model_kwargs": model_kwargs,
         }
 
-        # Create new HTTP clients for LangChain with same SSL/timeout/proxy config
-        # We create fresh clients instead of sharing ours because when this Esperanto
-        # model is garbage collected, __del__ closes our clients - which would break
-        # LangChain if it was sharing them. Fresh clients give LangChain ownership.
+        # Reuse a separate pair so LangChain can outlive this provider.
         try:
             sync_client, async_client = self._create_langchain_http_clients()
             langchain_kwargs["http_client"] = sync_client
@@ -765,6 +777,9 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             # Replace max_tokens with max_completion_tokens
             if "max_tokens" in langchain_kwargs:
                 langchain_kwargs["max_completion_tokens"] = langchain_kwargs.pop("max_tokens")
+            self._warn_dropped_sampling_params(
+                self.get_model_name(), self.temperature, self.top_p
+            )
             langchain_kwargs["temperature"] = 1
             langchain_kwargs["top_p"] = None
 
@@ -774,5 +789,10 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             # None after cleaning so LangChain cannot fill sampling defaults.
             langchain_kwargs["temperature"] = None
             langchain_kwargs["top_p"] = None
+
+        if self._instance_extra_body:
+            extra_body = self._strip_reserved_extras(self._instance_extra_body)
+            if extra_body:
+                langchain_kwargs["extra_body"] = deepcopy(extra_body)
 
         return ChatOpenAI(**langchain_kwargs)

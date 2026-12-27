@@ -1,5 +1,4 @@
 """Tests for the Deepgram TTS provider."""
-import os
 from unittest.mock import AsyncMock, Mock
 
 import httpx
@@ -43,7 +42,7 @@ def mock_httpx_clients(mock_audio_bytes: bytes):
 
 
 @pytest.fixture
-def tts_model(mock_httpx_clients):
+def tts_model(mock_httpx_clients, monkeypatch):
     model = DeepgramTextToSpeechModel(
         api_key="test-key",
         model_name="aura-2-thalia-en",
@@ -169,14 +168,8 @@ async def test_agenerate_speech(tts_model, mock_audio_bytes):
 
 def test_missing_api_key_raises_value_error():
     """Constructing without API key raises ValueError mentioning DEEPGRAM_API_KEY."""
-    env_key = "DEEPGRAM_API_KEY"
-    original = os.environ.pop(env_key, None)
-    try:
-        with pytest.raises(ValueError, match="DEEPGRAM_API_KEY"):
-            DeepgramTextToSpeechModel()
-    finally:
-        if original is not None:
-            os.environ[env_key] = original
+    with pytest.raises(ValueError, match="DEEPGRAM_API_KEY"):
+        DeepgramTextToSpeechModel()
 
 
 def test_factory_get_provider_models_for_deepgram():

@@ -206,6 +206,13 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
+        messages = self._normalize_tool_calls(messages)
 
         # Per-call values flow raw into _get_api_kwargs which tracks
         # explicit-ness for the magic-default skip (issue #102 + cubic feedback).
@@ -320,6 +327,13 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
+        messages = self._normalize_tool_calls(messages)
 
         # Per-call values flow raw into _get_api_kwargs which tracks
         # explicit-ness for the magic-default skip (issue #102 + cubic feedback).
@@ -482,8 +496,7 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
             raise ValueError("Model name is required for Langchain integration.")
         langchain_kwargs["model"] = model_name  # Update model name in kwargs
 
-        # Give LangChain its own HTTP clients with the same timeout/SSL/proxy
-        # settings, as OpenAILanguageModel.to_langchain() does.
+        # Reuse a separate pair so LangChain can outlive this provider.
         try:
             sync_client, async_client = self._create_langchain_http_clients()
             langchain_kwargs["http_client"] = sync_client
@@ -492,4 +505,8 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
             # httpx types might be mocked in tests, skip passing clients
             pass
 
-        return ChatOpenAI(**self._clean_config(langchain_kwargs))
+        chat_model = ChatOpenAI(**self._clean_config(langchain_kwargs))
+        self._warn_if_langchain_dropped_temperature(
+            model_name, chat_model, self.temperature
+        )
+        return chat_model

@@ -11,6 +11,7 @@ import copy
 import pytest
 from pydantic import BaseModel
 
+import esperanto
 from esperanto.common_types import (
     ChatCompletion,
     Choice,
@@ -294,8 +295,16 @@ def test_apply_multi_choice_parses_each():
 def test_apply_invalid_json_raises(content):
     resolved = resolve_structured_output({"type": "json_schema", "schema": Capital})
     result = _completion(content=content)
-    with pytest.raises(StructuredOutputValidationError):
+    with pytest.raises(EsperantoError) as exc:
         apply_structured_output(result, resolved)
+    assert isinstance(exc.value, StructuredOutputValidationError)
+
+
+def test_public_validation_errors():
+    assert esperanto.StructuredOutputValidationError is StructuredOutputValidationError
+    assert "StructuredOutputValidationError" in esperanto.__all__
+    assert issubclass(StructuredOutputValidationError, EsperantoError)
+    assert issubclass(esperanto.ToolCallValidationError, EsperantoError)
 
 
 # --------------------------------------------------------------------------- #
