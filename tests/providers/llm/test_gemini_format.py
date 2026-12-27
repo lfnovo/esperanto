@@ -128,8 +128,8 @@ def test_tool_results_match_by_id_across_out_of_order_responses(model):
     )
     assert len(contents) == 2
     assert [part["functionResponse"]["name"] for part in contents[1]["parts"]] == [
-        "time",
         "weather",
+        "time",
         "fallback",
         "legacy",
     ]
@@ -395,6 +395,8 @@ async def test_signature_returns_on_the_part_that_carried_it(
         ("gemini-flash-latest", _SKIP),
         ("gemini-10-pro", _SKIP),
         ("gemini-2.5-flash", _SKIP),
+        ("gemini-2.5-pro", _SKIP),
+        ("gemini-2.5-flash-lite", None),
         ("models/gemini-2.0-flash", None),
         ("gemini-1.5-pro", None),
         ("gemma-3-27b-it", None),
@@ -419,6 +421,33 @@ def test_malformed_signature_rejected_before_request(model, metadata):
     with pytest.raises(ValueError, match="metadata"):
         model.chat_complete([{"role": "assistant", "tool_calls": [call]}])
     model.client.post.assert_not_called()
+
+
+def test_parallel_results_of_one_function_follow_the_order_of_the_calls(model):
+    """The request has no call id, so the order is what links result and call."""
+
+    def turn(*ids):
+        function = {"name": "weather", "arguments": "{}"}
+        return {"role": "assistant", "tool_calls": [{"id": i, "function": function} for i in ids]}
+
+    def result(call_id, city):
+        return {"role": "tool", "tool_call_id": call_id, "content": json.dumps({"city": city})}
+
+    contents, _ = model._format_messages(
+        [
+            turn("a", "b"),
+            result("b", "Tokyo"),
+            result("a", "Paris"),
+            turn("b", "a"),  # ids used again in a later turn
+            result("a", "Lima"),
+            result("b", "Oslo"),
+        ]
+    )
+    assert [
+        [part["functionResponse"]["response"]["city"] for part in item["parts"]]
+        for item in contents
+        if item["role"] == "user"
+    ] == [["Paris", "Tokyo"], ["Oslo", "Lima"]]
 
 
 def test_only_consecutive_tool_results_share_a_message(model):

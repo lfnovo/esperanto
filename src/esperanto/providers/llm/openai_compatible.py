@@ -17,6 +17,7 @@ from esperanto.common_types import ChatCompletion, ChatCompletionChunk, Model, T
 from esperanto.common_types.validation import (
     validate_tool_calls as _validate_tool_calls,
 )
+from esperanto.providers.llm.gemini_format import thought_signature
 from esperanto.providers.llm.openai import OpenAILanguageModel
 from esperanto.providers.llm.profiles import OpenAICompatibleProfile
 from esperanto.providers.llm.structured_output import (
@@ -33,6 +34,19 @@ if TYPE_CHECKING:
 
 # Error message indicating json_object mode isn't accepted and endpoint expects json_schema.
 _JSON_OBJECT_RESPONSE_FORMAT_ERROR = "'response_format.type' must be 'json_schema'"
+
+
+def _tool_call_metadata(tool_call: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Read Gemini's thought signature, under the same key as the Google provider.
+
+    https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thought-signatures
+    """
+    extra = tool_call.get("extra_content")
+    google = extra.get("google") if isinstance(extra, dict) else None
+    signature = google.get("thought_signature") if isinstance(google, dict) else None
+    if isinstance(signature, str) and signature:
+        return {"thought_signature": signature}
+    return None
 
 
 @dataclass
@@ -117,6 +131,26 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             logger.debug(f"OpenAI-compatible endpoint error: {response.text}")
         super()._handle_error(response)
     
+    _READS_TOOL_CALL_METADATA = True
+
+    def _serves_gemini(self) -> bool:
+        """Whether the model takes Gemini's fields; other endpoints may reject them."""
+        return "gemini" in self.get_model_name().lower()
+
+    def _normalize_tool_calls(self, messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Replay calls, with the thought signature back where Gemini sent it."""
+        normalized = super()._normalize_tool_calls(messages)
+        serves_gemini = self._serves_gemini()
+        for message in normalized:
+            if message.get("role") != "assistant":
+                continue
+            for call in message.get("tool_calls") or []:
+                signature = thought_signature(call) if serves_gemini else None
+                call.pop("metadata", None)
+                if signature:
+                    call["extra_content"] = {"google": {"thought_signature": signature}}
+        return normalized
+
     def _normalize_response(self, response_data: Dict[str, Any]) -> "ChatCompletion":
         """Normalize OpenAI-compatible response to our format with graceful fallback."""
         from esperanto.common_types import (
@@ -151,6 +185,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
                             name=tc.get("function", {}).get("name", ""),
                             arguments=tc.get("function", {}).get("arguments", "{}"),
                         ),
+                        metadata=_tool_call_metadata(tc),
                     )
                     for tc in message["tool_calls"]
                 ]
@@ -210,13 +245,17 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         
         for choice in choices:
             delta = choice.get("delta", {})
+            tool_calls: List[Any] = [
+                {**tc, "metadata": _tool_call_metadata(tc)}
+                for tc in delta.get("tool_calls") or []
+            ]
             normalized_choice = StreamChoice(
                 index=choice.get("index", 0),
                 delta=DeltaMessage(
                     content=delta.get("content", ""),
                     role=delta.get("role", "assistant"),
                     function_call=delta.get("function_call"),
-                    tool_calls=delta.get("tool_calls"),
+                    tool_calls=tool_calls or None,
                 ),
                 finish_reason=choice.get("finish_reason"),
             )

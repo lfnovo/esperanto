@@ -35,15 +35,17 @@ _FINISH_REASONS = {
     "IMAGE_RECITATION": "content_filter",
 }
 
-# Thinking models answer 400 when the first functionCall of a step has no
-# thoughtSignature. The docs say Gemini 3 and later, but 2.5 does it too.
-# Google documents this value for calls that never had one:
+# Gemini 3 and later answer 400 when the first functionCall of a step has no
+# thoughtSignature. gemini-2.5-flash and gemini-2.5-pro are covered because the
+# Gemini API routes them to 3.x models. Google documents this value for calls
+# that never had one:
 # https://ai.google.dev/gemini-api/docs/generate-content/thought-signatures
 _SKIP_SIGNATURE = "skip_thought_signature_validator"
-_NO_SIGNATURE_CHECK = re.compile(r"gemini-(1\.|2\.0)|gemma")
+_NO_SIGNATURE_CHECK = re.compile(r"gemini-(1\.|2\.0|2\.5-flash-lite)|gemma")
 
 
-def _signature(call: Dict[str, Any]) -> Optional[str]:
+def thought_signature(call: Dict[str, Any]) -> Optional[str]:
+    """Return the signature kept in a replayed call, or None when it has none."""
     metadata = call.get("metadata")
     if metadata is None:
         return None
@@ -125,6 +127,8 @@ class GeminiFormatMixin(LanguageModel):
         previous_role: Optional[str] = None
         instructions: List[str] = []
         call_names: Dict[str, str] = {}
+        call_order: Dict[str, tuple[float, int]] = {}
+        results: List[tuple[tuple[float, int], Dict[str, Any]]] = []
         part: Dict[str, Any]
 
         for msg in messages:
@@ -156,11 +160,15 @@ class GeminiFormatMixin(LanguageModel):
                         "response": response_content,
                     }
                 }
-                # Vertex requires the results of parallel calls in one message
-                if previous_role == "tool":
-                    formatted[-1]["parts"].append(part)
-                else:
-                    formatted.append({"role": "user", "parts": [part]})
+                # Vertex requires the results of parallel calls in one message, and
+                # in the order of the calls. The request carries no call id, so two
+                # results of the same function would be swapped without an error.
+                if previous_role != "tool":
+                    results = []
+                    formatted.append({"role": "user", "parts": []})
+                results.append((call_order.get(tool_call_id, (float("inf"), 0)), part))
+                results.sort(key=lambda item: item[0])
+                formatted[-1]["parts"] = [item for _, item in results]
 
             elif role == "assistant" and msg.get("tool_calls"):
                 # Convert assistant tool_calls to Gemini's functionCall format
@@ -178,6 +186,7 @@ class GeminiFormatMixin(LanguageModel):
                     func_args = function.get("arguments", "{}")
                     if call.get("id") and func_name:
                         call_names[call["id"]] = func_name
+                        call_order[call["id"]] = (len(formatted), position)
 
                     # Parse arguments JSON to dict (Gemini expects dict, not JSON string)
                     try:
@@ -192,7 +201,7 @@ class GeminiFormatMixin(LanguageModel):
                     part = {
                         "functionCall": {"name": func_name, "args": args_dict}
                     }
-                    signature = _signature(call)
+                    signature = thought_signature(call)
                     if signature is None and position == 0 and self._checks_signatures():
                         signature = _SKIP_SIGNATURE
                     if signature:

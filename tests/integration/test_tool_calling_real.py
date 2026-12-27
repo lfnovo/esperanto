@@ -1111,16 +1111,8 @@ class TestGoogleToolCalling:
             TOOL_TRIGGER_MESSAGE[0],
             {
                 "role": "assistant",
-                "tool_calls": [
-                    {
-                        "id": tool_call.id,
-                        "type": "function",
-                        "function": {
-                            "name": tool_call.function.name,
-                            "arguments": tool_call.function.arguments,
-                        },
-                    }
-                ],
+                # As received, so that the thought signature goes back too
+                "tool_calls": response1.choices[0].message.tool_calls[:1],
             },
             {
                 "role": "tool",
