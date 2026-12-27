@@ -183,6 +183,14 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- **Static model lists name current models.** Anthropic adds Claude Opus 5.6,
+  Sonnet 5.6 and Haiku 5.5 and drops `claude-sonnet-4-5-20250929`, retired on
+  2026-11-30. The Vertex list, and the list Google falls back to when the API
+  does not answer, replace the retired Gemini 2.5 and 1.x models with
+  `gemini-3.8-flash` and `gemini-3.5-flash-lite`. (#458)
+- **Forced tool choice on Claude Opus 5.6 and Sonnet 5.6.** Both reject it, so
+  `tool_choice="required"` or a specific tool now falls back to `"auto"` with a
+  `UserWarning` instead of failing with a 400. (#458)
 - **`stream=True` streams on every LLM provider.** Every provider except Azure
   sent streaming requests with `client.post()`, which reads the whole body
   before returning, so all chunks arrived in one burst after the model had
