@@ -48,7 +48,7 @@ class GoogleSpeechToTextModel(SpeechToTextModel):
 
     def _get_default_model(self) -> str:
         """Get the default model name."""
-        return "gemini-2.5-flash"
+        return "gemini-3.5-flash-lite"
 
     @property
     def provider(self) -> str:
@@ -61,11 +61,8 @@ class GoogleSpeechToTextModel(SpeechToTextModel):
         Returns hardcoded list of Gemini models that support audio transcription.
         """
         return [
-            Model(
-                id="gemini-2.5-flash",
-                owned_by="Google",
-                context_window=1000000,
-            ),
+            Model(id="gemini-3.5-flash-lite", owned_by="Google", context_window=1048576),
+            Model(id="gemini-3.8-flash", owned_by="Google", context_window=1048576),
         ]
 
     def _get_headers(self) -> Dict[str, str]:

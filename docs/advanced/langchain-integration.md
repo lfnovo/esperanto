@@ -75,7 +75,7 @@ langchain_model = model.to_langchain()
 ```python
 from esperanto import AIFactory
 
-model = AIFactory.create_language("google", "gemini-2.5-flash")
+model = AIFactory.create_language("google", "gemini-3.5-flash-lite")
 langchain_model = model.to_langchain()
 ```
 
@@ -181,7 +181,7 @@ from esperanto import AIFactory
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
-langchain_model = AIFactory.create_language("google", "gemini-2.5-flash").to_langchain()
+langchain_model = AIFactory.create_language("google", "gemini-3.5-flash-lite").to_langchain()
 
 topic_chain = (
     ChatPromptTemplate.from_template("Generate a single interesting topic about {subject}. Reply with the topic only.")

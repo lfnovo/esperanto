@@ -98,7 +98,7 @@ GEMINI_API_BASE_URL=https://generativelanguage.googleapis.com
 ```
 
 ```python
-model = AIFactory.create_language("google", "gemini-pro", config={
+model = AIFactory.create_language("google", "gemini-3.5-flash-lite", config={
     "api_key": "...",  # Or from env var
     "timeout": 60.0
 })

@@ -15,6 +15,11 @@ after a minor release with migration guidance.
 
 ### Changed
 
+- **Google language and speech-to-text models default to
+  `gemini-3.5-flash-lite`.** Google shut down the old default,
+  `gemini-2.5-flash`, on 2026-12-01 and already answers it with
+  `gemini-3.5-flash-lite`, so the model that answers does not change. The name in
+  `response.model` does. The speech-to-text model list names current models. (#527)
 - **Vertex language models default to `gemini-3.8-flash` in the `global`
   location.** Google retired the old default, `gemini-2.5-flash`, and
   answered "not found" for its replacement in the old default location,
