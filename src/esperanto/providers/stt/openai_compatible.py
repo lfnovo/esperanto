@@ -14,6 +14,7 @@ from esperanto.utils.logging import logger
 from .base import (
     _WHISPER_SEGMENT_METADATA_KEYS,
     SpeechToTextModel,
+    _audio_filename,
     _build_transcription_response,
     _resolve_transcription_response_format,
 )
@@ -294,7 +295,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
                     )
             else:
                 # For BinaryIO, send the file object directly
-                filename = getattr(audio_file, 'name', 'audio.mp3')
+                filename = _audio_filename(audio_file)
                 mime_type = self._get_audio_mime_type(filename)
                 files = {"file": (filename, audio_file, mime_type)}
                 response = self.client.post(
@@ -349,7 +350,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
                     )
             else:
                 # For BinaryIO, send the file object directly
-                filename = getattr(audio_file, 'name', 'audio.mp3')
+                filename = _audio_filename(audio_file)
                 mime_type = self._get_audio_mime_type(filename)
                 files = {"file": (filename, audio_file, mime_type)}
                 response = await self.async_client.post(

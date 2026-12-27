@@ -10,6 +10,7 @@ from esperanto.common_types import TranscriptionResponse
 from esperanto.providers.stt.base import (
     Model,
     SpeechToTextModel,
+    _audio_filename,
     _guess_audio_content_type,
 )
 
@@ -115,7 +116,7 @@ class ElevenLabsSpeechToTextModel(SpeechToTextModel):
                 )
         else:
             # For BinaryIO, send the file object directly
-            filename = getattr(audio_file, 'name', 'audio.mp3')
+            filename = _audio_filename(audio_file)
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = self.client.post(
                 f"{self.base_url}/speech-to-text",
@@ -156,7 +157,7 @@ class ElevenLabsSpeechToTextModel(SpeechToTextModel):
                 )
         else:
             # For BinaryIO, send the file object directly
-            filename = getattr(audio_file, 'name', 'audio.mp3')
+            filename = _audio_filename(audio_file)
             files = {"file": (filename, audio_file, _guess_audio_content_type(filename))}
             response = await self.async_client.post(
                 f"{self.base_url}/speech-to-text",

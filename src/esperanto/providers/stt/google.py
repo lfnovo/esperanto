@@ -9,7 +9,7 @@ from typing import Any, BinaryIO, Dict, List, Optional, Tuple, Union
 import httpx
 
 from esperanto.common_types import TranscriptionResponse
-from esperanto.providers.stt.base import Model, SpeechToTextModel
+from esperanto.providers.stt.base import Model, SpeechToTextModel, _audio_filename
 
 
 @dataclass
@@ -126,7 +126,7 @@ class GoogleSpeechToTextModel(SpeechToTextModel):
         else:
             # BinaryIO
             audio_bytes = audio_file.read()
-            filename = getattr(audio_file, 'name', 'audio_input.mp3')
+            filename = _audio_filename(audio_file, "audio_input.mp3")
             return audio_bytes, filename
 
     def _build_prompt(

@@ -16,6 +16,7 @@ from esperanto.common_types import (
 from esperanto.providers.stt.base import (
     _WHISPER_SEGMENT_METADATA_KEYS,
     SpeechToTextModel,
+    _audio_filename,
     _build_transcription_response,
     _resolve_transcription_response_format,
 )
@@ -132,7 +133,7 @@ class OpenRouterSpeechToTextModel(SpeechToTextModel):
         if isinstance(audio_file, str):
             with open(audio_file, "rb") as f:
                 return f.read(), audio_file
-        filename = getattr(audio_file, "name", None) or "audio.mp3"
+        filename = _audio_filename(audio_file)
         return audio_file.read(), filename
 
     def _build_payload(
