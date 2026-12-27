@@ -1,0 +1,19 @@
+docs/providers/vertex.md
+  s_d3ee2ba8279c97::t_ebd8fa1e2cebe8 112-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ebdc2c1bfbcc627fd1e5ea861b146f09ff2d0b68",
+  "prompts": {},
+  "sessions": {
+    "s_d3ee2ba8279c97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b95fedaa-974c-4594-b226-f4892ecfbccb",
+        "model": "unknown"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
