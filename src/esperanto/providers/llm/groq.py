@@ -294,23 +294,11 @@ class GroqLanguageModel(LanguageModel):
         if top_p is not None:
             config["top_p"] = top_p
 
-        # Only include non-provider-specific args that were explicitly set
         for key, value in config.items():
-            if key not in [
-                "model_name",
-                "api_key",
-                "base_url",
-                "organization",
-                "structured",
-                # Tool-related fields are handled separately in chat_complete()
-                "tools",
-                "tool_choice",
-                "parallel_tool_calls",
-            ]:
-                # Skip max_tokens when it was left at the unset default.
-                if key == "max_tokens" and not self._is_max_tokens_explicit(max_tokens):
-                    continue
-                kwargs[key] = value
+            # Skip max_tokens when it was left at the unset default.
+            if key == "max_tokens" and not self._is_max_tokens_explicit(max_tokens):
+                continue
+            kwargs[key] = value
 
         # The payload sets "stream" itself
         kwargs.pop("streaming", None)

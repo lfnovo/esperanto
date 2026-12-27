@@ -93,11 +93,11 @@ after a minor release with migration guidance.
 - Every text-to-speech provider now checks `text` and `voice` before sending a
   request and raises `ValueError` when either is not a non-empty string, in
   `generate_speech`, `agenerate_speech` and the multi-speaker methods (every
-  speaker's voice). Deepgram and OpenRouter still use their default voice when
-  `voice` is `None` or empty. Before,
-  only MiniMax and OpenAI's Realtime models did; Mistral raised `RuntimeError`
-  and the others sent the request and surfaced the API's error. Code that
-  catches `RuntimeError` for empty text should catch `ValueError`. (#387)
+  speaker's voice). Before, only MiniMax and OpenAI's Realtime models did;
+  Mistral raised `RuntimeError` and the others sent the request and surfaced
+  the API's error. Code that catches `RuntimeError` for empty text should catch
+  `ValueError`. Deepgram and OpenRouter use their default voice only when
+  `voice` is omitted or `None`; an empty `voice` used to select it too. (#387)
 - Mistral: a failed model listing is logged as a warning instead of printed to
   stdout. (#387)
 - **Embeddings warn about options the provider does not support.** Turning on

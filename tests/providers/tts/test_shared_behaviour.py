@@ -5,6 +5,7 @@ import base64
 import httpx
 import pytest
 
+from esperanto.factory import AIFactory
 from esperanto.providers.tts.azure import AzureTextToSpeechModel
 from esperanto.providers.tts.deepgram import DeepgramTextToSpeechModel
 from esperanto.providers.tts.elevenlabs import ElevenLabsTextToSpeechModel
@@ -90,6 +91,11 @@ PROVIDERS = {
 }
 
 
+def test_every_registered_provider_is_covered():
+    registered = set(AIFactory._provider_modules["text_to_speech"])
+    assert registered - set(PROVIDERS) == set()
+
+
 @pytest.fixture(params=PROVIDERS)
 def provider(request, monkeypatch):
     """A model wired to a fake transport, its voice, and the requests it sent."""
@@ -135,6 +141,24 @@ async def test_empty_text_raises_value_error_before_any_request(provider, method
     with pytest.raises(ValueError, match="Text must be a non-empty string"):
         await _generate(model, method, "", voice)
     assert requests == []
+
+
+@pytest.mark.parametrize("method", ["generate_speech", "agenerate_speech"])
+async def test_empty_voice_raises_value_error_before_any_request(provider, method):
+    model, _, requests = provider
+    with pytest.raises(ValueError, match="Voice must be a non-empty string"):
+        await _generate(model, method, "Hello", "")
+    assert requests == []
+
+
+@pytest.mark.parametrize("method", ["generate_speech", "agenerate_speech"])
+@pytest.mark.parametrize("provider", ["deepgram", "openrouter"], indirect=True)
+@pytest.mark.parametrize("args", [(), (None,)], ids=["omitted", "none"])
+async def test_voice_not_given_uses_the_default(provider, method, args):
+    model, default_voice, requests = provider
+    await _generate(model, method, "Hello", *args)
+    assert len(requests) == 1
+    assert default_voice in f"{requests[0].url} {requests[0].content.decode()}"
 
 
 @pytest.mark.parametrize("method", ["generate_speech", "agenerate_speech"])

@@ -191,7 +191,8 @@ class DeepgramTextToSpeechModel(TextToSpeechModel):
         output_file: Optional[Union[str, Path]] = None,
         **kwargs: Any,
     ) -> AudioResponse:
-        voice = voice or self.model_name or self.DEFAULT_MODEL
+        if voice is None:
+            voice = self.model_name or self.DEFAULT_MODEL
         self.validate_parameters(text, voice)
         try:
             encoding = kwargs.get("encoding", self.DEFAULT_ENCODING)
@@ -244,7 +245,8 @@ class DeepgramTextToSpeechModel(TextToSpeechModel):
         output_file: Optional[Union[str, Path]] = None,
         **kwargs: Any,
     ) -> AudioResponse:
-        voice = voice or self.model_name or self.DEFAULT_MODEL
+        if voice is None:
+            voice = self.model_name or self.DEFAULT_MODEL
         self.validate_parameters(text, voice)
         try:
             encoding = kwargs.get("encoding", self.DEFAULT_ENCODING)
