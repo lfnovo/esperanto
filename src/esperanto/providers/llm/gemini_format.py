@@ -345,6 +345,28 @@ class GeminiFormatMixin(LanguageModel):
             candidate.get("finishReason") or "STOP", bool(tool_calls)
         )
 
+        usage_metadata = response_data.get("usageMetadata") or {}
+        prompt_tokens = usage_metadata.get("promptTokenCount")
+        if prompt_tokens is None:
+            prompt_tokens = 0
+        candidates_tokens = usage_metadata.get("candidatesTokenCount")
+        if candidates_tokens is None:
+            candidates_tokens = 0
+        thoughts_tokens = usage_metadata.get("thoughtsTokenCount")
+        # Adding thinking tokens must not hide a negative candidates count from Usage.
+        if (
+            type(candidates_tokens) is int
+            and candidates_tokens >= 0
+            and type(thoughts_tokens) is int
+            and thoughts_tokens > 0
+        ):
+            completion_tokens = candidates_tokens + thoughts_tokens
+        else:
+            completion_tokens = candidates_tokens
+        total_tokens = usage_metadata.get("totalTokenCount")
+        if total_tokens is None:
+            total_tokens = 0
+
         return ChatCompletion(
             id=str(uuid.uuid4()),
             choices=[
@@ -362,15 +384,9 @@ class GeminiFormatMixin(LanguageModel):
             model=self.get_model_name(),
             provider=self.provider,
             usage=Usage(
-                completion_tokens=response_data.get("usageMetadata", {}).get(
-                    "candidatesTokenCount", 0
-                ),
-                prompt_tokens=response_data.get("usageMetadata", {}).get(
-                    "promptTokenCount", 0
-                ),
-                total_tokens=response_data.get("usageMetadata", {}).get(
-                    "totalTokenCount", 0
-                ),
+                completion_tokens=completion_tokens,
+                prompt_tokens=prompt_tokens,
+                total_tokens=total_tokens,
             ),
         )
 
