@@ -2,9 +2,7 @@
 
 import os
 from pathlib import Path
-from typing import Dict, List, Optional, Union
-
-import httpx
+from typing import Any, Dict, List, Optional, Union
 
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
 from .openai import RESPONSE_FORMAT_TO_CONTENT_TYPE
@@ -17,6 +15,8 @@ class AzureTextToSpeechModel(TextToSpeechModel):
     Available voices: alloy, echo, fable, onyx, nova, shimmer
     """
 
+    _ERROR_PREFIX = "Azure OpenAI API error"
+
     DEFAULT_MODEL = "tts-1"
     DEFAULT_VOICE = "alloy"
     AVAILABLE_VOICES = ["alloy", "echo", "fable", "onyx", "nova", "shimmer"]
@@ -27,7 +27,8 @@ class AzureTextToSpeechModel(TextToSpeechModel):
         model_name: str = DEFAULT_MODEL,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
-        **kwargs
+        config: Optional[Dict[str, Any]] = None,
+        **kwargs,
     ):
         """Initialize Azure TTS provider.
 
@@ -35,13 +36,19 @@ class AzureTextToSpeechModel(TextToSpeechModel):
             model_name: Name of the Azure deployment to use
             api_key: Azure API key. If not provided, will try env vars
             base_url: Azure endpoint URL
-            **kwargs: Additional configuration options
+            config: Additional configuration options
+            **kwargs: The same options as keyword arguments; they win over config
         """
+        merged = {**(config or {}), **kwargs}
+        # Popped even when the argument is given: the base class would copy the
+        # config value over it.
+        config_api_key = merged.pop("api_key", None)
+        config_base_url = merged.pop("base_url", None)
         super().__init__(
             model_name=model_name,
-            api_key=api_key,
-            base_url=base_url,
-            config=kwargs
+            api_key=api_key or config_api_key,
+            base_url=base_url or config_base_url,
+            config=merged,
         )
 
         # Resolve configuration with priority: config dict → modality env var → generic env var
@@ -118,16 +125,6 @@ class AzureTextToSpeechModel(TextToSpeechModel):
                 url += f"?api-version={self.api_version}"
             return url
         return f"{endpoint}/openai/deployments/{self.deployment_name}/{path}?api-version={self.api_version}"
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Azure OpenAI API error: {error_message}")
 
     @property
     def available_voices(self) -> Dict[str, Voice]:

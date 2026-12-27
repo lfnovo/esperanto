@@ -6,10 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, BinaryIO, Dict, List, Optional, Tuple, Union
 
-import httpx
-
 from esperanto.common_types import TranscriptionResponse
-from esperanto.providers.stt.base import Model, SpeechToTextModel
+from esperanto.providers.stt.base import Model, SpeechToTextModel, _audio_filename
 
 
 @dataclass
@@ -19,6 +17,8 @@ class GoogleSpeechToTextModel(SpeechToTextModel):
     Uses the Gemini API for audio transcription via the generateContent endpoint.
     This is NOT Cloud Speech-to-Text API v2 Chirp 3, but Gemini's audio understanding.
     """
+
+    _ERROR_PREFIX = "Google API error"
 
     def __post_init__(self):
         """Initialize HTTP clients."""
@@ -35,8 +35,13 @@ class GoogleSpeechToTextModel(SpeechToTextModel):
             )
 
         # Set base URL - consistent with other Google providers
-        base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
-        self.base_url = f"{base_host}/v1beta"
+        # An explicit base_url is the full prefix (version included);
+        # GEMINI_API_BASE_URL is a host and gets /v1beta appended.
+        if self.base_url:
+            self.base_url = self.base_url.rstrip("/")
+        else:
+            base_host = (os.getenv("GEMINI_API_BASE_URL") or "https://generativelanguage.googleapis.com").rstrip("/")
+            self.base_url = f"{base_host}/v1beta"
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -68,16 +73,6 @@ class GoogleSpeechToTextModel(SpeechToTextModel):
         return {
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Google API error: {error_message}")
 
     def _get_mime_type(self, file_path: str) -> str:
         """Get MIME type from file extension.
@@ -116,17 +111,17 @@ class GoogleSpeechToTextModel(SpeechToTextModel):
             audio_file: Path to audio file or file-like object
 
         Returns:
-            Tuple of (audio_bytes, file_path_or_name)
+            Tuple of (audio_bytes, file_name)
         """
         if isinstance(audio_file, str):
             # File path
             with open(audio_file, "rb") as f:
                 audio_bytes = f.read()
-            return audio_bytes, audio_file
+            return audio_bytes, _audio_filename(audio_file, "audio_input.mp3")
         else:
             # BinaryIO
             audio_bytes = audio_file.read()
-            filename = getattr(audio_file, 'name', 'audio_input.mp3')
+            filename = _audio_filename(audio_file, "audio_input.mp3")
             return audio_bytes, filename
 
     def _build_prompt(

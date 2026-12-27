@@ -7,6 +7,7 @@ so you can search for it in your code. All removals target 3.0.
 | Existing code | Replacement | First documented deprecation |
 | --- | --- | --- |
 | `_config=` on language, embedding and reranker constructors | Drop the ignored argument or use `config=` to apply options | Unreleased |
+| `JinaEmbeddingModel(base_url="https://api.jina.ai/v1/embeddings")` | `JinaEmbeddingModel(base_url="https://api.jina.ai/v1")` | Unreleased |
 | `model.models` | `AIFactory.get_provider_models("openai", api_key=key, base_url=url)` | 2.8.0 |
 | `AIFactory.create_llm("openai", name)` | `AIFactory.create_language("openai", name)` | Earlier warning, removal target added in Unreleased |
 | `AIFactory.create_stt("openai", name)` | `AIFactory.create_speech_to_text("openai", name)` | Same as above |
@@ -63,6 +64,12 @@ Cohere, Jina and Voyage warn when you omit `normalize_scores`. Set
 To adopt the 3.0 default now, set `config={"normalize_scores": False}`
 and [recheck thresholds](capabilities/reranking.md#relevance-scores) against
 representative queries for your provider and model.
+
+## Unsupported embedding options
+
+Turning on `late_chunking` or `truncate_at_max_length` emits a `UserWarning` on
+every provider except Jina and Transformers. 3.0 will raise an error instead. Remove
+the option or [switch provider](capabilities/embedding.md#unsupported-options).
 
 ## Changes still under consideration
 

@@ -34,6 +34,8 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
         >>> embeddings = embedder.embed(["Hello world", "How are you?"])
     """
 
+    _ERROR_PREFIX = "OpenAI-compatible embedding endpoint error"
+
     # Mirror OpenAI's per-request ceiling; a profile may lower it if its backend
     # needs a smaller batch, and users can override via config="embed_batch_size".
     MAX_BATCH_SIZE: ClassVar[int] = 2048
@@ -95,14 +97,13 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
         if self.base_url and self.base_url.endswith("/"):
             self.base_url = self.base_url.rstrip("/")
 
-        # Get timeout configuration (default to 120 seconds for embedding operations)
-        self.timeout = config.get("timeout", 120.0)
-
-        # Remove base_url, api_key, timeout, and profile marker from config to avoid duplication
+        # Remove base_url, api_key and profile marker from config to avoid duplication.
+        # timeout stays: the HTTP client reads it from there, and the request body
+        # leaves client settings out.
         clean_config = {
             k: v
             for k, v in config.items()
-            if k not in ["base_url", "api_key", "timeout", "_profile_name"]
+            if k not in ["base_url", "api_key", "_profile_name"]
         }
 
         # Initialize attributes for dataclass
@@ -118,6 +119,8 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
             _config=legacy_config,
         )
 
+        self.timeout = self._get_timeout()
+
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
 
@@ -129,28 +132,10 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
         }
 
     def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses with graceful degradation."""
+        """Handle HTTP error responses, keeping the whole body in the debug log."""
         if response.status_code >= 400:
-            # Log original response for debugging
             logger.debug(f"OpenAI-compatible endpoint error: {response.text}")
-
-            # Try to parse error message from multiple common formats
-            try:
-                error_data = response.json()
-                # Try multiple error message formats
-                error_message = (
-                    error_data.get("error", {}).get("message")
-                    or error_data.get("detail", {}).get("message")  # Some APIs use this
-                    or error_data.get("message")  # Direct message field
-                    or f"HTTP {response.status_code}"
-                )
-            except Exception:
-                # Fall back to HTTP status code
-                error_message = f"HTTP {response.status_code}: {response.text}"
-
-            raise RuntimeError(
-                f"OpenAI-compatible embedding endpoint error: {error_message}"
-            )
+        super()._handle_error(response)
 
     def _get_models(self) -> List[Model]:
         """List all available models for this provider.
@@ -179,6 +164,10 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
                 f"Models endpoint not supported by OpenAI-compatible embedding endpoint: {e}"
             )
             return []
+
+    def _get_default_timeout(self) -> float:
+        """Get the default timeout for OpenAI-compatible embedding requests."""
+        return 120.0
 
     def _get_default_model(self) -> str:
         """Get the default model name.
@@ -222,7 +211,7 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
             texts = [self._clean_text(text) for text in texts]
 
             results: List[List[float]] = []
-            for batch in self._iter_embed_batches(texts):
+            for batch in self._iter_embed_batches(texts, kwargs):
                 # Prepare request payload using OpenAI standard format
                 payload = {
                     "input": batch,
@@ -264,7 +253,7 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
             texts = [self._clean_text(text) for text in texts]
 
             results: List[List[float]] = []
-            for batch in self._iter_embed_batches(texts):
+            for batch in self._iter_embed_batches(texts, kwargs):
                 # Prepare request payload using OpenAI standard format
                 payload = {
                     "input": batch,

@@ -20,7 +20,12 @@ def validate_and_decode_embedding(idx: int, raw: Any) -> List[float]:
 def decode_embedding_batch(
     response_data: Any, expected_count: int, *, offset: int = 0
 ) -> List[List[float]]:
-    """Decode OpenAI-style data rows in input order, with batch-local indices."""
+    """Decode OpenAI-style data rows in input order, with batch-local indices.
+
+    ``offset`` is the position of the batch's first text in the caller's input.
+    Pass the number of vectors already decoded, or errors in later batches point
+    at the wrong text.
+    """
     error = f"Invalid embedding response for batch starting at index {offset}"
     rows = response_data.get("data") if isinstance(response_data, dict) else None
     if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):

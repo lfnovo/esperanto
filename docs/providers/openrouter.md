@@ -426,9 +426,27 @@ if result.usage:
 ```
 
 The audio codec is inferred from the file extension (wav, mp3, flac, m4a, ogg, webm, aac).
-OpenRouter's transcription endpoint does not document a `prompt` parameter, so `prompt`
-is accepted for interface parity but not sent, and segment-level timestamps are not
-returned (`segments` stays `None`).
+
+**Prompt:** `prompt` is sent as context for the transcription. OpenRouter forwards it to
+OpenAI, Azure OpenAI, Groq and Together, among others, and the remaining providers ignore
+it ([details](https://openrouter.ai/docs/guides/overview/multimodal/stt#context-prompting)).
+
+**Segments:** Whisper models are requested with `response_format=verbose_json`, so
+`result.segments`, `result.duration` and the detected `result.language` are filled when
+the upstream provider returns them. OpenRouter sends such a request only to providers
+that can return timestamps, and answers with a 400 if none is available; set
+`response_format` to `json` in `config` to transcribe without segments.
+
+By default, other models are requested with `json`, because some reject `verbose_json`,
+so `segments` is `None`. If your model supports it, ask for it yourself:
+
+```python
+stt = AIFactory.create_speech_to_text(
+    "openrouter",
+    "deepgram/nova-3",
+    config={"response_format": "verbose_json"},
+)
+```
 
 ## Advanced Features
 

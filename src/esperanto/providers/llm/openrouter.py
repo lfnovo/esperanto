@@ -38,6 +38,8 @@ if TYPE_CHECKING:
 class OpenRouterLanguageModel(OpenAILanguageModel):
     """OpenRouter language model implementation using OpenAI-compatible API."""
 
+    _ERROR_PREFIX = "OpenRouter API error"
+
     base_url: Optional[str] = None  # Changed type hint
     api_key: Optional[str] = field(default=None, repr=False)
 
@@ -72,16 +74,6 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
             "X-Title": "Esperanto",
         })
         return headers
-
-    def _handle_error(self, response) -> None:
-        """Handle HTTP error responses with detailed OpenRouter logging."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"OpenAI API error: {error_message}")
 
     def _make_http_request(self, payload: Dict[str, Any]) -> Any:
         """Make HTTP request in OpenRouter's expected format."""
@@ -206,6 +198,12 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
 
         # Per-call values flow raw into _get_api_kwargs which tracks
@@ -326,6 +324,12 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
         """
         # Warn if validate_tool_calls is used with streaming
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
 
         # Per-call values flow raw into _get_api_kwargs which tracks
@@ -499,4 +503,8 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
             # httpx types might be mocked in tests, skip passing clients
             pass
 
-        return ChatOpenAI(**self._clean_config(langchain_kwargs))
+        chat_model = ChatOpenAI(**self._clean_config(langchain_kwargs))
+        self._warn_if_langchain_dropped_temperature(
+            model_name, chat_model, self.temperature
+        )
+        return chat_model

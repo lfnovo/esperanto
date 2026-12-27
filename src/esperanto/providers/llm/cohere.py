@@ -18,8 +18,6 @@ from typing import (
     Union,
 )
 
-import httpx
-
 from esperanto.common_types import (
     ChatCompletion,
     ChatCompletionChunk,
@@ -57,6 +55,8 @@ _COHERE_PASSTHROUGH_FIELDS = ("documents", "citation_options", "connectors")
 class CohereLanguageModel(LanguageModel):
     """Cohere language model implementation using the native v2 chat API."""
 
+    _ERROR_PREFIX = "Cohere API error"
+
     def __post_init__(self):
         """Initialize HTTP clients."""
         super().__post_init__()
@@ -79,18 +79,6 @@ class CohereLanguageModel(LanguageModel):
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("message") or error_data.get(
-                    "error", f"HTTP {response.status_code}"
-                )
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Cohere API error: {error_message}")
 
     def _convert_tools_to_cohere(
         self, tools: Optional[List[Tool]]
@@ -505,7 +493,7 @@ class CohereLanguageModel(LanguageModel):
             response = self.client.get(
                 f"{self.base_url}/v1/models",
                 headers=self._get_headers(),
-                params={"endpoint": "chat"},
+                params={"endpoint": "chat", "page_size": 1000},
             )
             self._handle_error(response)
             models_data = response.json()

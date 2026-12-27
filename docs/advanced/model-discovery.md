@@ -168,6 +168,47 @@ for model in lm_studio_models:
     print(f"{model.id} - {model.owned_by}")
 ```
 
+### Provider Profiles
+
+Every OpenAI-compatible profile can be listed, built in (`dashscope`, `novita`,
+`omlx`, `zai` and others) or
+[registered by you](../providers/openai-compatible.md#custom-provider-profiles).
+The key and the URL come from the arguments, then the profile's environment
+variables, then the profile:
+
+```python
+novita_models = AIFactory.get_provider_models("novita", api_key="your-api-key")
+
+# oMLX serves language and embedding models, and needs no key
+embedding_models = AIFactory.get_provider_models("omlx", model_type="embedding")
+```
+
+How `model_type` works for these profiles and for `openai-compatible`:
+
+- These endpoints rarely say what a model does, so the filter reads its ID. It
+  removes a model only when the ID clearly names another type, such as
+  `text-embedding-3-small`, `whisper-1`, `tts-1` or `gpt-4o`. A model with any
+  other name is kept, so the list can include models of another type.
+- A type the profile does not declare in `capabilities` raises
+  `ProviderCapabilityError`. If you registered a profile under the name of a
+  provider that has its own class for that type, that provider's models are
+  listed instead.
+
+A profile's `owned_by` replaces the one in the listing.
+
+`deepseek`, `edenai`, `minimax`, `ppq`, `siliconflow` and `xai` are profiles too,
+but each has its own listing function, which does not follow the rules above.
+PayPerQ has a [listing for each type](https://ppq.ai/llms.txt), so its
+`model_type` does not depend on the ID:
+
+```python
+speech_models = AIFactory.get_provider_models(
+    "ppq",
+    api_key="your-api-key",
+    model_type="speech_to_text"
+)
+```
+
 ### Anthropic (Claude)
 
 Returns hardcoded list of Claude models:
@@ -299,23 +340,13 @@ for model in models:
     print(f"{model.id}")
 ```
 
-### Together
-
-Fetches models via API:
-
-```python
-models = AIFactory.get_provider_models("together", api_key="your-api-key")
-
-for model in models:
-    print(f"{model.id}")
-```
-
 ## Provider Support Matrix
 
 | Provider | Discovery Method | Type Filtering | Authentication Required |
 |----------|------------------|----------------|-------------------------|
 | **OpenAI** | API | ✅ Yes | ✅ API Key |
-| **OpenAI-Compatible** | API | ❌ No | ⚠️ Optional |
+| **OpenAI-Compatible** | API | ⚠️ By model ID | ⚠️ Optional |
+| **Provider profiles** | API | ⚠️ Varies by profile | ⚠️ Varies by profile |
 | **Anthropic** | Hardcoded | ❌ No | ❌ No |
 | **Google** | API | ❌ No | ✅ API Key |
 | **Groq** | API | ❌ No | ✅ API Key |
@@ -324,7 +355,6 @@ for model in models:
 | **Jina** | Hardcoded | ❌ No | ❌ No |
 | **Voyage** | Hardcoded | ❌ No | ❌ No |
 | **Cohere** | API | ❌ No | ✅ API Key |
-| **Together** | API | ❌ No | ✅ API Key |
 
 ## Use Cases
 

@@ -20,8 +20,6 @@ from typing import (
     Union,
 )
 
-import httpx
-
 from esperanto.common_types import (
     ChatCompletion,
     ChatCompletionChunk,
@@ -97,32 +95,85 @@ def _rejects_sampling_params(model_name: str) -> bool:
     return match is not None and int(match.group(1)) >= _FIRST_GENERATION_WITHOUT_SAMPLING
 
 
+# Esperanto's own top_p default. Dropping it alongside the default temperature
+# is not reported on Claude 4.x or Claude 5+; an explicit top_p=0.9 cannot be
+# told apart from it.
+_DEFAULT_TOP_P = LanguageModel.top_p
+
+
 def _warn_dropped_sampling_params(
     model_name: str,
     temperature: Optional[float],
     top_p: Optional[float],
     stacklevel: int,
 ) -> None:
-    """Warn that a sampling value was dropped for a model that rejects them.
+    """Warn about sampling values dropped for a model that rejects them.
 
-    Reports the value an older model would have received: ``temperature`` when
-    set (clamped to 0-1, as the request builder does), otherwise ``top_p`` (the
-    two are never sent together). A temperature that clamps to 1.0 is the
-    model's own default, so dropping it changes nothing and is not reported,
-    and neither is a ``top_p`` that the temperature-wins rule already dropped.
+    A temperature that clamps to 1.0 (the model's own default) is not reported.
+    When ``temperature`` is set, a non-default ``top_p`` is still named so a
+    caller's choice is not hidden behind the default ``temperature=1.0``; an
+    explicit ``top_p=0.9`` cannot be told apart from Esperanto's default and
+    stays quiet. When ``temperature`` is ``None``, any ``top_p`` (including
+    ``0.9``) is reported.
     """
+    dropped_parts: List[str] = []
     if temperature is not None:
         clamped = max(0.0, min(1.0, float(temperature)))
-        dropped = f"temperature={clamped}" if clamped != 1.0 else None
-    else:
-        dropped = f"top_p={top_p}" if top_p is not None else None
-    if dropped:
+        if clamped != 1.0:
+            dropped_parts.append(f"temperature={clamped}")
+        if top_p is not None and top_p != _DEFAULT_TOP_P:
+            dropped_parts.append(f"top_p={top_p}")
+    elif top_p is not None:
+        dropped_parts.append(f"top_p={top_p}")
+    if dropped_parts:
+        dropped = " and ".join(dropped_parts)
         warnings.warn(
             f"Anthropic model '{model_name}' does not accept temperature or top_p; "
             f"dropping {dropped} and using the model's default sampling.",
             UserWarning,
             stacklevel=stacklevel + 1,
         )
+
+
+def _clamp_temperature(model_name: str, temperature: float, stacklevel: int) -> float:
+    """Return the temperature to send to Claude 4.x and older, which take 0-1.
+
+    Warns with the original and the sent value when they differ.
+    """
+    sent = max(0.0, min(1.0, float(temperature)))
+    if sent != temperature:
+        warnings.warn(
+            f"Anthropic model '{model_name}' accepts a temperature from 0.0 to 1.0; "
+            f"changing temperature={temperature} to {sent}.",
+            UserWarning,
+            stacklevel=stacklevel + 1,
+        )
+    return sent
+
+
+def _warn_dropped_top_p(
+    model_name: str,
+    sent_temperature: float,
+    top_p: float,
+    stacklevel: int,
+) -> None:
+    """Warn that ``top_p`` was dropped because ``temperature`` is also set.
+
+    Claude 4.x and older reject the two together, so the request builder sends
+    ``temperature`` only; ``sent_temperature`` is the value actually sent. A ``top_p`` equal to Esperanto's default is dropped on
+    every call that keeps the default temperature and is not reported; an
+    explicit ``top_p=0.9`` cannot be told apart from it.
+    """
+    if top_p == _DEFAULT_TOP_P:
+        return
+    warnings.warn(
+        f"Anthropic model '{model_name}' does not accept temperature and top_p "
+        f"together; dropping top_p={top_p} and sending "
+        f"temperature={sent_temperature}. "
+        "Set temperature=None to send top_p instead.",
+        UserWarning,
+        stacklevel=stacklevel + 1,
+    )
 
 
 # Anthropic stop_reason values mapped to the OpenAI finish_reason vocabulary
@@ -151,6 +202,8 @@ def _warn_if_json_mode(resolved_structured: Optional[ResolvedStructuredOutput]) 
 class AnthropicLanguageModel(LanguageModel):
     """Anthropic language model implementation."""
 
+    _ERROR_PREFIX = "Anthropic API error"
+
     def __post_init__(self):
         """Initialize HTTP clients."""
         super().__post_init__()
@@ -174,16 +227,6 @@ class AnthropicLanguageModel(LanguageModel):
             "anthropic-version": "2023-06-01",
             "content-type": "application/json",
         }
-
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Anthropic API error: {error_message}")
 
     def _convert_tools_to_anthropic(
         self, tools: Optional[List[Tool]]
@@ -277,7 +320,8 @@ class AnthropicLanguageModel(LanguageModel):
         try:
             response = self.client.get(
                 f"{self.base_url}/models",
-                headers=self._get_headers()
+                headers=self._get_headers(),
+                params={"limit": 1000},
             )
             self._handle_error(response)
             
@@ -692,17 +736,23 @@ class AnthropicLanguageModel(LanguageModel):
 
         # Claude 5+ rejects sampling parameters: send neither.
         # Older models do not allow both temperature and top_p: prioritize
-        # temperature if both are provided.
+        # temperature if both are provided, and warn (D-003).
         if _rejects_sampling_params(payload["model"]):
             _warn_dropped_sampling_params(
                 payload["model"], effective_temperature, effective_top_p, stacklevel=3
             )
         elif effective_temperature is not None:
+            sent_temperature = _clamp_temperature(
+                payload["model"], effective_temperature, stacklevel=3
+            )
             if effective_top_p is not None:
-                logger.debug(
-                    "Dropping top_p — Anthropic recommends setting only temperature OR top_p, not both."
+                _warn_dropped_top_p(
+                    payload["model"],
+                    sent_temperature,
+                    effective_top_p,
+                    stacklevel=3,
                 )
-            payload["temperature"] = max(0.0, min(1.0, float(effective_temperature)))
+            payload["temperature"] = sent_temperature
         elif effective_top_p is not None:
             payload["top_p"] = float(effective_top_p)
 
@@ -773,8 +823,8 @@ class AnthropicLanguageModel(LanguageModel):
 
                 Note: Anthropic rejects API requests where both ``temperature``
                 and ``top_p`` are set (see issue #100). When the resolved
-                payload contains both, ``top_p`` is silently dropped (with a
-                DEBUG log). Per-call values participate in the conflict on
+                payload contains both, ``top_p`` is dropped with a
+                ``UserWarning`` unless it is Esperanto's default. Per-call values participate in the conflict on
                 the same footing as instance values — there is no per-call
                 way to disable an instance-level ``temperature``. If you need
                 to use ``top_p`` exclusively, construct the model without
@@ -895,8 +945,8 @@ class AnthropicLanguageModel(LanguageModel):
 
                 Note: Anthropic rejects API requests where both ``temperature``
                 and ``top_p`` are set (see issue #100). When the resolved
-                payload contains both, ``top_p`` is silently dropped (with a
-                DEBUG log). Per-call values participate in the conflict on
+                payload contains both, ``top_p`` is dropped with a
+                ``UserWarning`` unless it is Esperanto's default. Per-call values participate in the conflict on
                 the same footing as instance values — there is no per-call
                 way to disable an instance-level ``temperature``. If you need
                 to use ``top_p`` exclusively, construct the model without
@@ -1041,7 +1091,17 @@ class AnthropicLanguageModel(LanguageModel):
                 model_name, self.temperature, self.top_p, stacklevel=2
             )
         elif self.temperature is not None:
-            kwargs["temperature"] = self.temperature
+            sent_temperature = _clamp_temperature(
+                model_name, self.temperature, stacklevel=2
+            )
+            if self.top_p is not None:
+                _warn_dropped_top_p(
+                    model_name,
+                    sent_temperature,
+                    self.top_p,
+                    stacklevel=2,
+                )
+            kwargs["temperature"] = sent_temperature
         elif self.top_p is not None:
             kwargs["top_p"] = self.top_p
 

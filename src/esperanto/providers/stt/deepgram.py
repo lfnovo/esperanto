@@ -4,17 +4,17 @@ import os
 from dataclasses import dataclass
 from typing import Any, BinaryIO, Dict, List, Optional, Union
 
-import httpx
-
-from esperanto.common_types import TranscriptionResponse, TranscriptionSegment
+from esperanto.common_types import TranscriptionResponse
 from esperanto.providers.stt.base import (
     Model,
     SpeechToTextModel,
+    _audio_filename,
+    _build_segments,
     _guess_audio_content_type,
 )
 
 # Deepgram-specific per-utterance fields routed through TranscriptionSegment.metadata.
-# See ARCHITECTURE.md ("Per-item Metadata Escape Hatch").
+# See decision D-010 (per-item metadata).
 _DEEPGRAM_UTTERANCE_METADATA_KEYS = (
     "channel",
     "confidence",
@@ -26,6 +26,8 @@ _DEEPGRAM_UTTERANCE_METADATA_KEYS = (
 @dataclass
 class DeepgramSpeechToTextModel(SpeechToTextModel):
     """Deepgram speech-to-text provider."""
+
+    _ERROR_PREFIX = "Deepgram API error"
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -64,18 +66,6 @@ class DeepgramSpeechToTextModel(SpeechToTextModel):
             "Content-Type": content_type,
         }
 
-    def _handle_error(self, response: httpx.Response) -> None:
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get(
-                    "err_msg",
-                    error_data.get("message", f"HTTP {response.status_code}"),
-                )
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Deepgram API error: {error_message}")
-
     def _build_params(self, language: Optional[str]) -> Dict[str, Any]:
         params: Dict[str, Any] = {
             "model": self.get_model_name(),
@@ -95,23 +85,12 @@ class DeepgramSpeechToTextModel(SpeechToTextModel):
         duration_raw = metadata.get("duration")
         duration = float(duration_raw) if duration_raw is not None else None
 
-        raw_utterances = results.get("utterances")
-        segments: Optional[List[TranscriptionSegment]] = None
-        if raw_utterances:
-            segments = [
-                TranscriptionSegment(
-                    text=u.get("transcript", ""),
-                    start=float(u.get("start", 0.0)),
-                    end=float(u.get("end", 0.0)),
-                    metadata={
-                        key: u[key]
-                        for key in _DEEPGRAM_UTTERANCE_METADATA_KEYS
-                        if key in u
-                    }
-                    or None,
-                )
-                for u in raw_utterances
-            ]
+        segments = _build_segments(
+            results.get("utterances"),
+            provider=self.provider,
+            metadata_keys=_DEEPGRAM_UTTERANCE_METADATA_KEYS,
+            text_key="transcript",
+        )
 
         return TranscriptionResponse(
             text=text,
@@ -135,7 +114,7 @@ class DeepgramSpeechToTextModel(SpeechToTextModel):
             content_type = _guess_audio_content_type(audio_file)
         else:
             audio_data = audio_file.read()
-            filename = getattr(audio_file, "name", None)
+            filename = _audio_filename(audio_file)
             content_type = _guess_audio_content_type(filename)
 
         params = self._build_params(language)
@@ -161,7 +140,7 @@ class DeepgramSpeechToTextModel(SpeechToTextModel):
             content_type = _guess_audio_content_type(audio_file)
         else:
             audio_data = audio_file.read()
-            filename = getattr(audio_file, "name", None)
+            filename = _audio_filename(audio_file)
             content_type = _guess_audio_content_type(filename)
 
         params = self._build_params(language)

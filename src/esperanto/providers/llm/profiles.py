@@ -239,6 +239,11 @@ BUILTIN_PROFILES: Dict[str, OpenAICompatibleProfile] = {
 _USER_PROFILES: Dict[str, OpenAICompatibleProfile] = {}
 
 
+def get_user_profile(name: str) -> Optional[OpenAICompatibleProfile]:
+    """Look up a user-registered profile by name, or None if not registered."""
+    return _USER_PROFILES.get(name)
+
+
 def get_profile(name: str) -> Optional[OpenAICompatibleProfile]:
     """Look up a profile by name. User profiles take precedence over builtins."""
     return _USER_PROFILES.get(name) or BUILTIN_PROFILES.get(name)

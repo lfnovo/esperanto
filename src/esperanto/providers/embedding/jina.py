@@ -1,12 +1,13 @@
 """Jina AI embedding model implementation."""
 
 import os
-from typing import Any, ClassVar, Dict, List, Optional
+from typing import Any, ClassVar, Dict, List, Mapping, Optional
 
 import httpx
 
 from esperanto.common_types import Model
 from esperanto.common_types.task_type import EmbeddingTaskType
+from esperanto.utils.connect import _warn_deprecated_config
 from esperanto.utils.embedding import decode_embedding_batch
 
 from .base import EmbeddingModel
@@ -39,7 +40,7 @@ class JinaEmbeddingModel(EmbeddingModel):
             **kwargs: Configuration parameters including:
                 - api_key: Jina API key (or set JINA_API_KEY env var)
                 - model_name: Model to use (default: jina-embeddings-v3)
-                - base_url: API base URL (default: https://api.jina.ai/v1/embeddings)
+                - base_url: API base URL (default: https://api.jina.ai/v1); /embeddings is appended
                 - config: Dict with task_type, late_chunking, output_dimensions, etc.
         """
         super().__init__(**kwargs)
@@ -52,10 +53,16 @@ class JinaEmbeddingModel(EmbeddingModel):
                 "Jina API key not found. Please set the JINA_API_KEY environment "
                 "variable or pass it as 'api_key' parameter."
             )
-        self.base_url = (
-            self.base_url
-            or "https://api.jina.ai/v1/embeddings"
-        ).rstrip("/")
+        self.base_url = (self.base_url or "https://api.jina.ai/v1").rstrip("/")
+        if self.base_url.endswith("/embeddings"):
+            # base_url used to be the full endpoint; accept that form during 2.x.
+            self.base_url = self.base_url[: -len("/embeddings")].rstrip("/")
+            _warn_deprecated_config(
+                "Passing the full endpoint as base_url to the Jina embedding "
+                "provider is deprecated and will be removed in 3.0. Drop the "
+                "/embeddings suffix and pass the prefix, such as "
+                "base_url='https://api.jina.ai/v1'."
+            )
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -83,15 +90,20 @@ class JinaEmbeddingModel(EmbeddingModel):
             return None
         return self.TASK_MAPPING.get(self.task_type)
 
-    def _build_request_payload(self, texts: List[str]) -> Dict[str, Any]:
+    def _build_request_payload(
+        self, texts: List[str], call_options: Optional[Mapping[str, Any]] = None
+    ) -> Dict[str, Any]:
         """Build request payload for Jina API.
 
         Args:
             texts: List of texts to embed.
+            call_options: Options given in the call; they win over the config.
 
         Returns:
             Request payload dict.
         """
+        call_options = call_options or {}
+
         # Clean texts using base class method
         cleaned_texts = [self._clean_text(text) for text in texts]
 
@@ -110,10 +122,10 @@ class JinaEmbeddingModel(EmbeddingModel):
                 payload["task"] = jina_task
 
         # Add other advanced features - all natively supported
-        if self.late_chunking:
+        if self._resolve_option("late_chunking", call_options):
             payload["late_chunking"] = True  # type: ignore[assignment]
 
-        if self.truncate_at_max_length:
+        if self._resolve_option("truncate_at_max_length", call_options):
             payload["truncate"] = True  # type: ignore[assignment]
 
         if self.output_dimensions:
@@ -131,19 +143,18 @@ class JinaEmbeddingModel(EmbeddingModel):
             RuntimeError: With details from the error response.
         """
         try:
-            error_data = response.json()
-            error_message = error_data.get("error", {}).get("message", "Unknown error")
-            error_type = error_data.get("error", {}).get("type", "Unknown")
-            raise RuntimeError(f"Jina API error ({error_type}): {error_message}")
-        except (KeyError, ValueError):
-            raise RuntimeError(f"Jina API error: {response.status_code} - {response.text}")
+            error_type = f" ({response.json()['error']['type']})"
+        except Exception:
+            error_type = ""
+        raise RuntimeError(f"Jina API error{error_type}: {self._error_reason(response)}")
 
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts.
 
         Args:
             texts: List of texts to create embeddings for.
-            **kwargs: Additional arguments (not used for Jina).
+            **kwargs: ``late_chunking`` and ``truncate_at_max_length`` win over the
+                config. Other arguments are not used.
 
         Returns:
             List of embeddings, one for each input text.
@@ -152,12 +163,12 @@ class JinaEmbeddingModel(EmbeddingModel):
             return []
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
-            payload = self._build_request_payload(batch)
+        for batch in self._iter_embed_batches(texts, kwargs):
+            payload = self._build_request_payload(batch, kwargs)
 
             try:
                 response = self.client.post(
-                    self.base_url or "",
+                    f"{self.base_url}/embeddings",
                     json=payload,
                     headers=self._get_headers()
                 )
@@ -183,7 +194,8 @@ class JinaEmbeddingModel(EmbeddingModel):
 
         Args:
             texts: List of texts to create embeddings for.
-            **kwargs: Additional arguments (not used for Jina).
+            **kwargs: ``late_chunking`` and ``truncate_at_max_length`` win over the
+                config. Other arguments are not used.
 
         Returns:
             List of embeddings, one for each input text.
@@ -192,12 +204,12 @@ class JinaEmbeddingModel(EmbeddingModel):
             return []
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
-            payload = self._build_request_payload(batch)
+        for batch in self._iter_embed_batches(texts, kwargs):
+            payload = self._build_request_payload(batch, kwargs)
 
             try:
                 response = await self.async_client.post(
-                    self.base_url or "",
+                    f"{self.base_url}/embeddings",
                     json=payload,
                     headers=self._get_headers()
                 )

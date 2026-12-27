@@ -13,8 +13,6 @@ from typing import (
     Union,
 )
 
-import httpx
-
 from esperanto.common_types import (
     ChatCompletion,
     ChatCompletionChunk,
@@ -57,6 +55,8 @@ PERPLEXITY_MODELS = (
 class PerplexityLanguageModel(LanguageModel):
     """Perplexity AI language model implementation using httpx."""
 
+    _ERROR_PREFIX = "Perplexity API error"
+
     base_url: Optional[str] = None
     api_key: Optional[str] = field(default=None, repr=False)
     search_domain_filter: Optional[List[str]] = field(default=None)
@@ -95,16 +95,6 @@ class PerplexityLanguageModel(LanguageModel):
             "Content-Type": "application/json",
         }
 
-    def _handle_error(self, response: httpx.Response) -> None:
-        """Handle HTTP error responses."""
-        if response.status_code >= 400:
-            try:
-                error_data = response.json()
-                error_message = error_data.get("error", {}).get("message", f"HTTP {response.status_code}")
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"Perplexity API error: {error_message}")
-
     def _get_api_kwargs(
         self,
         exclude_stream: bool = False,
@@ -116,10 +106,6 @@ class PerplexityLanguageModel(LanguageModel):
         """Get kwargs for API calls, filtering out provider-specific args."""
         kwargs = {}
         config = self.get_completion_kwargs()
-
-        # Track per-call explicit overrides so the magic-default skip below
-        # does not silently drop them (issue #102 + cubic feedback).
-        max_tokens_explicit = max_tokens is not None
 
         if max_tokens is not None:
             config["max_tokens"] = max_tokens
@@ -141,9 +127,8 @@ class PerplexityLanguageModel(LanguageModel):
                 "tool_choice",
                 "parallel_tool_calls",
             ]:
-                # Skip max_tokens if it's the instance default (850) and was not
-                # explicitly supplied as a per-call override.
-                if key == "max_tokens" and value == 850 and not max_tokens_explicit:
+                # Skip max_tokens when it was left at the unset default.
+                if key == "max_tokens" and not self._is_max_tokens_explicit(max_tokens):
                     continue
                 kwargs[key] = value
 

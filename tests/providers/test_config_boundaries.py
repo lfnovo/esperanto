@@ -196,7 +196,9 @@ async def test_embedding_wire_config(provider, method, monkeypatch):
     assert not client_keys.keys() & payload.keys()
     assert "model_name" not in payload
     if provider == "vertex":
-        assert request.url.host == "europe-west1-aiplatform.googleapis.com"
+        # A custom base_url replaces the regional host; location stays in the path.
+        assert request.url.host == "example.invalid"
+        assert "/locations/europe-west1/" in request.url.path
     elif provider == "google":
         assert payload["requests"][0]["task_type"] == "RETRIEVAL_QUERY"
     elif provider == "jina":

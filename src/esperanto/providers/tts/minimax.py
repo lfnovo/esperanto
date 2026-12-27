@@ -31,6 +31,8 @@ MINIMAX_TTS_MODELS = (
 class MiniMaxTextToSpeechModel(TextToSpeechModel):
     """MiniMax T2A v2 implementation using direct HTTP requests."""
 
+    _ERROR_PREFIX = "MiniMax API error"
+
     DEFAULT_MODEL = "speech-2.8-hd"
     DEFAULT_VOICE = "English_Graceful_Lady"
     DEFAULT_BASE_URL = "https://api.minimax.io"
@@ -86,18 +88,7 @@ class MiniMaxTextToSpeechModel(TextToSpeechModel):
         }
 
     def _response_json(self, response: httpx.Response) -> Dict[str, Any]:
-        if response.status_code >= 400:
-            try:
-                payload = response.json()
-                error_message = (
-                    payload.get("base_resp", {}).get("status_msg")
-                    or payload.get("error", {}).get("message")
-                    or payload.get("message")
-                    or f"HTTP {response.status_code}"
-                )
-            except Exception:
-                error_message = f"HTTP {response.status_code}: {response.text}"
-            raise RuntimeError(f"MiniMax API error: {error_message}")
+        self._handle_error(response)
 
         try:
             payload = response.json()

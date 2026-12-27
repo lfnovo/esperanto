@@ -892,19 +892,24 @@ def test_google_langchain_conversion():
 
 
 def test_google_to_langchain_forwards_custom_base_url():
-    """A custom Gemini-compatible endpoint is forwarded (without /v1beta suffix)."""
+    """A custom Gemini-compatible endpoint is forwarded with its version path."""
     pytest.importorskip("langchain_google_genai")
     with patch.dict(os.environ, {"GEMINI_API_BASE_URL": "https://custom.gemini.internal"}):
         model = GoogleLanguageModel(api_key="test-key", model_name="gemini-2.0-flash")
     with patch("langchain_google_genai.ChatGoogleGenerativeAI") as MockChat:
         model.to_langchain()
-    assert MockChat.call_args.kwargs["base_url"] == "https://custom.gemini.internal"
+    kwargs = MockChat.call_args.kwargs
+    assert kwargs["base_url"] == "https://custom.gemini.internal/v1beta"
+    # No SDK version is added on top of the one in base_url.
+    assert kwargs["api_version"] == ""
 
 
-def test_google_to_langchain_omits_default_base_url():
-    """The default endpoint is not forwarded (ChatGoogleGenerativeAI uses its own default)."""
+def test_google_to_langchain_forwards_default_base_url():
+    """The default endpoint is forwarded, so the SDK never picks another one."""
     pytest.importorskip("langchain_google_genai")
     model = GoogleLanguageModel(api_key="test-key", model_name="gemini-2.0-flash")
     with patch("langchain_google_genai.ChatGoogleGenerativeAI") as MockChat:
         model.to_langchain()
-    assert "base_url" not in MockChat.call_args.kwargs
+    kwargs = MockChat.call_args.kwargs
+    assert kwargs["base_url"] == "https://generativelanguage.googleapis.com/v1beta"
+    assert kwargs["api_version"] == ""
