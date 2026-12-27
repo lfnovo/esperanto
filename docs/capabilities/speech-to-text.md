@@ -105,9 +105,10 @@ response.provider    # Provider name
 
 ### Verbose JSON Format
 
-Whisper models on the OpenAI, Groq and Azure providers auto-opt-in to verbose
-JSON so that segments and duration are available on the returned
-`TranscriptionResponse`. You don't need to pass any config:
+Whisper models on the OpenAI, Groq, Azure and OpenRouter providers auto-opt-in to
+verbose JSON so that segments and duration are available on the returned
+`TranscriptionResponse`. You don't need to pass any config. On OpenRouter this
+depends on the upstream provider ([details](../providers/openrouter.md#speech-to-text-stt)):
 
 ```python
 transcriber = AIFactory.create_speech_to_text("openai", "whisper-1")
@@ -141,10 +142,14 @@ transcriber = AzureSpeechToTextModel(
 )
 ```
 
-Mistral natively returns segments as well, and exposes per-audio billing on
+Mistral returns segments as well, except when you pass `language` to a model
+older than Voxtral Transcribe 3 ([details](../providers/mistral_stt.md#iterating-over-segments)),
+and exposes per-audio billing on
 `response.usage.input_seconds`. Providers that don't return segments
 (ElevenLabs, Google) leave `response.segments` as `None` — Esperanto never
-synthesizes segments from text alone.
+synthesizes segments from text alone. If a provider returns a segment without its
+start or end time, `response.segments` is `None` and Esperanto warns; the text is
+still returned.
 
 ## Provider Selection
 

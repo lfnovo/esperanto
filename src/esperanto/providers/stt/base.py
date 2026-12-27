@@ -77,6 +77,45 @@ def _guess_audio_content_type(filename: Optional[str]) -> str:
     return "audio/mpeg"
 
 
+def _build_segments(
+    raw_segments: Optional[Sequence[Dict[str, Any]]],
+    *,
+    provider: str,
+    metadata_keys: Sequence[str],
+    text_key: str = "text",
+) -> Optional[List[TranscriptionSegment]]:
+    """Map the provider's timestamped items into :class:`TranscriptionSegment`.
+
+    Returns ``None`` when there are no items. When any item lacks ``start`` or
+    ``end`` it warns and returns ``None`` too: a made-up time would look real
+    (decision D-011), a partial list would hide a gap, and the transcript itself
+    is still good.
+    """
+    if not raw_segments:
+        return None
+    if any(
+        segment.get("start") is None or segment.get("end") is None
+        for segment in raw_segments
+    ):
+        warnings.warn(
+            f"{provider} returned segments without start or end times; "
+            "`segments` is None for this transcription.",
+            UserWarning,
+            stacklevel=2,
+        )
+        return None
+    return [
+        TranscriptionSegment(
+            text=segment.get(text_key, ""),
+            start=float(segment["start"]),
+            end=float(segment["end"]),
+            metadata={key: segment[key] for key in metadata_keys if key in segment}
+            or None,
+        )
+        for segment in raw_segments
+    ]
+
+
 def _build_transcription_response(
     response_data: Dict[str, Any],
     *,
@@ -94,7 +133,7 @@ def _build_transcription_response(
 
     - ``segments`` is mapped into a list of :class:`TranscriptionSegment` with
       provider-specific per-segment extras routed through ``segment.metadata``
-      per decision D-010.
+      per decision D-010. It is ``None`` when a segment comes without times.
     - ``duration`` is cast to float when present, ``None`` otherwise.
     - ``language`` falls back to ``language_fallback`` (typically the
       caller-supplied input language) when the provider doesn't echo a
@@ -102,23 +141,9 @@ def _build_transcription_response(
     - ``usage`` is passed through verbatim; providers without an STT usage
       block simply leave it ``None``.
     """
-    raw_segments = response_data.get("segments") or []
-    segments: Optional[List[TranscriptionSegment]] = None
-    if raw_segments:
-        segments = [
-            TranscriptionSegment(
-                text=segment.get("text", ""),
-                start=float(segment.get("start", 0.0)),
-                end=float(segment.get("end", 0.0)),
-                metadata={
-                    key: segment[key]
-                    for key in metadata_keys
-                    if key in segment
-                }
-                or None,
-            )
-            for segment in raw_segments
-        ]
+    segments = _build_segments(
+        response_data.get("segments"), provider=provider, metadata_keys=metadata_keys
+    )
 
     duration_raw = response_data.get("duration")
     duration = float(duration_raw) if duration_raw is not None else None

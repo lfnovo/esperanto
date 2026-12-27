@@ -135,9 +135,22 @@ after a minor release with migration guidance.
   the provider. A document keeps its score regardless of `top_k` or the other
   documents in the call, so thresholds can be tuned per provider and model.
   (#377)
+- **Speech-to-text segments on Mistral and OpenRouter.** Mistral calls now
+  request segment timestamps, and Whisper models on OpenRouter request
+  `verbose_json`, so `segments` is filled. On OpenRouter, `language` is then the
+  one the provider detected (for example `english`), as with OpenAI. Mistral
+  models before Voxtral Transcribe 3 do not accept timestamps together with
+  `language`, so passing `language` to them still returns `segments=None`.
+  Mistral responses now report the `language` you passed when the API returns
+  none. (#324)
 
 ### Fixed
 
+- Speech-to-text: a segment returned with a null `start` or `end` no longer fails
+  the whole transcription with a `TypeError`. The text is returned, `segments` is
+  `None` and a warning says so. (#324)
+- OpenRouter speech-to-text: `prompt` is now sent. It was accepted and silently
+  dropped. (#510)
 - Jina and Transformers embeddings now honor `late_chunking` and
   `truncate_at_max_length` given in the call, as in
   `embed(texts, late_chunking=True)`. They were ignored without notice. The call
