@@ -471,8 +471,10 @@ print(f"Language: {response.language}")
 
 When the model name contains "whisper", Esperanto requests `verbose_json`, so
 `response.segments` and `response.duration` are filled if the server returns
-them. Other model names get `json`. If your Whisper model has a different name,
-set the format yourself:
+them. `response.language` is then the one the server reports, such as `english`.
+Other model names get `json`. If your server rejects `verbose_json`, set
+`response_format` to `json` in `config`. If your Whisper model has a different name,
+ask for `verbose_json` yourself:
 
 ```python
 stt = AIFactory.create_speech_to_text(

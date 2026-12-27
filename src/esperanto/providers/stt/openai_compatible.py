@@ -59,6 +59,8 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             base_url: Base URL for the OpenAI-compatible endpoint
             config: Additional configuration options including:
                 - timeout: Request timeout in seconds (default: 300)
+                - response_format: "json" or "verbose_json". By default it follows
+                  the model name (see ``_get_api_kwargs``)
             **kwargs: Additional configuration options
         """
         # Merge config and kwargs into a fresh dict (don't mutate caller's)
@@ -272,11 +274,12 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             TranscriptionResponse containing the transcribed text and metadata
 
         Raises:
+            ValueError: If ``config["response_format"]`` is not a JSON format
             RuntimeError: If transcription fails
         """
-        try:
-            kwargs = self._get_api_kwargs(language, prompt)
+        kwargs = self._get_api_kwargs(language, prompt)
 
+        try:
             # Handle file input
             if isinstance(audio_file, str):
                 # For file path, open and send as multipart form data
@@ -326,11 +329,12 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             TranscriptionResponse containing the transcribed text and metadata
 
         Raises:
+            ValueError: If ``config["response_format"]`` is not a JSON format
             RuntimeError: If transcription fails
         """
-        try:
-            kwargs = self._get_api_kwargs(language, prompt)
+        kwargs = self._get_api_kwargs(language, prompt)
 
+        try:
             # Handle file input
             if isinstance(audio_file, str):
                 # For file path, open and send as multipart form data

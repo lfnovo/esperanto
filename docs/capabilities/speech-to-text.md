@@ -145,6 +145,9 @@ On Azure and OpenAI-compatible servers, Esperanto recognizes a Whisper model by
 `my-finetune`), it gets `json`, so set `verbose_json` as above to get segments
 and duration.
 
+`response_format` must be a JSON format. `text`, `srt`, `vtt` and `lrc` raise a
+`ValueError`: build subtitles from `response.segments` instead.
+
 Mistral returns segments as well, except when you pass `language` to a model
 older than Voxtral Transcribe 3 ([details](../providers/mistral_stt.md#iterating-over-segments)),
 and exposes per-audio billing on
