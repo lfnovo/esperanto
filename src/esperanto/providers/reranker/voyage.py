@@ -83,6 +83,8 @@ class VoyageRerankerModel(RerankerModel):
         try:
             error = response.json()["error"]
             error_message = error["message"]
+            if not error_message:
+                raise ValueError("empty error message")
             error_type = error.get("type", "Unknown")
         except (AttributeError, KeyError, TypeError, ValueError):
             # Other shapes, like {"detail": "..."}: show the body as it is.

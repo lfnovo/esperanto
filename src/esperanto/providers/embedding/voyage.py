@@ -60,6 +60,8 @@ class VoyageEmbeddingModel(EmbeddingModel):
             try:
                 error_data = response.json()
                 error_message = error_data["error"]["message"]
+                if not error_message:
+                    raise ValueError("empty error message")
             except Exception:
                 error_message = f"HTTP {response.status_code}: {response.text}"
             raise RuntimeError(f"Voyage API error: {error_message}")

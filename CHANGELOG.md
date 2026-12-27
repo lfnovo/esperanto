@@ -162,7 +162,8 @@ after a minor release with migration guidance.
   or Mistral's top-level `message`, was reported as `Unknown error` or a bare
   `HTTP 400`. An `error` that is not an object, such as `{"error": "boom"}`,
   raised an `AttributeError` in the Jina models and the Voyage reranker. The
-  response body is now shown in both cases.
+  response body is now shown in both cases, when `error.message` is empty, and
+  in Mistral's model listing.
 - Speech-to-text: a segment returned with a null `start` or `end` no longer fails
   the whole transcription with a `TypeError`. The text is returned, `segments` is
   `None` and a warning says so. (#324)
