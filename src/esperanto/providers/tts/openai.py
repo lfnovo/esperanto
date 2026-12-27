@@ -189,10 +189,13 @@ class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
         """Whether ``_get_models`` reports this model as a speech model."""
         return model_id.startswith("tts")
 
+    def _get_default_voice(self) -> str:
+        return self.DEFAULT_VOICE
+
     def generate_speech(
         self,
         text: str,
-        voice: str = "alloy",
+        voice: Optional[str] = None,
         output_file: Optional[Union[str, Path]] = None,
         **kwargs
     ) -> AudioResponse:
@@ -211,6 +214,7 @@ class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
             ValueError: If text or voice is not a non-empty string
             RuntimeError: If speech generation fails
         """
+        voice = self._resolve_voice(voice)
         self.validate_parameters(text, voice)
         try:
             response_format = kwargs.pop("response_format", "mp3")
@@ -257,7 +261,7 @@ class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
     async def agenerate_speech(
         self,
         text: str,
-        voice: str = "alloy",
+        voice: Optional[str] = None,
         output_file: Optional[Union[str, Path]] = None,
         **kwargs
     ) -> AudioResponse:
@@ -276,6 +280,7 @@ class OpenAILegacyTextToSpeechModel(TextToSpeechModel):
             ValueError: If text or voice is not a non-empty string
             RuntimeError: If speech generation fails
         """
+        voice = self._resolve_voice(voice)
         self.validate_parameters(text, voice)
         try:
             response_format = kwargs.pop("response_format", "mp3")
@@ -363,7 +368,7 @@ class OpenAITextToSpeechModel(OpenAIRealtimeSpeechMixin, OpenAILegacyTextToSpeec
     def generate_speech(
         self,
         text: str,
-        voice: str = "alloy",
+        voice: Optional[str] = None,
         output_file: Optional[Union[str, Path]] = None,
         **kwargs
     ) -> AudioResponse:
@@ -374,6 +379,7 @@ class OpenAITextToSpeechModel(OpenAIRealtimeSpeechMixin, OpenAILegacyTextToSpeec
         raises ``ValueError``. Other models warn about the 2027-01-06
         retirement and accept the ``/audio/speech`` parameters.
         """
+        voice = self._resolve_voice(voice)
         if self.uses_realtime:
             return self._realtime_generate_speech(text, voice, output_file, **kwargs)
         _warn_retirement()
@@ -382,11 +388,12 @@ class OpenAITextToSpeechModel(OpenAIRealtimeSpeechMixin, OpenAILegacyTextToSpeec
     async def agenerate_speech(
         self,
         text: str,
-        voice: str = "alloy",
+        voice: Optional[str] = None,
         output_file: Optional[Union[str, Path]] = None,
         **kwargs
     ) -> AudioResponse:
         """Async version of ``generate_speech``."""
+        voice = self._resolve_voice(voice)
         if self.uses_realtime:
             return await self._realtime_agenerate_speech(
                 text, voice, output_file, **kwargs

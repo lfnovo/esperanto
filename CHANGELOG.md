@@ -473,6 +473,10 @@ after a minor release with migration guidance.
 - Anthropic non-streaming `chat_complete()` and `achat_complete()` now include
   tokens written to and read from the prompt cache in `usage.prompt_tokens`
   and `usage.total_tokens`. No configuration changes are needed.
+- Text-to-speech: `voice=None` now uses the default voice on `openai` (including
+  Realtime), `azure`, `xai`, `minimax` and `openai-compatible`, sync and async, as
+  `deepgram` and `openrouter` already did. It raised `ValueError`. Providers that
+  require `voice` (`elevenlabs`, `google`, `mistral`, `vertex`) still raise. (#518)
 
 ### Deprecated
 
