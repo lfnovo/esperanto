@@ -2,7 +2,7 @@
 
 import os
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 
 import httpx
 
@@ -27,7 +27,8 @@ class AzureTextToSpeechModel(TextToSpeechModel):
         model_name: str = DEFAULT_MODEL,
         api_key: Optional[str] = None,
         base_url: Optional[str] = None,
-        **kwargs
+        config: Optional[Dict[str, Any]] = None,
+        **kwargs,
     ):
         """Initialize Azure TTS provider.
 
@@ -35,13 +36,19 @@ class AzureTextToSpeechModel(TextToSpeechModel):
             model_name: Name of the Azure deployment to use
             api_key: Azure API key. If not provided, will try env vars
             base_url: Azure endpoint URL
-            **kwargs: Additional configuration options
+            config: Additional configuration options
+            **kwargs: The same options as keyword arguments; they win over config
         """
+        merged = {**(config or {}), **kwargs}
+        # Popped even when the argument is given: the base class would copy the
+        # config value over it.
+        config_api_key = merged.pop("api_key", None)
+        config_base_url = merged.pop("base_url", None)
         super().__init__(
             model_name=model_name,
-            api_key=api_key,
-            base_url=base_url,
-            config=kwargs
+            api_key=api_key or config_api_key,
+            base_url=base_url or config_base_url,
+            config=merged,
         )
 
         # Resolve configuration with priority: config dict → modality env var → generic env var

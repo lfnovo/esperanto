@@ -26,7 +26,7 @@ class MistralEmbeddingModel(EmbeddingModel):
             raise ValueError("Mistral API key not found. Set MISTRAL_API_KEY environment variable.")
 
         # Set base URL
-        self.base_url = "https://api.mistral.ai/v1".rstrip("/")
+        self.base_url = (self.base_url or "https://api.mistral.ai/v1").rstrip("/")
 
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
@@ -54,7 +54,7 @@ class MistralEmbeddingModel(EmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             # Prepare request payload - Mistral uses 'input' instead of 'inputs'
             payload = {
                 "model": self.get_model_name(),
@@ -82,7 +82,7 @@ class MistralEmbeddingModel(EmbeddingModel):
         texts = [self._clean_text(text) for text in texts]
 
         results: List[List[float]] = []
-        for batch in self._iter_embed_batches(texts):
+        for batch in self._iter_embed_batches(texts, kwargs):
             # Prepare request payload - Mistral uses 'input' instead of 'inputs'
             payload = {
                 "model": self.get_model_name(),

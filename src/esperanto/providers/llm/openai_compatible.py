@@ -445,6 +445,12 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             have tool_calls populated.
         """
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
         should_stream = stream if stream is not None else self.streaming
         is_reasoning_model = self._is_reasoning_model()
@@ -605,6 +611,12 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             have tool_calls populated.
         """
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
+        if self._is_reasoning_model():
+            self._warn_dropped_sampling_params(
+                self.get_model_name(),
+                self._resolve_temperature(temperature),
+                self._resolve_top_p(top_p),
+            )
         messages = self._normalize_tool_calls(messages)
         should_stream = stream if stream is not None else self.streaming
         is_reasoning_model = self._is_reasoning_model()
@@ -765,6 +777,9 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             # Replace max_tokens with max_completion_tokens
             if "max_tokens" in langchain_kwargs:
                 langchain_kwargs["max_completion_tokens"] = langchain_kwargs.pop("max_tokens")
+            self._warn_dropped_sampling_params(
+                self.get_model_name(), self.temperature, self.top_p
+            )
             langchain_kwargs["temperature"] = 1
             langchain_kwargs["top_p"] = None
 

@@ -3,14 +3,14 @@
 
 ## Why
 
-`ARCHITECTURE.md` already holds Esperanto's principles with Why, Scope and Origin. What it cannot do is point a principle at the part of the product it governs, or let a pull request say which decision it follows. These files add the links:
+`ARCHITECTURE.md` shows how the pieces fit today. These files hold the reasons, point each one at the part of the product it governs, and let a pull request say which decision it follows:
 
 - each decision is one file, with typed links to the decisions it refines;
 - `features.json` lists what the product does, each feature linked to the decisions and the code paths behind it. It is the only place where decisions and features are linked.
 
 This folder records how Esperanto behaves. How the repository is maintained (releases, labels, the package gate) is recorded in [`.maintainer/decisions.md`](../.maintainer/decisions.md).
 
-`ARCHITECTURE.md` stays as the readable narrative. When they disagree, the decision file wins and `ARCHITECTURE.md` is updated in the same PR.
+An active decision wins over every other document. When they disagree, the other document is fixed in the same PR.
 
 ## Decision files
 
@@ -33,13 +33,13 @@ Rules:
 
 1. **One layer for now.** No split into strategy, architecture and product. A principle is just a decision at the top of a `refines` chain; that is derived from the graph, not stored.
 2. **Git keeps the when and the where.** No `date` or `origin` field: the commit that adds the file says when the decision was made and which PR made it.
-3. **Immutable once active.** Changing your mind is a new file that lists the old one in `supersedes`; the only edit the old file takes is `status: superseded`.
+3. **Immutable once active.** Changing your mind is a new file that lists the old one in `supersedes`; the only edit the old file takes is `status: superseded`. When the choice stays and only its wording changes, edit the file in place and declare it with an `Amends: D-NNN` line in the commit message and in the PR.
 4. **Written in the PR that makes the choice**, while the context is loaded.
-5. **Links point back, never forward.** A decision links only to decisions that already exist: the newer one carries the link (`refines`, `pairs_with`, `supersedes`) and the older file is never edited to point at it. The reverse view ("refined by", "superseded by") is derived by tooling, so a link cannot go stale on one side.
+5. **Links point back, never forward.** A decision links only to decisions that already exist: the newer one carries the link (`refines`, `pairs_with`, `supersedes`) and the older file is never edited to point at it. The reverse view ("refined by", "superseded by") is derived by tooling ([`INDEX.md`](INDEX.md)), so a link cannot go stale on one side.
 6. **Mentions are links.** A decision named in a body is a relative markdown link to its file, e.g. `[D-002](D-002-graceful-degradation.md)`.
-7. **One direction between decisions and features.** The link lives only in `features.json` (`governed_by`); a decision file never lists features. Decisions are immutable and features get renamed and split, so the link belongs on the side that changes. The PR that adds a decision updates `features.json` in the same PR; "which features does D-NNN govern" is derived by tooling.
+7. **One direction between decisions and features.** The link lives only in `features.json` (`governed_by`); a decision file never lists features. Decisions are immutable and features get renamed and split, so the link belongs on the side that changes. The PR that adds a decision updates `features.json` in the same PR; "which features does D-NNN govern" is derived by tooling ([`INDEX.md`](INDEX.md)).
 8. **Evergreen.** A decision file states the problem, the rule and its reasons, and stays true as long as the decision is active. It does not mention meetings, sessions, review threads or the current state of the code; public issues may be linked as evidence.
-9. **No hand-kept index.** The list of decisions is generated into `decisions/INDEX.md`, never maintained by hand, so `ARCHITECTURE.md` stays about architecture.
+9. **No hand-kept index.** The list of decisions is generated into [`decisions/INDEX.md`](INDEX.md) by `python3 scripts/decisions.py index`, never maintained by hand, so `ARCHITECTURE.md` stays about architecture. The PR that changes a decision or `features.json` regenerates it; CI fails on a stale index.
 
 Statuses:
 

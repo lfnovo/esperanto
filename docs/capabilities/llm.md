@@ -90,8 +90,8 @@ asyncio.run(stream_async())
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `temperature` | float | 1.0 | Controls randomness (0.0 = deterministic, 2.0 = very random) |
-| `max_tokens` | int | Model default | Maximum tokens in response |
-| `top_p` | float | 1.0 | Nucleus sampling threshold (alternative to temperature) |
+| `max_tokens` | int | 850 | Maximum tokens in response |
+| `top_p` | float | 0.9 | Nucleus sampling threshold (alternative to temperature) |
 | `streaming` | bool | False | Enable token-by-token streaming |
 | `structured` | dict | None | Structured output config (JSON mode or schema mode) |
 | `timeout` | float | 60.0 | Request timeout in seconds |

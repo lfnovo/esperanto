@@ -15,6 +15,24 @@ after a minor release with migration guidance.
 
 ### Changed
 
+- **`to_langchain()` for Google and Vertex requires
+  `langchain-google-genai>=4.3.0`.** The adapters set `api_version`, a field
+  that 4.2.x silently ignores, which would send requests to the wrong path.
+  Upgrade with `pip install "langchain-google-genai>=4.3.0,<5.0.0"`. (#374)
+- Jina embedding: `base_url` is now a prefix, as in every other provider. It
+  defaults to `https://api.jina.ai/v1` and `/embeddings` is appended. See
+  Deprecated for URLs that already end in `/embeddings`; any other full
+  endpoint URL needs to become a prefix. (#374)
+- **Claude 4.x warns when it drops `top_p`.** Claude 4.x and older models
+  reject `temperature` and `top_p` together, so Esperanto sends `temperature`
+  only. Dropping a `top_p` other than Esperanto's default (`0.9`) now emits a
+  `UserWarning` naming it, in `chat_complete()`, `achat_complete()` and
+  `to_langchain()`, instead of a debug log (or nothing, in `to_langchain()`),
+  as D-003 requires. `ARCHITECTURE.md` now states the D-003 rule and links to
+  it. (#472)
+- **Claude 5+ warns when it drops `top_p`.** A `top_p` other than Esperanto's
+  default (`0.9`) is now named in the `UserWarning` even when a temperature is
+  set. The request itself does not change. (#482)
 - **`websockets` is now a base dependency.** OpenAI's Realtime API is served
   over a WebSocket and is the only way to reach OpenAI text-to-speech after
   2027-01-06, so `pip install esperanto` now installs `websockets>=15.0`
@@ -43,6 +61,17 @@ after a minor release with migration guidance.
   instead. (#365)
 - Catching `EsperantoError` now covers both `ToolCallValidationError` and
   `StructuredOutputValidationError`. Both are importable from `esperanto`. (#386)
+- Importing Esperanto no longer configures logging. The `esperanto` logger
+  gets only a `NullHandler`, so its records follow the application's logging
+  setup instead of going to stdout at INFO. To see them, configure logging,
+  for example `logging.basicConfig(level=logging.INFO)`, or call
+  `esperanto.utils.logging.setup_logging()` for the old output. (#378)
+- `import esperanto` no longer imports torch, transformers and
+  sentence-transformers. `TransformersRerankerModel` is loaded on first use. (#378)
+- The Transformers embedding and reranker providers pass their cache
+  directory to the model loaders instead of setting `TRANSFORMERS_CACHE` for
+  the whole process. The embedding provider now also reads
+  `config={"model_cache_dir": ...}`. (#378)
 - Providers create their HTTP clients on first use instead of at
   construction, so sync-only code never opens an async client. Code that
   patched `httpx.Client` / `httpx.AsyncClient` only around construction no
@@ -61,9 +90,33 @@ after a minor release with migration guidance.
   repeated `to_langchain()` calls on the same model reuse one HTTP client
   pair instead of creating a new one each time. Closing the Esperanto model
   does not close that pair. (#379)
+- **Embeddings warn about options the provider does not support.** Turning on
+  `late_chunking` or `truncate_at_max_length` with a provider other than Jina or
+  Transformers now emits a `UserWarning` naming the provider and the option, in
+  `embed()` and `aembed()`. In `config` they were dropped without notice. Remove
+  the option to silence it; 3.0 will raise an error. (#492)
+- **OpenAI reasoning models warn when they drop `temperature` or `top_p`.** On
+  `o1`, `o3`, `o4`, `gpt-5` and GPT-6 models, a value other than Esperanto's
+  default (`1.0` and `0.9`) now emits a `UserWarning` naming it, on the OpenAI,
+  Azure and OpenAI-compatible providers, in native calls and in
+  `to_langchain()`. OpenRouter warns in native calls that use these names
+  without the `openai/` prefix. OpenRouter and Azure also warn when LangChain
+  itself removes the `temperature` passed on by `to_langchain()`, as it does for
+  `gpt-5`. The request itself does not change. (#489)
+- **Claude 4.x warns when it changes `temperature`.** Claude 4.x and older
+  models accept `0.0` to `1.0`, so Esperanto sends `1.5` as `1.0` and `-0.5` as
+  `0.0`. It now emits a `UserWarning` with the original and the sent value, in
+  `chat_complete()`, `achat_complete()` and `to_langchain()`. The request itself
+  does not change. (#501)
 
 ### Added
 
+- **Segments and duration for the OpenAI-compatible STT provider.** Whisper-named
+  models now request `response_format=verbose_json`, so `TranscriptionResponse`
+  carries `segments`, `duration` and the detected `language` from servers such as
+  Speaches, LocalAI and whisper.cpp. Other models get `json` (segments stay
+  `None`), and `config["response_format"]` overrides the choice: set it to `json`
+  if your server rejects `verbose_json`. (#324)
 - **Realtime models under the `openai` TTS provider.**
   `AIFactory.create_text_to_speech("openai", "gpt-realtime-2.1-mini")` generates
   speech with OpenAI's Realtime API, OpenAI's recommended replacement for the
@@ -95,13 +148,20 @@ after a minor release with migration guidance.
   `api-version`, the deployment name is sent as `model`, and `api_version` is
   optional (appended as `?api-version=` only when set). Classic endpoints are
   unchanged and still require `api_version`; the error message now points to
-  the `/openai/v1` alternative. `to_langchain()` is not adapted for v1
-  endpoints. (#262)
+  the `/openai/v1` alternative. (#262)
 - **Provider reranker scores.** Cohere, Jina and Voyage rerankers accept
   `config={"normalize_scores": False}` to return `relevance_score` as sent by
   the provider. A document keeps its score regardless of `top_k` or the other
   documents in the call, so thresholds can be tuned per provider and model.
   (#377)
+- **Speech-to-text segments on Mistral and OpenRouter.** Mistral calls now
+  request segment timestamps, and Whisper models on OpenRouter request
+  `verbose_json`, so `segments` is filled. On OpenRouter, `language` is then the
+  one the provider detected (for example `english`), as with OpenAI. Mistral
+  models before Voxtral Transcribe 3 do not accept timestamps together with
+  `language`, so passing `language` to them still returns `segments=None`.
+  Mistral responses now report the `language` you passed when the API returns
+  none. (#324)
 
 ### Fixed
 
@@ -116,12 +176,61 @@ after a minor release with migration guidance.
   now excludes only IDs that unmistakably indicate a different modality so
   unfamiliar model names (such as `glm-5.2`, `qwen-plus`, `nova-3`,
   `deepgram_aura_2`, and `bge-m3`) are no longer hidden. (#493)
+- `base_url` is no longer silently ignored by ten providers: Google (LLM,
+  embedding, STT, TTS), Vertex (LLM, embedding, TTS), Groq LLM, Mistral
+  embedding and Azure STT. Each resolves the argument or `config` value first,
+  then its existing environment variable, then its default, as the other
+  providers do. For Google, `base_url` is the full prefix including the version
+  (e.g. `https://proxy.example/v1beta`), while `GEMINI_API_BASE_URL` keeps
+  meaning a host with `/v1beta` appended. For Vertex, `base_url` replaces the
+  regional host and version; the `projects/.../locations/...` path is still built
+  from the configured project and location. Azure STT accepts `base_url` as the
+  endpoint, as Azure LLM, embedding and TTS already did. `to_langchain()` for
+  Groq, Google and Vertex now sends requests to the same URL as the native
+  calls when a custom `base_url` is set. (#374)
+- Groq `to_langchain()` always sends requests to the model's own endpoint, the
+  default included. `GROQ_API_BASE`, which the native calls never read, no
+  longer redirects only the converted model. To use another endpoint, set
+  `base_url`. (#374)
+- Google `to_langchain()` does the same: `GOOGLE_GEMINI_BASE_URL`, which the
+  native calls never read, no longer redirects only the converted model. (#374)
+- Speech-to-text: a segment returned with a null `start` or `end` no longer fails
+  the whole transcription with a `TypeError`. The text is returned, `segments` is
+  `None` and a warning says so. (#324)
+- OpenRouter speech-to-text: `prompt` is now sent. It was accepted and silently
+  dropped. (#510)
+- Speech-to-text: `config["response_format"]` set to `text`, `srt`, `vtt` or `lrc`
+  now raises a `ValueError` before the request. The call used to fail after the
+  audio was sent, because the response is not JSON. The OpenAI-compatible provider
+  used to ignore the option. (#425)
+- Jina and Transformers embeddings now honor `late_chunking` and
+  `truncate_at_max_length` given in the call, as in
+  `embed(texts, late_chunking=True)`. They were ignored without notice. The call
+  wins over `config`, in `embed()` and `aembed()`. (#492)
+- Anthropic: on Claude 4.x and older, `to_langchain()` now clamps `temperature`
+  to 0-1, like `chat_complete()` and `achat_complete()`. (#498)
+- OpenAI, OpenAI-compatible, Azure reasoning models, Groq, and Perplexity now
+  send an explicit `max_tokens=850` (passed to the constructor, via `config`,
+  assigned after creation, or passed per call) instead of treating it as the
+  inherited default and dropping it. An omitted default stays omitted, including
+  across `dataclasses.replace()`. (#490)
+- Azure: `to_langchain()` now works with v1 GA endpoints (ending in
+  `/openai/v1`). It returns a `ChatOpenAI` pointed at the endpoint with the
+  deployment as `model`, needs no `api_version`, and sends a configured one as
+  the `api-version` query parameter. Classic endpoints still return
+  `AzureChatOpenAI`, unchanged. (#413)
 - Mistral: Magistral models return `message.content` as a list of `thinking`
   and `text` chunks. Esperanto stored the Python repr of that list in
   `content`, which broke `cleaned_content` and schema-mode structured output.
   The `text` chunks are now joined into `content` for complete responses and
   streaming deltas, sync and async; `thinking` chunks are left out of
   `content` (#470).
+- Speech-to-text: `transcribe()` and `atranscribe()` accept file objects without
+  a usable name, such as `tempfile.TemporaryFile()` or the `.file` of a FastAPI
+  `UploadFile`. They raised a `TypeError`, or uploaded the audio without a file
+  name. They now get the same default as `io.BytesIO`: the file name `audio.mp3`,
+  or an MP3 content type or format for Deepgram, Google and OpenRouter, which
+  receive no file name.
 - Google and Vertex AI: thought summaries (parts marked `"thought": true`) no
   longer leak into `Message.content`. `content` and `cleaned_content` now hold
   only the answer, schema-mode structured output parses it, and a streamed
@@ -175,7 +284,7 @@ after a minor release with migration guidance.
   to `stop` without tool calls. A tool call anywhere in the stream takes
   precedence. Async requests now validate messages like sync requests. (#381)
 - Transformers embeddings now average only the chunks belonging to each input.
-  [Re-embed affected collections](docs/providers/transformers.md#semantic-late-chunking)
+  [Re-embed affected collections](docs/providers/transformers.md#late-chunking)
   built with `late_chunking=True` and multiple texts per call. (#380)
 - Assistant history accepts returned `ToolCall` objects directly across LLM
   providers and omits stream-only indices when replaying calls. (#396)
@@ -202,10 +311,35 @@ after a minor release with migration guidance.
   requires the selected function and rejects missing or unknown names. (#382)
 - Embedding providers keep HTTP client settings and Azure endpoint options
   out of request bodies. (#373)
+- `create_speech_to_text` and `create_text_to_speech` accept every config key,
+  including SSL settings, `response_format` and the Azure options, and no longer
+  modify the caller's dictionary. TTS providers read `config=` when constructed
+  directly, Google and Vertex TTS honor `base_url`, Vertex TTS honors
+  `vertex_project`, and Azure speech-to-text honors `api_key`. OpenAI-compatible
+  speech-to-text and embedding clients use the configured `timeout`; embedding
+  now defaults to the documented 120 seconds. `timeout: None` means "not given"
+  on every provider. (#372)
 - Config keys no longer invoke properties or overwrite provider methods or
   private state. (#375)
 - OpenAI-compatible discovery isolates catalogs by credential. Editing a returned
   model list no longer changes subsequent discovery results. (#407)
+- Transformers late chunking no longer downloads and loads `all-MiniLM-L6-v2`
+  next to the requested model, or encodes every sentence of long texts with it.
+  The result was never used, so chunks and vectors stay the same and nothing
+  needs re-embedding. (#453)
+- Transformers late chunking now gives the same chunks whether or not
+  `sentence-transformers` and `scikit-learn` are installed. Without them, the
+  token limit was applied as characters and texts were split into much smaller
+  chunks. If your install lacked either package,
+  [re-embed long texts](docs/providers/transformers.md#late-chunking) built with
+  `late_chunking=True`; `esperanto[transformers]` installs have both and are
+  unaffected. The missing packages warning now appears only when
+  `output_dimensions` is set. (#500)
+- Speech-to-text uploads send only the file's base name instead of its full
+  local path, on OpenAI, Groq, Azure, Mistral, ElevenLabs and OpenAI-compatible.
+  A path or file object whose name has no extension, such as
+  `tempfile.NamedTemporaryFile()`, is now treated as MP3 on every provider, like
+  one without a name; Google used to raise `ValueError`. (#503)
 
 ### Deprecated
 
@@ -214,6 +348,9 @@ after a minor release with migration guidance.
   scaling or `config={"normalize_scores": False}` to use provider scores.
   The default stays unchanged in 2.x. The switch to provider scores is
   planned for 3.0. (#377)
+- Jina embedding warns when `base_url` is the full endpoint, ending in
+  `/embeddings`. It keeps working in 2.x; pass the prefix instead, such as
+  `https://api.jina.ai/v1`. (#374)
 
 Field deprecation warnings require Pydantic 2.7 or later.
 The following APIs are targeted for removal in 3.0. See the
@@ -236,6 +373,30 @@ The following APIs are targeted for removal in 3.0. See the
   mentions in issues and PRs is deleted, and reviews on fork PRs no longer
   queue a `Claude Code` run for approval. `cubic-dev-ai` covers automated PR
   review since #138. (#452)
+
+### Documentation
+
+- **Provider matrices match the factory registry.** The matrices in `README.md`
+  and `docs/providers/README.md` listed Mistral, xAI, Deepgram, Google and
+  OpenRouter capabilities as missing and left out some providers. Novita and
+  oMLX now have their own pages, every provider page is linked, and
+  `.env.example` and the configuration guide cover the providers they lacked.
+  (#391)
+- **Examples match the API.** Embedding, speech-to-text and text-to-speech
+  examples now use the values the methods return (`List[List[float]]`,
+  `TranscriptionResponse`, `AudioResponse`), and direct instantiation examples
+  import the `stt` and `tts` classes that exist. Subtitle output (`srt`, `vtt`)
+  and `together` model discovery are no longer documented, since neither works.
+  LLM defaults and timeout validation are corrected too. (#390)
+- **Speech speed and format are shown where they work.** The text-to-speech
+  examples now pass `speed` and `response_format` to `generate_speech()`;
+  OpenAI, Azure and OpenAI-compatible providers ignore them in `config`. The
+  Jina page no longer shows `to_langchain()` on embeddings, which does not
+  exist. (#393)
+- **Shorter contributor guides.** `AGENTS.md`, `ARCHITECTURE.md` and
+  `CONTRIBUTING.md` are rewritten to match the code and the active decisions,
+  and replace the guides that were under `src/`. `REVIEW.md` says what blocks a
+  merge, and `decisions/INDEX.md` lists the decisions. (#392, #393)
 
 ## [2.28.0] - 2026-10-03
 

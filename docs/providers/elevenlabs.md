@@ -57,17 +57,17 @@ transcriber = AIFactory.create_speech_to_text("elevenlabs", "scribe_v2")
 ### Direct Instantiation
 
 ```python
-from esperanto.providers.text_to_speech.elevenlabs import ElevenLabsTextToSpeech
-from esperanto.providers.speech_to_text.elevenlabs import ElevenLabsSpeechToText
+from esperanto.providers.tts.elevenlabs import ElevenLabsTextToSpeechModel
+from esperanto.providers.stt.elevenlabs import ElevenLabsSpeechToTextModel
 
 # Text-to-speech
-tts = ElevenLabsTextToSpeech(
+tts = ElevenLabsTextToSpeechModel(
     api_key="your-api-key",
     model_name="eleven_multilingual_v2"
 )
 
 # Speech-to-text
-stt = ElevenLabsSpeechToText(
+stt = ElevenLabsSpeechToTextModel(
     api_key="your-api-key",
     model_name="scribe_v2"
 )
