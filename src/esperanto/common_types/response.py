@@ -240,7 +240,8 @@ class DeltaMessage(Message):
         """Reasoning in this delta, or None.
 
         When the provider sends reasoning in a separate field, this is the piece
-        exactly as it was sent, so the pieces can be joined.
+        exactly as it was sent, so the pieces can be joined. Reasoning that the
+        model also wrote in ``<think>`` tags inside the answer comes after it.
         """
         if self._answer is not None:
             # The model may also write the tags itself, inside the answer.
