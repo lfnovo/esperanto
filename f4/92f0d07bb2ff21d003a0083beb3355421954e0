@@ -1,0 +1,39 @@
+docs/providers/vertex.md
+  s_90118b45e46470::t_d8ff0b4f59e391 134
+docs/providers/google.md
+  s_90118b45e46470::t_d8ff0b4f59e391 106
+tests/integration/test_tool_calling_real.py
+  s_90118b45e46470::t_d8ff0b4f59e391 1114-1115
+CHANGELOG.md
+  s_90118b45e46470::t_d8ff0b4f59e391 191,197-198,201-203
+tests/providers/llm/test_gemini_format.py
+  s_90118b45e46470::t_d8ff0b4f59e391 132,398-399,426-450
+  s_90118b45e46470::t_592cf59d56b28f 451-452
+docs/features/tool-calling.md
+  s_90118b45e46470::t_d8ff0b4f59e391 452-458
+src/esperanto/providers/llm/gemini_format.py
+  s_90118b45e46470::t_d8ff0b4f59e391 130-131,169,189
+  s_90118b45e46470::t_75892d7dd25936 38-41,44,47-48,163-168,170-171,204
+src/esperanto/providers/llm/openai_compatible.py
+  s_90118b45e46470::t_4912bf183aef1f 248-251,258
+  s_90118b45e46470::t_d8ff0b4f59e391 20,39-51,134-153,188
+tests/providers/llm/test_openai_compatible_provider.py
+  s_90118b45e46470::t_4912bf183aef1f 3,8
+  s_90118b45e46470::t_d8ff0b4f59e391 995-1089
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f492f0d07bb2ff21d003a0083beb3355421954e0",
+  "prompts": {},
+  "sessions": {
+    "s_90118b45e46470": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ac5318d-86dd-404c-a151-b69c5b294cfe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
