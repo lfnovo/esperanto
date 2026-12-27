@@ -18,9 +18,9 @@ after a minor release with migration guidance.
 - **Vertex language models default to `gemini-3.8-flash` in the `global`
   location.** Google retired the old default, `gemini-2.5-flash`, and
   answered "not found" for its replacement in the old default location,
-  `us-central1`. Requests with no location now go to `global`, which does not keep
-  them in one region. If you need data residency, set `vertex_location` or
-  `VERTEX_LOCATION`. If you already set a location but no model, check that it
+  `us-central1`. Requests with no location now go to `global`, also when you
+  name a model, and you cannot control which region processes them. If that
+  matters, set `vertex_location` or `VERTEX_LOCATION`. If you already set a location but no model, check that it
   serves `gemini-3.8-flash`, or name a model that it does serve. Embeddings
   still default to `us-central1`. (#520)
 - **`to_langchain()` for Google and Vertex requires
