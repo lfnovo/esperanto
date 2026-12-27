@@ -1094,6 +1094,25 @@ class TestOllamaThinkingModels:
         joined = "".join(c.delta.content for c in choices)
         assert joined == "<think>a</think>\n\nb<think>c</think>\n\nd"
 
+    @pytest.mark.parametrize("use_async", [False, True])
+    @pytest.mark.parametrize(
+        "content, thinking, cleaned",
+        [
+            ("<think>secret</think>42", "secret", "42"),
+            ("<think></think>42", None, "42"),
+            ("a\n\n\n\nb", None, "a\n\nb"),
+        ],
+    )
+    async def test_delta_without_a_thinking_field_is_parsed_as_a_message(
+        self, content, thinking, cleaned, use_async
+    ):
+        """Tags the model writes in ``content`` itself are still separated."""
+        choices = await self._stream([{"content": content}], use_async)
+
+        assert choices[0].delta.content == content
+        assert choices[0].delta.thinking == thinking
+        assert choices[0].delta.cleaned_content == cleaned
+
     async def test_streams_of_one_model_do_not_share_the_block(self):
         """A stream abandoned during the reasoning does not affect the next one."""
         model = OllamaLanguageModel(model_name="qwen3.5:9b")

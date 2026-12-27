@@ -243,7 +243,8 @@ class DeltaMessage(Message):
         exactly as it was sent, so the pieces can be joined.
         """
         if self._answer is not None:
-            return self._thinking
+            # The model may also write the tags itself, inside the answer.
+            return self._thinking or Message(content=self._answer).thinking
         return super().thinking
 
     @property
@@ -254,7 +255,7 @@ class DeltaMessage(Message):
         ``Message(content=joined).cleaned_content``.
         """
         if self._answer is not None:
-            return self._answer.strip()
+            return Message(content=self._answer).cleaned_content
         return super().cleaned_content
 
 
