@@ -160,7 +160,7 @@ class TestGoogleChat:
 
     def test_sync_chat_complete(self):
         api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
-        model = AIFactory.create_language("google", "gemini-2.5-flash", config={"api_key": api_key})
+        model = AIFactory.create_language("google", "gemini-3.5-flash-lite", config={"api_key": api_key})
         response = model.chat_complete(messages=MESSAGES)
         assert isinstance(response, ChatCompletion)
         assert response.choices[0].message.content is not None
@@ -168,7 +168,7 @@ class TestGoogleChat:
 
     async def test_async_chat_complete(self):
         api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
-        model = AIFactory.create_language("google", "gemini-2.5-flash", config={"api_key": api_key})
+        model = AIFactory.create_language("google", "gemini-3.5-flash-lite", config={"api_key": api_key})
         response = await model.achat_complete(messages=MESSAGES)
         assert isinstance(response, ChatCompletion)
         assert response.choices[0].message.content is not None
@@ -176,7 +176,7 @@ class TestGoogleChat:
 
     def test_sync_streaming(self):
         api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
-        model = AIFactory.create_language("google", "gemini-2.5-flash", config={"api_key": api_key})
+        model = AIFactory.create_language("google", "gemini-3.5-flash-lite", config={"api_key": api_key})
         response = model.chat_complete(messages=MESSAGES, stream=True)
         total_content = ""
         for chunk in response:
@@ -187,7 +187,7 @@ class TestGoogleChat:
 
     async def test_async_streaming(self):
         api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
-        model = AIFactory.create_language("google", "gemini-2.5-flash", config={"api_key": api_key})
+        model = AIFactory.create_language("google", "gemini-3.5-flash-lite", config={"api_key": api_key})
         response = await model.achat_complete(messages=MESSAGES, stream=True)
         total_content = ""
         async for chunk in response:

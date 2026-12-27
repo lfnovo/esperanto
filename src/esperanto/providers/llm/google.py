@@ -110,7 +110,7 @@ class GoogleLanguageModel(GeminiFormatMixin):
         Returns:
             str: The default model name.
         """
-        return "gemini-2.5-flash"
+        return "gemini-3.5-flash-lite"
 
     def to_langchain(self):
         """Convert to a LangChain chat model.

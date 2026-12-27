@@ -229,7 +229,7 @@ print(transcript.text)
 
 ```python
 # Basic Gemini transcription
-transcriber = AIFactory.create_speech_to_text("google", "gemini-2.5-flash")
+transcriber = AIFactory.create_speech_to_text("google", "gemini-3.5-flash-lite")
 
 transcript = transcriber.transcribe("audio.mp3")
 print(transcript.text)
