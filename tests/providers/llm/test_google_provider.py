@@ -297,7 +297,7 @@ class TestGoogleProviderBasic:
     async def test_default_model_is_sent_on_every_path(
         self, asynchronous, mock_google_chat_response
     ):
-        """Chat, streaming and LangChain all name the default model in the URL."""
+        """Chat and streaming name the default model in the URL."""
         urls = []
 
         def handler(request):
@@ -322,7 +322,11 @@ class TestGoogleProviderBasic:
 
         prefix = "/v1beta/models/gemini-3.5-flash-lite:"
         assert urls == [prefix + "generateContent", prefix + "streamGenerateContent"]
-        assert model.to_langchain().model.endswith("gemini-3.5-flash-lite")
+
+    def test_default_model_reaches_langchain(self):
+        pytest.importorskip("langchain_google_genai")
+        model = GoogleLanguageModel(api_key="test-key").to_langchain()
+        assert model.model.endswith("gemini-3.5-flash-lite")
 
 
 class TestStreaming:
