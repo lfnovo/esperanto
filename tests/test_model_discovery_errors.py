@@ -9,7 +9,7 @@ SECRET = "key-that-must-not-leak"
 
 # These return a fixed list and never call an API.
 STATIC = {
-    "anthropic", "azure", "deepgram", "jina", "minimax",
+    "anthropic", "azure", "deepgram", "jina",
     "perplexity", "transformers", "vertex", "voyage",
 }
 LISTINGS = sorted(set(PROVIDER_MODELS_REGISTRY) - STATIC)
