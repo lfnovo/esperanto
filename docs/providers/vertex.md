@@ -40,7 +40,7 @@ GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account-key.json"
 
 # Vertex AI project configuration (required)
 VERTEX_PROJECT="your-project-id"
-VERTEX_LOCATION="us-east5"  # or us-central1, europe-west1, etc.
+VERTEX_LOCATION="us-east5"  # optional; see "Default location" below
 ```
 
 **Variable Priority:**
@@ -48,13 +48,18 @@ VERTEX_LOCATION="us-east5"  # or us-central1, europe-west1, etc.
 2. Environment variables (`GOOGLE_APPLICATION_CREDENTIALS`, `VERTEX_PROJECT`, `VERTEX_LOCATION`)
 3. Application Default Credentials, then the `gcloud` CLI as a last resort
 
+**Default location:** without `vertex_location` or `VERTEX_LOCATION`, language
+models use `global` and embedding models use `us-central1`. `global` does not
+keep requests in one region, so set the location when you have data residency
+requirements, and check that it serves your model.
+
 **Endpoint by location:** language and embedding models pick the host
 [Google documents](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations)
 for the location, and `to_langchain()` sends requests to the same URL:
 
 | `vertex_location` or `VERTEX_LOCATION` | Endpoint |
 |---|---|
-| A region, such as `us-central1` (the default) | `https://us-central1-aiplatform.googleapis.com/v1` |
+| A region, such as `us-central1` | `https://us-central1-aiplatform.googleapis.com/v1` |
 | `global` | `https://aiplatform.googleapis.com/v1` |
 | `us` or `eu` (multi-region) | `https://aiplatform.us.rep.googleapis.com/v1`, `https://aiplatform.eu.rep.googleapis.com/v1` |
 
@@ -194,7 +199,7 @@ asyncio.run(stream_async())
 ```python
 model = AIFactory.create_language(
     "vertex",
-    "gemini-2.5-flash",
+    "gemini-3.8-flash",
     config={"structured": {"type": "json"}}
 )
 
@@ -218,7 +223,7 @@ class ServiceInfo(BaseModel):
 
 model = AIFactory.create_language(
     "vertex",
-    "gemini-2.5-flash",
+    "gemini-3.8-flash",
     config={
         "structured": {
             "type": "json_schema",
@@ -570,7 +575,7 @@ Error: Project not found
 ```
 Error: Model not available in region
 ```
-**Solution:** Check if your model is available in the specified `VERTEX_LOCATION`. Try a different region.
+**Solution:** Check in [Google's table](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations) if the location you set serves your model. Current Gemini models may be available only in `global`. The API reports this case as "Publisher model ... was not found".
 
 **API Not Enabled:**
 ```
@@ -606,8 +611,8 @@ Error: Quota exceeded
 
 **Use Appropriate Models:**
 ```python
-# For simple tasks, use Gemini 2.0 Flash (cheaper)
-simple_model = AIFactory.create_language("vertex", "gemini-2.5-flash")
+# For simple tasks, use a Flash model (cheaper)
+simple_model = AIFactory.create_language("vertex", "gemini-3.8-flash")
 
 # For complex tasks, use Gemini 1.5 Pro
 complex_model = AIFactory.create_language("vertex", "gemini-1.5-pro")
