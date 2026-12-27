@@ -26,7 +26,11 @@ from esperanto.providers.llm.structured_output import (
     apply_structured_output,
     resolve_structured_output,
 )
-from esperanto.providers.vertex_auth import VertexAuthMixin
+from esperanto.providers.vertex_auth import (
+    VertexAuthMixin,
+    resolve_vertex_location,
+    vertex_base_url,
+)
 
 
 @dataclass
@@ -49,7 +53,7 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
 
         # Get project and location
         self.project_id = self.vertex_project or os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")
-        self.location = self.vertex_location or os.getenv("VERTEX_LOCATION", "us-central1")
+        self.location = resolve_vertex_location(self.vertex_location)
 
         if not self.project_id:
             raise ValueError(
@@ -57,9 +61,7 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
             )
 
         # Set base URL for Vertex AI
-        self.base_url = (
-            self.base_url or f"https://{self.location}-aiplatform.googleapis.com/v1"
-        ).rstrip("/")
+        self.base_url = (self.base_url or vertex_base_url(self.location)).rstrip("/")
 
         # Load credentials (service account file, ADC, or None for gcloud fallback)
         self._load_credentials()
@@ -393,6 +395,12 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
                 max_tokens=self.max_tokens,
                 top_p=self.top_p,
                 timeout=self._get_timeout(),
+                # Always explicit: without it the SDK reads
+                # GOOGLE_VERTEX_BASE_URL, and it inserts its own version
+                # (v1beta1) unless given an empty one. This way it requests
+                # {base_url}/projects/..., the same URL chat_complete() uses.
+                base_url=self.base_url,
+                api_version="",
             )
             resolved_structured = resolve_structured_output(
                 self.structured,
@@ -410,14 +418,6 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
                         kwargs["response_schema"] = schema_payload
             if self._credentials is not None:
                 kwargs["credentials"] = self._credentials
-
-            default_base_url = f"https://{self.location}-aiplatform.googleapis.com/v1"
-            if self.base_url and self.base_url != default_base_url:
-                # The SDK inserts api_version (v1beta1 by default) between the
-                # base URL and projects/...; an empty version makes it request
-                # {base_url}/projects/..., the same URL chat_complete() uses.
-                kwargs["base_url"] = self.base_url
-                kwargs["api_version"] = ""
 
             self._langchain_model = ChatGoogleGenerativeAI(**kwargs)
         return self._langchain_model

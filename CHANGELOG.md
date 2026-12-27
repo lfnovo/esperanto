@@ -221,6 +221,12 @@ after a minor release with migration guidance.
   The `text` chunks are now joined into `content` for complete responses and
   streaming deltas, sync and async; `thinking` chunks are left out of
   `content` (#470).
+- `AIFactory.get_provider_models("google")` now follows every page of Google's
+  model list instead of returning only the first 50 entries. The deprecated
+  `.models` property had the same problem and now asks Google, Cohere and
+  Anthropic for up to 1000 models. For a Google language model it now lists only
+  models that support `generateContent`, like `get_provider_models()`, and for a
+  Google embedding model only those that support `embedContent`.
 - Speech-to-text: `transcribe()` and `atranscribe()` accept file objects without
   a usable name, such as `tempfile.TemporaryFile()` or the `.file` of a FastAPI
   `UploadFile`. They raised a `TypeError`, or uploaded the audio without a file
@@ -287,6 +293,13 @@ after a minor release with migration guidance.
 - Structured output now skips leading `<think>...</think>` blocks when parsing
   JSON schema responses and detecting empty answers, including Ollama responses
   with a separate `thinking` field. (#381)
+- All providers: API errors show the reason for any response format. Most
+  providers read a single JSON shape and reported any other as a bare
+  `HTTP 400`. Now the message field is shown when there is exactly one;
+  otherwise the response body is, up to 1,000 characters, which also limits HTML
+  error pages. OpenRouter chat and Groq speech-to-text errors no longer say
+  `OpenAI API error`. Azure chat streaming also shows the reason; it used to
+  raise `httpx.ResponseNotRead`. (#504)
 - Azure deployments named `gpt-6`, `gpt-6-*`, or `gpt-6.*` now omit sampling
   parameters and use `max_completion_tokens` for explicit token limits. (#411)
 - Azure `o1`, `o3`, `o4` and `gpt-5` deployments now pass the model's token
@@ -336,13 +349,17 @@ after a minor release with migration guidance.
   A path or file object whose name has no extension, such as
   `tempfile.NamedTemporaryFile()`, is now treated as MP3 on every provider, like
   one without a name; Google used to raise `ValueError`. (#503)
-- All providers: API errors show the reason for any response format. Most
-  providers read a single JSON shape and reported any other as a bare
-  `HTTP 400`. Now the message field is shown when there is exactly one;
-  otherwise the response body is, up to 1,000 characters, which also limits HTML
-  error pages. OpenRouter chat and Groq speech-to-text errors no longer say
-  `OpenAI API error`. Azure chat streaming also shows the reason; it used to
-  raise `httpx.ResponseNotRead`. (#504)
+- Vertex AI language and embedding models use the endpoint Google documents for
+  the location: `global` works instead of returning 404, and `us` and `eu` use
+  the multi-region hosts. An empty `VERTEX_LOCATION` means `us-central1`. (#502)
+- Vertex embedding honours `vertex_project` and `vertex_location` in `config`, as
+  the language model does. Through the factory both were ignored, so requests
+  could go to another project or region than the one configured. (#502)
+- Vertex `to_langchain()` always sends requests to the same URL as the native
+  calls. It now uses `v1` instead of the SDK's `v1beta1`, and
+  `GOOGLE_VERTEX_BASE_URL`, which the native calls never read, no longer
+  redirects only the converted model. To use another endpoint, set `base_url`.
+  (#502)
 
 ### Deprecated
 
