@@ -48,6 +48,20 @@ VERTEX_LOCATION="us-east5"  # or us-central1, europe-west1, etc.
 2. Environment variables (`GOOGLE_APPLICATION_CREDENTIALS`, `VERTEX_PROJECT`, `VERTEX_LOCATION`)
 3. Application Default Credentials, then the `gcloud` CLI as a last resort
 
+**Endpoint by location:** language and embedding models pick the host
+[Google documents](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations)
+for the location, and `to_langchain()` sends requests to the same URL:
+
+| `VERTEX_LOCATION` | Endpoint |
+|---|---|
+| A region, such as `us-central1` (the default) | `https://us-central1-aiplatform.googleapis.com/v1` |
+| `global` | `https://aiplatform.googleapis.com/v1` |
+| `us` or `eu` (multi-region) | `https://aiplatform.us.rep.googleapis.com/v1`, `https://aiplatform.eu.rep.googleapis.com/v1` |
+
+Set `base_url` to use a proxy or gateway instead. It replaces the whole endpoint,
+version included; `projects/.../locations/...` is still appended. Not every model
+is available in every location.
+
 For embeddings and text-to-speech, the factory reads the project only from
 `VERTEX_PROJECT` or `GOOGLE_CLOUD_PROJECT`, and the embedding location only from
 `VERTEX_LOCATION` (defaulting to `us-central1`).

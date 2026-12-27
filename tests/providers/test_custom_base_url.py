@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import io
 import os
-from typing import Any, Dict, List
+from typing import Any, List
 
 import httpx
 import pytest
@@ -246,18 +246,6 @@ def test_vertex_default_base_url_uses_location(
 ) -> None:
     cls = AIFactory._import_provider_class(service, "vertex")
     assert cls().base_url == "https://europe-west4-aiplatform.googleapis.com/v1"
-
-
-def _langchain_kwargs(monkeypatch: pytest.MonkeyPatch, target: str) -> Dict[str, Any]:
-    captured: Dict[str, Any] = {}
-
-    class Recorder:
-        def __init__(self, **kwargs: Any) -> None:
-            captured.update(kwargs)
-
-    module, name = target.rsplit(".", 1)
-    monkeypatch.setattr(__import__(module, fromlist=[name]), name, Recorder)
-    return captured
 
 
 @pytest.fixture
@@ -496,15 +484,76 @@ async def test_vertex_to_langchain_requests_the_native_url(
     assert wire[0].startswith(base_url + VERTEX_MODEL_PATH), wire[0]
 
 
-def test_vertex_to_langchain_default_leaves_base_url_unset(
-    provider_env: None, monkeypatch: pytest.MonkeyPatch
+VERTEX_ENDPOINTS = [
+    ("us-central1", "https://us-central1-aiplatform.googleapis.com/v1"),
+    ("global", "https://aiplatform.googleapis.com/v1"),
+    ("us", "https://aiplatform.us.rep.googleapis.com/v1"),
+    ("eu", "https://aiplatform.eu.rep.googleapis.com/v1"),
+]
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("via", ["argument", "environment"])
+@pytest.mark.parametrize("service", ["language", "embedding"])
+@pytest.mark.parametrize("location,base_url", VERTEX_ENDPOINTS)
+async def test_vertex_location_selects_the_endpoint(
+    location: str,
+    base_url: str,
+    service: str,
+    via: str,
+    asynchronous: bool,
+    provider_env: None,
+    wire: List[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cls = AIFactory._import_provider_class(service, "vertex")
+    if via == "argument":
+        model = cls(vertex_location=location)
+    else:
+        monkeypatch.setenv("VERTEX_LOCATION", location)
+        model = cls()
+    with pytest.raises(Exception):
+        await _call(model, service, asynchronous)
+    expected = f"{base_url}/projects/my-project/locations/{location}/"
+    assert wire[0].startswith(expected), wire[0]
+
+
+@pytest.mark.parametrize("service", ["language", "embedding"])
+@pytest.mark.parametrize("value", [None, ""], ids=["unset", "empty"])
+def test_vertex_location_defaults_to_us_central1(
+    value: Any, service: str, provider_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("VERTEX_LOCATION")
+    if value is not None:
+        monkeypatch.setenv("VERTEX_LOCATION", value)
+    model = AIFactory._import_provider_class(service, "vertex")()
+    assert model.location == "us-central1"
+    assert model.base_url == "https://us-central1-aiplatform.googleapis.com/v1"
+
+
+@pytest.mark.parametrize("asynchronous", [False, True], ids=["sync", "async"])
+@pytest.mark.parametrize("location,base_url", VERTEX_ENDPOINTS)
+async def test_vertex_to_langchain_default_requests_the_native_url(
+    location: str,
+    base_url: str,
+    asynchronous: bool,
+    provider_env: None,
+    wire: List[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     pytest.importorskip("langchain_google_genai")
+    from google.oauth2.credentials import Credentials
+
     from esperanto.providers.llm.vertex import VertexLanguageModel
 
-    captured = _langchain_kwargs(
-        monkeypatch, "langchain_google_genai.ChatGoogleGenerativeAI"
-    )
-    VertexLanguageModel().to_langchain()
-    assert "base_url" not in captured
-    assert "api_version" not in captured
+    # google-genai reads this variable; the native calls do not.
+    monkeypatch.setenv("GOOGLE_VERTEX_BASE_URL", "https://ambient.example.test")
+    model = VertexLanguageModel(vertex_location=location)
+    model._credentials = Credentials(token="token")
+    with pytest.raises(Exception):
+        await _call(model, "language", asynchronous)
+    native = wire.pop()
+    assert native.startswith(base_url + "/projects/my-project/"), native
+
+    await _invoke(model.to_langchain(), asynchronous)
+    assert {url.split("?")[0] for url in wire} == {native}

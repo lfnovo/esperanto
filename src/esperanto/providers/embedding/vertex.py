@@ -6,7 +6,11 @@ import httpx
 
 from esperanto.providers.embedding.base import EmbeddingModel, Model
 from esperanto.providers.embedding.google import GoogleEmbeddingModel
-from esperanto.providers.vertex_auth import VertexAuthMixin
+from esperanto.providers.vertex_auth import (
+    VertexAuthMixin,
+    resolve_vertex_location,
+    vertex_base_url,
+)
 
 
 class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
@@ -24,7 +28,7 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
     def __init__(self, vertex_project: Optional[str] = None, vertex_location: Optional[str] = None, **kwargs):
         # Extract vertex_project before calling super().__init__
         self.project_id = vertex_project or os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")
-        self.location = vertex_location or os.getenv("VERTEX_LOCATION", "us-central1")
+        self.location = resolve_vertex_location(vertex_location)
         
         if not self.project_id:
             raise ValueError(
@@ -34,9 +38,7 @@ class VertexEmbeddingModel(VertexAuthMixin, EmbeddingModel):
         super().__init__(**kwargs)
         
         # Set base URL for Vertex AI
-        self.base_url = (
-            self.base_url or f"https://{self.location}-aiplatform.googleapis.com/v1"
-        ).rstrip("/")
+        self.base_url = (self.base_url or vertex_base_url(self.location)).rstrip("/")
         
         # Initialize HTTP clients with configurable timeout
         self._create_http_clients()
