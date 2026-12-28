@@ -95,8 +95,9 @@ the provider's message. Handle errors around the loop too, so a cut answer is
 not taken for a complete one. A stream that ends without any event raises too,
 and so does one that ends without its final event, the chunk that carries
 `finish_reason` (or, on SSE, `[DONE]`). With several choices, each one needs its
-own `finish_reason`. Without these markers Esperanto cannot tell that the answer
-is complete, and most often the connection closed early.
+own `finish_reason`, unless the stream sends `[DONE]`, which ends them all.
+Without these markers Esperanto cannot tell that the answer is complete, and
+most often the connection closed early.
 
 The HTTP response is open from the moment the call returns. It is closed when
 the stream ends, when it raises, or when you close the iterator. Keep the model
