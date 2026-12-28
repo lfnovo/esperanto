@@ -20,7 +20,11 @@ from typing import (
 import httpx
 
 from esperanto.common_types import ChatCompletion, ChatCompletionChunk, Model, Tool
-from esperanto.providers.llm.streaming import aiter_sse_events, iter_sse_events
+from esperanto.providers.llm.streaming import (
+    STREAM_DONE,
+    aiter_sse_events,
+    iter_sse_events,
+)
 from esperanto.utils.connect import (
     HttpConnectionMixin,
     _DefaultConfig,
@@ -54,6 +58,17 @@ def _request_tool_call(tc: Any, keep_metadata: bool) -> Dict[str, Any]:
         }
     except AttributeError as exc:
         raise TypeError("Expected a tool call with function.name and function.arguments") from exc
+
+
+def _is_final(chunk: ChatCompletionChunk) -> bool:
+    """Whether ``chunk`` is the one that ends the answer.
+
+    Every ``normalize`` sets ``finish_reason`` only on the chunk made from the
+    provider's final event: OpenAI's ``finish_reason``, Anthropic's
+    ``message_delta``, Cohere's ``message-end``, Gemini's ``finishReason`` and
+    Ollama's ``done``.
+    """
+    return any(choice.finish_reason for choice in chunk.choices)
 
 
 @dataclass
@@ -499,6 +514,20 @@ class LanguageModel(HttpConnectionMixin, ABC):
         if reason is not None:
             raise self._api_error(reason)
 
+    def _raise_unfinished_stream(self, empty: bool, finished: bool) -> None:
+        """Raise when the stream closed before its final event.
+
+        A clean close does not mean the answer is complete: without this, a
+        cut answer looks like a complete one (D-002, issue #529). The stream
+        is complete once a chunk carries a ``finish_reason`` or an SSE stream
+        sends ``[DONE]``; either is enough, because servers and gateways do
+        not all send both.
+        """
+        if empty:  # such as a 200 with a plain JSON body; not an empty answer
+            raise self._api_error("the stream ended without any event")
+        if not finished:
+            raise self._api_error("the stream ended before its final event")
+
     def _stream_post(
         self,
         url: str,
@@ -544,15 +573,19 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 self._raise_stream_error(response)
             yield None  # consumed by _stream_post
             empty = True
+            finished = False
             with closing(parse(response)) as events:
                 for event in events:
+                    if event is STREAM_DONE:
+                        finished = True
+                        continue
                     empty = False
                     self._raise_stream_event_error(event)
                     chunk = normalize(event)
                     if chunk is not None:
+                        finished = finished or _is_final(chunk)
                         yield chunk
-            if empty:  # such as a 200 with a plain JSON body; not an empty answer
-                raise self._api_error("the stream ended without any event")
+            self._raise_unfinished_stream(empty, finished)
 
     async def _astream_post(
         self,
@@ -586,15 +619,19 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 self._raise_stream_error(response)
             yield None  # consumed by _astream_post
             empty = True
+            finished = False
             async with aclosing(parse(response)) as events:
                 async for event in events:
+                    if event is STREAM_DONE:
+                        finished = True
+                        continue
                     empty = False
                     self._raise_stream_event_error(event)
                     chunk = normalize(event)
                     if chunk is not None:
+                        finished = finished or _is_final(chunk)
                         yield chunk
-            if empty:  # such as a 200 with a plain JSON body; not an empty answer
-                raise self._api_error("the stream ended without any event")
+            self._raise_unfinished_stream(empty, finished)
 
     def _get_provider_type(self) -> str:
         """Return provider type for timeout configuration.

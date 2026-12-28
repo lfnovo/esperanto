@@ -192,6 +192,13 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- **A stream cut before its final event raises instead of ending as a success.**
+  If the connection closed cleanly mid-answer, the iterator just stopped, and
+  the caller took a partial answer for a complete one; with Ollama's thinking
+  models, the joined content also kept an open `<think>` block. Every provider
+  now raises `RuntimeError` after the chunks received when no chunk carried a
+  `finish_reason`. On SSE streams, `[DONE]` also counts as the end, because
+  compatible servers and gateways do not all send both. (#529)
 - **Multi-turn tool calling on Gemini 3 and later, on Google and Vertex.** The
   thought signature of a function call was dropped, and Google rejects the next
   request without it. It is now in the new `ToolCall.metadata` and goes back
