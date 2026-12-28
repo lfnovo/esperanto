@@ -575,7 +575,7 @@ class AzureLanguageModel(LanguageModel):
         langchain_kwargs: Dict[str, Any] = {
             "temperature": self.temperature,
             "top_p": self.top_p,
-            "streaming": self.streaming,
+            "streaming": self._langchain_streaming(),
             "api_key": SecretStr(self.api_key) if self.api_key else None,
             "model_kwargs": model_kwargs,
         }

@@ -534,7 +534,7 @@ class OpenAILanguageModel(LanguageModel):
             "max_tokens": self.max_tokens,
             "temperature": self.temperature,
             "top_p": self.top_p,
-            "streaming": self.streaming,
+            "streaming": self._langchain_streaming(),
             "api_key": self.api_key,
             "base_url": self.base_url,
             "organization": self.organization,

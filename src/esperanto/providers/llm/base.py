@@ -336,6 +336,17 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 stacklevel=3,
             )
 
+    def _langchain_streaming(self) -> Optional[bool]:
+        """Return the ``streaming`` value for ``to_langchain()``: True or None.
+
+        LangChain reads an explicit ``streaming=False`` as "never stream", and
+        ``.stream()`` then returns the whole answer in one chunk. In Esperanto,
+        False only means that a call does not stream unless asked to, which is
+        what LangChain does when the field is not set. Drop the None before
+        building the model.
+        """
+        return True if self.streaming else None
+
     def _warn_if_langchain_dropped_temperature(
         self, model_name: str, chat_model: Any, temperature: Optional[float]
     ) -> None:
