@@ -10,6 +10,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+import pytest_asyncio
 
 from esperanto import AIFactory
 
@@ -80,8 +81,9 @@ PROVIDERS = [
 ]
 
 
-@pytest.fixture
-def create(server, monkeypatch):
+@pytest_asyncio.fixture
+async def create_chat(server, monkeypatch):
+    """Return a function that builds the converted model, and close its clients."""
     for name in (
         "OPENAI_API_VERSION",
         "AZURE_OPENAI_API_VERSION",
@@ -97,7 +99,9 @@ def create(server, monkeypatch):
     monkeypatch.setenv("LANGCHAIN_TRACING_V2", "false")
     monkeypatch.setenv("LANGSMITH_TRACING", "false")
 
-    def _create(provider, model_name, path, **config):
+    chats = []
+
+    def create(provider, model_name, path, langchain_kwargs=None, **config):
         url = f"http://127.0.0.1:{server.server_port}{path}"
         config["api_key"] = "test-key"
         if provider == "azure":
@@ -106,9 +110,15 @@ def create(server, monkeypatch):
                 config["api_version"] = "2024-10-21"
         else:
             config["base_url"] = url
-        return AIFactory.create_language(provider, model_name, config=config)
+        model = AIFactory.create_language(provider, model_name, config=config)
+        chat = model.to_langchain(**(langchain_kwargs or {}))
+        chats.append(chat)
+        return chat
 
-    return _create
+    yield create
+    for chat in chats:
+        chat.http_client.close()
+        await chat.http_async_client.aclose()
 
 
 def _text_chunks(chunks):
@@ -125,8 +135,8 @@ NOT_STREAMING = [
 
 @pytest.mark.parametrize("config", NOT_STREAMING)
 @pytest.mark.parametrize("provider,model_name,path", PROVIDERS)
-def test_stream_returns_every_chunk(server, create, provider, model_name, path, config):
-    chat = create(provider, model_name, path, **config).to_langchain()
+def test_stream_returns_every_chunk(server, create_chat, provider, model_name, path, config):
+    chat = create_chat(provider, model_name, path, **config)
 
     assert _text_chunks(chat.stream("Count")) == PIECES
     assert server.requests[-1]["stream"] is True
@@ -136,9 +146,9 @@ def test_stream_returns_every_chunk(server, create, provider, model_name, path, 
 @pytest.mark.parametrize("config", NOT_STREAMING)
 @pytest.mark.parametrize("provider,model_name,path", PROVIDERS)
 async def test_astream_returns_every_chunk(
-    server, create, provider, model_name, path, config
+    server, create_chat, provider, model_name, path, config
 ):
-    chat = create(provider, model_name, path, **config).to_langchain()
+    chat = create_chat(provider, model_name, path, **config)
 
     assert _text_chunks([chunk async for chunk in chat.astream("Count")]) == PIECES
     assert server.requests[-1]["stream"] is True
@@ -147,9 +157,9 @@ async def test_astream_returns_every_chunk(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("provider,model_name,path", PROVIDERS)
 async def test_invoke_does_not_stream_by_default(
-    server, create, provider, model_name, path
+    server, create_chat, provider, model_name, path
 ):
-    chat = create(provider, model_name, path).to_langchain()
+    chat = create_chat(provider, model_name, path)
 
     assert chat.invoke("Count").content == ANSWER
     assert (await chat.ainvoke("Count")).content == ANSWER
@@ -159,9 +169,9 @@ async def test_invoke_does_not_stream_by_default(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("provider,model_name,path", PROVIDERS)
 async def test_streaming_true_reaches_langchain(
-    server, create, provider, model_name, path
+    server, create_chat, provider, model_name, path
 ):
-    chat = create(provider, model_name, path, streaming=True).to_langchain()
+    chat = create_chat(provider, model_name, path, streaming=True)
 
     assert chat.streaming is True
     assert chat.invoke("Count").content == ANSWER
@@ -169,21 +179,41 @@ async def test_streaming_true_reaches_langchain(
     assert [body.get("stream") for body in server.requests] == [True, True]
 
 
+STRUCTURED = [
+    pytest.param({"type": "json"}, id="json"),
+    pytest.param(
+        {
+            "type": "json_schema",
+            "schema": {
+                "title": "Count",
+                "type": "object",
+                "properties": {"count": {"type": "integer"}},
+                "required": ["count"],
+            },
+        },
+        id="schema",
+    ),
+]
+
+
+@pytest.mark.parametrize("structured", STRUCTURED)
 @pytest.mark.parametrize("provider,model_name,path", PROVIDERS)
-def test_stream_with_json_output(server, create, provider, model_name, path):
+def test_stream_with_structured_output(
+    server, create_chat, provider, model_name, path, structured
+):
     """LangChain streams through another SDK method when response_format is set."""
-    model = create(provider, model_name, path, structured={"type": "json"})
+    chat = create_chat(provider, model_name, path, structured=structured)
 
-    chunks = list(model.to_langchain().stream("Count"))
-
-    assert _text_chunks(chunks) == PIECES
+    assert _text_chunks(chat.stream("Count")) == PIECES
     assert server.requests[-1]["stream"] is True
 
 
 @pytest.mark.parametrize("path", ["", "/openai/v1"])
-def test_azure_streaming_override_still_disables_streaming(server, create, path):
+def test_azure_streaming_override_still_disables_streaming(server, create_chat, path):
     """An override of to_langchain() goes to LangChain as it is, False included."""
-    chat = create("azure", "my-deployment", path).to_langchain(streaming=False)
+    chat = create_chat(
+        "azure", "my-deployment", path, langchain_kwargs={"streaming": False}
+    )
 
     assert _text_chunks(chat.stream("Count")) == [ANSWER]
     assert not server.requests[-1].get("stream")
