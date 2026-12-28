@@ -1,0 +1,25 @@
+tests/integration/conftest.py
+  s_8c2db4b4ab7181::t_b20a0a36b169cb 43-44
+tests/integration/test_tool_calling_real.py
+  s_8c2db4b4ab7181::t_4e1fa3b78e93e2 734,738
+tests/providers/test_vertex_auth_async.py
+  s_8c2db4b4ab7181::t_f4017665da919a 699,713
+tests/unit/test_release_helpers.py
+  s_8c2db4b4ab7181::t_29a1e8953c5753 26-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9d93248633d4e49d54ef6967bc5c28d3493fdac6",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

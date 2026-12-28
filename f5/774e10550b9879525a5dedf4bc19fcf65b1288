@@ -1,0 +1,43 @@
+.env.example
+  s_8c2db4b4ab7181::t_d9569a612b3b52 18-19,37-40,84-85,89-90
+.maintainer/release/paid-tests.md
+  s_8c2db4b4ab7181::t_fba6d89a42c536 30,33,145-146
+CHANGELOG.md
+  s_8c2db4b4ab7181::t_9f89f74ff13a20 195-198
+docs/providers/vertex.md
+  s_8c2db4b4ab7181::t_c66f8483569c6d 37-42,50-52
+src/esperanto/providers/vertex_auth.py
+  s_8c2db4b4ab7181::t_c2b71c12d0e035 257-259,262-274
+tests/integration/conftest.py
+  s_8c2db4b4ab7181::t_1ea7d4222df969 33-63
+tests/integration/test_chat_completion_real.py
+  s_8c2db4b4ab7181::t_ce34db7cc205dc 386-387,393-394,400-401,410-411
+tests/integration/test_embedding_real.py
+  s_8c2db4b4ab7181::t_489c67c66ecb23 436
+tests/integration/test_tool_calling_real.py
+  s_8c2db4b4ab7181::t_171425a0f77d1f 927,930,954,956
+tests/integration/test_tts_real.py
+  s_8c2db4b4ab7181::t_58fe1fd87731ce 15,206-207,370,378
+tests/providers/test_vertex_auth_async.py
+  s_8c2db4b4ab7181::t_c6b0db7143e070 81-82,696-713
+tests/release_helpers.py
+  s_8c2db4b4ab7181::t_61e25efc338429 1-23
+tests/unit/test_release_helpers.py
+  s_8c2db4b4ab7181::t_a9b96037e4df2c 1-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f5774e10550b9879525a5dedf4bc19fcf65b1288",
+  "prompts": {},
+  "sessions": {
+    "s_8c2db4b4ab7181": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28eea-c081-7291-9668-9cb651431276",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
