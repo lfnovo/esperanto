@@ -78,13 +78,6 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
         # Cache for LangChain model
         self._langchain_model = None
 
-    def _get_headers(self) -> Dict[str, str]:
-        """Get headers for Vertex AI API requests."""
-        return {
-            "Authorization": f"Bearer {self._get_access_token()}",
-            "Content-Type": "application/json",
-        }
-
     def _get_model_path(self) -> str:
         """Get the full model path for Vertex AI."""
         model_name = self.get_model_name()

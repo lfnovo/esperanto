@@ -68,13 +68,6 @@ class VertexTextToSpeechModel(VertexAuthMixin, TextToSpeechModel):
         # Resolve service-account / ADC credentials (VertexAuthMixin)
         self._load_credentials()
 
-    def _get_headers(self) -> Dict[str, str]:
-        """Get headers for Cloud Text-to-Speech API requests."""
-        return {
-            "Authorization": f"Bearer {self._get_access_token()}",
-            "Content-Type": "application/json",
-        }
-
     def _get_default_model(self) -> str:
         """Get the default model name."""
         return "standard"

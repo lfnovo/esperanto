@@ -192,6 +192,12 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Vertex chat, embedding and Cloud Text-to-Speech now forward the quota
+  project configured on Google credentials in sync and async requests.
+  This fixes local user ADC calls to Cloud TTS that require a quota project.
+  The caller needs the `serviceusage.services.use` permission on that project,
+  now for chat and embedding too. (#442)
+
 - **A stream cut before its final event raises instead of ending as a success.**
   If the connection closed cleanly mid-answer, the iterator just stopped, and
   the caller took a partial answer for a complete one; with Ollama's thinking

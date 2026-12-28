@@ -13,39 +13,6 @@ import pytest
 from esperanto import AIFactory
 from esperanto.common_types import ChatCompletion, ChatCompletionChunk
 
-
-def _ollama_available(required_model: str = "") -> bool:
-    """Probe for a reachable Ollama instance, optionally requiring a model.
-
-    Ollama defaults to ``http://localhost:11434`` per its own provider source,
-    so the test should run whenever Ollama is reachable — locally OR via the
-    optional ``OLLAMA_BASE_URL`` / ``OLLAMA_API_BASE`` env override. Avoids
-    skipping tests when the user has Ollama running locally without setting
-    an env var.
-
-    When ``required_model`` is supplied, also confirm that model is in the
-    server's ``/api/tags`` listing — protects tests that need a specific
-    model (e.g. tool-calling needs ``qwen3:32b``) from running and failing
-    against a server that doesn't have it pulled.
-    """
-    import httpx
-    base_url = (
-        os.getenv("OLLAMA_BASE_URL")
-        or os.getenv("OLLAMA_API_BASE")
-        or "http://localhost:11434"
-    )
-    try:
-        response = httpx.get(f"{base_url}/api/tags", timeout=2.0)
-        if response.status_code != 200:
-            return False
-        if required_model:
-            tags = [m.get("name", "") for m in response.json().get("models", [])]
-            return any(required_model in tag for tag in tags)
-        return True
-    except Exception:
-        return False
-
-
 MESSAGES = [{"role": "user", "content": "Say hello in one sentence."}]
 
 
@@ -413,35 +380,25 @@ class TestMistralChat:
 
 
 @pytest.mark.release
-@pytest.mark.release_skipif(
-    lambda: not _ollama_available(),
-    reason="Ollama not reachable at configured base URL or localhost:11434",
-)
 class TestOllamaChat:
     """Real integration tests for Ollama chat completion."""
 
-    def test_sync_chat_complete(self):
-        model = AIFactory.create_language(
-            "ollama", "qwen3:32b", config={"base_url": os.getenv("OLLAMA_BASE_URL") or os.getenv("OLLAMA_API_BASE")}
-        )
+    def test_sync_chat_complete(self, ollama_chat_model):
+        model = ollama_chat_model
         response = model.chat_complete(messages=MESSAGES)
         assert isinstance(response, ChatCompletion)
         assert response.choices[0].message.content is not None
         assert len(response.choices[0].message.content) > 0
 
-    async def test_async_chat_complete(self):
-        model = AIFactory.create_language(
-            "ollama", "qwen3:32b", config={"base_url": os.getenv("OLLAMA_BASE_URL") or os.getenv("OLLAMA_API_BASE")}
-        )
+    async def test_async_chat_complete(self, ollama_chat_model):
+        model = ollama_chat_model
         response = await model.achat_complete(messages=MESSAGES)
         assert isinstance(response, ChatCompletion)
         assert response.choices[0].message.content is not None
         assert len(response.choices[0].message.content) > 0
 
-    def test_sync_streaming(self):
-        model = AIFactory.create_language(
-            "ollama", "qwen3:32b", config={"base_url": os.getenv("OLLAMA_BASE_URL") or os.getenv("OLLAMA_API_BASE")}
-        )
+    def test_sync_streaming(self, ollama_chat_model):
+        model = ollama_chat_model
         response = model.chat_complete(messages=MESSAGES, stream=True)
         total_content = ""
         for chunk in response:
@@ -450,10 +407,8 @@ class TestOllamaChat:
                 total_content += chunk.choices[0].delta.content
         assert len(total_content) > 0
 
-    async def test_async_streaming(self):
-        model = AIFactory.create_language(
-            "ollama", "qwen3:32b", config={"base_url": os.getenv("OLLAMA_BASE_URL") or os.getenv("OLLAMA_API_BASE")}
-        )
+    async def test_async_streaming(self, ollama_chat_model):
+        model = ollama_chat_model
         response = await model.achat_complete(messages=MESSAGES, stream=True)
         total_content = ""
         async for chunk in response:

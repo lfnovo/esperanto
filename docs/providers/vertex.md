@@ -34,12 +34,26 @@ Vertex AI is Google Cloud's enterprise AI platform, providing access to Gemini m
 
 ## Environment Variables
 
+Cloud Text-to-Speech can require a quota project when using local user credentials.
+Esperanto forwards the quota project supplied by Google credentials as
+`x-goog-user-project` on native chat, embedding and speech requests.
+Set [the quota project](https://docs.cloud.google.com/docs/quotas/set-quota-project)
+separately from the resource project when needed. The caller needs the
+`serviceusage.services.use` permission on the quota project.
+
+`GOOGLE_CLOUD_QUOTA_PROJECT` requires the `google-auth` package, which the base
+install does not include. The `gcloud` CLI fallback ignores the variable and
+sends no quota project.
+
 ```bash
 # Optional: use a service-account key or another ADC source
 GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account-key.json"
 
 # Vertex AI project configuration (required)
 VERTEX_PROJECT="your-project-id"
+
+# Optional for user ADC, requires google-auth. Use a project authorized for quota and billing.
+# GOOGLE_CLOUD_QUOTA_PROJECT="your-quota-project-id"
 
 # Optional: applies to language and embedding models; see "Default location" below
 # VERTEX_LOCATION="global"
