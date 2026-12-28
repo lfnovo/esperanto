@@ -82,7 +82,7 @@ def get_available_providers() -> List[Tuple[str, str, str]]:
         ("groq", "llama-3.3-70b-versatile", "GROQ_API_KEY"),
         ("mistral", "mistral-small-latest", "MISTRAL_API_KEY"),
         ("deepseek", "deepseek-chat", "DEEPSEEK_API_KEY"),
-        ("xai", "grok-2-latest", "XAI_API_KEY"),
+        ("xai", "grok-4.5", "XAI_API_KEY"),
     ]
 
     available = []

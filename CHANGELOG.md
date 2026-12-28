@@ -15,6 +15,10 @@ after a minor release with migration guidance.
 
 ### Changed
 
+- **xAI language models default to `grok-4.5`, and OpenRouter's to
+  `openai/gpt-5.4-mini`.** The old defaults, `grok-2-latest` and
+  `anthropic/claude-2`, are no longer served, so a call that named no model
+  failed with a 404. Calls that name a model do not change.
 - **OpenAI language models default to `gpt-5.4-mini`.** OpenAI shuts down the
   old default, `gpt-4o-mini`, on 2027-01-14. If you name no model, answers will
   differ, tokens cost more, and `temperature` and `top_p` are dropped with a

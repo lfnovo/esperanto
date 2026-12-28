@@ -86,7 +86,7 @@ OpenRouter provides access to hundreds of models, and the lineup changes often. 
 
 **OpenAI Models:**
 - `openai/gpt-5.5` - Latest GPT
-- `openai/gpt-5.4-mini` - Fast and cost-effective
+- `openai/gpt-5.4-mini` - Fast and cost-effective; the default when you name no model
 - `openai/gpt-4o` - Widely used multimodal model
 
 **Anthropic Models:**
