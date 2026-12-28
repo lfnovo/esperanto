@@ -1,0 +1,34 @@
+src/esperanto/providers/llm/profiles.py
+  s_1090e7d21feb48::t_5b7683d3c0eb22 153
+tests/providers/llm/test_profiles.py
+  s_1090e7d21feb48::t_5b7683d3c0eb22 303-304
+examples/tool_calling/provider_comparison.py
+  s_1090e7d21feb48::t_5b7683d3c0eb22 85
+src/esperanto/providers/llm/openrouter.py
+  s_1090e7d21feb48::t_5b7683d3c0eb22 402
+docs/providers/xai.md
+  s_1090e7d21feb48::t_7b78c20f6737d8 218,222
+  s_1090e7d21feb48::t_5b7683d3c0eb22 50,70-73,82,100,116,150,168,198,205,219,236,333,351,371,384,394,397,403-405,439,451,463,476,516,531-532,538,549
+tests/integration/test_chat_completion_real.py
+  s_1090e7d21feb48::t_7b78c20f6737d8 483-484,628-629
+CHANGELOG.md
+  s_1090e7d21feb48::t_5b7683d3c0eb22 18-21
+tests/providers/llm/test_openrouter_provider.py
+  s_1090e7d21feb48::t_7b78c20f6737d8 24-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "00ed4ab8695165187c891c6f04485d27c20dc101",
+  "prompts": {},
+  "sessions": {
+    "s_1090e7d21feb48": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e61b38d6-0827-443e-9daa-148aac7f9d6b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
