@@ -399,7 +399,7 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
 
     def _get_default_model(self) -> str:
         """Get the default model name."""
-        return "anthropic/claude-2"
+        return "openai/gpt-5.4-mini"
 
     @property
     def provider(self) -> str:

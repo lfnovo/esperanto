@@ -480,7 +480,8 @@ class TestOpenRouterChat:
     """Real integration tests for OpenRouter chat completion."""
 
     def test_sync_chat_complete(self):
-        model = AIFactory.create_language("openrouter", "openai/gpt-4o-mini")
+        # No model on purpose: this shows when the default is retired.
+        model = AIFactory.create_language("openrouter", None)
         response = model.chat_complete(messages=MESSAGES)
         assert isinstance(response, ChatCompletion)
         assert response.choices[0].message.content is not None
@@ -624,7 +625,8 @@ class TestXAIChat:
     """Real integration tests for xAI chat completion."""
 
     def test_sync_chat_complete(self):
-        model = AIFactory.create_language("xai", "grok-3")
+        # No model on purpose: this shows when the default is retired.
+        model = AIFactory.create_language("xai", None)
         response = model.chat_complete(messages=MESSAGES)
         assert isinstance(response, ChatCompletion)
         assert response.choices[0].message.content is not None

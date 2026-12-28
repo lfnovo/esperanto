@@ -300,10 +300,8 @@ class TestProfileBehavior:
         assert model._get_default_model() == "deepseek-ai/DeepSeek-V3.1-Terminus"
 
     def test_xai_default_model(self):
-        model = AIFactory.create_language(
-            "xai", "grok-2-latest", config={"api_key": "test-key"}
-        )
-        assert model._get_default_model() == "grok-2-latest"
+        model = AIFactory.create_language("xai", None, config={"api_key": "test-key"})
+        assert model.get_model_name() == "grok-4.5"
 
     def test_deepseek_env_var_api_key(self):
         with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "env-key"}, clear=False):
