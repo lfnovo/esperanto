@@ -12,6 +12,7 @@ import os
 import pytest
 
 from esperanto import AIFactory
+from tests.release_helpers import mistral_test_voice
 
 # =============================================================================
 # Test Configuration
@@ -202,11 +203,8 @@ class TestGoogleTTS:
 
 @pytest.mark.release
 @pytest.mark.release_skipif(
-    lambda: not (
-        os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
-        and (os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT"))
-    ),
-    reason="Vertex TTS requires GOOGLE_APPLICATION_CREDENTIALS and a project env var (VERTEX_PROJECT or GOOGLE_CLOUD_PROJECT)",
+    lambda: not (os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")),
+    reason="Vertex TTS requires a project and uses the shared Vertex authentication chain",
 )
 class TestVertexTTS:
     """Real integration tests for Vertex AI text-to-speech."""
@@ -369,7 +367,7 @@ class TestMistralTTS:
     def test_sync_generate_speech(self):
         """Test sync speech generation."""
         model = AIFactory.create_text_to_speech("mistral")
-        voice = list(model.available_voices.keys())[0]
+        voice = mistral_test_voice(model.available_voices)
         response = model.generate_speech(TEST_TEXT, voice=voice)
         assert response.audio_data
         assert response.content_type.startswith("audio/")
@@ -377,7 +375,7 @@ class TestMistralTTS:
     def test_async_agenerate_speech(self):
         """Test async speech generation."""
         model = AIFactory.create_text_to_speech("mistral")
-        voice = list(model.available_voices.keys())[0]
+        voice = mistral_test_voice(model.available_voices)
 
         async def _run() -> object:
             return await model.agenerate_speech(TEST_TEXT, voice=voice)

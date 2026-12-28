@@ -254,9 +254,21 @@ class VertexAuthMixin:
             if self._inflight_refresh is refresh:
                 self._inflight_refresh = None
 
-    async def _aget_headers(self) -> dict[str, str]:
-        """Build async request headers without blocking on token refresh."""
-        return {
-            "Authorization": f"Bearer {await self._aget_access_token()}",
+    def _auth_headers(self, token: str) -> dict[str, str]:
+        headers = {
+            "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
         }
+        # A resource project and the ADC quota project can differ. Never infer
+        # a billing project from the provider's location or project_id.
+        quota_project = getattr(self._credentials, "quota_project_id", None)
+        if isinstance(quota_project, str) and quota_project:
+            headers["x-goog-user-project"] = quota_project
+        return headers
+
+    def _get_headers(self) -> dict[str, str]:
+        return self._auth_headers(self._get_access_token())
+
+    async def _aget_headers(self) -> dict[str, str]:
+        """Build async request headers without blocking on token refresh."""
+        return self._auth_headers(await self._aget_access_token())

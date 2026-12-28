@@ -27,10 +27,10 @@ Each release-gated test class is `skipif`-gated on the env vars its provider nee
 | OpenAI | `OPENAI_API_KEY` |
 | Anthropic | `ANTHROPIC_API_KEY` |
 | Google (Gemini) | `GOOGLE_API_KEY` or `GEMINI_API_KEY` |
-| Vertex AI | `VERTEX_PROJECT` or `GOOGLE_CLOUD_PROJECT` (auth auto-discovered: ADC, `GOOGLE_APPLICATION_CREDENTIALS`, or `gcloud auth application-default login`). TTS tests also need `GOOGLE_APPLICATION_CREDENTIALS` and skip without it |
+| Vertex AI | `VERTEX_PROJECT` or `GOOGLE_CLOUD_PROJECT` (auth auto-discovered: ADC, `GOOGLE_APPLICATION_CREDENTIALS`, or `gcloud auth application-default login`). For Cloud TTS with user ADC, set `GOOGLE_CLOUD_QUOTA_PROJECT` to an authorized quota project |
 | Azure OpenAI | `AZURE_OPENAI_API_KEY[_LLM/_EMBEDDING/_STT/_TTS]` + `AZURE_OPENAI_ENDPOINT[_*]` + `AZURE_OPENAI_API_VERSION[_*]`; for TTS also `AZURE_OPENAI_DEPLOYMENT_NAME_TTS` |
 | Ollama | none — auto-probes `http://localhost:11434`. Override with `OLLAMA_BASE_URL` or `OLLAMA_API_BASE` for remote/non-default. |
-| Mistral | `MISTRAL_API_KEY` |
+| Mistral | `MISTRAL_API_KEY`. TTS uses the Paul - Sad preset. Set `MISTRAL_TTS_VOICE_ID` to test another voice supported by the selected model. |
 | Groq | `GROQ_API_KEY` |
 | DeepSeek | `DEEPSEEK_API_KEY` |
 | xAI | `XAI_API_KEY` |
@@ -141,5 +141,7 @@ ollama pull qwen3:32b
 # Tests will now auto-detect and run
 uv run pytest -m release -k "Ollama"
 ```
+
+Chat and tools use `OLLAMA_TEST_MODEL` (default `qwen3:32b`). Choose a model with tool support. Embeddings require `nomic-embed-text`. The tests check installed tags before calling the model.
 
 For remote Ollama, set `OLLAMA_BASE_URL=https://your-ollama-host`.
