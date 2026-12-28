@@ -36,7 +36,7 @@ def _build_model(provider: str, config: dict):
     if provider == "vertex":
         return VertexLanguageModel(
             model_name="gemini-2.0-flash",
-            config={"project_id": "test-proj", **config},
+            config={"vertex_project": "test-proj", **config},
         )
     if provider == "mistral":
         return MistralLanguageModel(
