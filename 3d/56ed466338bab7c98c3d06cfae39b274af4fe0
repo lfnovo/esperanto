@@ -1,0 +1,37 @@
+src/esperanto/providers/llm/openrouter.py
+  s_83851d83f807bc::t_b8668c56e1feb1 463
+src/esperanto/providers/llm/openai.py
+  s_83851d83f807bc::t_b8668c56e1feb1 537
+src/esperanto/providers/llm/perplexity.py
+  s_83851d83f807bc::t_b8668c56e1feb1 534
+tests/providers/llm/test_langchain_streaming.py
+  s_83851d83f807bc::t_ace065d2490b78 62
+  s_83851d83f807bc::t_b8668c56e1feb1 90-91,94-98
+  s_83851d83f807bc::t_74479f5f95cdc9 1-61,63-89,92-93,99-189
+src/esperanto/providers/llm/azure.py
+  s_83851d83f807bc::t_b8668c56e1feb1 578
+src/esperanto/providers/llm/base.py
+  s_83851d83f807bc::t_b8668c56e1feb1 339-349
+src/esperanto/providers/llm/groq.py
+  s_83851d83f807bc::t_b8668c56e1feb1 537
+src/esperanto/providers/llm/openai_compatible.py
+  s_83851d83f807bc::t_b8668c56e1feb1 827
+CHANGELOG.md
+  s_83851d83f807bc::t_b8668c56e1feb1 199-203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3d56ed466338bab7c98c3d06cfae39b274af4fe0",
+  "prompts": {},
+  "sessions": {
+    "s_83851d83f807bc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dc4bfc18-436b-40e5-96a8-af6d68665a3d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
