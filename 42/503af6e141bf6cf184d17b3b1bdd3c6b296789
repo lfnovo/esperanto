@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_ed5a701179c215::t_94359b3dc89bfd 197-199
+.env.example
+  s_ed5a701179c215::t_94359b3dc89bfd 40
+.maintainer/release/paid-tests.md
+  s_ed5a701179c215::t_94359b3dc89bfd 38,102
+docs/providers/vertex.md
+  s_ed5a701179c215::t_94359b3dc89bfd 41-46,55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "42503af6e141bf6cf184d17b3b1bdd3c6b296789",
+  "prompts": {},
+  "sessions": {
+    "s_ed5a701179c215": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "69330994-ee77-4903-82bd-d375c211a2f4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
