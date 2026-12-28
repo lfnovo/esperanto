@@ -703,5 +703,8 @@ class CohereLanguageModel(LanguageModel):
                 kwargs["base_url"] = base_url
 
         kwargs["timeout_seconds"] = self._get_timeout()
+        streaming = self._langchain_streaming()
+        if streaming is not None:
+            kwargs["streaming"] = streaming
 
         return ChatCohere(**kwargs)  # type: ignore[arg-type]

@@ -163,6 +163,9 @@ class GoogleLanguageModel(GeminiFormatMixin):
                     )
                     if isinstance(schema_payload, dict):
                         kwargs["response_schema"] = schema_payload
+            streaming = self._langchain_streaming()
+            if streaming is not None:
+                kwargs["streaming"] = streaming
 
             self._langchain_model = ChatGoogleGenerativeAI(**kwargs)
         return self._langchain_model

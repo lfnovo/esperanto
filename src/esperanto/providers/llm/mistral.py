@@ -503,6 +503,7 @@ class MistralLanguageModel(LanguageModel):
             "max_tokens": self.max_tokens,
             "temperature": self.temperature,
             "top_p": self.top_p,
+            "streaming": self._langchain_streaming(),
             "model_kwargs": {},
         }
 
