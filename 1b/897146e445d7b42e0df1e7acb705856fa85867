@@ -1,0 +1,41 @@
+CHANGELOG.md
+  s_78d1cd9104217b::t_bfddb9429eb75e 51-56
+docs/advanced/model-discovery.md
+  s_78d1cd9104217b::t_573734535f965f 182-184
+docs/providers/anthropic.md
+  s_78d1cd9104217b::t_3a49f36eb9054a 86-92,104-105
+docs/providers/google.md
+  s_78d1cd9104217b::t_6992498f0a821b 111-112
+docs/providers/vertex.md
+  s_78d1cd9104217b::t_7de7344047f990 125-126
+src/esperanto/model_discovery.py
+  s_78d1cd9104217b::t_3bc8180cde7564 556-557
+src/esperanto/providers/llm/AGENTS.md
+  s_78d1cd9104217b::t_371896229f80fe 193-194
+src/esperanto/providers/llm/anthropic.py
+  s_78d1cd9104217b::t_795e6633e3bd81 55-57,60,71-72
+src/esperanto/providers/llm/google.py
+  s_78d1cd9104217b::t_ea1d7a7b9c8054 102-103
+src/esperanto/providers/llm/vertex.py
+  s_78d1cd9104217b::t_b27ad50a01a1d6 101,103,106,108
+tests/providers/llm/test_anthropic_provider.py
+  s_78d1cd9104217b::t_d98329d7457436 1327-1329,1532-1533
+tests/test_model_discovery.py
+  s_78d1cd9104217b::t_93154814273266 228-230,233
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1b897146e445d7b42e0df1e7acb705856fa85867",
+  "prompts": {},
+  "sessions": {
+    "s_78d1cd9104217b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ab9049d8-fc0a-483a-ada5-c4e4a9e5aab5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

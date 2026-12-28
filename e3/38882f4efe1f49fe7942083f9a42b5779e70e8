@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_37b2bae35c3913::t_b61ecd56b66b2b 23-25,422
+docs/configuration.md
+  s_37b2bae35c3913::t_b61ecd56b66b2b 339-340
+docs/providers/vertex.md
+  s_37b2bae35c3913::t_b61ecd56b66b2b 43-45,539-544,586
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e338882f4efe1f49fe7942083f9a42b5779e70e8",
+  "prompts": {},
+  "sessions": {
+    "s_37b2bae35c3913": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "573dd888-7ae2-4103-9042-e42d197d6eb2",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

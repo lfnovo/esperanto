@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_397e0acd7d0f34::t_2e8bb295ae1111 84-86
+tests/providers/llm/test_azure_reasoning_models.py
+  s_397e0acd7d0f34::t_65f66b744cb6f3 227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9be1796feb7a22e282e1ba1eb812e04e0b3501e9",
+  "prompts": {},
+  "sessions": {
+    "s_397e0acd7d0f34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e98d1fc-3bf5-4f43-aab6-9dc3f9ac5617",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

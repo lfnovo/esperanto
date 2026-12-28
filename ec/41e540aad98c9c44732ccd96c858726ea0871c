@@ -1,0 +1,23 @@
+docs/providers/google.md
+  s_90118b45e46470::t_4cfea5c0ecf9dc 113-114
+examples/tool_calling/provider_examples/anthropic_tools.py
+  s_90118b45e46470::t_b8da1fde6e12a3 106
+tests/providers/llm/test_google_provider.py
+  s_90118b45e46470::t_655396eac34de8 300,325-329
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ec41e540aad98c9c44732ccd96c858726ea0871c",
+  "prompts": {},
+  "sessions": {
+    "s_90118b45e46470": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ac5318d-86dd-404c-a151-b69c5b294cfe",
+        "model": "unknown"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

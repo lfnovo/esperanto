@@ -1,0 +1,31 @@
+CHANGELOG.md
+  s_5887dde049f34e::t_6fab23041c6f48 200-201
+docs/capabilities/embedding.md
+  s_5887dde049f34e::t_87f8a5ac2b8dab 67
+src/esperanto/providers/embedding/openai_compatible.py
+  s_5887dde049f34e::t_35da4c0be0f162 120-121
+src/esperanto/providers/stt/groq.py
+  s_5887dde049f34e::t_c06e31a0c12583 32-34
+src/esperanto/providers/stt/openai_compatible.py
+  s_5887dde049f34e::t_5505c021649055 109-110
+src/esperanto/utils/timeout.py
+  s_5887dde049f34e::t_d82f7a29d78d42 65
+tests/providers/test_config_dict_propagation.py
+  s_5887dde049f34e::t_0035a51553d408 14-15,19,23,1069-1133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e5d81397fb4ce4af5b1b788e865895631c2b2b2f",
+  "prompts": {},
+  "sessions": {
+    "s_5887dde049f34e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fcc3e0a2-076d-4986-9df9-fc3796366376",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

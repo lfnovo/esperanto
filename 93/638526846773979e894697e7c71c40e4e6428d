@@ -1,0 +1,139 @@
+.env.example
+  s_86f98f428b92ff::t_a58bba913f4675 32-33
+AGENTS.md
+  s_86f98f428b92ff::t_b2589fff5269f9 40
+CHANGELOG.md
+  s_86f98f428b92ff::t_91848b73dd2aac 18-34,195-222,459,468-476
+README.md
+  s_86f98f428b92ff::t_dc92be525186d2 260-261,306
+decisions/D-023-deprecate-before-removing.md
+  s_86f98f428b92ff::t_a2989c8890352d 15
+docs/advanced/langchain-integration.md
+  s_86f98f428b92ff::t_1fcce410b72933 33,47,60,78,159,184,213,259,299,322,387,404,421,439,465-466,478-479
+docs/advanced/model-discovery.md
+  s_86f98f428b92ff::t_3a269e4688a3e5 223-224,240-241
+docs/capabilities/llm.md
+  s_86f98f428b92ff::t_5caf40d4a8c46e 330
+docs/capabilities/speech-to-text.md
+  s_86f98f428b92ff::t_64d4bcf92b6c17 232
+docs/configuration.md
+  s_86f98f428b92ff::t_bea3a227c5f2fb 101,339-340
+docs/features/tool-calling.md
+  s_86f98f428b92ff::t_50f70213765bea 273-278,406,452-459,462
+docs/providers/README.md
+  s_86f98f428b92ff::t_908b36d9881639 217
+docs/providers/anthropic.md
+  s_86f98f428b92ff::t_0bb3688b16b251 86-87,89-91,96,101-102,426,430,433,440,453,455-456,459
+docs/providers/google.md
+  s_86f98f428b92ff::t_305571a7a7022d 11,14,63,82,106-107,115-116,125,143,176,200,223,355,369,406,423,597,611,624,642
+docs/providers/ollama.md
+  s_86f98f428b92ff::t_9ce46cccd29dd4 226-249
+docs/providers/openai.md
+  s_86f98f428b92ff::t_56715980469ad5 99
+docs/providers/vertex.md
+  s_86f98f428b92ff::t_8ed87a2653a3d5 11,43-45,53-57,64,86,104,107,134-135,143-144,153,161,172,205,229,462,465,475-478,481,484,487,491,494,497,510,529,541-547,550,556,589,607,625-626,652-656,658,662,672,685,690,692-693
+docs/quickstart.md
+  s_86f98f428b92ff::t_dad8c1440d33ae 168
+examples/tool_calling/README.md
+  s_86f98f428b92ff::t_c90eca3cb8f67c 143
+examples/tool_calling/basic_tool.py
+  s_86f98f428b92ff::t_e91c69ff99fb1f 58
+examples/tool_calling/multi_turn.py
+  s_86f98f428b92ff::t_02b740ef044981 194,235
+examples/tool_calling/multiple_tools.py
+  s_86f98f428b92ff::t_5c4084402c5a29 124
+examples/tool_calling/provider_comparison.py
+  s_86f98f428b92ff::t_1632d7c944af56 79-81
+examples/tool_calling/provider_examples/anthropic_tools.py
+  s_86f98f428b92ff::t_faa836b6b63f77 106,109,137
+examples/tool_calling/provider_examples/azure_tools.py
+  s_86f98f428b92ff::t_006c284063e8f9 216
+examples/tool_calling/provider_examples/deepseek_tools.py
+  s_86f98f428b92ff::t_b9f306b673b0a9 149
+examples/tool_calling/provider_examples/google_tools.py
+  s_86f98f428b92ff::t_8e2fd1ec59515b 115,145
+examples/tool_calling/provider_examples/groq_tools.py
+  s_86f98f428b92ff::t_be68ce0b3423a6 148
+examples/tool_calling/provider_examples/mistral_tools.py
+  s_86f98f428b92ff::t_06c1e475ed3487 155
+examples/tool_calling/provider_examples/ollama_tools.py
+  s_86f98f428b92ff::t_28484c31f53b57 192
+examples/tool_calling/provider_examples/openai_tools.py
+  s_86f98f428b92ff::t_b9bbfbe6a8f739 81
+examples/tool_calling/provider_examples/vertex_tools.py
+  s_86f98f428b92ff::t_ee2b2ee86f15f3 13,132,139,179,222
+examples/tool_calling/streaming_tools.py
+  s_86f98f428b92ff::t_ba71cc3374455a 84,90,103-105,175
+src/esperanto/common_types/response.py
+  s_86f98f428b92ff::t_7497d891286266 6,35-38,219-230,232-267
+src/esperanto/model_discovery.py
+  s_86f98f428b92ff::t_ced00757f3a68e 557-558
+src/esperanto/providers/llm/anthropic.py
+  s_86f98f428b92ff::t_16e2a270935f49 55-57,60,71-72
+src/esperanto/providers/llm/base.py
+  s_86f98f428b92ff::t_724fd6f96672f0 11,39-41,43-44,53,240-244,252-255
+src/esperanto/providers/llm/gemini_format.py
+  s_86f98f428b92ff::t_28385e4302c2e0 4,38-58,67,72-73,76,78,85,88,96,105-110,116-117,126-127,130-132,155-160,162-171,182,189,201-209,222-224,380-381,385,395,404,410-412,417
+src/esperanto/providers/llm/google.py
+  s_86f98f428b92ff::t_0cbcb4cd778b4f 98-99,113
+src/esperanto/providers/llm/ollama.py
+  s_86f98f428b92ff::t_03aee0c1e99743 47-76,583-584,587,593-595,605,639-644,650-652,654
+src/esperanto/providers/llm/openai.py
+  s_86f98f428b92ff::t_cafcbc793e712c 507
+src/esperanto/providers/llm/openai_compatible.py
+  s_86f98f428b92ff::t_99be8c31732eb1 9,21,40-79,162-181,216,276-279,286,307-333,458,622
+src/esperanto/providers/llm/vertex.py
+  s_86f98f428b92ff::t_852e695551e874 56-58,97,99,102,104,115
+src/esperanto/providers/stt/google.py
+  s_86f98f428b92ff::t_7d04ce1871da40 51,64-65
+src/esperanto/providers/vertex_auth.py
+  s_86f98f428b92ff::t_092124d0c63442 38,40
+tests/integration/test_chat_completion_real.py
+  s_86f98f428b92ff::t_f6faeb1c9ce36a 66,73,80,90,163,171,179,190,220,227,234,244
+tests/integration/test_structured_output_release.py
+  s_86f98f428b92ff::t_a8c1a00ea2c44c 33,53,78,162,178,196
+tests/integration/test_stt_real.py
+  s_86f98f428b92ff::t_74bd3004c48c2f 161,171
+tests/integration/test_tool_calling_real.py
+  s_86f98f428b92ff::t_175bc1ed9b5bb3 119,149,1064,1096,1114-1115
+tests/providers/llm/test_anthropic_provider.py
+  s_86f98f428b92ff::t_67e30da28b7a6f 1379-1381,1585-1586
+tests/providers/llm/test_gemini_format.py
+  s_86f98f428b92ff::t_5187107dbbef33 129-130,132,327-469
+tests/providers/llm/test_gemini_provider.py
+  s_86f98f428b92ff::t_8b773f16ca9c79 261,274,278
+tests/providers/llm/test_google_provider.py
+  s_86f98f428b92ff::t_0ed46665e8e8dd 6,290,294-329
+tests/providers/llm/test_ollama_provider.py
+  s_86f98f428b92ff::t_239ca096fd6220 12,1020-1131
+tests/providers/llm/test_openai_compatible_provider.py
+  s_86f98f428b92ff::t_c486259b8de8e4 3,8,995-1163
+tests/providers/llm/test_openai_default_model.py
+  s_86f98f428b92ff::t_85a8e21e4077b5 1-120
+tests/providers/llm/test_tool_history.py
+  s_86f98f428b92ff::t_6781284f87ff9d 40,47-49,62,64-68
+tests/providers/llm/test_vertex_provider.py
+  s_86f98f428b92ff::t_4bcaff4b2fdb34 258,263,1080
+tests/providers/stt/test_google.py
+  s_86f98f428b92ff::t_7da6f334486526 112,125-128,222-223,312-313,363,366
+tests/providers/test_custom_base_url.py
+  s_86f98f428b92ff::t_a4b742225a1d62 549-555,557-566,572-605
+tests/test_model_discovery.py
+  s_86f98f428b92ff::t_3fa574c47a37b9 26,248-250,253,290-321
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "93638526846773979e894697e7c71c40e4e6428d",
+  "prompts": {},
+  "sessions": {
+    "s_86f98f428b92ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "43620e1a-7e96-47f0-936f-371633c59521",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

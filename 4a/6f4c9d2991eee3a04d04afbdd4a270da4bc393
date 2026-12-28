@@ -1,0 +1,26 @@
+src/esperanto/providers/llm/base.py
+  s_d05cf850c5a920::t_3e1d7c43ad64b7 63-70,72-84,535,561,589,593,599,601,635,639,645,647
+docs/capabilities/llm.md
+  s_d05cf850c5a920::t_0d9f470a47c59f 97-99
+tests/providers/llm/test_streaming_transport.py
+  s_d05cf850c5a920::t_3e1d7c43ad64b7 476-508
+  s_d05cf850c5a920::t_6141cc3debf3f8 40
+CHANGELOG.md
+  s_d05cf850c5a920::t_3e1d7c43ad64b7 199-200
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4a6f4c9d2991eee3a04d04afbdd4a270da4bc393",
+  "prompts": {},
+  "sessions": {
+    "s_d05cf850c5a920": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f4234b30-6227-4454-8024-45a23997cc7e",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

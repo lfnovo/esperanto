@@ -1,0 +1,32 @@
+CHANGELOG.md
+  s_509614e61a25d0::t_521ef948245b98 232-239
+tests/providers/embedding/test_transformers_chunk_mapping.py
+  s_509614e61a25d0::t_521ef948245b98 55-61,72,74-79,83-105
+  s_509614e61a25d0::t_15e55342f7ab85 73,80-82
+tests/providers/embedding/test_transformers_advanced.py
+  s_509614e61a25d0::t_521ef948245b98 202,206-208,377
+tests/providers/embedding/test_advanced_features.py
+  s_509614e61a25d0::t_521ef948245b98 209-210,220-221,223
+docs/providers/transformers.md
+  s_509614e61a25d0::t_521ef948245b98 464-470
+src/esperanto/providers/embedding/transformers.py
+  s_509614e61a25d0::t_521ef948245b98 20-21,200-206,246
+docs/advanced/transformers-features.md
+  s_509614e61a25d0::t_521ef948245b98 28,121,369-371
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "62c12e01dacab11901b7197e54573498febc8239",
+  "prompts": {},
+  "sessions": {
+    "s_509614e61a25d0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "68e34b67-f3dd-4826-9bcc-5c314e8fbe60",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

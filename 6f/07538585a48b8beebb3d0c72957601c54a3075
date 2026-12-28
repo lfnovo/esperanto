@@ -1,0 +1,27 @@
+ARCHITECTURE.md
+  s_5887dde049f34e::t_159d8bb822e2a8 38
+decisions/D-013-configuration-priority.md
+  s_5887dde049f34e::t_00b2f683a599bb 4
+decisions/D-027-most-specific-setting-wins.md
+  s_5887dde049f34e::t_aabdf8652ce421 1-22
+decisions/INDEX.md
+  s_5887dde049f34e::t_7c7b454b49c7f0 19,30
+features.json
+  s_5887dde049f34e::t_435923151d88d1 21-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6f07538585a48b8beebb3d0c72957601c54a3075",
+  "prompts": {},
+  "sessions": {
+    "s_5887dde049f34e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fcc3e0a2-076d-4986-9df9-fc3796366376",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+CHANGELOG.md
+  s_0a47e35e59662b::t_5a8769d8f22154 33-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "801aeebdf7e48b69f959d2d8a7efde4227770967",
+  "prompts": {},
+  "sessions": {
+    "s_0a47e35e59662b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c7b8ae0-c139-4c59-abe4-f7b1346c60d4",
+        "model": "unknown"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

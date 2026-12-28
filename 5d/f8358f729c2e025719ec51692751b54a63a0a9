@@ -1,0 +1,47 @@
+src/esperanto/providers/llm/azure.py
+  s_3d4c2636cbda42::t_65539297764a49 401-406,534-539,684-691,712-717
+src/esperanto/providers/llm/openrouter.py
+  s_3d4c2636cbda42::t_65539297764a49 209-214,330-335,508-512
+tests/providers/llm/test_azure_reasoning_models.py
+  s_3d4c2636cbda42::t_65539297764a49 225-226
+docs/advanced/langchain-integration.md
+  s_3d4c2636cbda42::t_65539297764a49 53
+src/esperanto/providers/llm/openai_compatible.py
+  s_3d4c2636cbda42::t_65539297764a49 448-453,614-619,780-782
+src/esperanto/providers/llm/base.py
+  s_3d4c2636cbda42::t_65539297764a49 258-305
+docs/providers/azure.md
+  s_3d4c2636cbda42::t_65539297764a49 228-234
+docs/providers/openai-compatible.md
+  s_3d4c2636cbda42::t_65539297764a49 261-265
+src/esperanto/providers/llm/openai.py
+  s_3d4c2636cbda42::t_65539297764a49 364-369,492-497,639-641
+tests/providers/llm/test_anthropic_provider.py
+  s_3d4c2636cbda42::t_65539297764a49 692,703-730,732-745
+tests/providers/llm/test_azure_gpt6.py
+  s_3d4c2636cbda42::t_65539297764a49 73-74
+src/esperanto/providers/llm/anthropic.py
+  s_3d4c2636cbda42::t_65539297764a49 1092,1096,1100
+CHANGELOG.md
+  s_3d4c2636cbda42::t_65539297764a49 90-97,145-146
+tests/providers/llm/test_reasoning_sampling_warnings.py
+  s_3d4c2636cbda42::t_65539297764a49 1-283
+docs/providers/openai.md
+  s_3d4c2636cbda42::t_65539297764a49 128-137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5df8358f729c2e025719ec51692751b54a63a0a9",
+  "prompts": {},
+  "sessions": {
+    "s_3d4c2636cbda42": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17f625d8-961e-4a25-b2c6-a861fd246740",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

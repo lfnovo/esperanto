@@ -1,0 +1,19 @@
+docs/capabilities/text-to-speech.md
+  s_86f98f428b92ff::t_1ec2cbc64917ce 79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "24754345265ba0c20367fabee6fd2896c7eb2cff",
+  "prompts": {},
+  "sessions": {
+    "s_86f98f428b92ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "43620e1a-7e96-47f0-936f-371633c59521",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

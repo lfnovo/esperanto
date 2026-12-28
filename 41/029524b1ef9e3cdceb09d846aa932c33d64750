@@ -1,0 +1,19 @@
+docs/providers/README.md
+  s_90118b45e46470::t_ce8e310c1e55d2 217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "41029524b1ef9e3cdceb09d846aa932c33d64750",
+  "prompts": {},
+  "sessions": {
+    "s_90118b45e46470": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ac5318d-86dd-404c-a151-b69c5b294cfe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

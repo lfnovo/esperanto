@@ -1,0 +1,447 @@
+docs/providers/novita.md
+  s_90118b45e46470::t_6e5c4298f13c27 1-100
+src/esperanto/providers/embedding/transformers.py
+  s_90118b45e46470::t_6e5c4298f13c27 19-21,44,73-74,101,112-114,133,138-140,200-207,243,245-246,250,253,264,270,284,415-416,425-427,437,474-476,480,519-520
+README.md
+  s_90118b45e46470::t_9734d2e7c20bfb 260-261
+  s_90118b45e46470::t_6e5c4298f13c27 13,122-134,146,167,169,175,178,180-181,262,306,429,588,621,673,676-677,735-738
+  s_90118b45e46470::t_619d3a9ac5a512 739
+src/esperanto/providers/tts/openai_realtime.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-413
+tests/test_http_connection.py
+  s_90118b45e46470::t_6e5c4298f13c27 217,230,232-233,247,252,283,286-288,303,308,327,339,341,344,374,387,389,392,427-428
+.maintainer/triage.md
+  s_90118b45e46470::t_6e5c4298f13c27 7-35,43-45,55-56,60-72,80-82
+src/esperanto/providers/embedding/jina.py
+  s_90118b45e46470::t_6e5c4298f13c27 4,10,43,56-65,93-95,100,105-106,125,128,146-149,156-157,166-167,171,197-198,207-208,212
+src/esperanto/providers/llm/groq.py
+  s_90118b45e46470::t_6e5c4298f13c27 39,45-74,78-79,91,96-125,228-231,270-276,280,331,365-372,377,439,473-480,485,542-555,561-562,564-569
+.maintainer/gotchas.md
+  s_90118b45e46470::t_6e5c4298f13c27 5,11-16,23-25
+decisions/D-015-call-provider-apis-directly.md
+  s_90118b45e46470::t_6e5c4298f13c27 4
+decisions/D-027-most-specific-setting-wins.md
+  s_90118b45e46470::t_6e5c4298f13c27 1-22
+docs/providers/omlx.md
+  s_90118b45e46470::t_6e5c4298f13c27 1-88
+src/esperanto/providers/llm/gemini_format.py
+  s_90118b45e46470::t_6e5c4298f13c27 6,47-51,57-58,334-356,358-362,378
+src/esperanto/providers/tts/deepgram.py
+  s_90118b45e46470::t_6e5c4298f13c27 126-127,137,140-145,154-155,194-196,229,248-250,283
+pyproject.toml
+  s_90118b45e46470::t_6e5c4298f13c27 19,37-39,79,82-86,113
+src/esperanto/common_types/response.py
+  s_90118b45e46470::t_6e5c4298f13c27 166-167
+src/esperanto/providers/tts/elevenlabs.py
+  s_90118b45e46470::t_6e5c4298f13c27 19-20,38-39,42,47-48,50-55,62-63,71,89,116,122,149,203-205,263,285-287,345,353-354,356
+examples/tool_calling/provider_examples/vertex_tools.py
+  s_90118b45e46470::t_6e5c4298f13c27 13,132,139
+src/esperanto/providers/tts/google.py
+  s_90118b45e46470::t_6e5c4298f13c27 8,35-36,41-42,49,52-54,69-74,363,415,437,489,517-519,581,603-605,667
+tests/integration/test_tts_real.py
+  s_90118b45e46470::t_6e5c4298f13c27 55-125
+src/esperanto/providers/reranker/cohere.py
+  s_90118b45e46470::t_6e5c4298f13c27 64,218
+docs/providers/zai.md
+  s_90118b45e46470::t_6e5c4298f13c27 63-64
+src/esperanto/providers/llm/google.py
+  s_90118b45e46470::t_6e5c4298f13c27 37-38,57-63,80,93,148-153,155,215,267-274,341,393-400
+tests/providers/stt/test_openai_compatible.py
+  s_90118b45e46470::t_6e5c4298f13c27 270-353,511-531
+docs/advanced/transformers-features.md
+  s_90118b45e46470::t_6e5c4298f13c27 10,28,118,121,154,220,248,369-371,479-480
+docs/providers/mistral.md
+  s_90118b45e46470::t_6e5c4298f13c27 14-15
+.env.example
+  s_90118b45e46470::t_6e5c4298f13c27 17,32-33,108-137
+  s_90118b45e46470::t_8828941652a317 138
+src/esperanto/providers/llm/openrouter.py
+  s_90118b45e46470::t_6e5c4298f13c27 41-42,134-136,196-201,210,250-257,318-323,332,372-379,452,481-490
+src/esperanto/providers/reranker/__init__.py
+  s_90118b45e46470::t_6e5c4298f13c27 3-4,9-11,17-27
+tests/providers/llm/test_ollama_provider.py
+  s_90118b45e46470::t_6e5c4298f13c27 19-20,159,163-166,224-228,801,984,1003-1006
+docs/advanced/task-aware-embeddings.md
+  s_90118b45e46470::t_6e5c4298f13c27 318,320,346,352,460-461,465-466
+src/esperanto/providers/embedding/vertex.py
+  s_90118b45e46470::t_6e5c4298f13c27 7-11,17-18,29-39,49,114,148
+features.json
+  s_90118b45e46470::t_6e5c4298f13c27 20-22
+src/esperanto/providers/llm/ollama.py
+  s_90118b45e46470::t_6e5c4298f13c27 11,36,50-51,119,288,331-339,408,451-459,549-571,605,682
+tests/providers/llm/test_base_model.py
+  s_90118b45e46470::t_6e5c4298f13c27 5,142-143
+docs/providers/azure.md
+  s_90118b45e46470::t_6e5c4298f13c27 77-85,137-144,174-175,179-184,196-202,206,226-228,237-243,601-604
+  s_90118b45e46470::t_9830ebacc831ab 605
+src/esperanto/providers/embedding/openrouter.py
+  s_90118b45e46470::t_6e5c4298f13c27 16-17,72,107
+tests/providers/stt/test_response_format.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-86
+tests/providers/embedding/test_transformers_cache_dir.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-49
+src/esperanto/providers/tts/minimax.py
+  s_90118b45e46470::t_6e5c4298f13c27 34-35,91
+tests/providers/tts/test_openai_realtime.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-552
+tests/providers/test_config_dict_propagation.py
+  s_90118b45e46470::t_6e5c4298f13c27 14-16,18-19,23,311,319,533,551-555,572-592,596-598,822-1133
+src/esperanto/providers/llm/openai.py
+  s_90118b45e46470::t_6e5c4298f13c27 45-46,204,223-226,236-237,241,299-304,310,329,352-359,423-428,434,453,476-483,529,545-548,558-560
+src/esperanto/providers/llm/cohere.py
+  s_90118b45e46470::t_6e5c4298f13c27 13,43,59-60,352-371,374,382-383,386,393,399,409,417-422,425,440,443,456,460,504,556,575-582,625,644-651
+tests/test_deprecation_warnings.py
+  s_90118b45e46470::t_6e5c4298f13c27 8,17,21,23-29,68-69,72,434-493
+  s_90118b45e46470::t_ce1777d6a3091b 494-495
+.github/workflows/lint.yml
+  s_90118b45e46470::t_6e5c4298f13c27 22-30
+src/esperanto/providers/embedding/mistral.py
+  s_90118b45e46470::t_6e5c4298f13c27 12-13,29,47,75
+src/esperanto/providers/stt/openai.py
+  s_90118b45e46470::t_6e5c4298f13c27 12,23-24,139,143,175,179
+.maintainer/release/paid-tests.md
+  s_90118b45e46470::t_6e5c4298f13c27 1-145
+tests/test_factory.py
+  s_90118b45e46470::t_6e5c4298f13c27 28,48,66-70,89,106,132,259-260,264,276,280,286,310-351,353-354
+src/esperanto/providers/tts/vertex.py
+  s_90118b45e46470::t_6e5c4298f13c27 5,17-19,26-27,35,38-42,56-59,180,221,243,284
+tests/providers/llm/test_gemini_provider.py
+  s_90118b45e46470::t_6e5c4298f13c27 284-285
+docs/providers/README.md
+  s_90118b45e46470::t_6e5c4298f13c27 12,17,21,24,26,35,39,41,52,65,103,124,227,235-252,347,367
+docs/providers/anthropic.md
+  s_90118b45e46470::t_6e5c4298f13c27 11,111-121,131,133,254-256,261,268,358-364,366-367,373,376,381-389,443,445,450,533
+  s_90118b45e46470::t_c989c3c8d04cdf 96,101-102,105,426,430,433,440,453,455-456,459
+  s_90118b45e46470::t_3ba753b15b04e0 390
+tests/providers/stt/test_unnamed_files.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-116
+.github/PULL_REQUEST_TEMPLATE.md
+  s_90118b45e46470::t_6e5c4298f13c27 2,17-32
+  s_90118b45e46470::t_08e3ad92bd3f0a 33-34
+docs/providers/mistral_stt.md
+  s_90118b45e46470::t_6e5c4298f13c27 97,107,123-124,131,137-144
+  s_90118b45e46470::t_6a03286b1a0087 145-146
+src/esperanto/providers/llm/azure.py
+  s_90118b45e46470::t_6e5c4298f13c27 41,47-48,268-269,282,291-302,307-308,311-312,356-361,363,429-430,433-434,478-483,485,525,549,552-556,561,569,575,582-603,605-608,616,618-625,646-651
+src/esperanto/providers/reranker/transformers.py
+  s_90118b45e46470::t_6e5c4298f13c27 102,158,205-206,296-302
+decisions/INDEX.md
+  s_90118b45e46470::t_6e5c4298f13c27 1-30
+scripts/package_check.py
+  s_90118b45e46470::t_6e5c4298f13c27 147-150,247
+src/esperanto/providers/llm/openai_compatible.py
+  s_90118b45e46470::t_6e5c4298f13c27 42-43,115,118,250,258-260,270-271,274-275,333,340,359-366,429-434,444,448,461,481,497,504,523-530,593-598,608,612,625,645,718,740-743,751-753
+tests/providers/llm/test_azure_v1_mode.py
+  s_90118b45e46470::t_6e5c4298f13c27 15-16,76,106,109-111,119,123-125,210-211,213-215,217
+tests/providers/llm/test_gemini_format.py
+  s_90118b45e46470::t_6e5c4298f13c27 10,12-13,175-180,226,258-325
+tests/providers/llm/test_openai_compatible_provider.py
+  s_90118b45e46470::t_6e5c4298f13c27 11-12,125-126,132,791,793,795-798,849,852,854-856
+tests/unit/test_ci_scope.py
+  s_90118b45e46470::t_6e5c4298f13c27 16
+docs/providers/mistral_tts.md
+  s_90118b45e46470::t_6e5c4298f13c27 14
+src/esperanto/providers/tts/mistral.py
+  s_90118b45e46470::t_6e5c4298f13c27 21-22,104,150
+tests/unit/test_docs_provider_matrix.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-84
+tests/providers/llm/test_explicit_max_tokens.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-255
+tests/providers/llm/test_openai_family_cleanup.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-119
+tests/providers/stt/test_openrouter.py
+  s_90118b45e46470::t_6e5c4298f13c27 226-331
+CHANGELOG.md
+  s_90118b45e46470::t_6e5c4298f13c27 18-69,72-128,132-150,169,175-182,194-313,351,358-367,378-388,399-406,411-438,447-449,465-500
+  s_90118b45e46470::t_c989c3c8d04cdf 186-193
+tests/unit/test_structured_output.py
+  s_90118b45e46470::t_6e5c4298f13c27 69-70,79
+docs/providers/groq.md
+  s_90118b45e46470::t_6e5c4298f13c27 41-55,74,83
+tests/unit/test_http_client_lifecycle.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-377
+tests/test_model_discovery.py
+  s_90118b45e46470::t_c989c3c8d04cdf 26,290-319
+  s_90118b45e46470::t_6e5c4298f13c27 28,107-124,350-385,1144,1239-1953,1956-2022
+  s_90118b45e46470::t_79e51963299e81 320-321
+src/esperanto/providers/stt/groq.py
+  s_90118b45e46470::t_6e5c4298f13c27 15-16,34-35
+  s_90118b45e46470::t_2f3b6b2560b151 36
+decisions/README.md
+  s_90118b45e46470::t_6e5c4298f13c27 6,13,36,38,40,42
+src/esperanto/providers/stt/openrouter.py
+  s_90118b45e46470::t_6e5c4298f13c27 14-20,40-46,54-55,63-64,124,131,133-137,139,141-144,152-153,174-178,181-183,194-195,197,214-215,217
+docs/providers/vertex.md
+  s_90118b45e46470::t_6e5c4298f13c27 11,43,51-69,84,98,102,104-105,113-114,117-118,120,149,156-157,168,201,225,458,460-461,471-474,477,480,482-483,487,490,492-493,506,525,540,546,579,597,615-616,642-646,648,652,662,675,680,682-683
+src/esperanto/providers/llm/profiles.py
+  s_90118b45e46470::t_6e5c4298f13c27 242-246
+src/esperanto/providers/llm/vertex.py
+  s_90118b45e46470::t_6e5c4298f13c27 29-33,40-41,56-58,66,115,163,208-215,285,330-337,384-389,391
+docs/capabilities/text-to-speech.md
+  s_90118b45e46470::t_6e5c4298f13c27 32,39,41,44-45,52,55,60,79-85,92-100,122,127-136,138,140,142-143,160,162-164,193,209,217,220,223,234-235,238-239,243,246,272,309,330,358,385-386,388-389,392-393
+src/esperanto/providers/tts/openrouter.py
+  s_90118b45e46470::t_6e5c4298f13c27 5,10,13,29-30,52,62-63,65-70,76-81,87,165-167,177-179
+src/esperanto/model_discovery.py
+  s_90118b45e46470::t_6e5c4298f13c27 9-10,16-19,25-30,104,123-126,214-215,217-221,223-227,229,231-249,305,372,424,612,676,704,841,908,987-1078,1101,1109-1114,1117-1120,1126-1128,1130-1137,1139-1158,1161-1168,1170-1178,1181-1187,1189-1192,1194-1201,1203-1307,1499,1544
+docs/providers/cohere.md
+  s_90118b45e46470::t_6e5c4298f13c27 103
+tests/common_types/test_response.py
+  s_90118b45e46470::t_6e5c4298f13c27 5-11,44-70
+src/esperanto/providers/embedding/openai.py
+  s_90118b45e46470::t_6e5c4298f13c27 12-13,65,101
+tests/providers/llm/test_mistral_provider.py
+  s_90118b45e46470::t_6e5c4298f13c27 15-16,470-568
+docs/providers/transformers.md
+  s_90118b45e46470::t_6e5c4298f13c27 56,448,464-471,490,493,556
+tests/providers/llm/test_streaming_transport.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-647
+tests/providers/llm/test_anthropic_provider.py
+  s_90118b45e46470::t_6e5c4298f13c27 2,20-21,377,379,381,383-384,391-392,401,403-404,411,414-415,417-418,420,422-423,438-439,504-505,523,531-532,548,566-567,572,575,578-597,599-620,622-689,1384,1746-2112
+tests/providers/embedding/test_transformers_chunk_mapping.py
+  s_90118b45e46470::t_6e5c4298f13c27 15,39-107,125-183
+  s_90118b45e46470::t_f260e9c5cdbf9a 184-185
+tests/providers/llm/test_openai_gpt6.py
+  s_90118b45e46470::t_6e5c4298f13c27 14-15,39-42,195-208,225-239
+decisions/D-011-unsupported-fields-stay-none.md
+  s_90118b45e46470::t_6e5c4298f13c27 27
+docs/capabilities/speech-to-text.md
+  s_90118b45e46470::t_6e5c4298f13c27 32,39,41,46,51-68,71,77,93,108,112,114-120,125-129,160-163,165-166,168-175,201,207,209-210,225,278,284,288-289,292-295,308
+docs/providers/ppq.md
+  s_90118b45e46470::t_6e5c4298f13c27 143
+tests/providers/llm/test_perplexity_provider.py
+  s_90118b45e46470::t_6e5c4298f13c27 126-127,129-130
+tests/providers/test_error_details.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-209
+src/esperanto/utils/deprecation.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-32
+tests/providers/test_vertex_auth_async.py
+  s_90118b45e46470::t_6e5c4298f13c27 73-78
+src/esperanto/providers/llm/anthropic.py
+  s_90118b45e46470::t_6e5c4298f13c27 6,15,87-182,209-210,327-328,501-502,504-524,534,545,578,603,635,709-719,721-725,727,798-799,806-810,820,851-858,917-918,925-929,939,970-977,1028,1052-1067
+tests/test_timeout_integration.py
+  s_90118b45e46470::t_6e5c4298f13c27 79-80,99-100,396,400,417,421,437,441,451
+.maintainer/decisions.md
+  s_90118b45e46470::t_6e5c4298f13c27 32-45
+docs/providers/jina.md
+  s_90118b45e46470::t_6e5c4298f13c27 42-44,527-528
+.maintainer/profile.toml
+  s_90118b45e46470::t_6e5c4298f13c27 77-80,85-86
+tests/providers/embedding/test_transformers_advanced.py
+  s_90118b45e46470::t_6e5c4298f13c27 45,202,206-208,377
+tests/providers/stt/test_mistral.py
+  s_90118b45e46470::t_6e5c4298f13c27 387,471-558
+docs/capabilities/embedding.md
+  s_90118b45e46470::t_6e5c4298f13c27 67,159,199,202-216
+  s_90118b45e46470::t_e33e4cd1b9af47 217
+docs/providers/openai-compatible.md
+  s_90118b45e46470::t_6e5c4298f13c27 26,98-109,132,144-146,159,207-208,224,230,264-268,473-493
+  s_90118b45e46470::t_207ae9c069f7b6 494-495
+tests/providers/test_base_url_normalization.py
+  s_90118b45e46470::t_6e5c4298f13c27 155-156
+src/esperanto/providers/stt/elevenlabs.py
+  s_90118b45e46470::t_6e5c4298f13c27 11,20-21,97,101,138,142
+tests/providers/embedding/test_jina.py
+  s_90118b45e46470::t_6e5c4298f13c27 20
+tests/providers/test_custom_base_url.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-633
+src/esperanto/providers/stt/mistral.py
+  s_90118b45e46470::t_6e5c4298f13c27 4,15,21-22,26,28,32-35,41-42,75-83,87-89,91-92,111-113,121-122,134,137,156,167,170,189
+src/esperanto/providers/embedding/ollama.py
+  s_90118b45e46470::t_6e5c4298f13c27 13-14,74,127
+src/esperanto/providers/tts/openai_compatible.py
+  s_90118b45e46470::t_6e5c4298f13c27 12,15,23-25,37-38,56-57,107,110,221,224,250,286,289,315
+src/esperanto/providers/reranker/jina.py
+  s_90118b45e46470::t_6e5c4298f13c27 84-87
+src/esperanto/providers/stt/deepgram.py
+  s_90118b45e46470::t_6e5c4298f13c27 7,11-12,17,30-31,88-93,117,143
+src/esperanto/providers/tts/xai.py
+  s_90118b45e46470::t_6e5c4298f13c27 6,8,20-21,23-26,45-46,53-54,56-60,62-64,185,188,230,266,269,311
+src/esperanto/providers/llm/streaming.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-149
+src/esperanto/utils/connect.py
+  s_90118b45e46470::t_6e5c4298f13c27 3,6,19-91,140-201,217-220,233-235,238,240-241,248-283,285-289
+src/esperanto/providers/llm/base.py
+  s_90118b45e46470::t_6e5c4298f13c27 5,7-19,22,27,31-37,61,184-189,273-320,410-411,415-420,472-586
+  s_90118b45e46470::t_7cb08c28554fbb 587
+docs/migrating-to-3.0.md
+  s_90118b45e46470::t_6e5c4298f13c27 10,20-22,71-75
+  s_90118b45e46470::t_f3fd87977d8fd6 76
+tests/providers/test_config_boundaries.py
+  s_90118b45e46470::t_6e5c4298f13c27 199-201
+src/esperanto/providers/vertex_auth.py
+  s_90118b45e46470::t_6e5c4298f13c27 34-56
+docs/quickstart.md
+  s_90118b45e46470::t_6e5c4298f13c27 90,108,122,129,274,277
+tests/providers/llm/test_azure_provider.py
+  s_90118b45e46470::t_6e5c4298f13c27 20-21,63-65,184-188,190,192-194,196,207-210,215-216,459-461
+tests/test_model_discovery_errors.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-59
+src/esperanto/providers/llm/mistral.py
+  s_90118b45e46470::t_6e5c4298f13c27 3,44-45,52-53,101-105,149-165,191,220-222,260,313,347-354,359,422,456-463,468,509
+tests/integration/test_tool_calling_real.py
+  s_90118b45e46470::t_6e5c4298f13c27 299-301
+SECURITY.md
+  s_90118b45e46470::t_6e5c4298f13c27 14-15
+src/esperanto/providers/stt/azure.py
+  s_90118b45e46470::t_6e5c4298f13c27 14,25-26,29-31,35,37,44,190,194,229,233
+src/esperanto/providers/stt/openai_compatible.py
+  s_90118b45e46470::t_6e5c4298f13c27 12-19,46-47,64-65,68-69,103-105,118-119,131,134,183-195,205-215,234,237,239,241,244,246,255,267,289,292,294,296,299,301,310,322
+src/esperanto/providers/tts/base.py
+  s_90118b45e46470::t_6e5c4298f13c27 3,13-18,41-56,165-166,170-173,176-183
+  s_90118b45e46470::t_f27829a04e93ef 184
+docs/advanced/model-discovery.md
+  s_90118b45e46470::t_6e5c4298f13c27 171-211,346-347
+  s_90118b45e46470::t_9734d2e7c20bfb 240-241
+docs/providers/google.md
+  s_90118b45e46470::t_6e5c4298f13c27 44,49-50,77,92,590-600,608,613
+  s_90118b45e46470::t_5c6409b37e4913 614
+.maintainer/release/test-matrix.md
+  s_90118b45e46470::t_6e5c4298f13c27 15-16,27,32
+AGENTS.md
+  s_90118b45e46470::t_6e5c4298f13c27 3,5-8,10,13-15,18,20-21,23-28,30-31,33,35-40,42,44
+decisions/D-023-deprecate-before-removing.md
+  s_90118b45e46470::t_6e5c4298f13c27 12-13,15-17,22
+docs/providers/openrouter.md
+  s_90118b45e46470::t_6e5c4298f13c27 429-449
+docs/advanced/connection-resource-management.md
+  s_90118b45e46470::t_6e5c4298f13c27 4,8,13,17,19-20,50,85,99-100,104-133,176
+ARCHITECTURE.md
+  s_90118b45e46470::t_6e5c4298f13c27 1,3,5,8-12,15-20,22,24,26,28-33,35,37,39,41-46,48,50,52-59,61-64,66,68,70,73,76-78,80,82,84-88,90,92,94
+docs/README.md
+  s_90118b45e46470::t_6e5c4298f13c27 33,41-44,46,49,51,60
+src/esperanto/providers/embedding/base.py
+  s_90118b45e46470::t_6e5c4298f13c27 8,27,32-33,301-305,341-374,377-380,383-386,390
+src/esperanto/providers/embedding/voyage.py
+  s_90118b45e46470::t_6e5c4298f13c27 14-15,80,116
+src/esperanto/providers/llm/structured_output.py
+  s_90118b45e46470::t_6e5c4298f13c27 130,145,151,157
+src/esperanto/providers/reranker/voyage.py
+  s_90118b45e46470::t_6e5c4298f13c27 84-87
+src/esperanto/providers/tts/azure.py
+  s_90118b45e46470::t_6e5c4298f13c27 5,7,20-21,24-27,35-36,44-45,47-51,54-56,223,226,253,289,292,319
+tests/providers/llm/test_azure_gpt6.py
+  s_90118b45e46470::t_6e5c4298f13c27 73-74
+tests/providers/llm/test_google_provider.py
+  s_90118b45e46470::t_6e5c4298f13c27 20-21,297-298,301-303,309-310,839,845-847,850,895,901-904,907-908,913-915
+docs/providers/elevenlabs.md
+  s_90118b45e46470::t_6e5c4298f13c27 60-61,64,70
+src/esperanto/providers/llm/perplexity.py
+  s_90118b45e46470::t_6e5c4298f13c27 58-59,117-123,126,296,333-340,345,411,448-455,460,511,542-545
+docs/advanced/timeout-configuration.md
+  s_90118b45e46470::t_6e5c4298f13c27 14,51,53,63,108,121,131-133,136,138,143,145
+tests/providers/embedding/test_unsupported_options.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-215
+src/esperanto/providers/embedding/cohere.py
+  s_90118b45e46470::t_6e5c4298f13c27 26-27,110,128,166
+src/esperanto/utils/timeout.py
+  s_90118b45e46470::t_6e5c4298f13c27 65
+src/esperanto/providers/embedding/openai_compatible.py
+  s_90118b45e46470::t_6e5c4298f13c27 37-38,100-102,106,122-123,135,138,168-171,214,256
+docs/capabilities/llm.md
+  s_90118b45e46470::t_6e5c4298f13c27 86-112,120-121,300
+tests/providers/llm/test_azure_reasoning_models.py
+  s_90118b45e46470::t_6e5c4298f13c27 225-226,231-232,243,245
+tests/providers/llm/test_cohere.py
+  s_90118b45e46470::t_6e5c4298f13c27 17-18,263,265-268,309
+decisions/D-013-configuration-priority.md
+  s_90118b45e46470::t_6e5c4298f13c27 4
+tests/providers/llm/test_vertex_provider.py
+  s_90118b45e46470::t_6e5c4298f13c27 20-21,258,263,834,840-841,843-844,846-871,1080
+REVIEW.md
+  s_90118b45e46470::t_6e5c4298f13c27 1-46
+tests/providers/stt/test_file_names.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-147
+docs/providers/openai.md
+  s_90118b45e46470::t_6e5c4298f13c27 15,66-67,82,88,128-137,146-148,356-384,473-544
+  s_90118b45e46470::t_0687ad32b7ba40 545
+tests/providers/tts/test_openrouter.py
+  s_90118b45e46470::t_6e5c4298f13c27 265-286
+scripts/decisions.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-714
+CONTRIBUTING.md
+  s_90118b45e46470::t_6e5c4298f13c27 3,5,7-8,10-14,16,18,20-25,27,29,32-35,38-39,41-45,47,49,51-52,54,56,58,60,62-66,68,70,72
+tests/test_ssl_configuration.py
+  s_90118b45e46470::t_6e5c4298f13c27 422-423,470-471,518-519
+docs/features/tool-calling.md
+  s_90118b45e46470::t_6e5c4298f13c27 434
+tests/providers/llm/test_reasoning_sampling_warnings.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-285
+tests/providers/stt/test_segment_times.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-96
+docs/configuration.md
+  s_90118b45e46470::t_6e5c4298f13c27 85,224-230,245-251,266-272,280-286,338,367-376,418,445-447,681-682,729-733,876-877
+tests/providers/llm/test_openai_provider.py
+  s_90118b45e46470::t_6e5c4298f13c27 19-20,326,328-329,333-335,352,354-355,361-362
+tests/providers/tts/test_shared_behaviour.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-199
+tests/providers/llm/fake_stream.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-290
+src/esperanto/factory.py
+  s_90118b45e46470::t_6e5c4298f13c27 241-249,261-282,284-286,296-299,452-453,468-472,482-483,486-489,520-532
+tests/unit/test_import_side_effects.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-49
+.maintainer/README.md
+  s_90118b45e46470::t_6e5c4298f13c27 14,19-21,48-50
+decisions/D-025-base-install-reaches-provider-apis.md
+  s_90118b45e46470::t_6e5c4298f13c27 1-22
+tests/conftest.py
+  s_90118b45e46470::t_6e5c4298f13c27 278-281
+tests/providers/tts/test_openai_compatible.py
+  s_90118b45e46470::t_6e5c4298f13c27 492-514
+tests/providers/reranker/test_transformers.py
+  s_90118b45e46470::t_6e5c4298f13c27 681-731
+src/esperanto/providers/embedding/google.py
+  s_90118b45e46470::t_6e5c4298f13c27 13-14,47-53,101,138,198,211
+tests/integration/test_chat_completion_real.py
+  s_90118b45e46470::t_6e5c4298f13c27 220,227,234,244
+src/esperanto/providers/stt/google.py
+  s_90118b45e46470::t_6e5c4298f13c27 10,21-22,38-44,114,120,124
+src/esperanto/utils/embedding.py
+  s_90118b45e46470::t_6e5c4298f13c27 23-28
+tests/providers/llm/test_azure_v1_langchain.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-316
+docs/providers/deepgram.md
+  s_90118b45e46470::t_6e5c4298f13c27 5,14,17,23,44,52-56,182
+src/esperanto/providers/stt/base.py
+  s_90118b45e46470::t_6e5c4298f13c27 4,29,41-44,62-64,66-70,76-95,113-151,169,177-179
+src/esperanto/utils/logging.py
+  s_90118b45e46470::t_6e5c4298f13c27 7-11,35-37
+tests/unit/test_decisions_index.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-48
+tests/unit/test_docs_imports.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-35
+cubic.yaml
+  s_90118b45e46470::t_6e5c4298f13c27 1-34
+docs/advanced/langchain-integration.md
+  s_90118b45e46470::t_6e5c4298f13c27 16,53
+src/esperanto/providers/embedding/azure.py
+  s_90118b45e46470::t_6e5c4298f13c27 13-14,128,169
+.maintainer/release/runbook.md
+  s_90118b45e46470::t_6e5c4298f13c27 3,13,16,34-35,45-46
+src/esperanto/providers/tts/openai.py
+  s_90118b45e46470::t_6e5c4298f13c27 1-10,12,14,16,19,31-45,48-50,54-57,65-66,69,74-75,77-81,84-86,184,187-191,211,214,240,276,279,305,321-404
+tests/providers/tts/test_openai.py
+  s_90118b45e46470::t_6e5c4298f13c27 266-326
+Makefile
+  s_90118b45e46470::t_6e5c4298f13c27 1,20
+examples/transformers_advanced_features.py
+  s_90118b45e46470::t_6e5c4298f13c27 180
+uv.lock
+  s_90118b45e46470::t_264868aeeb7c23 714,718-720,776,785,787,799,1528-1594
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6a4a66474d625dca14842a92e848c9bbdf0cc0e4",
+  "prompts": {},
+  "sessions": {
+    "s_90118b45e46470": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9ac5318d-86dd-404c-a151-b69c5b294cfe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

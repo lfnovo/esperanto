@@ -1,0 +1,24 @@
+docs/providers/transformers.md
+  s_509614e61a25d0::t_4bd0a38707fd10 468-469
+  s_509614e61a25d0::t_71d99d87019abe 493
+tests/providers/embedding/test_transformers_chunk_mapping.py
+  s_509614e61a25d0::t_4bd0a38707fd10 92-93
+src/esperanto/providers/embedding/transformers.py
+  s_509614e61a25d0::t_4bd0a38707fd10 201,203-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c670a644a987b085d9bea8525542c29d0dad0c3e",
+  "prompts": {},
+  "sessions": {
+    "s_509614e61a25d0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "68e34b67-f3dd-4826-9bcc-5c314e8fbe60",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,46 @@
+tests/providers/llm/test_azure_reasoning_models.py
+  s_3d4c2636cbda42::t_84bcfb44986b19 229-230,241,243
+tests/providers/llm/test_anthropic_provider.py
+  s_3d4c2636cbda42::t_84bcfb44986b19 1968-1969,2011-2057
+src/esperanto/providers/llm/anthropic.py
+  s_3d4c2636cbda42::t_84bcfb44986b19 99-104,111-118,120,123-130
+docs/providers/azure.md
+  s_3d4c2636cbda42::t_84bcfb44986b19 217-219
+CHANGELOG.md
+  s_3d4c2636cbda42::t_84bcfb44986b19 25-27,137-141
+src/esperanto/providers/llm/openai.py
+  s_3d4c2636cbda42::t_84bcfb44986b19 282-283
+src/esperanto/providers/llm/perplexity.py
+  s_3d4c2636cbda42::t_84bcfb44986b19 173-174
+docs/providers/anthropic.md
+  s_3d4c2636cbda42::t_84bcfb44986b19 110-116
+src/esperanto/providers/llm/base.py
+  s_3d4c2636cbda42::t_84bcfb44986b19 16-22,46,169-173
+  s_3d4c2636cbda42::t_5929ca2d4b405c 174
+tests/providers/llm/test_explicit_max_tokens.py
+  s_3d4c2636cbda42::t_84bcfb44986b19 1-255
+ARCHITECTURE.md
+  s_3d4c2636cbda42::t_84bcfb44986b19 54
+docs/providers/openai.md
+  s_3d4c2636cbda42::t_84bcfb44986b19 136-138
+src/esperanto/providers/llm/azure.py
+  s_3d4c2636cbda42::t_84bcfb44986b19 310-311,670
+src/esperanto/providers/llm/groq.py
+  s_3d4c2636cbda42::t_84bcfb44986b19 259-260
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "45083e9df26ed4ba92374c1de23955a9e2504dcd",
+  "prompts": {},
+  "sessions": {
+    "s_3d4c2636cbda42": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17f625d8-961e-4a25-b2c6-a861fd246740",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}

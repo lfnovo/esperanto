@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_568a8e11cbd51e::t_63cd332151a940 133-135
+src/esperanto/providers/stt/base.py
+  s_568a8e11cbd51e::t_b78e1ab7c28cba 80-118,136,144-146
+docs/capabilities/speech-to-text.md
+  s_568a8e11cbd51e::t_63cd332151a940 150-152
+src/esperanto/providers/stt/deepgram.py
+  s_568a8e11cbd51e::t_b78e1ab7c28cba 99-104
+  s_568a8e11cbd51e::t_63cd332151a940 9,13
+tests/providers/stt/test_segment_times.py
+  s_568a8e11cbd51e::t_63cd332151a940 1-22,27-90
+  s_568a8e11cbd51e::t_1bf21fff01db91 23-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "762bf21dad58035e1b1bec258086f51f1fc0b152",
+  "prompts": {},
+  "sessions": {
+    "s_568a8e11cbd51e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3f7b2bea-bb2f-4aac-a60d-990d720a6455",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
