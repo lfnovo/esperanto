@@ -534,7 +534,7 @@ class GroqLanguageModel(LanguageModel):
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
             # top_p=self.top_p, # Still not supported
-            "streaming": self.streaming,
+            "streaming": self._langchain_streaming(),
             "api_key": self.api_key,  # Pass the raw API key string
             "model_kwargs": {},
         }

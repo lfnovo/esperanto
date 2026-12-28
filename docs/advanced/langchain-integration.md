@@ -304,6 +304,13 @@ for chunk in langchain_model.stream("Tell me a story"):
 
 Chains stream too: `chain.stream({...})` yields the parsed output as it arrives.
 
+On OpenAI and Azure OpenAI, the stream includes token usage in `usage_metadata`. Some OpenAI-compatible endpoints, such as xAI and MiniMax, send it only on request, and others reject the option, so Esperanto does not set it there. To ask for it:
+
+```python
+langchain_model = AIFactory.create_language("xai", "grok-4.5").to_langchain()
+langchain_model.stream_usage = True
+```
+
 ### Structured Output with LangChain
 
 Use `with_structured_output()` on the converted model to get a validated Pydantic object:

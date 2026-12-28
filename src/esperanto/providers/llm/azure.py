@@ -575,7 +575,10 @@ class AzureLanguageModel(LanguageModel):
         langchain_kwargs: Dict[str, Any] = {
             "temperature": self.temperature,
             "top_p": self.top_p,
-            "streaming": self.streaming,
+            "streaming": self._langchain_streaming(),
+            # LangChain asks for usage in a stream by itself only when it builds
+            # the HTTP client.
+            "stream_usage": True,
             "api_key": SecretStr(self.api_key) if self.api_key else None,
             "model_kwargs": model_kwargs,
         }
