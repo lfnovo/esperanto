@@ -35,7 +35,7 @@ Each release-gated test class is `skipif`-gated on the env vars its provider nee
 | DeepSeek | `DEEPSEEK_API_KEY` |
 | xAI | `XAI_API_KEY` |
 | OpenRouter | `OPENROUTER_API_KEY` |
-| Perplexity | `PERPLEXITY_API_KEY` (note: tool-calling tests skip — Perplexity API doesn't support tools) |
+| Perplexity | `PERPLEXITY_API_KEY` (note: tool-calling tests skip — Sonar on `/chat/completions` rejects custom tools, see #547) |
 | MiniMax | `MINIMAX_API_KEY` |
 | SiliconFlow | `SILICONFLOW_API_KEY` |
 | Z.ai | `ZAI_API_KEY` |
@@ -99,7 +99,7 @@ Each test reports as one of:
 | Result | Meaning | Action |
 |--------|---------|--------|
 | `PASSED` | Real API call succeeded | None |
-| `SKIPPED` | Required env var(s) not set, or known-unsupported feature (e.g. Perplexity tool calling) | None — gating works as designed |
+| `SKIPPED` | Required env var(s) not set, or known-unsupported feature (e.g. tool calling with Perplexity Sonar) | None — gating works as designed |
 | `XFAIL` | Known-broken test, tracked in a follow-up issue (e.g. `xfail(reason="see #N")`) | None — fix lands when the linked issue is resolved |
 | `XPASS` | Known-broken test that unexpectedly passed | Investigate — flip the `xfail` to expected-pass and close the linked issue |
 | `FAILED` | Real regression, env mismatch, or provider API change | Triage (next section) |
