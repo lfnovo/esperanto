@@ -18,6 +18,11 @@ import httpx
 _DONE = "[DONE]"
 _LINE_END = re.compile(r"\r\n|\n|\r")
 
+# Yielded once by the SSE readers when the server sends ``data: [DONE]``, so
+# the caller knows the stream ended where it should (issue #529). Compare it by
+# identity: an event that a server sends never is this object.
+STREAM_DONE: Dict[str, Any] = {"[DONE]": True}
+
 
 class _LineBuffer:
     """Split decoded text into lines, keeping the unfinished one for later."""
@@ -105,14 +110,18 @@ def iter_sse_events(response: httpx.Response) -> Generator[Dict[str, Any], None,
 
     Multi-line ``data:`` fields are joined, ``event:``/``id:`` fields and
     comments are ignored (every supported API repeats the event type in the
-    JSON), and payloads that are not JSON objects are skipped.
+    JSON), and payloads that are not JSON objects are skipped. ``[DONE]``
+    itself is yielded as :data:`STREAM_DONE`, and nothing after it.
     """
     parser = _SSEParser()
     for text in response.iter_text():
         yield from parser.feed(text)
         if parser.done:
+            yield STREAM_DONE
             return
     yield from parser.finish()
+    if parser.done:  # ``[DONE]`` on the last line, without a line end
+        yield STREAM_DONE
 
 
 async def aiter_sse_events(response: httpx.Response) -> AsyncGenerator[Dict[str, Any], None]:
@@ -122,9 +131,12 @@ async def aiter_sse_events(response: httpx.Response) -> AsyncGenerator[Dict[str,
         for event in parser.feed(text):
             yield event
         if parser.done:
+            yield STREAM_DONE
             return
     for event in parser.finish():
         yield event
+    if parser.done:
+        yield STREAM_DONE
 
 
 def _decode_lines(lines: List[str]) -> List[Dict[str, Any]]:

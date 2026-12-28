@@ -92,7 +92,12 @@ to handle it. All chunks of one stream share the same `id`.
 If the provider reports an error after the stream has started, the chunks that
 came before it still arrive, and then the iterator raises `RuntimeError` with
 the provider's message. Handle errors around the loop too, so a cut answer is
-not taken for a complete one. A stream that ends without any event raises too.
+not taken for a complete one. A stream that ends without any event raises too,
+and so does one that ends without its final event, the chunk that carries
+`finish_reason` (or, on SSE, `[DONE]`). With several choices, each one needs its
+own `finish_reason`, unless the stream sends `[DONE]`, which ends them all.
+Without these markers Esperanto cannot tell that the answer is complete, and
+most often the connection closed early.
 
 The HTTP response is open from the moment the call returns. It is closed when
 the stream ends, when it raises, or when you close the iterator. Keep the model

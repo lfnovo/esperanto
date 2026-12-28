@@ -20,7 +20,11 @@ from typing import (
 import httpx
 
 from esperanto.common_types import ChatCompletion, ChatCompletionChunk, Model, Tool
-from esperanto.providers.llm.streaming import aiter_sse_events, iter_sse_events
+from esperanto.providers.llm.streaming import (
+    STREAM_DONE,
+    aiter_sse_events,
+    iter_sse_events,
+)
 from esperanto.utils.connect import (
     HttpConnectionMixin,
     _DefaultConfig,
@@ -54,6 +58,30 @@ def _request_tool_call(tc: Any, keep_metadata: bool) -> Dict[str, Any]:
         }
     except AttributeError as exc:
         raise TypeError("Expected a tool call with function.name and function.arguments") from exc
+
+
+class _StreamEnd:
+    """Tracks whether a stream reached its end.
+
+    Every ``normalize`` sets ``finish_reason`` only on the chunk that ends a
+    choice: OpenAI's ``finish_reason``, Anthropic's ``message_delta``, Cohere's
+    ``message-end``, Gemini's ``finishReason`` and Ollama's ``done``. A request
+    can ask for several choices (``n`` in ``extra_body``), so each one that
+    appeared has to end. ``[DONE]`` ends them all.
+    """
+
+    def __init__(self) -> None:
+        self.done = False  # the server sent [DONE]
+        self._ended: Dict[int, bool] = {}  # by choice index
+
+    def see(self, chunk: ChatCompletionChunk) -> None:
+        for choice in chunk.choices:
+            ended = self._ended.get(choice.index, False)
+            self._ended[choice.index] = ended or bool(choice.finish_reason)
+
+    @property
+    def reached(self) -> bool:
+        return self.done or (bool(self._ended) and all(self._ended.values()))
 
 
 @dataclass
@@ -499,6 +527,20 @@ class LanguageModel(HttpConnectionMixin, ABC):
         if reason is not None:
             raise self._api_error(reason)
 
+    def _raise_unfinished_stream(self, empty: bool, finished: bool) -> None:
+        """Raise when the stream closed before its final event.
+
+        A clean close does not mean the answer is complete: without this, a
+        cut answer looks like a complete one (D-002, issue #529). The stream
+        is complete once every choice has a ``finish_reason`` or an SSE stream
+        sends ``[DONE]``; either is enough, because servers and gateways do
+        not all send both.
+        """
+        if empty:  # such as a 200 with a plain JSON body; not an empty answer
+            raise self._api_error("the stream ended without any event")
+        if not finished:
+            raise self._api_error("the stream ended before its final event")
+
     def _stream_post(
         self,
         url: str,
@@ -516,7 +558,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
         ``RuntimeError``; 4xx/5xx go through ``_handle_error``, so the message
         matches a non-streaming call. An event that reports an error raises on
         iteration, after the chunks that came before it. So does a stream
-        that ends without any event.
+        that ends without any event or before its final one.
 
         The response is closed when the stream ends, raises, or the caller
         closes the generator, even if it was never iterated.
@@ -544,15 +586,19 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 self._raise_stream_error(response)
             yield None  # consumed by _stream_post
             empty = True
+            end = _StreamEnd()
             with closing(parse(response)) as events:
                 for event in events:
+                    if event is STREAM_DONE:
+                        end.done = True
+                        continue
                     empty = False
                     self._raise_stream_event_error(event)
                     chunk = normalize(event)
                     if chunk is not None:
+                        end.see(chunk)
                         yield chunk
-            if empty:  # such as a 200 with a plain JSON body; not an empty answer
-                raise self._api_error("the stream ended without any event")
+            self._raise_unfinished_stream(empty, end.reached)
 
     async def _astream_post(
         self,
@@ -586,15 +632,19 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 self._raise_stream_error(response)
             yield None  # consumed by _astream_post
             empty = True
+            end = _StreamEnd()
             async with aclosing(parse(response)) as events:
                 async for event in events:
+                    if event is STREAM_DONE:
+                        end.done = True
+                        continue
                     empty = False
                     self._raise_stream_event_error(event)
                     chunk = normalize(event)
                     if chunk is not None:
+                        end.see(chunk)
                         yield chunk
-            if empty:  # such as a 200 with a plain JSON body; not an empty answer
-                raise self._api_error("the stream ended without any event")
+            self._raise_unfinished_stream(empty, end.reached)
 
     def _get_provider_type(self) -> str:
         """Return provider type for timeout configuration.

@@ -5,7 +5,8 @@ Every provider must:
 - parse an event split across two network reads;
 - raise the same RuntimeError as the non-streaming path on a 4xx, from the call;
 - raise the provider's message when an event reports an error mid-stream;
-- close the response when the caller stops early or never iterates.
+- close the response when the caller stops early or never iterates;
+- raise when the stream closes before its final event (#529).
 """
 
 import json
@@ -28,6 +29,7 @@ from esperanto.providers.llm.openai_compatible import OpenAICompatibleLanguageMo
 from esperanto.providers.llm.openrouter import OpenRouterLanguageModel
 from esperanto.providers.llm.perplexity import PerplexityLanguageModel
 from esperanto.providers.llm.streaming import (
+    STREAM_DONE,
     aiter_sse_events,
     iter_ndjson_events,
     iter_sse_events,
@@ -35,6 +37,7 @@ from esperanto.providers.llm.streaming import (
 from esperanto.providers.llm.vertex import VertexLanguageModel
 
 from .fake_stream import (
+    SSE_DONE,
     RecordingByteStream,
     anthropic_events,
     cohere_events,
@@ -398,6 +401,129 @@ async def test_stream_without_any_event_raises(case: Case, mode: str, body: byte
     assert server.stream.closed == 1
 
 
+# --- A stream cut before its final event (#529) ------------------------------
+# A clean close is not a complete answer: the caller would take a partial
+# answer for a complete one (D-002). The final event is a chunk with a
+# finish_reason, or [DONE] on SSE.
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+async def test_stream_cut_before_its_final_event_raises(case: Case, mode: str):
+    model = case.make()
+    server = serve(model, _events_up_to(case, "Hi"), content_type=case.content_type)
+    received: List[Any] = []
+    with pytest.raises(RuntimeError) as exc:
+        await _collect(model, mode, received)
+    assert texts_of(received) == ["Hi"]  # raised after the chunks that came
+    assert all(c.choices[0].finish_reason is None for c in received if c.choices)
+    assert str(exc.value) == f"{_stream_error_prefix(case)}the stream ended before its final event"
+    assert server.stream.closed == 1
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+async def test_stream_cut_mid_event_raises(case: Case, mode: str):
+    events = case.events(TEXTS)
+    last_text = max(i for i, e in enumerate(events) if TEXTS[-1].encode() in e)
+    final = events[last_text + 1]
+    model = case.make()
+    serve(model, [*events[: last_text + 1], final[: len(final) // 2]], content_type=case.content_type)
+    received: List[Any] = []
+    with pytest.raises(RuntimeError, match="the stream ended before its final event$"):
+        await _collect(model, mode, received)
+    assert texts_of(received) == TEXTS
+
+
+# The OpenAI format ends with a finish_reason chunk and then [DONE]. Gateways
+# and compatible servers do not all forward both, so either one is enough.
+OPENAI_FORMAT_CASES = [c for c in CASES if c.events is openai_events]
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("openai_case", OPENAI_FORMAT_CASES, ids=[c.id for c in OPENAI_FORMAT_CASES])
+async def test_finish_reason_without_done_is_complete(openai_case: Case, mode: str):
+    events = openai_events(TEXTS)
+    assert events[-1] == b"data: [DONE]\n\n"
+    model = openai_case.make()
+    serve(model, events[:-1])
+    received: List[Any] = []
+    await _collect(model, mode, received)
+    assert texts_of(received) == TEXTS
+    assert received[-1].choices[0].finish_reason == "stop"
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("openai_case", OPENAI_FORMAT_CASES, ids=[c.id for c in OPENAI_FORMAT_CASES])
+async def test_done_without_finish_reason_is_complete(openai_case: Case, mode: str):
+    events = openai_events(TEXTS)
+    model = openai_case.make()
+    serve(model, [*events[:-2], events[-1]])  # no finish_reason chunk
+    received: List[Any] = []
+    await _collect(model, mode, received)
+    assert texts_of(received) == TEXTS
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize("finish_reason", [None, ""], ids=["null", "blank"])
+async def test_empty_finish_reason_is_not_final(mode: str, finish_reason: Any):
+    model = OpenAILanguageModel(api_key="k", model_name="gpt-4o")
+    last = json.loads(openai_events([])[0].split(b"data: ", 1)[1])
+    last["choices"][0]["finish_reason"] = finish_reason
+    serve(model, [*openai_events(["Hi"])[:1], sse(last)])
+    with pytest.raises(RuntimeError, match="^OpenAI API error: the stream ended before its final event$"):
+        await _collect(model, mode, [])
+
+
+def _choice_event(index: int, text: str, finish_reason: Any = None) -> bytes:
+    event = json.loads(openai_events([text])[0].split(b"data: ", 1)[1])
+    event["choices"][0].update(index=index, finish_reason=finish_reason)
+    return sse(event)
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize(
+    "ending, complete",
+    [
+        ([], False),
+        ([_choice_event(1, "", "stop")], True),
+        ([SSE_DONE], True),
+    ],
+    ids=["cut", "all-finished", "done"],
+)
+async def test_every_choice_has_to_finish(mode: str, ending: List[bytes], complete: bool):
+    """``extra_body`` can ask for several choices; one that ends does not end the others."""
+    model = OpenAICompatibleLanguageModel(
+        api_key="k", base_url="http://127.0.0.1:1234/v1", model_name="m", config={"extra_body": {"n": 2}}
+    )
+    events = [_choice_event(0, "A"), _choice_event(1, "B"), _choice_event(0, "", "stop"), _choice_event(1, "C")]
+    server = serve(model, [*events, *ending])
+    received: List[Any] = []
+    if complete:
+        await _collect(model, mode, received)
+    else:
+        with pytest.raises(RuntimeError, match="the stream ended before its final event$"):
+            await _collect(model, mode, received)
+    assert server.payload["n"] == 2
+    assert texts_of(received) == ["A", "B", "C"]
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+async def test_ollama_thinking_cut_before_done_raises(mode: str):
+    """The case in #529: reasoning chunks, then a clean close without done."""
+    model = OllamaLanguageModel(model_name="qwen3", base_url="http://127.0.0.1:11434")
+    thinking = [
+        json.dumps(
+            {"model": "qwen3", "message": {"role": "assistant", "content": "", "thinking": t}, "done": False}
+        ).encode()
+        + b"\n"
+        for t in ["Let me", " think"]
+    ]
+    serve(model, thinking, content_type="application/x-ndjson")
+    received: List[Any] = []
+    with pytest.raises(RuntimeError, match="^Ollama API error: the stream ended before its final event$"):
+        await _collect(model, mode, received)
+    assert all(c.choices[0].finish_reason is None for c in received)
+
+
 # --- Events split across network reads ----------------------------------------
 
 # One representative provider per wire format; the parser is shared, so this
@@ -447,11 +573,12 @@ def _response(body: bytes) -> httpx.Response:
         (b'data:{"a": 1}\n\n', [{"a": 1}]),  # no space after the colon
         (b'data: {"a":\ndata: 1}\n\n', [{"a": 1}]),  # multi-line data
         (b': keep-alive\n\nevent: x\nid: 3\ndata: {"a": 1}\n\n', [{"a": 1}]),
-        (b'data: {"a": 1}\n\ndata: [DONE]\n\ndata: {"b": 2}\n\n', [{"a": 1}]),
+        (b'data: {"a": 1}\n\ndata: [DONE]\n\ndata: {"b": 2}\n\n', [{"a": 1}, STREAM_DONE]),
         (b'data: not json\n\ndata: [1]\n\ndata: {"a": 1}\n\n', [{"a": 1}]),
         (b'data: {"a": 1}', [{"a": 1}]),  # no trailing blank line
         # no blank line between events
-        (b'data: {"a": 1}\ndata: {"b":\ndata: 2}\ndata: [DONE]\ndata: {"c": 3}\n', [{"a": 1}, {"b": 2}]),
+        (b'data: {"a": 1}\ndata: {"b":\ndata: 2}\ndata: [DONE]\ndata: {"c": 3}\n', [{"a": 1}, {"b": 2}, STREAM_DONE]),
+        (b'data: {"a": 1}\n\ndata: [DONE]', [{"a": 1}, STREAM_DONE]),  # [DONE] without a line end
         (b'data: {"a": 1}\r\n\r\ndata: {"b": 2}\r\n\r\n', [{"a": 1}, {"b": 2}]),
     ],
 )
@@ -479,12 +606,27 @@ async def test_events_without_a_blank_line_arrive_one_by_one():
     events = aiter_sse_events(httpx.Response(200, stream=async_stream))
     assert await events.__anext__() == {"a": 1}
     assert async_stream.sent == 1
-    assert [event async for event in events] == [{"b": 2}]
+    assert [event async for event in events] == [{"b": 2}, STREAM_DONE]
 
 
 async def test_sse_parser_async():
     body = b'data: {"a": 1}\n\ndata: [DONE]\n\n'
-    assert [e async for e in aiter_sse_events(_response(body))] == [{"a": 1}]
+    assert [e async for e in aiter_sse_events(_response(body))] == [{"a": 1}, STREAM_DONE]
+
+
+@pytest.mark.parametrize("body", [b"data: [DONE]", b"data: [DONE]\n\n"], ids=["unterminated", "terminated"])
+async def test_sse_parser_reports_done_once(body: bytes):
+    """[DONE] is reported once, by identity, whether or not its line ends."""
+    events = list(iter_sse_events(_response(body)))
+    assert len(events) == 1 and events[0] is STREAM_DONE
+    events = [e async for e in aiter_sse_events(_response(body))]
+    assert len(events) == 1 and events[0] is STREAM_DONE
+
+
+def test_a_server_event_that_looks_like_done_is_not_done():
+    events = list(iter_sse_events(_response(b'data: {"[DONE]": true}\n\n')))
+    assert events == [{"[DONE]": True}]
+    assert events[0] is not STREAM_DONE
 
 
 def test_ndjson_parser():
