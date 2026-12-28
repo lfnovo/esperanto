@@ -37,6 +37,7 @@ from esperanto.providers.llm.streaming import (
 from esperanto.providers.llm.vertex import VertexLanguageModel
 
 from .fake_stream import (
+    SSE_DONE,
     RecordingByteStream,
     anthropic_events,
     cohere_events,
@@ -470,6 +471,39 @@ async def test_empty_finish_reason_is_not_final(mode: str, finish_reason: Any):
     serve(model, [*openai_events(["Hi"])[:1], sse(last)])
     with pytest.raises(RuntimeError, match="^OpenAI API error: the stream ended before its final event$"):
         await _collect(model, mode, [])
+
+
+def _choice_event(index: int, text: str, finish_reason: Any = None) -> bytes:
+    event = json.loads(openai_events([text])[0].split(b"data: ", 1)[1])
+    event["choices"][0].update(index=index, finish_reason=finish_reason)
+    return sse(event)
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+@pytest.mark.parametrize(
+    "ending, complete",
+    [
+        ([], False),
+        ([_choice_event(1, "", "stop")], True),
+        ([SSE_DONE], True),
+    ],
+    ids=["cut", "all-finished", "done"],
+)
+async def test_every_choice_has_to_finish(mode: str, ending: List[bytes], complete: bool):
+    """``extra_body`` can ask for several choices; one that ends does not end the others."""
+    model = OpenAICompatibleLanguageModel(
+        api_key="k", base_url="http://127.0.0.1:1234/v1", model_name="m", config={"extra_body": {"n": 2}}
+    )
+    events = [_choice_event(0, "A"), _choice_event(1, "B"), _choice_event(0, "", "stop"), _choice_event(1, "C")]
+    server = serve(model, [*events, *ending])
+    received: List[Any] = []
+    if complete:
+        await _collect(model, mode, received)
+    else:
+        with pytest.raises(RuntimeError, match="the stream ended before its final event$"):
+            await _collect(model, mode, received)
+    assert server.payload["n"] == 2
+    assert texts_of(received) == ["A", "B", "C"]
 
 
 @pytest.mark.parametrize("mode", ["sync", "async"])

@@ -60,15 +60,28 @@ def _request_tool_call(tc: Any, keep_metadata: bool) -> Dict[str, Any]:
         raise TypeError("Expected a tool call with function.name and function.arguments") from exc
 
 
-def _is_final(chunk: ChatCompletionChunk) -> bool:
-    """Whether ``chunk`` is the one that ends the answer.
+class _StreamEnd:
+    """Tracks whether a stream reached its end.
 
-    Every ``normalize`` sets ``finish_reason`` only on the chunk made from the
-    provider's final event: OpenAI's ``finish_reason``, Anthropic's
-    ``message_delta``, Cohere's ``message-end``, Gemini's ``finishReason`` and
-    Ollama's ``done``.
+    Every ``normalize`` sets ``finish_reason`` only on the chunk that ends a
+    choice: OpenAI's ``finish_reason``, Anthropic's ``message_delta``, Cohere's
+    ``message-end``, Gemini's ``finishReason`` and Ollama's ``done``. A request
+    can ask for several choices (``n`` in ``extra_body``), so each one that
+    appeared has to end. ``[DONE]`` ends them all.
     """
-    return any(choice.finish_reason for choice in chunk.choices)
+
+    def __init__(self) -> None:
+        self.done = False  # the server sent [DONE]
+        self._ended: Dict[int, bool] = {}  # by choice index
+
+    def see(self, chunk: ChatCompletionChunk) -> None:
+        for choice in chunk.choices:
+            ended = self._ended.get(choice.index, False)
+            self._ended[choice.index] = ended or bool(choice.finish_reason)
+
+    @property
+    def reached(self) -> bool:
+        return self.done or (bool(self._ended) and all(self._ended.values()))
 
 
 @dataclass
@@ -519,7 +532,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
 
         A clean close does not mean the answer is complete: without this, a
         cut answer looks like a complete one (D-002, issue #529). The stream
-        is complete once a chunk carries a ``finish_reason`` or an SSE stream
+        is complete once every choice has a ``finish_reason`` or an SSE stream
         sends ``[DONE]``; either is enough, because servers and gateways do
         not all send both.
         """
@@ -545,7 +558,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
         ``RuntimeError``; 4xx/5xx go through ``_handle_error``, so the message
         matches a non-streaming call. An event that reports an error raises on
         iteration, after the chunks that came before it. So does a stream
-        that ends without any event.
+        that ends without any event or before its final one.
 
         The response is closed when the stream ends, raises, or the caller
         closes the generator, even if it was never iterated.
@@ -573,19 +586,19 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 self._raise_stream_error(response)
             yield None  # consumed by _stream_post
             empty = True
-            finished = False
+            end = _StreamEnd()
             with closing(parse(response)) as events:
                 for event in events:
                     if event is STREAM_DONE:
-                        finished = True
+                        end.done = True
                         continue
                     empty = False
                     self._raise_stream_event_error(event)
                     chunk = normalize(event)
                     if chunk is not None:
-                        finished = finished or _is_final(chunk)
+                        end.see(chunk)
                         yield chunk
-            self._raise_unfinished_stream(empty, finished)
+            self._raise_unfinished_stream(empty, end.reached)
 
     async def _astream_post(
         self,
@@ -619,19 +632,19 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 self._raise_stream_error(response)
             yield None  # consumed by _astream_post
             empty = True
-            finished = False
+            end = _StreamEnd()
             async with aclosing(parse(response)) as events:
                 async for event in events:
                     if event is STREAM_DONE:
-                        finished = True
+                        end.done = True
                         continue
                     empty = False
                     self._raise_stream_event_error(event)
                     chunk = normalize(event)
                     if chunk is not None:
-                        finished = finished or _is_final(chunk)
+                        end.see(chunk)
                         yield chunk
-            self._raise_unfinished_stream(empty, finished)
+            self._raise_unfinished_stream(empty, end.reached)
 
     def _get_provider_type(self) -> str:
         """Return provider type for timeout configuration.
