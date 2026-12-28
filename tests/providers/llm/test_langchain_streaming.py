@@ -9,6 +9,7 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import httpx
 import pytest
 import pytest_asyncio
 
@@ -16,6 +17,39 @@ from esperanto import AIFactory
 
 PIECES = ['{"count"', ": ", "3}"]
 ANSWER = "".join(PIECES)
+USAGE = {"prompt_tokens": 5, "completion_tokens": 3, "total_tokens": 8}
+
+
+def _reply(body):
+    """Build the content type and body of the answer to a chat request.
+
+    As the real API does, a stream has usage only when the request asks for it.
+    """
+    common = {"id": "chatcmpl-1", "created": 1, "model": "test-model"}
+    if not body.get("stream"):
+        message = {"role": "assistant", "content": ANSWER}
+        choice = {"index": 0, "message": message, "finish_reason": "stop"}
+        answer = {
+            **common,
+            "object": "chat.completion",
+            "choices": [choice],
+            "usage": USAGE,
+        }
+        return "application/json", json.dumps(answer).encode()
+
+    deltas = [{"role": "assistant", "content": ""}]
+    deltas += [{"content": piece} for piece in PIECES]
+    choices = [{"index": 0, "delta": d, "finish_reason": None} for d in deltas]
+    choices.append({"index": 0, "delta": {}, "finish_reason": "stop"})
+    chunks = [{"choices": [choice]} for choice in choices]
+    if (body.get("stream_options") or {}).get("include_usage"):
+        chunks.append({"choices": [], "usage": USAGE})
+    events = [
+        json.dumps({**common, "object": "chat.completion.chunk", **chunk})
+        for chunk in chunks
+    ]
+    payload = "".join(f"data: {event}\n\n" for event in [*events, "[DONE]"])
+    return "text/event-stream", payload.encode()
 
 
 class _ChatHandler(BaseHTTPRequestHandler):
@@ -24,28 +58,7 @@ class _ChatHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.requests.append(body)
-        common = {"id": "chatcmpl-1", "created": 1, "model": "test-model"}
-        if body.get("stream"):
-            deltas = [{"role": "assistant", "content": ""}]
-            deltas += [{"content": piece} for piece in PIECES]
-            choices = [{"index": 0, "delta": d, "finish_reason": None} for d in deltas]
-            choices.append({"index": 0, "delta": {}, "finish_reason": "stop"})
-            events = [
-                json.dumps(
-                    {**common, "object": "chat.completion.chunk", "choices": [choice]}
-                )
-                for choice in choices
-            ]
-            payload = "".join(f"data: {event}\n\n" for event in [*events, "[DONE]"])
-            content_type = "text/event-stream"
-        else:
-            message = {"role": "assistant", "content": ANSWER}
-            choice = {"index": 0, "message": message, "finish_reason": "stop"}
-            payload = json.dumps(
-                {**common, "object": "chat.completion", "choices": [choice]}
-            )
-            content_type = "application/json"
-        data = payload.encode()
+        content_type, data = _reply(body)
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
@@ -85,6 +98,7 @@ PROVIDERS = [
 async def create_chat(server, monkeypatch):
     """Return a function that builds the converted model, and close its clients."""
     for name in (
+        "OPENAI_BASE_URL",
         "OPENAI_API_VERSION",
         "AZURE_OPENAI_API_VERSION",
         "AZURE_OPENAI_API_VERSION_LLM",
@@ -217,3 +231,84 @@ def test_azure_streaming_override_still_disables_streaming(server, create_chat, 
 
     assert _text_chunks(chat.stream("Count")) == [ANSWER]
     assert not server.requests[-1].get("stream")
+
+
+def _merge(chunks):
+    merged = chunks[0]
+    for chunk in chunks[1:]:
+        merged += chunk
+    return merged
+
+
+def _tokens(message):
+    usage = message.usage_metadata
+    return usage and (usage["input_tokens"], usage["output_tokens"])
+
+
+@pytest.mark.parametrize("path", ["", "/openai/v1"])
+async def test_azure_stream_includes_usage(server, create_chat, path):
+    chat = create_chat("azure", "my-deployment", path)
+
+    assert _tokens(_merge(list(chat.stream("Count")))) == (5, 3)
+    assert _tokens(_merge([chunk async for chunk in chat.astream("Count")])) == (5, 3)
+    for body in server.requests:
+        assert body["stream_options"] == {"include_usage": True}
+
+
+def test_azure_stream_usage_override_wins(server, create_chat):
+    chat = create_chat(
+        "azure", "my-deployment", "", langchain_kwargs={"stream_usage": False}
+    )
+
+    assert _tokens(_merge(list(chat.stream("Count")))) is None
+    assert "stream_options" not in server.requests[-1]
+
+
+@pytest.mark.parametrize(
+    "base_url", [None, "https://api.openai.com/v1/", "https://eu.api.openai.com/v1"]
+)
+async def test_openai_stream_includes_usage(monkeypatch, base_url):
+    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+    requests = []
+
+    def answer(request):
+        body = json.loads(request.content)
+        requests.append((request.url.host, body))
+        content_type, data = _reply(body)
+        return httpx.Response(200, headers={"Content-Type": content_type}, content=data)
+
+    transport = httpx.MockTransport(answer)
+    model = AIFactory.create_language(
+        "openai", "gpt-4o", config={"api_key": "test-key", "base_url": base_url}
+    )
+    with httpx.Client(transport=transport) as sync_client:
+        async with httpx.AsyncClient(transport=transport) as async_client:
+            monkeypatch.setattr(
+                model,
+                "_create_langchain_http_clients",
+                lambda: (sync_client, async_client),
+            )
+            chat = model.to_langchain()
+
+            assert _tokens(_merge(list(chat.stream("Count")))) == (5, 3)
+            chunks = [chunk async for chunk in chat.astream("Count")]
+            assert _tokens(_merge(chunks)) == (5, 3)
+
+    assert len(requests) == 2
+    for host, body in requests:
+        assert host.endswith("api.openai.com")
+        assert body["stream_options"] == {"include_usage": True}
+
+
+@pytest.mark.parametrize(
+    "provider,model_name,path",
+    [p for p in PROVIDERS if p.values[0] != "azure"],
+)
+def test_other_endpoints_are_not_asked_for_usage(
+    server, create_chat, provider, model_name, path
+):
+    """They may reject stream_options; ``openai`` here has a custom base_url."""
+    chat = create_chat(provider, model_name, path)
+
+    assert _text_chunks(chat.stream("Count")) == PIECES
+    assert "stream_options" not in server.requests[-1]

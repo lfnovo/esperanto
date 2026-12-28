@@ -199,8 +199,11 @@ after a minor release with migration guidance.
 - **`.stream()` and `.astream()` stream on models from `to_langchain()`.** On
   OpenAI, Azure OpenAI, Groq, OpenRouter, Perplexity and every OpenAI-compatible
   provider, they returned the whole answer in one chunk unless the model was
-  created with `config={"streaming": True}`. `invoke()` does not change. To keep
-  one chunk, set `disable_streaming = True` on the converted model. (#550)
+  created with `config={"streaming": True}`. `invoke()` changes only inside
+  `astream_events()`, where it now streams too. To keep one chunk, set
+  `disable_streaming = True` on the converted model. Streams from OpenAI and Azure
+  OpenAI include `usage_metadata`. Some other endpoints, such as xAI and MiniMax,
+  send it only on request: set `stream_usage = True` on the converted model. (#550)
 - Vertex chat, embedding and Cloud Text-to-Speech now forward the quota
   project configured on Google credentials in sync and async requests.
   This fixes local user ADC calls to Cloud TTS that require a quota project.

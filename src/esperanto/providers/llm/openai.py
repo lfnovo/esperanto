@@ -11,6 +11,7 @@ from typing import (
     Optional,
     Union,
 )
+from urllib.parse import urlsplit
 
 from esperanto.common_types import (
     ChatCompletion,
@@ -511,6 +512,11 @@ class OpenAILanguageModel(LanguageModel):
         """Get the provider name."""
         return "openai"
 
+    def _is_official_endpoint(self) -> bool:
+        """Return whether requests go to OpenAI itself, regional hosts included."""
+        host = urlsplit(self.base_url or "").hostname or ""
+        return host == "api.openai.com" or host.endswith(".api.openai.com")
+
     def to_langchain(self) -> "ChatOpenAI":
         """Convert to a LangChain chat model.
 
@@ -535,6 +541,9 @@ class OpenAILanguageModel(LanguageModel):
             "temperature": self.temperature,
             "top_p": self.top_p,
             "streaming": self._langchain_streaming(),
+            # LangChain asks for usage in a stream by itself only when it builds
+            # the HTTP client. Other endpoints may reject the option: leave it out.
+            "stream_usage": True if self._is_official_endpoint() else None,
             "api_key": self.api_key,
             "base_url": self.base_url,
             "organization": self.organization,
