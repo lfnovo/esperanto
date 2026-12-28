@@ -696,7 +696,7 @@ def test_missing_google_auth_dependency_is_an_adc_error(
 
 
 @pytest.mark.parametrize("modality", ["llm", "embedding", "tts"])
-@pytest.mark.parametrize("quota", ["quota-project", None])
+@pytest.mark.parametrize("quota", ["quota-project", "", None])
 async def test_vertex_quota_project_from_credentials(monkeypatch, modality, quota):
     credentials = _Credentials()
     credentials.quota_project_id = quota
@@ -710,4 +710,4 @@ async def test_vertex_quota_project_from_credentials(monkeypatch, modality, quot
         await _invoke(model, modality)
         assert len(requests) == 2
         for request in requests:
-            assert request.headers.get("x-goog-user-project") == quota
+            assert request.headers.get("x-goog-user-project") == (quota or None)

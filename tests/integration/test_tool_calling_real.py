@@ -731,11 +731,11 @@ class TestOpenRouterToolCalling:
 
 
 @pytest.mark.release
-@pytest.mark.skip(reason="Perplexity does not support tool calling")
+@pytest.mark.skip(reason="Sonar on /chat/completions rejects custom tools (see #547)")
 class TestPerplexityToolCalling:
     """Real integration tests for Perplexity tool calling.
 
-    NOTE: Perplexity API does not support tool calling. These tests are skipped.
+    The Agent API supports custom functions through a different request format.
     """
 
     def test_basic_tool_call(self, weather_tools):

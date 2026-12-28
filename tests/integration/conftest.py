@@ -40,9 +40,9 @@ def _require_ollama_model(name):
     url = (os.getenv("OLLAMA_BASE_URL") or os.getenv("OLLAMA_API_BASE") or "http://localhost:11434").rstrip("/")
     try:
         response = httpx.get(f"{url}/api/tags", timeout=5)
-    except httpx.RequestError:
+        response.raise_for_status()
+    except httpx.HTTPError:
         pytest.skip("Ollama unavailable at the configured endpoint")
-    response.raise_for_status()
     tags = [entry["name"] for entry in response.json()["models"]]
     if not ollama_has_model(tags, name):
         pytest.skip(f"Ollama model {name} is not installed")
