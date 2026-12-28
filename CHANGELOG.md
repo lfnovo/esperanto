@@ -13,6 +13,8 @@ after a minor release with migration guidance.
 
 ## [Unreleased]
 
+## [2.29.0] - 2026-12-28
+
 ### Changed
 
 - **xAI language models default to `grok-4.5`, and OpenRouter's to
@@ -142,6 +144,10 @@ after a minor release with migration guidance.
 
 ### Added
 
+- **Embedding batch ceiling in OpenAI-compatible profiles.** Set
+  `max_embed_batch_size` in `OpenAICompatibleProfile(...)` when an endpoint
+  accepts fewer than 2048 texts per request. `embed_batch_size` can lower that
+  ceiling, not raise it. (#414)
 - **Segments and duration for the OpenAI-compatible STT provider.** Whisper-named
   models now request `response_format=verbose_json`, so `TranscriptionResponse`
   carries `segments`, `duration` and the detected `language` from servers such as
@@ -204,12 +210,18 @@ after a minor release with migration guidance.
   `disable_streaming = True` on the converted model. Streams from OpenAI and Azure
   OpenAI include `usage_metadata`. Some other endpoints, such as xAI and MiniMax,
   send it only on request: set `stream_usage = True` on the converted model. (#550)
+- **GPT-6 on the OpenAI and OpenAI-compatible providers.** Models named `gpt-6`,
+  `gpt-6-*` or `gpt-6.*` are handled as reasoning models: `temperature` and
+  `top_p` are omitted and `max_tokens` is sent as `max_completion_tokens`, in
+  native calls and in `to_langchain()`. System messages keep their role. (#323)
+- MiniMax model discovery reports the 1M-token context window of `MiniMax-M4`,
+  `MiniMax-M4-Highspeed` and `MiniMax-M3.1-Flash`, whatever the casing of the
+  model ID. (#347)
 - Vertex chat, embedding and Cloud Text-to-Speech now forward the quota
   project configured on Google credentials in sync and async requests.
   This fixes local user ADC calls to Cloud TTS that require a quota project.
   The caller needs the `serviceusage.services.use` permission on that project,
   now for chat and embedding too. (#442)
-
 - **A stream cut before its final event raises instead of ending as a success.**
   If the connection closed cleanly mid-answer, the iterator just stopped, and
   the caller took a partial answer for a complete one; with Ollama's thinking
@@ -390,7 +402,6 @@ after a minor release with migration guidance.
   When ADC cannot load `GOOGLE_APPLICATION_CREDENTIALS`, construction now raises
   instead of silently switching identities. Correct the credentials file or
   unset the variable to use the default credential search. (#395)
-
 - **Transformers reranking (#376).** A failed scorer could return fabricated
   scores of `0.5`. This data correctness fix ships in 2.x because callers
   cannot distinguish a failed ranking from a genuine tie. Scoring failures
@@ -1428,7 +1439,8 @@ See the [3.0 migration guide](docs/migrating-to-3.0.md#model-discovery) for the 
 
 **For older versions, see Git history.**
 
-[Unreleased]: https://github.com/lfnovo/esperanto/compare/v2.28.0...HEAD
+[Unreleased]: https://github.com/lfnovo/esperanto/compare/v2.29.0...HEAD
+[2.29.0]: https://github.com/lfnovo/esperanto/compare/v2.28.0...v2.29.0
 [2.28.0]: https://github.com/lfnovo/esperanto/compare/v2.27.0...v2.28.0
 [2.27.0]: https://github.com/lfnovo/esperanto/compare/v2.26.0...v2.27.0
 [2.26.0]: https://github.com/lfnovo/esperanto/compare/v2.25.1...v2.26.0
