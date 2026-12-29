@@ -13,6 +13,8 @@ after a minor release with migration guidance.
 
 ## [Unreleased]
 
+## [2.30.0] - 2026-12-29
+
 ### Added
 
 - Python 3.14 is supported and tested, with every extra. (#563)
@@ -1463,7 +1465,8 @@ See the [3.0 migration guide](docs/migrating-to-3.0.md#model-discovery) for the 
 
 **For older versions, see Git history.**
 
-[Unreleased]: https://github.com/lfnovo/esperanto/compare/v2.29.0...HEAD
+[Unreleased]: https://github.com/lfnovo/esperanto/compare/v2.30.0...HEAD
+[2.30.0]: https://github.com/lfnovo/esperanto/compare/v2.29.0...v2.30.0
 [2.29.0]: https://github.com/lfnovo/esperanto/compare/v2.28.0...v2.29.0
 [2.28.0]: https://github.com/lfnovo/esperanto/compare/v2.27.0...v2.28.0
 [2.27.0]: https://github.com/lfnovo/esperanto/compare/v2.26.0...v2.27.0
