@@ -50,6 +50,7 @@ Whether you're building a quick prototype or a production application serving mi
   - MiniMax (MiniMax-M4 and MiniMax-M3 with 1M context, Text-to-Speech)
   - Z.ai (GLM models: glm-5.2, glm-4.5-flash)
   - PayPerQ / PPQ (pay-as-you-go gateway to hundreds of models)
+  - Lokutor (STT and TTS via OpenAI-compatible endpoints)
   - Eden AI (European gateway to many vendors, with a dedicated EU endpoint)
   - Voyage (Embeddings, Reranking)
   - Jina (Advanced embedding models with task optimization, Reranking)
@@ -180,6 +181,7 @@ pip install "langchain-mistralai>=1.1.1,<2.0.0"
 | oMLX         | ✅          | ✅               | ❌                | ❌             | ❌             | ⚠️*       |
 | OpenRouter   | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | PayPerQ (PPQ)| ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
+| Lokutor      | ❌          | ❌               | ❌                | ✅             | ✅             | ❌        |
 | Eden AI      | ✅          | ✅               | ❌                | ❌             | ❌             | ✅        |
 
 *⚠️ OpenAI-Compatible: JSON mode support depends on the specific endpoint implementation
