@@ -1,0 +1,26 @@
+CHANGELOG.md
+  s_1090e7d21feb48::t_e0b8a1b4b221db 1442-1443
+  s_1090e7d21feb48::t_66d29e8b3a8b5b 16-17,147-150,213-219
+SECURITY.md
+  s_1090e7d21feb48::t_a97efb784231d3 14-15
+pyproject.toml
+  s_1090e7d21feb48::t_3b8a4a78d49368 3
+uv.lock
+  s_1090e7d21feb48::t_2d20fd77d9cc8f 709
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b31a2e601eed1f6b23982eedb3adfa019d6b2c6f",
+  "prompts": {},
+  "sessions": {
+    "s_1090e7d21feb48": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e61b38d6-0827-443e-9daa-148aac7f9d6b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Luis Novo <lfnovo@gmail.com>"
+    }
+  }
+}
