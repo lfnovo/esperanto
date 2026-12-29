@@ -1092,5 +1092,8 @@ class AnthropicLanguageModel(LanguageModel):
                 kwargs["base_url"] = base_url
 
         kwargs["timeout"] = self._get_timeout()
+        streaming = self._langchain_streaming()
+        if streaming is not None:
+            kwargs["streaming"] = streaming
 
         return ChatAnthropic(**kwargs)  # type: ignore[arg-type]

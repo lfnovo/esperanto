@@ -25,6 +25,9 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- `to_langchain()` on Anthropic, Google, Vertex AI and Mistral language models
+  now forwards `streaming=True` when `config={"streaming": True}` is set,
+  matching OpenAI and the other OpenAI-compatible adapters. (#555)
 - `pip install esperanto` on Python 3.14 or newer installs the current release.
   `requires-python` had an upper limit, so pip silently chose 0.1.2, from 2024.
   (#563)

@@ -312,3 +312,239 @@ def test_other_endpoints_are_not_asked_for_usage(
 
     assert _text_chunks(chat.stream("Count")) == PIECES
     assert "stream_options" not in server.requests[-1]
+
+
+# --- Real-client streaming propagation for Anthropic, Mistral, Google, Vertex (#555) ---
+
+
+def _anthropic_reply(body):
+    if not body.get("stream"):
+        payload = {
+            "id": "msg_1",
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-3-5-sonnet-20241022",
+            "content": [{"type": "text", "text": ANSWER}],
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 5, "output_tokens": 3},
+        }
+        return "application/json", json.dumps(payload).encode()
+
+    events = [
+        (
+            "message_start",
+            {
+                "type": "message_start",
+                "message": {
+                    "id": "msg_1",
+                    "type": "message",
+                    "role": "assistant",
+                    "model": "claude-3-5-sonnet-20241022",
+                    "content": [],
+                    "stop_reason": None,
+                    "stop_sequence": None,
+                    "usage": {"input_tokens": 5, "output_tokens": 0},
+                },
+            },
+        ),
+        (
+            "content_block_start",
+            {
+                "type": "content_block_start",
+                "index": 0,
+                "content_block": {"type": "text", "text": ""},
+            },
+        ),
+        *[
+            (
+                "content_block_delta",
+                {
+                    "type": "content_block_delta",
+                    "index": 0,
+                    "delta": {"type": "text_delta", "text": piece},
+                },
+            )
+            for piece in PIECES
+        ],
+        ("content_block_stop", {"type": "content_block_stop", "index": 0}),
+        (
+            "message_delta",
+            {
+                "type": "message_delta",
+                "delta": {"stop_reason": "end_turn", "stop_sequence": None},
+                "usage": {"output_tokens": 3},
+            },
+        ),
+        ("message_stop", {"type": "message_stop"}),
+    ]
+    data = "".join(f"event: {name}\ndata: {json.dumps(ev)}\n\n" for name, ev in events)
+    return "text/event-stream", data.encode()
+
+
+def _gemini_reply(path):
+    base = {
+        "usageMetadata": {
+            "promptTokenCount": 5,
+            "candidatesTokenCount": 3,
+            "totalTokenCount": 8,
+        }
+    }
+    if "streamGenerateContent" not in path:
+        payload = {
+            "candidates": [
+                {
+                    "content": {"parts": [{"text": ANSWER}], "role": "model"},
+                    "finishReason": "STOP",
+                    "index": 0,
+                }
+            ],
+            **base,
+        }
+        return "application/json", json.dumps(payload).encode()
+
+    chunks = [
+        {
+            "candidates": [
+                {
+                    "content": {"parts": [{"text": piece}], "role": "model"},
+                    "finishReason": "STOP" if i == len(PIECES) - 1 else None,
+                    "index": 0,
+                }
+            ],
+            **(base if i == len(PIECES) - 1 else {}),
+        }
+        for i, piece in enumerate(PIECES)
+    ]
+    data = "".join(f"data: {json.dumps(chunk)}\n\n" for chunk in chunks)
+    return "text/event-stream", data.encode()
+
+
+class _MultiProviderHandler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        body = json.loads(self.rfile.read(length)) if length else {}
+        self.server.calls.append((self.path, body))
+        if self.path.startswith("/v1/messages"):
+            content_type, data = _anthropic_reply(body)
+        elif "GenerateContent" in self.path or "generateContent" in self.path:
+            content_type, data = _gemini_reply(self.path)
+        else:
+            content_type, data = _reply(body)
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def multi_server():
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _MultiProviderHandler)
+    httpd.calls = []
+    thread = threading.Thread(target=httpd.serve_forever, args=(0.01,), daemon=True)
+    thread.start()
+    yield httpd
+    httpd.shutdown()
+    httpd.server_close()
+    thread.join()
+
+
+def _build_real_adapter(provider, port, **config):
+    url = f"http://127.0.0.1:{port}"
+    if provider == "anthropic":
+        return AIFactory.create_language(
+            "anthropic",
+            "claude-3-5-sonnet-20241022",
+            config={"api_key": "test-key", "base_url": f"{url}/v1", **config},
+        )
+    if provider == "mistral":
+        return AIFactory.create_language(
+            "mistral",
+            "mistral-small-latest",
+            config={"api_key": "test-key", "base_url": url, **config},
+        )
+    if provider == "google":
+        return AIFactory.create_language(
+            "google",
+            "gemini-2.0-flash",
+            config={"api_key": "test-key", "base_url": url, **config},
+        )
+    if provider == "vertex":
+        from datetime import datetime, timedelta, timezone
+
+        from google.oauth2.credentials import Credentials
+
+        model = AIFactory.create_language(
+            "vertex",
+            "gemini-2.0-flash",
+            config={
+                "vertex_project": "test-proj",
+                "vertex_location": "us-central1",
+                "base_url": url,
+                **config,
+            },
+        )
+        model._credentials = Credentials(
+            token="test-token",
+            expiry=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=1),
+        )
+        return model
+    raise AssertionError(provider)
+
+
+def _is_streaming_call(provider, path, body):
+    if provider in ("google", "vertex"):
+        return "streamGenerateContent" in path
+    return body.get("stream") is True
+
+
+NON_OPENAI_ADAPTERS = [
+    pytest.param("anthropic", id="anthropic"),
+    pytest.param("mistral", id="mistral"),
+    pytest.param("google", id="google"),
+    pytest.param("vertex", id="vertex"),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider", NON_OPENAI_ADAPTERS)
+async def test_non_openai_streaming_true_reaches_langchain(
+    multi_server, monkeypatch, provider
+):
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    monkeypatch.setenv("LANGCHAIN_TRACING_V2", "false")
+    monkeypatch.setenv("LANGSMITH_TRACING", "false")
+
+    chat = _build_real_adapter(provider, multi_server.server_port, streaming=True).to_langchain()
+
+    assert chat.streaming is True
+    assert chat.invoke("Count").content == ANSWER
+    assert (await chat.ainvoke("Count")).content == ANSWER
+    assert [
+        _is_streaming_call(provider, path, body) for path, body in multi_server.calls
+    ] == [True, True]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider", NON_OPENAI_ADAPTERS)
+@pytest.mark.parametrize("config", NOT_STREAMING)
+async def test_non_openai_invoke_does_not_stream_by_default(
+    multi_server, monkeypatch, provider, config
+):
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    monkeypatch.setenv("LANGCHAIN_TRACING_V2", "false")
+    monkeypatch.setenv("LANGSMITH_TRACING", "false")
+
+    chat = _build_real_adapter(provider, multi_server.server_port, **config).to_langchain()
+
+    assert chat.invoke("Count").content == ANSWER
+    assert (await chat.ainvoke("Count")).content == ANSWER
+    assert [
+        _is_streaming_call(provider, path, body) for path, body in multi_server.calls
+    ] == [False, False]

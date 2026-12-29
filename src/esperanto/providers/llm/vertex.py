@@ -394,6 +394,9 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
                         kwargs["response_schema"] = schema_payload
             if self._credentials is not None:
                 kwargs["credentials"] = self._credentials
+            streaming = self._langchain_streaming()
+            if streaming is not None:
+                kwargs["streaming"] = streaming
 
             self._langchain_model = ChatGoogleGenerativeAI(**kwargs)
         return self._langchain_model
