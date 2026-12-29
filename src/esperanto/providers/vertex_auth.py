@@ -261,7 +261,10 @@ class VertexAuthMixin:
         }
         # A resource project and the ADC quota project can differ. Never infer
         # a billing project from the provider's location or project_id.
-        quota_project = getattr(self._credentials, "quota_project_id", None)
+        if self._credentials is not None:
+            quota_project = getattr(self._credentials, "quota_project_id", None)
+        else:
+            quota_project = (os.getenv("GOOGLE_CLOUD_QUOTA_PROJECT") or "").strip()
         if isinstance(quota_project, str) and quota_project:
             headers["x-goog-user-project"] = quota_project
         return headers
