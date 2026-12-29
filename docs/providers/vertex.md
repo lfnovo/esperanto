@@ -41,9 +41,12 @@ Set [the quota project](https://docs.cloud.google.com/docs/quotas/set-quota-proj
 separately from the resource project when needed. The caller needs the
 `serviceusage.services.use` permission on the quota project.
 
-`GOOGLE_CLOUD_QUOTA_PROJECT` requires the `google-auth` package, which the base
-install does not include. The `gcloud` CLI fallback ignores the variable and
-sends no quota project.
+`GOOGLE_CLOUD_QUOTA_PROJECT` works both with `google-auth` (via user ADC
+credentials) and with the `gcloud` CLI fallback. When no `google-auth`
+credentials object is loaded, Esperanto sends a nonempty
+`GOOGLE_CLOUD_QUOTA_PROJECT` as `x-goog-user-project`. When `google-auth`
+credentials are loaded, the header comes only from
+`credentials.quota_project_id`.
 
 ```bash
 # Optional: use a service-account key or another ADC source
@@ -52,7 +55,7 @@ GOOGLE_APPLICATION_CREDENTIALS="/path/to/service-account-key.json"
 # Vertex AI project configuration (required)
 VERTEX_PROJECT="your-project-id"
 
-# Optional for user ADC, requires google-auth. Use a project authorized for quota and billing.
+# Optional for user ADC or the gcloud CLI fallback. Use a project authorized for quota and billing.
 # GOOGLE_CLOUD_QUOTA_PROJECT="your-quota-project-id"
 
 # Optional: applies to language and embedding models; see "Default location" below

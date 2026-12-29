@@ -711,3 +711,62 @@ async def test_vertex_quota_project_from_credentials(monkeypatch, modality, quot
         assert len(requests) == 2
         for request in requests:
             assert request.headers.get("x-goog-user-project") == (quota or None)
+
+
+@pytest.mark.parametrize("modality", ["llm", "embedding", "tts"])
+@pytest.mark.parametrize(
+    ("env_value", "expected"),
+    [("quota-project", "quota-project"), ("", None), ("   ", None), (None, None)],
+)
+async def test_vertex_quota_project_from_env_in_gcloud_fallback(
+    monkeypatch, modality, env_value, expected
+):
+    if env_value is None:
+        monkeypatch.delenv("GOOGLE_CLOUD_QUOTA_PROJECT", raising=False)
+    else:
+        monkeypatch.setenv("GOOGLE_CLOUD_QUOTA_PROJECT", env_value)
+    real_import = builtins.__import__
+
+    def fake_import(name, *args, **kwargs):
+        if name == "google.auth":
+            raise ImportError("no google.auth")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    monkeypatch.setattr(
+        "esperanto.providers.vertex_auth.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stdout="cli-token\n", stderr=""
+        ),
+    )
+    async with _provider(monkeypatch, modality, None) as (model, requests):
+        if modality == "tts":
+            model.generate_speech("hello", "en-US-Standard-A")
+        elif modality == "embedding":
+            model.embed(["hello"])
+        else:
+            model.chat_complete([{"role": "user", "content": "hello"}])
+        await _invoke(model, modality)
+        assert len(requests) == 2
+        for request in requests:
+            assert request.headers.get("x-goog-user-project") == expected
+
+
+@pytest.mark.parametrize("modality", ["llm", "embedding", "tts"])
+async def test_vertex_credentials_without_quota_project_ignore_env(
+    monkeypatch, modality
+):
+    monkeypatch.setenv("GOOGLE_CLOUD_QUOTA_PROJECT", "env-quota")
+    credentials = _Credentials()
+    credentials.quota_project_id = None
+    async with _provider(monkeypatch, modality, credentials) as (model, requests):
+        if modality == "tts":
+            model.generate_speech("hello", "en-US-Standard-A")
+        elif modality == "embedding":
+            model.embed(["hello"])
+        else:
+            model.chat_complete([{"role": "user", "content": "hello"}])
+        await _invoke(model, modality)
+        assert len(requests) == 2
+        for request in requests:
+            assert request.headers.get("x-goog-user-project") is None
