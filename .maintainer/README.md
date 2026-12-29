@@ -50,7 +50,7 @@ Agent instructions live in the root `AGENTS.md` only; `CLAUDE.md` contains
 root documents, and a trap in one file is a comment in that file.
 
 The plugin's init validator requires Python 3.11+, independently of the library's
-Python >=3.10,<3.14 support. Run the installed plugin's
+Python >=3.10,<3.15 support. Run the installed plugin's
 `skills/init/scripts/validate_profile.py --root <checkout>` using a suitable Python.
 
 Local overlays may change only the preference fields allowed by schema v1

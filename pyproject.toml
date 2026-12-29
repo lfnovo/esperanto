@@ -6,7 +6,7 @@ authors = [
     { name = "LUIS NOVO", email = "lfnovo@gmail.com" }
 ]
 readme = "README.md"
-requires-python = ">=3.10,<3.14"
+requires-python = ">=3.10,<3.15"
 license = { text = "MIT" }
 keywords = ["ai", "llm", "text-to-speech", "speech-to-text", "openai", "anthropic", "deepseek", "google", "openrouter", "groq", "x.ai", "gemini", "mistral", "transformers",  "elevenlabs"]
 urls.repository = "https://github.com/lfnovo/esperanto"

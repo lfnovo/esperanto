@@ -13,6 +13,12 @@ after a minor release with migration guidance.
 
 ## [Unreleased]
 
+### Added
+
+- Python 3.14 support. `requires-python` excluded it, so `pip install esperanto`
+  on 3.14 could only find the 0.1.x releases, and packages that need a newer
+  Esperanto failed to install.
+
 ### Fixed
 
 - Vertex AI language, embedding and text-to-speech providers now send
