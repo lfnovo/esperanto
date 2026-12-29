@@ -13,8 +13,21 @@ after a minor release with migration guidance.
 
 ## [Unreleased]
 
+### Added
+
+- Python 3.14 is supported and tested, with every extra. (#563)
+
+### Changed
+
+- **Python 3.11 is now the minimum.** Python 3.10 reached end of life in October
+  2026. On 3.10, pip and uv keep installing 2.29.0; to get newer releases,
+  upgrade Python. (#563)
+
 ### Fixed
 
+- `pip install esperanto` on Python 3.14 or newer installs the current release.
+  `requires-python` had an upper limit, so pip silently chose 0.1.2, from 2024.
+  (#563)
 - Vertex AI language, embedding and text-to-speech providers now send
   `x-goog-user-project` from a nonempty `GOOGLE_CLOUD_QUOTA_PROJECT` when
   authenticating through the `gcloud` CLI fallback (no `google-auth` credentials
