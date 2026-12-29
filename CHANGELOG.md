@@ -13,6 +13,14 @@ after a minor release with migration guidance.
 
 ## [Unreleased]
 
+### Fixed
+
+- Vertex AI language, embedding and text-to-speech providers now send
+  `x-goog-user-project` from a nonempty `GOOGLE_CLOUD_QUOTA_PROJECT` when
+  authenticating through the `gcloud` CLI fallback (no `google-auth` credentials
+  object). When credentials are loaded, `x-goog-user-project` still comes only
+  from `credentials.quota_project_id`. (#548)
+
 ## [2.29.0] - 2026-12-28
 
 ### Changed
@@ -517,11 +525,6 @@ after a minor release with migration guidance.
   Realtime), `azure`, `xai`, `minimax` and `openai-compatible`, sync and async, as
   `deepgram` and `openrouter` already did. It raised `ValueError`. Providers that
   require `voice` (`elevenlabs`, `google`, `mistral`, `vertex`) still raise. (#518)
-- Vertex AI language, embedding and text-to-speech providers now send
-  `x-goog-user-project` from a nonempty `GOOGLE_CLOUD_QUOTA_PROJECT` when
-  authenticating through the `gcloud` CLI fallback (no `google-auth` credentials
-  object). When credentials are loaded, `x-goog-user-project` still comes only
-  from `credentials.quota_project_id`. (#548)
 
 ### Deprecated
 
