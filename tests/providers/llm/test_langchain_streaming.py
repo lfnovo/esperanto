@@ -314,6 +314,53 @@ def test_other_endpoints_are_not_asked_for_usage(
     assert "stream_options" not in server.requests[-1]
 
 
+@pytest.mark.parametrize(
+    "provider,model_name",
+    [("xai", "grok-4.5"), ("minimax", "MiniMax-M3")],
+)
+async def test_xai_and_minimax_streams_include_usage(
+    server, create_chat, provider, model_name
+):
+    chat = create_chat(provider, model_name, "/v1")
+
+    assert _tokens(_merge(list(chat.stream("Count")))) == (5, 3)
+    assert _tokens(_merge([chunk async for chunk in chat.astream("Count")])) == (5, 3)
+    assert len(server.requests) == 2
+    for body in server.requests:
+        assert body["stream_options"] == {"include_usage": True}
+
+
+@pytest.mark.parametrize("supports_stream_usage", [False, True])
+async def test_user_registered_profile_stream_usage_defaults_off_and_supports_opt_in(
+    server, create_chat, monkeypatch, supports_stream_usage
+):
+    from esperanto.providers.llm import profiles as profiles_mod
+
+    name = "custom-stream-usage-test"
+    profile = profiles_mod.OpenAICompatibleProfile(
+        name=name,
+        base_url=f"http://127.0.0.1:{server.server_port}/v1",
+        api_key_env="CUSTOM_STREAM_USAGE_TEST_KEY",
+        supports_stream_usage=supports_stream_usage,
+    )
+    monkeypatch.setitem(profiles_mod._USER_PROFILES, name, profile)
+
+    chat = create_chat(name, "test-model", "/v1")
+    merged_sync = _merge(list(chat.stream("Count")))
+    merged_async = _merge([chunk async for chunk in chat.astream("Count")])
+
+    if supports_stream_usage:
+        assert _tokens(merged_sync) == (5, 3)
+        assert _tokens(merged_async) == (5, 3)
+        for body in server.requests:
+            assert body["stream_options"] == {"include_usage": True}
+    else:
+        assert _tokens(merged_sync) is None
+        assert _tokens(merged_async) is None
+        for body in server.requests:
+            assert "stream_options" not in body
+
+
 # --- Real-client streaming propagation for Anthropic, Mistral, Google, Vertex (#555) ---
 
 
