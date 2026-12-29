@@ -195,6 +195,8 @@ msg.cleaned_content  # "42"
 
 Multiple `<think>` blocks are concatenated. If the response has no `<think>` tags, `thinking` returns `None` and `cleaned_content` returns the full content unchanged.
 
+If a response starts with `<think>` and ends before `</think>`, for example at the token limit, everything after the tag is in `thinking` and `cleaned_content` is `""`. Check `finish_reason == "length"` to tell a cut response from an empty one. In a stream, join the `content` of every delta first.
+
 ## Structured Output
 
 Request JSON-formatted responses:
@@ -245,7 +247,7 @@ print(response.structured)   # parsed/validated CountryList
 
 Notes:
 - Schema mode is config-driven and currently non-streaming in Esperanto v1 (`stream=True` raises `ValueError`).
-- Esperanto skips leading `<think>...</think>` blocks when checking for an empty answer or parsing a schema response. The original `message.content` and tags inside JSON strings are preserved.
+- Esperanto skips leading `<think>...</think>` blocks when checking for an empty answer or parsing a schema response. A leading `<think>` that is never closed counts as an empty answer. The original `message.content` and tags inside JSON strings are preserved.
 - Schema-mode parsing or validation failures raise `StructuredOutputValidationError`. Catch `EsperantoError` to handle both validation failures and empty completions.
 - In both JSON and schema mode, a non-streaming response with empty content and no tool calls raises `EmptyCompletionError` (an `EsperantoError` carrying `model` and `finish_reason`) on every provider, instead of returning an empty string. `finish_reason="length"` usually means reasoning used up `max_tokens`.
 - Anthropic has no enforceable JSON mode: `{"type": "json"}` is prompt-guided only and emits a `UserWarning`. Use schema mode for guaranteed JSON.

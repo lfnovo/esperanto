@@ -236,7 +236,10 @@ def test_apply_tool_calls_guard_leaves_structured_none():
 
 
 @pytest.mark.parametrize("structured", [{"type": "json_object"}, {"type": "json_schema", "schema": Capital}])
-@pytest.mark.parametrize("content", [None, "", "  \n ", "<think>draft</think>\n"])
+@pytest.mark.parametrize("content", [
+    None, "", "  \n ", "<think>draft</think>\n",
+    "<think>draft", "<think>", "<think>a</think>\n<think>b",
+])
 def test_apply_empty_content_raises_empty_completion_error(structured, content):
     resolved = resolve_structured_output(structured)
     result = _completion(content=content, finish_reason="length")

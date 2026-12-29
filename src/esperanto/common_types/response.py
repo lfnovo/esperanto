@@ -9,6 +9,18 @@ from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 _THINK_PATTERN = re.compile(r"<think>(.*?)</think>", re.DOTALL)
 
 
+def unclosed_reasoning(text: str) -> Optional[str]:
+    """Reasoning of a response that ended before ``</think>``, or None.
+
+    Only counts at the start of the text: later on, the tag can be part of the
+    answer.
+    """
+    text = text.lstrip()
+    if text.startswith("<think>") and "</think>" not in text:
+        return text[len("<think>") :]
+    return None
+
+
 # =============================================================================
 # Tool-related types
 # =============================================================================
@@ -125,14 +137,18 @@ class Message(BaseModel):
         """Extract content inside <think> tags (reasoning trace).
 
         Returns the concatenated content of all <think>...</think> blocks
-        in the message. Returns None if no thinking tags are present or
-        if all thinking blocks are empty.
+        in the message. If the message starts with <think> and never closes
+        it, everything after the tag is reasoning. Returns None if no thinking
+        tags are present or if all thinking blocks are empty.
 
         This is useful for models like Qwen3, DeepSeek R1, and others that
         include chain-of-thought reasoning in their responses.
         """
         if not self.content:
             return None
+        unclosed = self._unclosed_reasoning()
+        if unclosed is not None:
+            return unclosed.strip() or None
         matches = _THINK_PATTERN.findall(self.content)
         if not matches:
             return None
@@ -148,17 +164,22 @@ class Message(BaseModel):
 
         Returns the message content with all <think>...</think> blocks
         removed. If there are no thinking tags, returns the original content.
+        If the message starts with <think> and never closes it, the response
+        ended before the answer, so returns an empty string.
 
         This is useful for getting the actual response from models that
         include chain-of-thought reasoning in their responses.
         """
-        if not self.content:
+        if not self.content or self._unclosed_reasoning() is not None:
             return ""
         # Remove all <think>...</think> blocks and clean up whitespace
         cleaned = _THINK_PATTERN.sub("", self.content)
         # Clean up extra whitespace/newlines left behind
         cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
         return cleaned.strip()
+
+    def _unclosed_reasoning(self) -> Optional[str]:
+        return unclosed_reasoning(self.content or "")
 
     @model_validator(mode="before")
     @classmethod
@@ -249,7 +270,7 @@ class DeltaMessage(Message):
         """
         if self._answer is not None:
             # The model may also write the tags itself, inside the answer.
-            in_answer = Message(content=self._answer).thinking
+            in_answer = DeltaMessage(content=self._answer).thinking
             if self._thinking and in_answer:
                 return f"{self._thinking}\n\n{in_answer}"
             return self._thinking or in_answer
@@ -263,8 +284,13 @@ class DeltaMessage(Message):
         ``Message(content=joined).cleaned_content``.
         """
         if self._answer is not None:
-            return Message(content=self._answer).cleaned_content
+            return DeltaMessage(content=self._answer).cleaned_content
         return super().cleaned_content
+
+    def _unclosed_reasoning(self) -> Optional[str]:
+        # The closing tag may come in a later delta, and an answer may mention
+        # the tag at the start of a delta. Only the joined content can tell.
+        return None
 
 
 class Choice(BaseModel):

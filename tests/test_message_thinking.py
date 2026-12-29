@@ -1,7 +1,9 @@
 """Tests for Message.thinking and Message.cleaned_content properties."""
 
 
-from esperanto.common_types import Message
+import pytest
+
+from esperanto.common_types import DeltaMessage, Message
 
 
 class TestMessageThinkingProperty:
@@ -114,6 +116,51 @@ More response"""
         # Should not have more than 2 consecutive newlines
         assert "\n\n\n" not in msg.cleaned_content
         assert "The result" in msg.cleaned_content
+
+
+class TestUnclosedThinkBlock:
+    """A response cut before </think> has reasoning and no answer (#561)."""
+
+    @pytest.mark.parametrize(
+        "content, thinking",
+        [
+            ("<think>The user wants", "The user wants"),
+            ("\n <think>\nFirst.\n\n\nSecond.\n", "First.\n\n\nSecond."),
+            ("<think>a<think>b", "a<think>b"),
+            ("<think>", None),
+            ("<think> \n", None),
+        ],
+    )
+    def test_leading_unclosed_block_is_reasoning(self, content, thinking):
+        msg = Message(content=content, role="assistant")
+        assert msg.thinking == thinking
+        assert msg.cleaned_content == ""
+        assert msg.content == content
+
+    @pytest.mark.parametrize(
+        "content, thinking, cleaned",
+        [
+            ("Models use <think> for this.", None, "Models use <think> for this."),
+            ("`<think>` opens it.", None, "`<think>` opens it."),
+            ("<thinking>draft", None, "<thinking>draft"),
+            ("<think>a</think>\n\n<think> opens it.", "a", "<think> opens it."),
+        ],
+    )
+    def test_tag_mentioned_in_the_answer_is_kept(self, content, thinking, cleaned):
+        msg = Message(content=content, role="assistant")
+        assert msg.thinking == thinking
+        assert msg.cleaned_content == cleaned
+
+    @pytest.mark.parametrize("piece", ["<think>", "<think> opens it."])
+    def test_delta_does_not_guess(self, piece):
+        """A delta cannot tell a cut block from one that closes later."""
+        inline = DeltaMessage(content=piece)
+        separated = DeltaMessage._from_parts(
+            thinking=None, answer=piece, content=piece
+        )
+        for delta in (inline, separated):
+            assert delta.thinking is None
+            assert delta.cleaned_content == piece
 
 
 class TestMessageThinkingFieldMerge:
