@@ -15,6 +15,9 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- Removed the `<3.14` upper bound from `requires-python` so `pip install` on
+  Python 3.14 installs the current release instead of falling back to 0.1.2,
+  added Python 3.14 to CI tests, and added tested Python classifiers for PyPI.
 - Vertex AI language, embedding and text-to-speech providers now send
   `x-goog-user-project` from a nonempty `GOOGLE_CLOUD_QUOTA_PROJECT` when
   authenticating through the `gcloud` CLI fallback (no `google-auth` credentials
