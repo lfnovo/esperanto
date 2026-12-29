@@ -15,6 +15,9 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- `to_langchain()` on Anthropic, Google, Vertex AI and Mistral language models
+  now forwards `streaming=True` when `config={"streaming": True}` is set,
+  matching OpenAI and the other OpenAI-compatible adapters. (#555)
 - Vertex AI language, embedding and text-to-speech providers now send
   `x-goog-user-project` from a nonempty `GOOGLE_CLOUD_QUOTA_PROJECT` when
   authenticating through the `gcloud` CLI fallback (no `google-auth` credentials
