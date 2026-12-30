@@ -13,6 +13,16 @@ after a minor release with migration guidance.
 
 ## [Unreleased]
 
+### Added
+
+- **Embedding and speech-to-text for SiliconFlow.**
+  `AIFactory.create_embedding("siliconflow")` uses `BAAI/bge-m3` by default and
+  sends at most 32 texts per request, SiliconFlow's limit.
+  `AIFactory.create_speech_to_text("siliconflow")` uses
+  `FunAudioLLM/SenseVoiceSmall` by default. `model_name` is now optional in
+  `AIFactory.create_embedding()`, as it already was for speech-to-text and
+  rerankers. (#317)
+
 ## [2.30.0] - 2026-12-29
 
 ### Added

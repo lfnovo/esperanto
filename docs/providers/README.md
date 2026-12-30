@@ -16,7 +16,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 | [Ollama](./ollama.md) | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | [Mistral](./mistral.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | [DeepSeek](./deepseek.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
-| [SiliconFlow](./siliconflow.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| [SiliconFlow](./siliconflow.md) | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ |
 | [Perplexity](./perplexity.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
 | [xAI](./xai.md) | ✅ | ❌ | ❌ | ❌ | ✅ | ❌ |
 | [DashScope (Qwen)](./dashscope.md) | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
@@ -55,6 +55,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 
 **Partial Multi-Modal:**
 - **[Groq](./groq.md)**: LLM + STT (fastest inference)
+- **[SiliconFlow](./siliconflow.md)**: LLM + Embedding + STT (hosted open-source models)
 - **[Vertex AI](./vertex.md)**: LLM + Embedding + TTS (Google Cloud)
 - **[ElevenLabs](./elevenlabs.md)**: STT + TTS (premium voice quality)
 #### Need Privacy/Local Deployment?

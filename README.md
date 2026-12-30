@@ -45,7 +45,7 @@ Whether you're building a quick prototype or a production application serving mi
   - Azure OpenAI (Chat, Embedding, Whisper, TTS)
   - Mistral (Mistral Large, Small, Embedding, etc.)
   - DeepSeek (deepseek-chat)
-  - SiliconFlow (DeepSeek, Qwen, and other OpenAI-compatible models)
+  - SiliconFlow (DeepSeek, Qwen, embedding and STT models, and other OpenAI-compatible models)
   - DashScope / Qwen (qwen-turbo, qwen-plus, qwen-max)
   - MiniMax (MiniMax-M4 and MiniMax-M3 with 1M context, Text-to-Speech)
   - Z.ai (GLM models: glm-5.2, glm-4.5-flash)
@@ -168,7 +168,7 @@ pip install "langchain-mistralai>=1.1.1,<2.0.0"
 | Azure OpenAI | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | Mistral      | ✅          | ✅               | ❌                | ✅             | ✅             | ✅        |
 | DeepSeek     | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
-| SiliconFlow  | ✅          | ❌               | ❌                | ❌             | ❌             | ✅        |
+| SiliconFlow  | ✅          | ✅               | ❌                | ✅             | ❌             | ✅        |
 | Voyage       | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | Jina         | ❌          | ✅               | ✅                | ❌             | ❌             | ❌        |
 | Cohere       | ✅          | ✅               | ✅                | ❌             | ❌             | ✅        |
@@ -201,8 +201,8 @@ print(providers)
 # Output:
 # {
 #     'language': ['anthropic', 'azure', 'cohere', 'dashscope', 'deepseek', 'edenai', 'google', 'groq', 'minimax', 'mistral', 'novita', 'ollama', 'omlx', 'openai', 'openai-compatible', 'openrouter', 'perplexity', 'ppq', 'siliconflow', 'vertex', 'xai', 'zai'],
-#     'embedding': ['azure', 'cohere', 'edenai', 'google', 'jina', 'mistral', 'ollama', 'omlx', 'openai', 'openai-compatible', 'openrouter', 'ppq', 'transformers', 'vertex', 'voyage'],
-#     'speech_to_text': ['azure', 'deepgram', 'elevenlabs', 'google', 'groq', 'mistral', 'openai', 'openai-compatible', 'openrouter', 'ppq'],
+#     'embedding': ['azure', 'cohere', 'edenai', 'google', 'jina', 'mistral', 'ollama', 'omlx', 'openai', 'openai-compatible', 'openrouter', 'ppq', 'siliconflow', 'transformers', 'vertex', 'voyage'],
+#     'speech_to_text': ['azure', 'deepgram', 'elevenlabs', 'google', 'groq', 'mistral', 'openai', 'openai-compatible', 'openrouter', 'ppq', 'siliconflow'],
 #     'text_to_speech': ['azure', 'deepgram', 'elevenlabs', 'google', 'minimax', 'mistral', 'openai', 'openai-compatible', 'openrouter', 'ppq', 'vertex', 'xai'],
 #     'reranker': ['jina', 'voyage', 'transformers', 'cohere'],
 # }
