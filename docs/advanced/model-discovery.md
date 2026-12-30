@@ -610,6 +610,9 @@ before use in cache keys.
 
 ## Error Handling
 
+When the provider answers with a 4xx or 5xx, the error has the status in
+[`status_code`](../configuration.md#http-status-of-an-api-error).
+
 ### Handle Missing Credentials
 
 ```python

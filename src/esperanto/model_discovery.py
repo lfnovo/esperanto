@@ -13,7 +13,7 @@ import httpx
 
 from esperanto.common_types import Model
 from esperanto.utils import ModelCache
-from esperanto.utils.connect import read_error_reason
+from esperanto.utils.connect import api_error, read_error_reason
 
 if TYPE_CHECKING:
     from esperanto.providers.llm.profiles import Modality, OpenAICompatibleProfile
@@ -25,7 +25,9 @@ _model_cache = ModelCache()
 def _raise_for_error(response: httpx.Response, api: str) -> None:
     """Raise ``RuntimeError`` with the reason ``api`` gave for a 4xx or 5xx."""
     if response.status_code >= 400:
-        raise RuntimeError(f"{api} API error: {read_error_reason(response)}")
+        raise api_error(
+            f"{api} API error: {read_error_reason(response)}", response.status_code
+        )
 
 
 def _create_cache_key(provider: str, **config) -> str:

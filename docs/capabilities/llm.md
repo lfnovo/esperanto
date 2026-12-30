@@ -86,8 +86,10 @@ asyncio.run(stream_async())
 Every provider yields each chunk as soon as the server sends it. The request is
 sent and its status checked before `chat_complete()` / `achat_complete()`
 returns, so an HTTP error such as an invalid API key raises `RuntimeError` from
-the call, with the same message as a non-streaming call. Wrap the call in `try`
-to handle it. All chunks of one stream share the same `id`.
+the call, with the same message and
+[`status_code`](../configuration.md#http-status-of-an-api-error) as a
+non-streaming call. Wrap the call in `try` to handle it. All chunks of one
+stream share the same `id`.
 
 If the provider reports an error after the stream has started, the chunks that
 came before it still arrive, and then the iterator raises `RuntimeError` with

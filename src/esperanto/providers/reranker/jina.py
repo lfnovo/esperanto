@@ -9,6 +9,7 @@ import httpx
 from esperanto.common_types import Model
 from esperanto.common_types.reranker import RerankResponse, RerankResult
 from esperanto.common_types.response import Usage
+from esperanto.utils.connect import api_error
 
 from .base import RerankerModel
 
@@ -84,7 +85,9 @@ class JinaRerankerModel(RerankerModel):
             error_type = f" ({response.json()['error']['type']})"
         except Exception:
             error_type = ""
-        raise RuntimeError(f"Jina API error{error_type}: {self._error_reason(response)}")
+        raise api_error(
+            f"Jina API error{error_type}: {self._error_reason(response)}", response.status_code
+        )
 
     def _parse_response(self, response_data: Dict[str, Any], documents: List[str]) -> RerankResponse:
         """Parse Jina API response into standardized format.

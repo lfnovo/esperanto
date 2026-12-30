@@ -1,12 +1,14 @@
 """API errors must keep the reason the provider gave, whatever the JSON shape."""
 
 import asyncio
+import io
 
 import httpx
 import pytest
 
 from esperanto import AIFactory
 from esperanto.model_discovery import _model_cache, get_mistral_models
+from esperanto.utils.connect import api_error, wrap_error
 
 SECRET = "key-that-must-not-leak"
 
@@ -207,3 +209,146 @@ def test_mistral_model_listing_keeps_reason(monkeypatch, body, expected):
     _model_cache.clear()
     with pytest.raises(RuntimeError, match=expected):
         get_mistral_models(api_key="test-key")
+
+
+def _model(service_type, provider, handler, monkeypatch, **config):
+    if provider == "vertex":
+        auth = "esperanto.providers.vertex_auth.VertexAuthMixin._read_or_refresh_token"
+        monkeypatch.setattr(auth, lambda self: "token")
+    config = {
+        "api_key": SECRET,
+        "base_url": "http://localhost/v1",
+        "api_version": "2024-10-21",
+        "vertex_project": "project",
+        **config,
+    }
+    model_class = AIFactory._import_provider_class(service_type, provider)
+    model = model_class(model_name="foo", config=config)
+    model.client = httpx.Client(transport=httpx.MockTransport(handler))
+    model.async_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return model
+
+
+# The public call of each kind of model: sync name, async name, arguments.
+CALLS = {
+    "language": ("chat_complete", "achat_complete", lambda: ([{"role": "user", "content": "hi"}],)),
+    "embedding": ("embed", "aembed", lambda: (["hi"],)),
+    "reranker": ("rerank", "arerank", lambda: ("hi", ["a", "b"])),
+    "speech_to_text": ("transcribe", "atranscribe", lambda: (io.BytesIO(b"audio"),)),
+    "text_to_speech": ("generate_speech", "agenerate_speech", lambda: ("hi", "en-US-voice")),
+}
+
+
+def _call_errors(model, service_type, **kwargs):
+    """The errors a caller catches from the sync and from the async call."""
+    sync_name, async_name, args = CALLS[service_type]
+    with pytest.raises(Exception) as sync_error:
+        getattr(model, sync_name)(*args(), **kwargs)
+    with pytest.raises(Exception) as async_error:
+        asyncio.run(getattr(model, async_name)(*args(), **kwargs))
+    return sync_error.value, async_error.value
+
+
+@pytest.mark.parametrize("service_type, provider", PROVIDERS)
+@pytest.mark.parametrize("status", [400, 401, 429, 500, 503])
+def test_caller_gets_the_status_code(service_type, provider, status, monkeypatch):
+    model = _model(
+        service_type,
+        provider,
+        lambda request: httpx.Response(status, json={"error": {"message": "Refused"}}),
+        monkeypatch,
+    )
+    for error in _call_errors(model, service_type):
+        assert type(error) is RuntimeError
+        assert error.status_code == status
+        assert str(error).endswith("error: Refused")
+        assert SECRET not in str(error)
+
+
+@pytest.mark.parametrize("provider", [
+    p for p in AIFactory._provider_modules["language"] if p != "transformers"
+])
+@pytest.mark.parametrize("status", [401, 429, 500])
+def test_streaming_call_gets_the_status_code(provider, status, monkeypatch):
+    model = _model(
+        "language", provider, lambda request: httpx.Response(status, stream=_Unread()), monkeypatch
+    )
+    for error in _call_errors(model, "language", stream=True):
+        assert type(error) is RuntimeError
+        assert error.status_code == status
+
+
+@pytest.mark.parametrize("service_type, provider", PROVIDERS)
+@pytest.mark.parametrize("failure", [httpx.ReadTimeout, httpx.ConnectError])
+def test_no_answer_has_no_status_code(service_type, provider, failure, monkeypatch):
+    def fail(request):
+        raise failure("no answer", request=request)
+
+    model = _model(service_type, provider, fail, monkeypatch)
+    for error in _call_errors(model, service_type):
+        assert isinstance(error, (RuntimeError, httpx.RequestError))
+        assert not hasattr(error, "status_code")
+
+
+def test_failure_inside_a_200_has_no_status_code(monkeypatch):
+    """MiniMax's own code and a stream event are not an HTTP status."""
+    body = {"base_resp": {"status_code": 1004, "status_msg": "Refused"}}
+    model = _model(
+        "text_to_speech", "minimax", lambda request: httpx.Response(200, json=body), monkeypatch
+    )
+    for error in _call_errors(model, "text_to_speech"):
+        assert str(error) == "MiniMax API error: Refused"
+        assert not hasattr(error, "status_code")
+
+    event = b'data: {"error": {"message": "Refused", "code": 429}}\n\n'
+    model = _model(
+        "language", "openrouter", lambda request: httpx.Response(200, content=event), monkeypatch
+    )
+    with pytest.raises(RuntimeError, match="error: Refused$") as exc:
+        list(model.chat_complete([{"role": "user", "content": "hi"}], stream=True))
+    assert not hasattr(exc.value, "status_code")
+
+
+@pytest.mark.parametrize("provider", ["openrouter", "openai-compatible"])
+def test_unsupported_schema_error_keeps_the_status_code(provider, monkeypatch):
+    model = _model(
+        "language",
+        provider,
+        lambda request: httpx.Response(
+            400, json={"error": {"message": "json_schema is not supported"}}
+        ),
+        monkeypatch,
+    )
+    model.structured = {"type": "json_schema", "name": "s", "schema": {"type": "object"}}
+    for error in _call_errors(model, "language"):
+        assert type(error) is RuntimeError
+        assert "schema-driven structured output" in str(error)
+        assert error.status_code == 400
+
+
+@pytest.mark.parametrize("status", [401, 429, 500])
+def test_model_discovery_error_has_the_status_code(monkeypatch, status):
+    monkeypatch.setattr(
+        "esperanto.model_discovery.httpx.get", lambda *args, **kwargs: httpx.Response(status)
+    )
+    _model_cache.clear()
+    with pytest.raises(RuntimeError) as exc:
+        get_mistral_models(api_key="test-key")
+    assert str(exc.value) == f"Mistral API error: HTTP {status}"
+    assert exc.value.status_code == status
+
+
+@pytest.mark.parametrize(
+    "status, kept",
+    [(None, False), (0, False), (200, False), (399, False), (400, True), (599, True), (600, False)],
+)
+def test_only_an_http_error_status_is_kept(status, kept):
+    assert hasattr(api_error("Refused", status), "status_code") is kept
+
+
+@pytest.mark.parametrize("status", [None, "429", False, {}])
+def test_wrapping_ignores_a_status_code_that_is_not_a_status(status):
+    cause = ValueError("Refused")
+    cause.status_code = status
+    assert not hasattr(wrap_error("Failed", cause), "status_code")
+    assert not hasattr(wrap_error("Failed", ValueError("Refused")), "status_code")

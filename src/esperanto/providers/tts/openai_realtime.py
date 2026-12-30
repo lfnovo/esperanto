@@ -26,7 +26,10 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 from urllib.parse import quote
 
 from websockets.asyncio.client import connect as _async_connect
+from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect as _sync_connect
+
+from esperanto.utils.connect import api_error, wrap_error
 
 from .base import AudioResponse
 
@@ -360,7 +363,7 @@ class OpenAIRealtimeSpeechMixin:
                 text, voice, pcm, response_format, output_file
             )
         except Exception as e:
-            raise RuntimeError(f"Failed to generate speech: {e}") from e
+            raise _speech_error(e) from e
 
     async def _realtime_agenerate_speech(
         self,
@@ -381,7 +384,19 @@ class OpenAIRealtimeSpeechMixin:
                 text, voice, pcm, response_format, output_file, audio
             )
         except Exception as e:
-            raise RuntimeError(f"Failed to generate speech: {e}") from e
+            raise _speech_error(e) from e
+
+
+def _speech_error(cause: Exception) -> RuntimeError:
+    """Wrap a failed session, with the status of a refused WebSocket handshake.
+
+    A wrong API key has no status: OpenAI accepts the connection, then reports
+    the key in an ``error`` event and closes with WebSocket code 3000.
+    """
+    message = f"Failed to generate speech: {cause}"
+    if isinstance(cause, InvalidStatus):
+        return api_error(message, cause.response.status_code)
+    return wrap_error(message, cause)
 
 
 def _join_audio(chunks: List[bytes]) -> bytes:

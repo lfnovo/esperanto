@@ -13,6 +13,12 @@ after a minor release with migration guidance.
 
 ## [Unreleased]
 
+### Added
+
+- The `RuntimeError` raised when a provider answers with a 4xx or 5xx has a
+  `status_code` attribute, so you can tell a rate limit from a wrong key without
+  reading the message. The type and the message do not change. (#569)
+
 ## [2.30.0] - 2026-12-29
 
 ### Added

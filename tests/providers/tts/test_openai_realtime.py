@@ -11,6 +11,7 @@ from io import BytesIO
 from unittest.mock import Mock
 
 import pytest
+from websockets.asyncio.server import serve
 
 from esperanto import AIFactory
 from esperanto.common_types.tts import AudioResponse
@@ -407,8 +408,55 @@ def test_connection_error_wrapped(model, monkeypatch):
         raise OSError("connection refused")
 
     monkeypatch.setattr(openai_realtime, "_sync_connect", refuse)
-    with pytest.raises(RuntimeError, match="connection refused"):
+    with pytest.raises(RuntimeError, match="connection refused") as exc:
         model.generate_speech("Hi", response_format="pcm")
+    assert not hasattr(exc.value, "status_code")
+
+
+@pytest.mark.parametrize("status", [401, 429, 500])
+async def test_refused_handshake_has_the_status_code(status):
+    """A real server on localhost refuses the WebSocket with an HTTP status."""
+
+    async def refuse(connection, request):
+        return connection.respond(status, "Refused")
+
+    async with serve(lambda ws: None, "127.0.0.1", 0, process_request=refuse) as server:
+        port = server.sockets[0].getsockname()[1]
+        model = OpenAITextToSpeechModel(
+            model_name=MODEL, api_key="test-key", base_url=f"http://127.0.0.1:{port}/v1"
+        )
+        with pytest.raises(RuntimeError) as async_error:
+            await model.agenerate_speech("Hi", response_format="pcm")
+        with pytest.raises(RuntimeError) as sync_error:
+            await asyncio.to_thread(model.generate_speech, "Hi", response_format="pcm")
+
+    for error in (sync_error.value, async_error.value):
+        assert type(error) is RuntimeError
+        assert str(error) == (
+            "Failed to generate speech: "
+            f"server rejected WebSocket connection: HTTP {status}"
+        )
+        assert error.status_code == status
+
+
+async def test_wrong_key_event_has_no_status_code(model, sync_ws, async_ws):
+    """What OpenAI does with a wrong key: it accepts the connection, then says so."""
+    event = {
+        "type": "error",
+        "error": {
+            "type": "invalid_request_error",
+            "code": "invalid_api_key",
+            "message": "Incorrect API key provided",
+        },
+    }
+    sync_ws([event])
+    async_ws([event])
+    with pytest.raises(RuntimeError, match="Incorrect API key") as sync_error:
+        model.generate_speech("Hi", response_format="pcm")
+    with pytest.raises(RuntimeError, match="Incorrect API key") as async_error:
+        await model.agenerate_speech("Hi", response_format="pcm")
+    assert not hasattr(sync_error.value, "status_code")
+    assert not hasattr(async_error.value, "status_code")
 
 
 def test_unsupported_parameter_raises(model, sync_ws):

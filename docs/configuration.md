@@ -851,6 +851,32 @@ except Exception as e:
     print(f"Error: {e}")
 ```
 
+#### HTTP status of an API error
+
+When a provider answers with a 4xx or 5xx, the call raises a `RuntimeError` with
+the status in `status_code`. It is the same for language, embedding, reranking,
+speech-to-text and text-to-speech models, sync and async, and for model
+discovery. Use it to decide whether to try again:
+
+```python
+try:
+    response = model.chat_complete(messages)
+except Exception as error:
+    status = getattr(error, "status_code", None)
+    if status == 429 or (status is not None and status >= 500):
+        print("Rate limit or server error: try again later")
+    elif status is not None:
+        print(f"The provider refused the request ({status}): {error}")
+    else:
+        raise  # no HTTP error status
+```
+
+Always read it with `getattr(error, "status_code", None)`: an error without a 4xx
+or 5xx answer has no `status_code` attribute. Examples are a timeout, a failed
+connection, and a failure the provider reports after it answered 200, such as an
+error in the middle of a stream. [OpenAI's Realtime speech models](./providers/openai.md#realtime-models)
+report most failures that way, including a wrong API key.
+
 ### Testing
 
 **Use different providers for test vs production:**

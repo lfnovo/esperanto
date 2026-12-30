@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
+from esperanto.utils.connect import wrap_error
+
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
 
 DEEPGRAM_VOICES: Dict[str, Voice] = {
@@ -238,7 +240,7 @@ class DeepgramTextToSpeechModel(TextToSpeechModel):
         except Exception as e:
             # Transport / filesystem / unexpected errors get wrapped to keep the
             # public surface RuntimeError-only, matching the OpenAI/ElevenLabs pattern.
-            raise RuntimeError(f"Failed to generate speech: {e}") from e
+            raise wrap_error(f"Failed to generate speech: {e}", e) from e
 
     async def agenerate_speech(
         self,
@@ -287,7 +289,7 @@ class DeepgramTextToSpeechModel(TextToSpeechModel):
         except RuntimeError:
             raise
         except Exception as e:
-            raise RuntimeError(f"Failed to generate speech: {e}") from e
+            raise wrap_error(f"Failed to generate speech: {e}", e) from e
 
     @property
     def available_voices(self) -> Dict[str, Voice]:

@@ -28,6 +28,7 @@ from esperanto.providers.llm.structured_output import (
     resolve_structured_output,
 )
 from esperanto.providers.profile_mixin import ProfileAwareMixin
+from esperanto.utils.connect import wrap_error
 from esperanto.utils.logging import logger
 
 if TYPE_CHECKING:
@@ -557,10 +558,11 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         except RuntimeError as e:
             if schema_mode:
                 if self._is_json_schema_unsupported_error(e):
-                    raise RuntimeError(
+                    raise wrap_error(
                         "OpenAI-compatible endpoint does not support "
                         "schema-driven structured output (response_format=json_schema). "
-                        f"Original error: {e}"
+                        f"Original error: {e}",
+                        e,
                     ) from e
                 raise
             # Check if it's a response_format error and we haven't already disabled it
@@ -721,10 +723,11 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         except RuntimeError as e:
             if schema_mode:
                 if self._is_json_schema_unsupported_error(e):
-                    raise RuntimeError(
+                    raise wrap_error(
                         "OpenAI-compatible endpoint does not support "
                         "schema-driven structured output (response_format=json_schema). "
-                        f"Original error: {e}"
+                        f"Original error: {e}",
+                        e,
                     ) from e
                 raise
             # Check if it's a response_format error and we haven't already disabled it

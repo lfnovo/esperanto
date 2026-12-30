@@ -5,6 +5,7 @@ from typing import Any, ClassVar, Dict, List
 
 from esperanto.providers.embedding.base import EmbeddingModel, Model
 from esperanto.utils import validate_and_decode_embedding
+from esperanto.utils.connect import wrap_error
 
 
 class OllamaEmbeddingModel(EmbeddingModel):
@@ -93,7 +94,7 @@ class OllamaEmbeddingModel(EmbeddingModel):
                 for idx, embedding in enumerate(response_data["embeddings"], start=len(results)):
                     results.append(validate_and_decode_embedding(idx, embedding))
             except Exception as e:
-                raise RuntimeError(f"Failed to get embeddings: {str(e)}") from e
+                raise wrap_error(f"Failed to get embeddings: {str(e)}", e) from e
         return results
 
     async def aembed(self, texts: List[str], **kwargs) -> List[List[float]]:
@@ -146,7 +147,7 @@ class OllamaEmbeddingModel(EmbeddingModel):
                 for idx, embedding in enumerate(response_data["embeddings"], start=len(results)):
                     results.append(validate_and_decode_embedding(idx, embedding))
             except Exception as e:
-                raise RuntimeError(f"Failed to get embeddings: {str(e)}") from e
+                raise wrap_error(f"Failed to get embeddings: {str(e)}", e) from e
         return results
 
     def _get_default_model(self) -> str:
