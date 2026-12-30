@@ -245,13 +245,17 @@ class MiniMaxTextToSpeechModel(TextToSpeechModel):
             metadata=metadata,
         )
 
+    def _get_default_voice(self) -> str:
+        return self.DEFAULT_VOICE
+
     def generate_speech(
         self,
         text: str,
-        voice: str = DEFAULT_VOICE,
+        voice: Optional[str] = None,
         output_file: Optional[Union[str, Path]] = None,
         **kwargs: Any,
     ) -> AudioResponse:
+        voice = self._resolve_voice(voice)
         self.validate_parameters(text, voice, self.model_name)
         model_name = self.model_name or self._get_default_model()
         request_payload, response_format = self._build_payload(
@@ -270,10 +274,11 @@ class MiniMaxTextToSpeechModel(TextToSpeechModel):
     async def agenerate_speech(
         self,
         text: str,
-        voice: str = DEFAULT_VOICE,
+        voice: Optional[str] = None,
         output_file: Optional[Union[str, Path]] = None,
         **kwargs: Any,
     ) -> AudioResponse:
+        voice = self._resolve_voice(voice)
         self.validate_parameters(text, voice, self.model_name)
         model_name = self.model_name or self._get_default_model()
         request_payload, response_format = self._build_payload(

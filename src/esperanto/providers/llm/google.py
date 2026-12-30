@@ -95,8 +95,8 @@ class GoogleLanguageModel(GeminiFormatMixin):
         except Exception:
             # Fallback to known models if API call fails
             return [
-                Model(id="gemini-2.5-flash", owned_by="Google", context_window=1000000),
-                Model(id="gemini-2.5-pro", owned_by="Google", context_window=1000000),
+                Model(id="gemini-3.8-flash", owned_by="Google", context_window=1048576),
+                Model(id="gemini-3.5-flash-lite", owned_by="Google", context_window=1048576),
             ]
 
     @property
@@ -110,7 +110,7 @@ class GoogleLanguageModel(GeminiFormatMixin):
         Returns:
             str: The default model name.
         """
-        return "gemini-2.5-flash"
+        return "gemini-3.5-flash-lite"
 
     def to_langchain(self):
         """Convert to a LangChain chat model.
@@ -152,10 +152,7 @@ class GoogleLanguageModel(GeminiFormatMixin):
                 "base_url": self.base_url,
                 "api_version": "",
             }
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
             if resolved_structured:
                 kwargs["response_mime_type"] = "application/json"
                 if resolved_structured.is_schema_mode:
@@ -166,6 +163,9 @@ class GoogleLanguageModel(GeminiFormatMixin):
                     )
                     if isinstance(schema_payload, dict):
                         kwargs["response_schema"] = schema_payload
+            streaming = self._langchain_streaming()
+            if streaming is not None:
+                kwargs["streaming"] = streaming
 
             self._langchain_model = ChatGoogleGenerativeAI(**kwargs)
         return self._langchain_model
@@ -215,10 +215,7 @@ class GoogleLanguageModel(GeminiFormatMixin):
         messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
@@ -270,6 +267,14 @@ class GoogleLanguageModel(GeminiFormatMixin):
             endpoint = "generateContent"
             url = f"{self.base_url}/models/{model_name}:{endpoint}?key={self.api_key}"
 
+        if should_stream:
+            return self._stream_post(
+                url,
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+            )
+
         # Make HTTP request
         response = self.client.post(
             url,
@@ -277,16 +282,6 @@ class GoogleLanguageModel(GeminiFormatMixin):
             json=payload
         )
         self._handle_error(response)
-
-        if should_stream:
-            def generate():
-                seen_tools = False
-                for chunk_data in self._parse_sse_stream(response):
-                    chunk = self._normalize_chunk(chunk_data, seen_tools=seen_tools)
-                    if chunk:
-                        seen_tools = seen_tools or bool(chunk.choices[0].delta.tool_calls)
-                        yield chunk
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -346,10 +341,7 @@ class GoogleLanguageModel(GeminiFormatMixin):
         messages = self._normalize_tool_calls(messages)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
@@ -401,6 +393,14 @@ class GoogleLanguageModel(GeminiFormatMixin):
             endpoint = "generateContent"
             url = f"{self.base_url}/models/{model_name}:{endpoint}?key={self.api_key}"
 
+        if should_stream:
+            return await self._astream_post(
+                url,
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+            )
+
         # Make async HTTP request
         response = await self.async_client.post(
             url,
@@ -408,17 +408,6 @@ class GoogleLanguageModel(GeminiFormatMixin):
             json=payload
         )
         self._handle_error(response)
-
-        if should_stream:
-            async def generate():
-                seen_tools = False
-                async for chunk_data in self._parse_sse_stream_async(response):
-                    chunk = self._normalize_chunk(chunk_data, seen_tools=seen_tools)
-                    if chunk:
-                        seen_tools = seen_tools or bool(chunk.choices[0].delta.tool_calls)
-                        yield chunk
-
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)

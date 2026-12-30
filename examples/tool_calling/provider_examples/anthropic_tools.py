@@ -103,10 +103,10 @@ def main():
 
     tools = create_tools()
 
-    # Create model - using Claude 3.5 Haiku for fast, cost-effective responses
+    # Create model - using Claude Haiku 4.5 for fast, cost-effective responses
     model = AIFactory.create_language(
         provider="anthropic",
-        model_name="claude-3-5-haiku-20241022",
+        model_name="claude-haiku-4-5-20251001",
     )
 
     # Example 1: Basic tool call
@@ -134,17 +134,7 @@ def main():
         messages.append(
             {
                 "role": "assistant",
-                "tool_calls": [
-                    {
-                        "id": tc.id,
-                        "type": tc.type,
-                        "function": {
-                            "name": tc.function.name,
-                            "arguments": tc.function.arguments,
-                        },
-                    }
-                    for tc in response.choices[0].message.tool_calls
-                ],
+                "tool_calls": response.choices[0].message.tool_calls,
             }
         )
 

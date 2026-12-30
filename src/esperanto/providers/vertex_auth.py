@@ -35,9 +35,9 @@ _DEFAULT_LOCATION = "us-central1"
 _MULTI_REGIONS = {"us", "eu"}
 
 
-def resolve_vertex_location(location: Optional[str]) -> str:
+def resolve_vertex_location(location: Optional[str], default: str = _DEFAULT_LOCATION) -> str:
     """Return the given location, then ``VERTEX_LOCATION``, then the default."""
-    return location or os.getenv("VERTEX_LOCATION") or _DEFAULT_LOCATION
+    return location or os.getenv("VERTEX_LOCATION") or default
 
 
 def vertex_base_url(location: str) -> str:
@@ -254,9 +254,24 @@ class VertexAuthMixin:
             if self._inflight_refresh is refresh:
                 self._inflight_refresh = None
 
-    async def _aget_headers(self) -> dict[str, str]:
-        """Build async request headers without blocking on token refresh."""
-        return {
-            "Authorization": f"Bearer {await self._aget_access_token()}",
+    def _auth_headers(self, token: str) -> dict[str, str]:
+        headers = {
+            "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
         }
+        # A resource project and the ADC quota project can differ. Never infer
+        # a billing project from the provider's location or project_id.
+        if self._credentials is not None:
+            quota_project = getattr(self._credentials, "quota_project_id", None)
+        else:
+            quota_project = (os.getenv("GOOGLE_CLOUD_QUOTA_PROJECT") or "").strip()
+        if isinstance(quota_project, str) and quota_project:
+            headers["x-goog-user-project"] = quota_project
+        return headers
+
+    def _get_headers(self) -> dict[str, str]:
+        return self._auth_headers(self._get_access_token())
+
+    async def _aget_headers(self) -> dict[str, str]:
+        """Build async request headers without blocking on token refresh."""
+        return self._auth_headers(await self._aget_access_token())

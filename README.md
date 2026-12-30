@@ -257,10 +257,9 @@ for model in claude_models:
     print(f"{model.id} - Context: {model.context_window} tokens")
 
 # Example output:
-# claude-opus-5-5 - Context: 1000000 tokens
-# claude-sonnet-5-5 - Context: 1000000 tokens
+# claude-opus-5-6 - Context: 1000000 tokens
+# claude-sonnet-5-6 - Context: 1000000 tokens
 # claude-fable-5-2 - Context: 1000000 tokens
-# claude-fable-5-1 - Context: 1000000 tokens
 # ...
 
 # OpenAI-compatible endpoints (requires base_url)
@@ -304,7 +303,7 @@ from esperanto.providers.llm.anthropic import AnthropicLanguageModel
 # Initialize a provider with structured output
 model = OpenAILanguageModel(
     api_key="your-api-key",
-    model_name="gpt-4",  # Optional, defaults to gpt-4o-mini
+    model_name="gpt-4",  # Optional, defaults to gpt-5.4-mini
     structured={"type": "json"}  # Optional, for JSON output
 )
 
@@ -732,6 +731,11 @@ async def stream_async():
 
 asyncio.run(stream_async())
 ```
+
+HTTP errors raise from the call; chunks arrive as the server sends them, and an
+error the provider reports mid-stream raises from the loop. Close
+the iterator (`stream.close()` / `await stream.aclose()`) to release the
+connection when you stop early. See [streaming responses](docs/capabilities/llm.md#streaming-responses).
 
 ## Structured Output 📊
 

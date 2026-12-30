@@ -74,38 +74,6 @@ def weather_tools():
 # =============================================================================
 
 
-def _ollama_available(required_model: str = "") -> bool:
-    """Probe for a reachable Ollama instance, optionally requiring a model.
-
-    Ollama defaults to ``http://localhost:11434`` per its own provider source,
-    so the test should run whenever Ollama is reachable — locally OR via the
-    optional ``OLLAMA_BASE_URL`` / ``OLLAMA_API_BASE`` env override. Avoids
-    skipping tests when the user has Ollama running locally without setting
-    an env var.
-
-    When ``required_model`` is supplied, also confirm that model is in the
-    server's ``/api/tags`` listing — protects tests that need a specific
-    model (e.g. tool-calling needs ``qwen3:32b``) from running and failing
-    against a server that doesn't have it pulled.
-    """
-    import httpx
-    base_url = (
-        os.getenv("OLLAMA_BASE_URL")
-        or os.getenv("OLLAMA_API_BASE")
-        or "http://localhost:11434"
-    )
-    try:
-        response = httpx.get(f"{base_url}/api/tags", timeout=2.0)
-        if response.status_code != 200:
-            return False
-        if required_model:
-            tags = [m.get("name", "") for m in response.json().get("models", [])]
-            return any(required_model in tag for tag in tags)
-        return True
-    except Exception:
-        return False
-
-
 @pytest.mark.release
 @pytest.mark.release_skipif(
     lambda: not os.getenv("OPENAI_API_KEY"),
@@ -116,7 +84,7 @@ class TestOpenAIToolCalling:
 
     def test_basic_tool_call(self, weather_tools):
         """Test that OpenAI returns a tool call for a weather query."""
-        model = AIFactory.create_language("openai", "gpt-4o-mini")
+        model = AIFactory.create_language("openai", "gpt-5.4-mini")
 
         response = model.chat_complete(
             messages=TOOL_TRIGGER_MESSAGE,
@@ -146,7 +114,7 @@ class TestOpenAIToolCalling:
 
     def test_multi_turn_with_tool_result(self, weather_tools):
         """Test multi-turn conversation with tool result."""
-        model = AIFactory.create_language("openai", "gpt-4o-mini")
+        model = AIFactory.create_language("openai", "gpt-5.4-mini")
 
         # First call - should get tool call
         response1 = model.chat_complete(
@@ -763,11 +731,11 @@ class TestOpenRouterToolCalling:
 
 
 @pytest.mark.release
-@pytest.mark.skip(reason="Perplexity does not support tool calling")
+@pytest.mark.skip(reason="Sonar on /chat/completions rejects custom tools (see #547)")
 class TestPerplexityToolCalling:
     """Real integration tests for Perplexity tool calling.
 
-    NOTE: Perplexity API does not support tool calling. These tests are skipped.
+    The Agent API supports custom functions through a different request format.
     """
 
     def test_basic_tool_call(self, weather_tools):
@@ -953,21 +921,13 @@ class TestAzureToolCalling:
 
 
 @pytest.mark.release
-@pytest.mark.release_skipif(
-    lambda: not _ollama_available(required_model="qwen3:32b"),
-    reason="Ollama not reachable, or qwen3:32b model not pulled (pull via: ollama pull qwen3:32b)",
-)
 class TestOllamaToolCalling:
     """Real integration tests for Ollama tool calling."""
 
-    def test_basic_tool_call(self, weather_tools):
+    def test_basic_tool_call(self, ollama_chat_model, weather_tools):
         """Test that Ollama returns a tool call for a weather query."""
         # Use a model that supports tool calling
-        model = AIFactory.create_language(
-            "ollama",
-            "qwen3:32b",
-            config={"base_url": os.getenv("OLLAMA_BASE_URL")},
-        )
+        model = ollama_chat_model
 
         response = model.chat_complete(
             messages=TOOL_TRIGGER_MESSAGE,
@@ -991,13 +951,9 @@ class TestOllamaToolCalling:
         assert "city" in args
         print(f"Tool call arguments: {args}")
 
-    def test_multi_turn_with_tool_result(self, weather_tools):
+    def test_multi_turn_with_tool_result(self, ollama_chat_model, weather_tools):
         """Test multi-turn conversation with tool result."""
-        model = AIFactory.create_language(
-            "ollama",
-            "qwen3:32b",
-            config={"base_url": os.getenv("OLLAMA_BASE_URL")},
-        )
+        model = ollama_chat_model
 
         response1 = model.chat_complete(
             messages=TOOL_TRIGGER_MESSAGE,
@@ -1061,7 +1017,7 @@ class TestGoogleToolCalling:
         # Google provider accepts either GOOGLE_API_KEY or GEMINI_API_KEY
         api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
         model = AIFactory.create_language(
-            "google", "gemini-2.5-flash", config={"api_key": api_key}
+            "google", "gemini-3.5-flash-lite", config={"api_key": api_key}
         )
 
         response = model.chat_complete(
@@ -1093,7 +1049,7 @@ class TestGoogleToolCalling:
         """Test multi-turn conversation with tool result."""
         api_key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
         model = AIFactory.create_language(
-            "google", "gemini-2.5-flash", config={"api_key": api_key}
+            "google", "gemini-3.5-flash-lite", config={"api_key": api_key}
         )
 
         # First call - should get tool call
@@ -1111,16 +1067,8 @@ class TestGoogleToolCalling:
             TOOL_TRIGGER_MESSAGE[0],
             {
                 "role": "assistant",
-                "tool_calls": [
-                    {
-                        "id": tool_call.id,
-                        "type": "function",
-                        "function": {
-                            "name": tool_call.function.name,
-                            "arguments": tool_call.function.arguments,
-                        },
-                    }
-                ],
+                # As received, so that the thought signature goes back too
+                "tool_calls": response1.choices[0].message.tool_calls[:1],
             },
             {
                 "role": "tool",

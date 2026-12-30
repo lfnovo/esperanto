@@ -1,7 +1,5 @@
 """OpenAI-compatible Speech-to-Text provider implementation."""
 
-import mimetypes
-from pathlib import Path
 from typing import Any, BinaryIO, Dict, List, Optional, Union
 
 import httpx
@@ -16,6 +14,7 @@ from .base import (
     SpeechToTextModel,
     _audio_filename,
     _build_transcription_response,
+    _guess_audio_content_type,
     _resolve_transcription_response_format,
 )
 
@@ -215,35 +214,6 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             language_fallback=language,
         )
 
-    def _get_audio_mime_type(self, filename: str) -> str:
-        """Detect MIME type for audio file.
-
-        Args:
-            filename: Path or name of the audio file
-
-        Returns:
-            MIME type string, defaults to 'audio/mpeg' if detection fails
-        """
-        # Get MIME type from file extension
-        mime_type, _ = mimetypes.guess_type(filename)
-
-        # If detection fails or it's not an audio type, default to audio/mpeg
-        if not mime_type or not mime_type.startswith('audio/'):
-            # Check for common audio extensions
-            ext = Path(filename).suffix.lower()
-            audio_mime_types = {
-                '.mp3': 'audio/mpeg',
-                '.wav': 'audio/wav',
-                '.m4a': 'audio/mp4',
-                '.aac': 'audio/aac',
-                '.ogg': 'audio/ogg',
-                '.flac': 'audio/flac',
-                '.webm': 'audio/webm'
-            }
-            mime_type = audio_mime_types.get(ext, 'audio/mpeg')
-
-        return mime_type
-
     def transcribe(
         self,
         audio_file: Union[str, BinaryIO],
@@ -271,7 +241,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             filename = _audio_filename(audio_file)
             if isinstance(audio_file, str):
                 # For file path, open and send as multipart form data
-                mime_type = self._get_audio_mime_type(filename)
+                mime_type = _guess_audio_content_type(filename)
                 with open(audio_file, "rb") as f:
                     files: Dict[str, Any] = {"file": (filename, f, mime_type)}
                     response = self.client.post(
@@ -282,7 +252,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
                     )
             else:
                 # For BinaryIO, send the file object directly
-                mime_type = self._get_audio_mime_type(filename)
+                mime_type = _guess_audio_content_type(filename)
                 files = {"file": (filename, audio_file, mime_type)}
                 response = self.client.post(
                     f"{self.base_url}/audio/transcriptions",
@@ -326,7 +296,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             filename = _audio_filename(audio_file)
             if isinstance(audio_file, str):
                 # For file path, open and send as multipart form data
-                mime_type = self._get_audio_mime_type(filename)
+                mime_type = _guess_audio_content_type(filename)
                 with open(audio_file, "rb") as f:
                     files: Dict[str, Any] = {"file": (filename, f, mime_type)}
                     response = await self.async_client.post(
@@ -337,7 +307,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
                     )
             else:
                 # For BinaryIO, send the file object directly
-                mime_type = self._get_audio_mime_type(filename)
+                mime_type = _guess_audio_content_type(filename)
                 files = {"file": (filename, audio_file, mime_type)}
                 response = await self.async_client.post(
                     f"{self.base_url}/audio/transcriptions",

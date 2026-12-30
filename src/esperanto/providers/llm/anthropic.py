@@ -12,14 +12,13 @@ from typing import (
     TYPE_CHECKING,
     Any,
     AsyncGenerator,
+    Callable,
     Dict,
     Generator,
     List,
     Optional,
     Union,
 )
-
-import httpx
 
 from esperanto.common_types import (
     ChatCompletion,
@@ -53,20 +52,24 @@ if TYPE_CHECKING:
 # reported by the Models API. Used when the live /models call is unavailable
 # and by static model discovery.
 ANTHROPIC_MODELS = (
+    ("claude-opus-5-6", 1_000_000),
+    ("claude-sonnet-5-6", 1_000_000),
+    ("claude-fable-5-2", 1_000_000),
     ("claude-opus-5-5", 1_000_000),
     ("claude-sonnet-5-5", 1_000_000),
-    ("claude-fable-5-2", 1_000_000),
+    ("claude-haiku-5-5", 1_000_000),
     ("claude-fable-5-1", 1_000_000),
     ("claude-opus-5", 1_000_000),
     ("claude-sonnet-5", 1_000_000),
     ("claude-opus-4-5-20251101", 200_000),
-    ("claude-sonnet-4-5-20250929", 1_000_000),
     ("claude-haiku-4-5-20251001", 200_000),
 )
 
 # Models that reject forced tool use (tool_choice "any" / "tool") with a 400.
 # Matched by prefix so suffixed or dated variants are covered.
 _NO_FORCED_TOOL_CHOICE_PREFIXES = (
+    "claude-opus-5-6",
+    "claude-sonnet-5-6",
     "claude-opus-5-5",
     "claude-sonnet-5-5",
     "claude-fable-5-1",
@@ -472,6 +475,20 @@ class AnthropicLanguageModel(LanguageModel):
         stop_reason = response_data.get("stop_reason", "stop")
         finish_reason = _FINISH_REASONS.get(stop_reason, stop_reason)
 
+        usage = response_data.get("usage", {})
+        prompt_tokens = usage.get("input_tokens", 0)
+        completion_tokens = usage.get("output_tokens", 0)
+        # Adding cached tokens must not hide a negative input count from Usage.
+        if type(prompt_tokens) is int and prompt_tokens >= 0:
+            # Anthropic excludes reads and writes from input_tokens. The nested
+            # cache_creation breakdown is already included in the write count.
+            for field in ("cache_creation_input_tokens", "cache_read_input_tokens"):
+                count = usage.get(field)
+                if type(count) is int and count >= 0:
+                    prompt_tokens += count
+                elif count is not None:
+                    logger.warning("Ignoring invalid Anthropic %s", field)
+
         return ChatCompletion(
             id=response_data.get("id", str(uuid.uuid4())),
             choices=[
@@ -489,45 +506,36 @@ class AnthropicLanguageModel(LanguageModel):
             model=response_data.get("model", self.get_model_name()),
             provider=self.provider,
             usage=Usage(
-                completion_tokens=response_data.get("usage", {}).get("output_tokens", 0),
-                prompt_tokens=response_data.get("usage", {}).get("input_tokens", 0),
-                total_tokens=response_data.get("usage", {}).get("input_tokens", 0) + response_data.get("usage", {}).get("output_tokens", 0),
+                completion_tokens=completion_tokens,
+                prompt_tokens=prompt_tokens,
+                total_tokens=prompt_tokens + completion_tokens,
             ),
         )
 
-    def _parse_sse_stream(self, response: httpx.Response) -> Generator[Dict[str, Any], None, None]:
-        """Parse Server-Sent Events stream from Anthropic."""
-        for chunk in response.iter_text():
-            for line in chunk.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        break
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
+    def _stream_normalizer(self) -> Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]]:
+        """Return a per-stream normalizer that stamps every chunk with one id.
 
-    async def _parse_sse_stream_async(self, response: httpx.Response) -> AsyncGenerator[Dict[str, Any], None]:
-        """Parse Server-Sent Events stream from Anthropic asynchronously."""
-        async for chunk in response.aiter_text():
-            for line in chunk.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        return
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
+        The id comes from the ``message_start`` event, so all chunks of a
+        stream share it, as they do on OpenAI-dialect providers.
+        """
+        stream_id = str(uuid.uuid4())
+        emitted = False
 
-    def _normalize_stream_event(self, event_data: Dict[str, Any]) -> Optional[ChatCompletionChunk]:
+        def normalize(event_data: Dict[str, Any]) -> Optional[ChatCompletionChunk]:
+            nonlocal stream_id, emitted
+            if event_data.get("type") == "message_start":
+                if not emitted:
+                    stream_id = (event_data.get("message") or {}).get("id") or stream_id
+                return None
+            chunk = self._normalize_stream_event(event_data, stream_id=stream_id)
+            emitted = emitted or chunk is not None
+            return chunk
+
+        return normalize
+
+    def _normalize_stream_event(
+        self, event_data: Dict[str, Any], stream_id: Optional[str] = None
+    ) -> Optional[ChatCompletionChunk]:
         """Normalize Anthropic stream event to our format.
 
         Handles:
@@ -537,6 +545,7 @@ class AnthropicLanguageModel(LanguageModel):
         - message_delta: Message completion with stop_reason
         """
         event_type = event_data.get("type")
+        chunk_id = stream_id or str(uuid.uuid4())
 
         # Handle content block start (for tool_use blocks)
         if event_type == "content_block_start":
@@ -547,7 +556,7 @@ class AnthropicLanguageModel(LanguageModel):
                 # Start of a tool call - emit the tool call info
                 block_index = event_data.get("index", 0)
                 return ChatCompletionChunk(
-                    id=str(uuid.uuid4()),
+                    id=chunk_id,
                     choices=[
                         StreamChoice(
                             index=0,
@@ -580,7 +589,7 @@ class AnthropicLanguageModel(LanguageModel):
                 # Text content delta
                 text_content = delta.get("text", "")
                 return ChatCompletionChunk(
-                    id=str(uuid.uuid4()),
+                    id=chunk_id,
                     choices=[
                         StreamChoice(
                             index=0,
@@ -605,7 +614,7 @@ class AnthropicLanguageModel(LanguageModel):
                 # Use empty id/name for delta updates - these are only valid as
                 # incremental updates to be accumulated by the client.
                 return ChatCompletionChunk(
-                    id=str(uuid.uuid4()),
+                    id=chunk_id,
                     choices=[
                         StreamChoice(
                             index=0,
@@ -637,7 +646,7 @@ class AnthropicLanguageModel(LanguageModel):
             finish_reason = _FINISH_REASONS.get(stop_reason, stop_reason)
 
             return ChatCompletionChunk(
-                id=str(uuid.uuid4()),
+                id=chunk_id,
                 choices=[
                     StreamChoice(
                         index=0,
@@ -654,38 +663,6 @@ class AnthropicLanguageModel(LanguageModel):
 
         # Ignore other event types (message_start, content_block_stop, message_stop, ping)
         return None
-
-    # Removed the faulty _prepare_api_kwargs method
-
-    def _get_api_kwargs(self, exclude_stream: bool = False) -> Dict[str, Any]:
-        """Get kwargs for API calls, filtering out provider-specific args."""
-        kwargs = self.get_completion_kwargs()
-
-        # Remove provider-specific kwargs that Anthropic doesn't expect
-        kwargs.pop("model_name", None)
-        kwargs.pop("api_key", None)
-        kwargs.pop("base_url", None)
-        kwargs.pop("organization", None)
-
-        # Handle streaming
-        if exclude_stream:
-            kwargs.pop("streaming", None)
-        elif "streaming" in kwargs:
-            kwargs["stream"] = kwargs.pop("streaming")
-
-        # Handle temperature - Anthropic expects 0-1 range
-        if "temperature" in kwargs:
-            temp = kwargs["temperature"]
-            if temp is not None:
-                kwargs["temperature"] = max(0.0, min(1.0, float(temp)))
-
-        # Handle max_tokens - required by Anthropic
-        if "max_tokens" in kwargs:
-            max_tokens = kwargs["max_tokens"]
-            if max_tokens is not None:
-                kwargs["max_tokens"] = int(max_tokens)
-
-        return kwargs
 
     def get_model_name(self) -> str:
         """Get the model name to use."""
@@ -854,10 +831,7 @@ class AnthropicLanguageModel(LanguageModel):
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         _warn_if_json_mode(resolved_structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
@@ -888,6 +862,14 @@ class AnthropicLanguageModel(LanguageModel):
             top_p=effective_top_p,
         )
 
+        if should_stream:
+            return self._stream_post(
+                f"{self.base_url}/messages",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+            )
+
         # Make HTTP request
         response = self.client.post(
             f"{self.base_url}/messages",
@@ -895,14 +877,6 @@ class AnthropicLanguageModel(LanguageModel):
             json=payload
         )
         self._handle_error(response)
-
-        if should_stream:
-            def generate():
-                for event_data in self._parse_sse_stream(response):
-                    chunk = self._normalize_stream_event(event_data)
-                    if chunk:
-                        yield chunk
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -976,10 +950,7 @@ class AnthropicLanguageModel(LanguageModel):
         self._warn_if_validate_with_streaming(validate_tool_calls, stream)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         _warn_if_json_mode(resolved_structured)
 
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
@@ -1010,6 +981,14 @@ class AnthropicLanguageModel(LanguageModel):
             top_p=effective_top_p,
         )
 
+        if should_stream:
+            return await self._astream_post(
+                f"{self.base_url}/messages",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+            )
+
         # Make async HTTP request
         response = await self.async_client.post(
             f"{self.base_url}/messages",
@@ -1017,14 +996,6 @@ class AnthropicLanguageModel(LanguageModel):
             json=payload
         )
         self._handle_error(response)
-
-        if should_stream:
-            async def generate():
-                async for event_data in self._parse_sse_stream_async(response):
-                    chunk = self._normalize_stream_event(event_data)
-                    if chunk:
-                        yield chunk
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -1068,10 +1039,7 @@ class AnthropicLanguageModel(LanguageModel):
         }
 
         model_kwargs: Dict[str, Any] = {}
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         _warn_if_json_mode(resolved_structured)
         if resolved_structured and resolved_structured.is_schema_mode:
             schema_payload = (
@@ -1124,5 +1092,8 @@ class AnthropicLanguageModel(LanguageModel):
                 kwargs["base_url"] = base_url
 
         kwargs["timeout"] = self._get_timeout()
+        streaming = self._langchain_streaming()
+        if streaming is not None:
+            kwargs["streaming"] = streaming
 
         return ChatAnthropic(**kwargs)  # type: ignore[arg-type]

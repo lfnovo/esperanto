@@ -13,8 +13,57 @@ after a minor release with migration guidance.
 
 ## [Unreleased]
 
+## [2.30.0] - 2026-12-29
+
+### Added
+
+- Python 3.14 is supported and tested, with every extra. (#563)
+
 ### Changed
 
+- **Python 3.11 is now the minimum.** Python 3.10 reached end of life in October
+  2026. On 3.10, pip and uv keep installing 2.29.0; to get newer releases,
+  upgrade Python. (#563)
+
+### Fixed
+
+- `to_langchain()` on Anthropic, Google, Vertex AI and Mistral language models
+  now forwards `streaming=True` when `config={"streaming": True}` is set,
+  matching OpenAI and the other OpenAI-compatible adapters. (#555)
+- `pip install esperanto` on Python 3.14 or newer installs the current release.
+  `requires-python` had an upper limit, so pip silently chose 0.1.2, from 2024.
+  (#563)
+- Vertex AI language, embedding and text-to-speech providers now send
+  `x-goog-user-project` from a nonempty `GOOGLE_CLOUD_QUOTA_PROJECT` when
+  authenticating through the `gcloud` CLI fallback (no `google-auth` credentials
+  object). When credentials are loaded, `x-goog-user-project` still comes only
+  from `credentials.quota_project_id`. (#548)
+
+## [2.29.0] - 2026-12-28
+
+### Changed
+
+- **xAI language models default to `grok-4.5`, and OpenRouter's to
+  `openai/gpt-5.4-mini`.** The old defaults, `grok-2-latest` and
+  `anthropic/claude-2`, are no longer served, so a call that named no model
+  failed with a 404. Calls that name a model do not change.
+- **OpenAI language models default to `gpt-5.4-mini`.** OpenAI shuts down the
+  old default, `gpt-4o-mini`, on 2027-01-14. If you name no model, answers will
+  differ, tokens cost more, and `temperature` and `top_p` are dropped with a
+  warning, as on every GPT-5 model. To choose for yourself, name a model. (#536)
+- **Google language and speech-to-text models default to
+  `gemini-3.5-flash-lite`.** Google shut down the old default,
+  `gemini-2.5-flash`, on 2026-12-01 and already answers it with
+  `gemini-3.5-flash-lite`, so the model that answers does not change. The name in
+  `response.model` does. The speech-to-text model list names current models. (#527)
+- **Vertex language models default to `gemini-3.8-flash` in the `global`
+  location.** Google retired the old default, `gemini-2.5-flash`, and
+  answered "not found" for its replacement in the old default location,
+  `us-central1`. Requests with no location now go to `global`, also when you
+  name a model, and you cannot control which region processes them. If that
+  matters, set `vertex_location` or `VERTEX_LOCATION`. If you already set a
+  location but no model, check that it serves `gemini-3.8-flash`, or name a
+  model that it does serve. Embeddings still default to `us-central1`. (#520)
 - **`to_langchain()` for Google and Vertex requires
   `langchain-google-genai>=4.3.0`.** The adapters set `api_version`, a field
   that 4.2.x silently ignores, which would send requests to the wrong path.
@@ -90,6 +139,16 @@ after a minor release with migration guidance.
   repeated `to_langchain()` calls on the same model reuse one HTTP client
   pair instead of creating a new one each time. Closing the Esperanto model
   does not close that pair. (#379)
+- Every text-to-speech provider now checks `text` and `voice` before sending a
+  request and raises `ValueError` when either is not a non-empty string, in
+  `generate_speech`, `agenerate_speech` and the multi-speaker methods (every
+  speaker's voice). Before, only MiniMax and OpenAI's Realtime models did;
+  Mistral raised `RuntimeError` and the others sent the request and surfaced
+  the API's error. Code that catches `RuntimeError` for empty text should catch
+  `ValueError`. Deepgram and OpenRouter use their default voice only when
+  `voice` is omitted or `None`; an empty `voice` used to select it too. (#387)
+- Mistral: a failed model listing is logged as a warning instead of printed to
+  stdout. (#387)
 - **Embeddings warn about options the provider does not support.** Turning on
   `late_chunking` or `truncate_at_max_length` with a provider other than Jina or
   Transformers now emits a `UserWarning` naming the provider and the option, in
@@ -118,6 +177,10 @@ after a minor release with migration guidance.
   `FunAudioLLM/SenseVoiceSmall` by default. `model_name` is now optional in
   `AIFactory.create_embedding()`, as it already was for speech-to-text and
   rerankers. (#317)
+- **Embedding batch ceiling in OpenAI-compatible profiles.** Set
+  `max_embed_batch_size` in `OpenAICompatibleProfile(...)` when an endpoint
+  accepts fewer than 2048 texts per request. `embed_batch_size` can lower that
+  ceiling, not raise it. (#414)
 - **Segments and duration for the OpenAI-compatible STT provider.** Whisper-named
   models now request `response_format=verbose_json`, so `TranscriptionResponse`
   carries `segments`, `duration` and the detected `language` from servers such as
@@ -172,6 +235,97 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- **`.stream()` and `.astream()` stream on models from `to_langchain()`.** On
+  OpenAI, Azure OpenAI, Groq, OpenRouter, Perplexity and every OpenAI-compatible
+  provider, they returned the whole answer in one chunk unless the model was
+  created with `config={"streaming": True}`. `invoke()` changes only inside
+  `astream_events()`, where it now streams too. To keep one chunk, set
+  `disable_streaming = True` on the converted model. Streams from OpenAI and Azure
+  OpenAI include `usage_metadata`. Some other endpoints, such as xAI and MiniMax,
+  send it only on request: set `stream_usage = True` on the converted model. (#550)
+- **GPT-6 on the OpenAI and OpenAI-compatible providers.** Models named `gpt-6`,
+  `gpt-6-*` or `gpt-6.*` are handled as reasoning models: `temperature` and
+  `top_p` are omitted and `max_tokens` is sent as `max_completion_tokens`, in
+  native calls and in `to_langchain()`. System messages keep their role. (#323)
+- MiniMax model discovery reports the 1M-token context window of `MiniMax-M4`,
+  `MiniMax-M4-Highspeed` and `MiniMax-M3.1-Flash`, whatever the casing of the
+  model ID. (#347)
+- Vertex chat, embedding and Cloud Text-to-Speech now forward the quota
+  project configured on Google credentials in sync and async requests.
+  This fixes local user ADC calls to Cloud TTS that require a quota project.
+  The caller needs the `serviceusage.services.use` permission on that project,
+  now for chat and embedding too. (#442)
+- **A stream cut before its final event raises instead of ending as a success.**
+  If the connection closed cleanly mid-answer, the iterator just stopped, and
+  the caller took a partial answer for a complete one; with Ollama's thinking
+  models, the joined content also kept an open `<think>` block. Every provider
+  now raises `RuntimeError` after the chunks received, unless every choice got
+  its `finish_reason`. On SSE streams, `[DONE]` also counts as the end, because
+  compatible servers and gateways do not all send both. (#529)
+- **Multi-turn tool calling on Gemini 3 and later, on Google and Vertex.** The
+  thought signature of a function call was dropped, and Google rejects the next
+  request without it. It is now in the new `ToolCall.metadata` and goes back
+  when you send `message.tool_calls` in the history. If you rebuild the calls by
+  hand, copy `metadata` too; without it, the request carries the value Google
+  documents to skip the check. (#522)
+- Gemini through an OpenAI-compatible endpoint also keeps the thought signature and
+  sends it back, when the model name contains `gemini`. (#532)
+- OpenAI-compatible streaming: tool calls that the endpoint sends without `index`, as
+  Gemini's does, are now numbered in the order they arrive. Code that joins chunks by
+  `index` merged parallel calls into one. The last chunk of a Gemini stream with tool
+  calls has `finish_reason="tool_calls"`, as in the other providers. (#532)
+- Vertex: parallel tool calls no longer fail when their results are sent back. Each
+  result went in its own message, and Vertex requires them together. (#522)
+- Google and Vertex: results of parallel tool calls are sent in the order of the
+  calls. Two calls to the same function could get each other's result when the
+  results were in another order. (#522)
+- Google and Vertex streaming: tool calls that arrive in separate chunks have
+  different `index` values. All of them could have the same one, so code that joins
+  chunks by `index` merged the calls. (#522)
+- **Static model lists name current models.** Anthropic adds Claude Opus 5.6,
+  Sonnet 5.6 and Haiku 5.5 and drops `claude-sonnet-4-5-20250929`, retired on
+  2026-11-30. The Vertex list, and the list Google falls back to when the API
+  does not answer, replace the retired Gemini 2.5 and 1.x models with
+  `gemini-3.8-flash` and `gemini-3.5-flash-lite`. (#458)
+- **Forced tool choice on Claude Opus 5.6 and Sonnet 5.6.** Both reject it, so
+  `tool_choice="required"` or a specific tool now falls back to `"auto"` with a
+  `UserWarning` instead of failing with a 400. (#458)
+- **`stream=True` streams on every LLM provider.** Every provider except Azure
+  sent streaming requests with `client.post()`, which reads the whole body
+  before returning, so all chunks arrived in one burst after the model had
+  finished. Chunks now reach the caller as the server sends them, and closing
+  the iterator closes the HTTP response. Vertex now calls
+  `:streamGenerateContent` instead of returning the whole answer as one chunk.
+  The request is still sent before `chat_complete()` returns, and an HTTP error
+  raises there with the same `RuntimeError` message as a non-streaming call;
+  only the body is read as it arrives, so keep the model open until you finish
+  iterating: a stream read after its `with` block now fails. (#370)
+- **Streaming no longer drops events split across network reads.** The SSE
+  parser was copied into each provider and split each read on newlines, so an
+  event that straddled two reads was silently skipped. One shared line-buffered
+  parser replaces the copies. (#370)
+- **Azure streaming errors raise `RuntimeError`.** A non-2xx status on a
+  streaming request raised `httpx.ResponseNotRead` instead of
+  `RuntimeError: Azure OpenAI API error: ...`. The error now raises from
+  `chat_complete()` / `achat_complete()`, like every other provider, instead of
+  on the first iteration. (#370)
+- **An error in the middle of a stream raises `RuntimeError`.** When a provider
+  reported a failure after the first chunks, the stream ended as if the answer
+  were complete, or raised an unrelated error such as `KeyError`, depending on
+  the provider. The chunks before the failure still arrive, then the iterator
+  raises with the provider's message. A stream that ends without any event also
+  raises, instead of looking like an empty answer. (#370)
+- **Streaming chunks share one id.** Anthropic, Cohere, Google, Vertex and
+  Ollama gave every chunk a new id; all chunks of a stream now carry the same
+  one (Anthropic's and Cohere's message id, Gemini's `responseId` when sent),
+  as OpenAI-dialect providers already did. (#370)
+- `from esperanto.providers.tts import *` no longer raises `AttributeError`. (#387)
+- `to_langchain()` on OpenAI, Azure OpenAI, Groq, OpenRouter, Perplexity and
+  OpenAI-compatible models no longer hides a `TypeError` or `AttributeError`
+  raised while creating the HTTP clients. Before, LangChain silently used its
+  own clients, without the configured timeout and SSL settings. (#387)
+- OpenAI-compatible speech-to-text sends `.mp4` and `.m4a` files as `audio/mp4`
+  on every host, like the other providers. (#387)
 - Jina, Voyage and Mistral: API errors keep the reason the provider gave. A JSON
   body without `error.message`, such as Jina's and Voyage's `{"detail": "..."}`
   or Mistral's top-level `message`, was reported as `Unknown error` or a bare
@@ -281,7 +435,6 @@ after a minor release with migration guidance.
   When ADC cannot load `GOOGLE_APPLICATION_CREDENTIALS`, construction now raises
   instead of silently switching identities. Correct the credentials file or
   unset the variable to use the default credential search. (#395)
-
 - **Transformers reranking (#376).** A failed scorer could return fabricated
   scores of `0.5`. This data correctness fix ships in 2.x because callers
   cannot distinguish a failed ranking from a genuine tie. Scoring failures
@@ -372,7 +525,7 @@ after a minor release with migration guidance.
   one without a name; Google used to raise `ValueError`. (#503)
 - Vertex AI language and embedding models use the endpoint Google documents for
   the location: `global` works instead of returning 404, and `us` and `eu` use
-  the multi-region hosts. An empty `VERTEX_LOCATION` means `us-central1`. (#502)
+  the multi-region hosts. An empty `VERTEX_LOCATION` counts as not set. (#502)
 - Vertex embedding honours `vertex_project` and `vertex_location` in `config`, as
   the language model does. Through the factory both were ignored, so requests
   could go to another project or region than the one configured. (#502)
@@ -381,6 +534,22 @@ after a minor release with migration guidance.
   `GOOGLE_VERTEX_BASE_URL`, which the native calls never read, no longer
   redirects only the converted model. To use another endpoint, set `base_url`.
   (#502)
+- Ollama streams the reasoning of a thinking model as one `<think>` block.
+  Every piece used to arrive in `delta.content` inside its own
+  `<think></think>`, so the joined text had hundreds of blocks. It now equals
+  the content of the same response without streaming. `delta.thinking` keeps the
+  spaces of each piece, so the pieces can be joined. (#524)
+- Anthropic non-streaming `chat_complete()` and `achat_complete()` now include
+  tokens written to and read from the prompt cache in `usage.prompt_tokens`
+  and `usage.total_tokens`. No configuration changes are needed.
+- Google and Vertex language models now include `thoughtsTokenCount` in
+  `usage.completion_tokens` (treating missing or `null` counts as `0`), so
+  reported completion token counts go up for thinking models. Responses without
+  `thoughtsTokenCount` keep their existing counts. (#540)
+- Text-to-speech: `voice=None` now uses the default voice on `openai` (including
+  Realtime), `azure`, `xai`, `minimax` and `openai-compatible`, sync and async, as
+  `deepgram` and `openrouter` already did. It raised `ValueError`. Providers that
+  require `voice` (`elevenlabs`, `google`, `mistral`, `vertex`) still raise. (#518)
 
 ### Deprecated
 
@@ -407,6 +576,11 @@ The following APIs are targeted for removal in 3.0. See the
 - Pass `api_key` and `base_url` to `create_text_to_speech` through `config`.
 - Replace `OpenAICompatibleProfile(default_model=...)` with `default_models`.
 - Replace `DeepSeekLanguageModel` and `XAILanguageModel` with `AIFactory.create_language`.
+- `LanguageModel.clean_config()` warns. Read the model's attributes directly. (#387)
+- `AVAILABLE_VOICES` on the OpenAI, OpenAI-compatible, OpenRouter, Azure and xAI
+  text-to-speech classes warns. Use the `available_voices` property. (#387)
+- `TextToSpeechModel.get_supported_tags()` and `COMMON_SSML_TAGS` warn. They have
+  no replacement: Esperanto never read them. (#387)
 
 ### Removed
 
@@ -1298,7 +1472,9 @@ See the [3.0 migration guide](docs/migrating-to-3.0.md#model-discovery) for the 
 
 **For older versions, see Git history.**
 
-[Unreleased]: https://github.com/lfnovo/esperanto/compare/v2.28.0...HEAD
+[Unreleased]: https://github.com/lfnovo/esperanto/compare/v2.30.0...HEAD
+[2.30.0]: https://github.com/lfnovo/esperanto/compare/v2.29.0...v2.30.0
+[2.29.0]: https://github.com/lfnovo/esperanto/compare/v2.28.0...v2.29.0
 [2.28.0]: https://github.com/lfnovo/esperanto/compare/v2.27.0...v2.28.0
 [2.27.0]: https://github.com/lfnovo/esperanto/compare/v2.26.0...v2.27.0
 [2.26.0]: https://github.com/lfnovo/esperanto/compare/v2.25.1...v2.26.0

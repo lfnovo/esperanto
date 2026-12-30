@@ -158,7 +158,7 @@ class TestGoogleSTT:
         """Test sync transcription."""
         model = AIFactory.create_speech_to_text(
             "google",
-            "gemini-2.5-flash",
+            "gemini-3.5-flash-lite",
             config={"api_key": os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")},
         )
         result = model.transcribe(str(SAMPLE_AUDIO))
@@ -168,7 +168,7 @@ class TestGoogleSTT:
         """Test async transcription."""
         model = AIFactory.create_speech_to_text(
             "google",
-            "gemini-2.5-flash",
+            "gemini-3.5-flash-lite",
             config={"api_key": os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")},
         )
 

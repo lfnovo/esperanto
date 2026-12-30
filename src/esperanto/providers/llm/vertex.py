@@ -53,7 +53,9 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
 
         # Get project and location
         self.project_id = self.vertex_project or os.getenv("VERTEX_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT")
-        self.location = resolve_vertex_location(self.vertex_location)
+        # Not the regional default of the other Vertex types: current Gemini
+        # models, the default one included, are not served in every region.
+        self.location = resolve_vertex_location(self.vertex_location, default="global")
 
         if not self.project_id:
             raise ValueError(
@@ -76,13 +78,6 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
         # Cache for LangChain model
         self._langchain_model = None
 
-    def _get_headers(self) -> Dict[str, str]:
-        """Get headers for Vertex AI API requests."""
-        return {
-            "Authorization": f"Bearer {self._get_access_token()}",
-            "Content-Type": "application/json",
-        }
-
     def _get_model_path(self) -> str:
         """Get the full model path for Vertex AI."""
         model_name = self.get_model_name()
@@ -92,14 +87,14 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
         """List all available models for this provider."""
         return [
             Model(
-                id="gemini-2.5-flash",
+                id="gemini-3.8-flash",
                 owned_by="Google",
-                context_window=1000000,
+                context_window=1048576,
             ),
             Model(
-                id="gemini-2.5-pro",
+                id="gemini-3.5-flash-lite",
                 owned_by="Google",
-                context_window=1000000,
+                context_window=1048576,
             ),
         ]
 
@@ -110,7 +105,7 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
 
     def _get_default_model(self) -> str:
         """Get the default model name."""
-        return "gemini-2.5-flash"
+        return "gemini-3.8-flash"
 
     def chat_complete(
         self,
@@ -158,10 +153,7 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
         effective_top_p = self._resolve_top_p(top_p)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
@@ -206,8 +198,14 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
 
         model_path = self._get_model_path()
 
-        # Use regular endpoint for both streaming and non-streaming
-        # Vertex AI REST API streaming may not be supported the same way
+        if should_stream:
+            return self._stream_post(
+                f"{self.base_url}/{model_path}:streamGenerateContent?alt=sse",
+                headers=self._get_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+            )
+
         url = f"{self.base_url}/{model_path}:generateContent"
 
         # Make HTTP request
@@ -217,17 +215,6 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
             json=payload
         )
         self._handle_error(response)
-
-        if should_stream:
-            # Vertex AI REST API doesn't support true streaming like other providers
-            # So we'll simulate streaming by returning the complete response as a single chunk
-            def generate():
-                response_data = response.json()
-                chunk = self._normalize_chunk(response_data)
-                if chunk:
-                    yield chunk
-
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -288,10 +275,7 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
         effective_top_p = self._resolve_top_p(top_p)
 
         should_stream = stream if stream is not None else self.streaming
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured and resolved_structured.is_schema_mode and should_stream:
             raise ValueError(
                 "structured type 'json_schema' is not supported with streaming. "
@@ -336,8 +320,14 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
 
         model_path = self._get_model_path()
 
-        # Use regular endpoint for both streaming and non-streaming
-        # Vertex AI REST API streaming may not be supported the same way
+        if should_stream:
+            return await self._astream_post(
+                f"{self.base_url}/{model_path}:streamGenerateContent?alt=sse",
+                headers=await self._aget_headers(),
+                json=payload,
+                normalize=self._stream_normalizer(),
+            )
+
         url = f"{self.base_url}/{model_path}:generateContent"
 
         # Make async HTTP request
@@ -347,17 +337,6 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
             json=payload
         )
         self._handle_error(response)
-
-        if should_stream:
-            # Vertex AI REST API doesn't support true streaming like other providers
-            # So we'll simulate streaming by returning the complete response as a single chunk
-            async def generate():
-                response_data = response.json()
-                chunk = self._normalize_chunk(response_data)
-                if chunk:
-                    yield chunk
-
-            return generate()
 
         response_data = response.json()
         result = self._normalize_response(response_data)
@@ -402,10 +381,7 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
                 base_url=self.base_url,
                 api_version="",
             )
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
             if resolved_structured:
                 kwargs["response_mime_type"] = "application/json"
                 if resolved_structured.is_schema_mode:
@@ -418,6 +394,9 @@ class VertexLanguageModel(VertexAuthMixin, GeminiFormatMixin):
                         kwargs["response_schema"] = schema_payload
             if self._credentials is not None:
                 kwargs["credentials"] = self._credentials
+            streaming = self._langchain_streaming()
+            if streaming is not None:
+                kwargs["streaming"] = streaming
 
             self._langchain_model = ChatGoogleGenerativeAI(**kwargs)
         return self._langchain_model

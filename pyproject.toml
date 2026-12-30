@@ -1,13 +1,23 @@
 [project]
 name = "esperanto"
-version = "2.28.0"
+version = "2.30.0"
 description = "A light-weight, production-ready, unified interface for various AI model providers"
 authors = [
     { name = "LUIS NOVO", email = "lfnovo@gmail.com" }
 ]
 readme = "README.md"
-requires-python = ">=3.10,<3.14"
+# No upper limit: pip skips every release that excludes the running Python and
+# silently installs 0.1.2, the last one without a limit (#563).
+requires-python = ">=3.11"
 license = { text = "MIT" }
+# The versions CI tests; keep in step with the matrix in test.yml.
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
 keywords = ["ai", "llm", "text-to-speech", "speech-to-text", "openai", "anthropic", "deepseek", "google", "openrouter", "groq", "x.ai", "gemini", "mistral", "transformers",  "elevenlabs"]
 urls.repository = "https://github.com/lfnovo/esperanto"
 urls.homepage = "https://github.com/lfnovo/esperanto"
@@ -76,8 +86,13 @@ extend-exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["E", "F", "I"]
+select = ["E", "F", "I", "T20"]
 ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# The library must not write to stdout; scripts and tests may.
+"scripts/**" = ["T20"]
+"tests/**" = ["T20"]
 
 [tool.isort]
 profile = "black"

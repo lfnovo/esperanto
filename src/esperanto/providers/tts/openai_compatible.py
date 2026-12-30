@@ -34,6 +34,7 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAILegacyTextToSpe
         >>> response = tts.generate_speech("Hello world", voice="default")
     """
 
+    DEFAULT_VOICE = "default"
     _ERROR_PREFIX = "OpenAI-compatible TTS endpoint error"
 
     def __init__(
@@ -202,7 +203,7 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAILegacyTextToSpe
     def generate_speech(
         self,
         text: str,
-        voice: str = "default",
+        voice: Optional[str] = None,
         output_file: Optional[Union[str, Path]] = None,
         **kwargs
     ) -> AudioResponse:
@@ -218,8 +219,11 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAILegacyTextToSpe
             AudioResponse containing the audio data and metadata
 
         Raises:
+            ValueError: If text or voice is not a non-empty string
             RuntimeError: If speech generation fails
         """
+        voice = self._resolve_voice(voice)
+        self.validate_parameters(text, voice)
         try:
             response_format = kwargs.pop("response_format", "mp3")
 
@@ -245,9 +249,7 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAILegacyTextToSpe
 
             # Save to file if specified
             if output_file:
-                output_file = Path(output_file)
-                output_file.parent.mkdir(parents=True, exist_ok=True)
-                output_file.write_bytes(audio_data)
+                self.save_audio(audio_data, output_file)
 
             content_type = RESPONSE_FORMAT_TO_CONTENT_TYPE.get(
                 response_format, f"audio/{response_format}"
@@ -267,7 +269,7 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAILegacyTextToSpe
     async def agenerate_speech(
         self,
         text: str,
-        voice: str = "default",
+        voice: Optional[str] = None,
         output_file: Optional[Union[str, Path]] = None,
         **kwargs
     ) -> AudioResponse:
@@ -283,8 +285,11 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAILegacyTextToSpe
             AudioResponse containing the audio data and metadata
 
         Raises:
+            ValueError: If text or voice is not a non-empty string
             RuntimeError: If speech generation fails
         """
+        voice = self._resolve_voice(voice)
+        self.validate_parameters(text, voice)
         try:
             response_format = kwargs.pop("response_format", "mp3")
 
@@ -310,9 +315,7 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAILegacyTextToSpe
 
             # Save to file if specified
             if output_file:
-                output_file = Path(output_file)
-                output_file.parent.mkdir(parents=True, exist_ok=True)
-                output_file.write_bytes(audio_data)
+                self.save_audio(audio_data, output_file)
 
             content_type = RESPONSE_FORMAT_TO_CONTENT_TYPE.get(
                 response_format, f"audio/{response_format}"

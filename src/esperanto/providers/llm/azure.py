@@ -1,6 +1,5 @@
 """Azure OpenAI language model provider."""
 
-import json
 import os
 from typing import (
     TYPE_CHECKING,
@@ -13,7 +12,6 @@ from typing import (
     Union,
 )
 
-import httpx
 from pydantic import SecretStr
 
 from esperanto.common_types import (
@@ -235,38 +233,6 @@ class AzureLanguageModel(LanguageModel):
             model=chunk_data.get("model", ""),
         )
 
-    def _parse_sse_stream(self, response: httpx.Response) -> Generator[Dict[str, Any], None, None]:
-        """Parse Server-Sent Events stream from Azure chat completions."""
-        for chunk in response.iter_text():
-            for line in chunk.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        break
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-
-    async def _parse_sse_stream_async(self, response: httpx.Response) -> AsyncGenerator[Dict[str, Any], None]:
-        """Parse Server-Sent Events stream from Azure chat completions asynchronously."""
-        async for chunk in response.aiter_text():
-            for line in chunk.split('\n'):
-                line = line.strip()
-                if not line:
-                    continue
-                if line.startswith("data: "):
-                    data = line[6:]  # Remove "data: " prefix
-                    if data.strip() == "[DONE]":
-                        return
-                    try:
-                        yield json.loads(data)
-                    except json.JSONDecodeError:
-                        continue
-
     def _is_gpt6_model(self) -> bool:
         """Match GPT-6 deployment aliases and versions without matching GPT-60."""
         name = self.deployment_name.lower()
@@ -313,10 +279,7 @@ class AzureLanguageModel(LanguageModel):
         effective_kwargs["stream"] = self.streaming
 
         if resolved_structured is None:
-            resolved_structured = resolve_structured_output(
-                self.structured,
-                allow_string_json_alias=True,
-            )
+            resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             effective_kwargs["response_format"] = resolved_structured.response_format
 
@@ -325,30 +288,28 @@ class AzureLanguageModel(LanguageModel):
 
         return {k: v for k, v in effective_kwargs.items() if v is not None}
 
+    def _normalize_stream_chunk(self, chunk_data: Dict[str, Any]) -> Optional[ChatCompletionChunk]:
+        """Normalize a stream event, skipping metadata-only chunks.
+
+        Azure can emit metadata-only chunks (e.g., content-filter results)
+        before the content stream begins. These carry an empty ``choices``
+        list; skipping them keeps the iterator contract of OpenAI (every
+        yielded chunk has at least one choice).
+        """
+        if not chunk_data.get("choices"):
+            return None
+        return self._normalize_chunk(chunk_data)
+
     def _chat_complete_streaming(
         self, messages: List[Dict[str, Any]], api_kwargs: Dict[str, Any]
     ) -> Generator[ChatCompletionChunk, None, None]:
         """Handle streaming chat completion."""
-        url = self._build_url("chat/completions")
-        with self.client.stream(
-            "POST",
-            url,
+        return self._stream_post(
+            self._build_url("chat/completions"),
             headers=self._get_headers(),
             json={"messages": messages, "stream": True, **api_kwargs},
-        ) as response:
-            if response.status_code >= 400:
-                response.read()  # a streamed error has no body until it is read
-            self._handle_error(response)
-            for chunk_data in self._parse_sse_stream(response):
-                # Azure can emit metadata-only chunks (e.g., content-filter
-                # results) before the content stream begins. These chunks
-                # carry an empty `choices` list. Skip them so the iterator
-                # contract matches OpenAI (every yielded chunk has at least
-                # one choice). Caught by Phase C of the integration→main
-                # pre-flight review of #141 — provider parity gap.
-                if not chunk_data.get("choices"):
-                    continue
-                yield self._normalize_chunk(chunk_data)
+            normalize=self._normalize_stream_chunk,
+        )
 
     def chat_complete(
         self,
@@ -399,10 +360,7 @@ class AzureLanguageModel(LanguageModel):
                 self._resolve_top_p(top_p),
             )
         messages = self._normalize_tool_calls(messages)
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         effective_stream_setting = stream if stream is not None else self.streaming
         if resolved_structured and resolved_structured.is_schema_mode and effective_stream_setting:
             raise ValueError(
@@ -468,22 +426,12 @@ class AzureLanguageModel(LanguageModel):
         self, messages: List[Dict[str, Any]], api_kwargs: Dict[str, Any]
     ) -> AsyncGenerator[ChatCompletionChunk, None]:
         """Handle async streaming chat completion."""
-        url = self._build_url("chat/completions")
-        async with self.async_client.stream(
-            "POST",
-            url,
+        return await self._astream_post(
+            self._build_url("chat/completions"),
             headers=self._get_headers(),
             json={"messages": messages, "stream": True, **api_kwargs},
-        ) as response:
-            if response.status_code >= 400:
-                await response.aread()  # a streamed error has no body until it is read
-            self._handle_error(response)
-            async for chunk_data in self._parse_sse_stream_async(response):
-                # See sync variant above — Azure metadata-only chunks have
-                # empty `choices`; skip for provider parity.
-                if not chunk_data.get("choices"):
-                    continue
-                yield self._normalize_chunk(chunk_data)
+            normalize=self._normalize_stream_chunk,
+        )
 
     async def achat_complete(
         self,
@@ -534,10 +482,7 @@ class AzureLanguageModel(LanguageModel):
                 self._resolve_top_p(top_p),
             )
         messages = self._normalize_tool_calls(messages)
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         effective_stream_setting = stream if stream is not None else self.streaming
         if resolved_structured and resolved_structured.is_schema_mode and effective_stream_setting:
             raise ValueError(
@@ -577,7 +522,7 @@ class AzureLanguageModel(LanguageModel):
 
         if effective_stream_setting:
             # Return async streaming generator
-            return self._achat_complete_streaming(messages, api_kwargs)
+            return await self._achat_complete_streaming(messages, api_kwargs)
         else:
             # Non-streaming async request
             url = self._build_url("chat/completions")
@@ -621,10 +566,7 @@ class AzureLanguageModel(LanguageModel):
             ) from e
 
         model_kwargs: Dict[str, Any] = {}
-        resolved_structured = resolve_structured_output(
-            self.structured,
-            allow_string_json_alias=True,
-        )
+        resolved_structured = resolve_structured_output(self.structured)
         if resolved_structured:
             model_kwargs["response_format"] = resolved_structured.response_format
 
@@ -633,7 +575,10 @@ class AzureLanguageModel(LanguageModel):
         langchain_kwargs: Dict[str, Any] = {
             "temperature": self.temperature,
             "top_p": self.top_p,
-            "streaming": self.streaming,
+            "streaming": self._langchain_streaming(),
+            # LangChain asks for usage in a stream by itself only when it builds
+            # the HTTP client.
+            "stream_usage": True,
             "api_key": SecretStr(self.api_key) if self.api_key else None,
             "model_kwargs": model_kwargs,
         }
@@ -661,13 +606,9 @@ class AzureLanguageModel(LanguageModel):
             langchain_kwargs["azure_endpoint"] = self.azure_endpoint
 
         # Reuse a separate pair so LangChain can outlive this provider.
-        try:
-            sync_client, async_client = self._create_langchain_http_clients()
-            langchain_kwargs["http_client"] = sync_client
-            langchain_kwargs["http_async_client"] = async_client
-        except (TypeError, AttributeError):
-            # httpx types might be mocked in tests, skip passing clients
-            pass
+        sync_client, async_client = self._create_langchain_http_clients()
+        langchain_kwargs["http_client"] = sync_client
+        langchain_kwargs["http_async_client"] = async_client
 
         if self._is_reasoning_model():
             # Normalize the alias before merging overrides so the instance limit

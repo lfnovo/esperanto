@@ -1,5 +1,6 @@
 """Base text-to-speech model interface."""
 
+import inspect
 import warnings
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -9,6 +10,12 @@ from typing import Any, Dict, List, Optional, Union
 from esperanto.common_types import Model
 from esperanto.common_types.tts import AudioResponse, Voice
 from esperanto.utils.connect import HttpConnectionMixin
+from esperanto.utils.deprecation import DeprecatedClassAttribute
+
+_SSML_TAGS_NOTE = (
+    "It has no replacement: Esperanto never reads it. Check the provider's "
+    "documentation for the SSML tags it accepts."
+)
 
 
 @dataclass
@@ -31,19 +38,22 @@ class TextToSpeechModel(HttpConnectionMixin, ABC):
     _config: Dict[str, Any] = field(init=False, repr=False)
 
     # Common SSML tags supported across providers
-    COMMON_SSML_TAGS = [
-        "speak",
-        "break",
-        "emphasis",
-        "prosody",
-        "say-as",
-        "voice",
-        "audio",
-        "p",
-        "s",
-        "phoneme",
-        "sub",
-    ]
+    COMMON_SSML_TAGS = DeprecatedClassAttribute(
+        [
+            "speak",
+            "break",
+            "emphasis",
+            "prosody",
+            "say-as",
+            "voice",
+            "audio",
+            "p",
+            "s",
+            "phoneme",
+            "sub",
+        ],
+        _SSML_TAGS_NOTE,
+    )
 
     def __post_init__(self):
         """Initialize configuration after dataclass initialization."""
@@ -152,10 +162,38 @@ class TextToSpeechModel(HttpConnectionMixin, ABC):
     def get_supported_tags(self) -> List[str]:
         """Get list of supported SSML tags for this provider.
 
+        Deprecated: will be removed in 3.0.
+
         Returns:
             List of supported SSML tag names.
         """
+        self._warn_supported_tags_deprecated()
+        tags = inspect.getattr_static(self, "COMMON_SSML_TAGS")
+        if isinstance(tags, DeprecatedClassAttribute):
+            return tags.value  # one warning per call, not two
         return self.COMMON_SSML_TAGS
+
+    @staticmethod
+    def _warn_supported_tags_deprecated() -> None:
+        warnings.warn(
+            "get_supported_tags() is deprecated and will be removed in 3.0. "
+            f"{_SSML_TAGS_NOTE}",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+
+    def _get_default_voice(self) -> Optional[str]:
+        """Return the default voice when none is passed, or None if voice is required."""
+        return None
+
+    def _resolve_voice(self, voice: Optional[str]) -> str:
+        """Resolve an omitted/None voice to the provider's default, or raise if required."""
+        if voice is None:
+            default = self._get_default_voice()
+            if default is not None:
+                return default
+            raise ValueError("Voice must be a non-empty string")
+        return voice
 
     def validate_parameters(
         self, text: str, voice: str, model: Optional[str] = None

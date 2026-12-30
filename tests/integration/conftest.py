@@ -30,3 +30,34 @@ def check_release_requirements(request, monkeypatch):
         for mark in request.node.iter_markers("release_skipif"):
             if mark.args[0]():
                 pytest.skip(mark.kwargs["reason"])
+
+
+def _require_ollama_model(name):
+    import httpx
+
+    from tests.release_helpers import ollama_has_model
+
+    url = (os.getenv("OLLAMA_BASE_URL") or os.getenv("OLLAMA_API_BASE") or "http://localhost:11434").rstrip("/")
+    try:
+        response = httpx.get(f"{url}/api/tags", timeout=5)
+        response.raise_for_status()
+    except httpx.HTTPError:
+        pytest.skip("Ollama unavailable at the configured endpoint")
+    tags = [entry["name"] for entry in response.json()["models"]]
+    if not ollama_has_model(tags, name):
+        pytest.skip(f"Ollama model {name} is not installed")
+    return url
+
+
+@pytest.fixture
+def ollama_chat_model():
+    from esperanto import AIFactory
+
+    name = os.getenv("OLLAMA_TEST_MODEL") or "qwen3:32b"
+    url = _require_ollama_model(name)
+    return AIFactory.create_language("ollama", name, config={"base_url": url})
+
+
+@pytest.fixture
+def ollama_embedding_server():
+    _require_ollama_model("nomic-embed-text")

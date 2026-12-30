@@ -2,14 +2,34 @@
 
 import warnings
 from abc import ABC, abstractmethod
+from contextlib import aclosing, closing
 from dataclasses import dataclass, field
-from typing import Any, AsyncGenerator, Dict, Generator, List, Optional, Union
+from typing import (
+    Any,
+    AsyncGenerator,
+    Callable,
+    ClassVar,
+    Dict,
+    Generator,
+    List,
+    Optional,
+    Union,
+    cast,
+)
+
+import httpx
 
 from esperanto.common_types import ChatCompletion, ChatCompletionChunk, Model, Tool
+from esperanto.providers.llm.streaming import (
+    STREAM_DONE,
+    aiter_sse_events,
+    iter_sse_events,
+)
 from esperanto.utils.connect import (
     HttpConnectionMixin,
     _DefaultConfig,
     _warn_private_config,
+    read_stream_error,
 )
 
 
@@ -20,9 +40,12 @@ class _DefaultMaxTokens(int):
 _DEFAULT_MAX_TOKENS: int = _DefaultMaxTokens(850)
 
 
-def _request_tool_call(tc: Any) -> Dict[str, Any]:
+def _request_tool_call(tc: Any, keep_metadata: bool) -> Dict[str, Any]:
+    metadata = tc.get("metadata") if isinstance(tc, dict) else getattr(tc, "metadata", None)
+    extra = {"metadata": metadata} if keep_metadata and metadata is not None else {}
     if isinstance(tc, dict):
-        return {key: value for key, value in tc.items() if key != "index"}
+        call = {key: value for key, value in tc.items() if key not in ("index", "metadata")}
+        return {**call, **extra}
     try:
         return {
             "id": getattr(tc, "id", ""),
@@ -31,9 +54,34 @@ def _request_tool_call(tc: Any) -> Dict[str, Any]:
                 "name": tc.function.name,
                 "arguments": tc.function.arguments,
             },
+            **extra,
         }
     except AttributeError as exc:
         raise TypeError("Expected a tool call with function.name and function.arguments") from exc
+
+
+class _StreamEnd:
+    """Tracks whether a stream reached its end.
+
+    Every ``normalize`` sets ``finish_reason`` only on the chunk that ends a
+    choice: OpenAI's ``finish_reason``, Anthropic's ``message_delta``, Cohere's
+    ``message-end``, Gemini's ``finishReason`` and Ollama's ``done``. A request
+    can ask for several choices (``n`` in ``extra_body``), so each one that
+    appeared has to end. ``[DONE]`` ends them all.
+    """
+
+    def __init__(self) -> None:
+        self.done = False  # the server sent [DONE]
+        self._ended: Dict[int, bool] = {}  # by choice index
+
+    def see(self, chunk: ChatCompletionChunk) -> None:
+        for choice in chunk.choices:
+            ended = self._ended.get(choice.index, False)
+            self._ended[choice.index] = ended or bool(choice.finish_reason)
+
+    @property
+    def reached(self) -> bool:
+        return self.done or (bool(self._ended) and all(self._ended.values()))
 
 
 @dataclass
@@ -217,8 +265,11 @@ class LanguageModel(HttpConnectionMixin, ABC):
             return top_p
         return self.top_p
 
-    @staticmethod
-    def _normalize_tool_calls(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    # True when the provider reads ``ToolCall.metadata`` from the history. The
+    # others never see it: their APIs may reject the unknown field.
+    _READS_TOOL_CALL_METADATA: ClassVar[bool] = False
+
+    def _normalize_tool_calls(self, messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Replay response objects as request dicts without changing caller history."""
         normalized = []
         for message in messages:
@@ -226,7 +277,10 @@ class LanguageModel(HttpConnectionMixin, ABC):
             if item.get("role") == "assistant" and item.get("tool_calls"):
                 # SDK calls also expose attributes. Only replay request fields,
                 # never the index used to assemble streaming deltas.
-                item["tool_calls"] = [_request_tool_call(tc) for tc in item["tool_calls"]]
+                item["tool_calls"] = [
+                    _request_tool_call(tc, self._READS_TOOL_CALL_METADATA)
+                    for tc in item["tool_calls"]
+                ]
             normalized.append(item)
         return normalized
 
@@ -281,6 +335,17 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 UserWarning,
                 stacklevel=3,
             )
+
+    def _langchain_streaming(self) -> Optional[bool]:
+        """Return the ``streaming`` value for ``to_langchain()``: True or None.
+
+        LangChain reads an explicit ``streaming=False`` as "never stream", and
+        ``.stream()`` then returns the whole answer in one chunk. In Esperanto,
+        False only means that a call does not stream unless asked to, which is
+        what LangChain does when the field is not set. Drop the None before
+        building the model.
+        """
+        return True if self.streaming else None
 
     def _warn_if_langchain_dropped_temperature(
         self, model_name: str, chat_model: Any, temperature: Optional[float]
@@ -392,9 +457,17 @@ class LanguageModel(HttpConnectionMixin, ABC):
     def clean_config(self) -> Dict[str, Any]:
         """Clean the configuration dictionary.
 
+        Deprecated: will be removed in 3.0.
+
         Returns:
             Dict[str, Any]: The cleaned configuration.
         """
+        warnings.warn(
+            "clean_config() is deprecated and will be removed in 3.0. "
+            "Read the model's attributes directly instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         config = {}
         for key, value in self.__dict__.items():
             if not key.startswith("_") and value is not None:
@@ -445,6 +518,144 @@ class LanguageModel(HttpConnectionMixin, ABC):
             str: The default model name.
         """
         pass
+
+    def _raise_stream_error(self, response: httpx.Response) -> None:
+        """Raise for a non-2xx streaming response whose body has been read.
+
+        ``_handle_error`` gives 4xx/5xx the same message as a non-streaming
+        call. A status it lets through (such as an unfollowed 3xx redirect)
+        still raises, instead of looking like an empty completion.
+        """
+        self._handle_error(response)
+        raise self._api_error(f"HTTP {response.status_code}")
+
+    def _raise_stream_event_error(self, event: Dict[str, Any]) -> None:
+        """Raise when an event reports a failure after the stream started.
+
+        Without this, a cut answer looks like a complete one (D-002).
+        """
+        reason = read_stream_error(event)
+        if reason is not None:
+            raise self._api_error(reason)
+
+    def _raise_unfinished_stream(self, empty: bool, finished: bool) -> None:
+        """Raise when the stream closed before its final event.
+
+        A clean close does not mean the answer is complete: without this, a
+        cut answer looks like a complete one (D-002, issue #529). The stream
+        is complete once every choice has a ``finish_reason`` or an SSE stream
+        sends ``[DONE]``; either is enough, because servers and gateways do
+        not all send both.
+        """
+        if empty:  # such as a 200 with a plain JSON body; not an empty answer
+            raise self._api_error("the stream ended without any event")
+        if not finished:
+            raise self._api_error("the stream ended before its final event")
+
+    def _stream_post(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], Generator[Dict[str, Any], None, None]] = iter_sse_events,
+    ) -> Generator[ChatCompletionChunk, None, None]:
+        """POST a streaming request and yield chunks as the server sends them.
+
+        The request is sent and its status checked before this returns, so
+        HTTP errors raise from the call, where callers catch them (D-023).
+        Only the body is read lazily. A non-2xx status raises
+        ``RuntimeError``; 4xx/5xx go through ``_handle_error``, so the message
+        matches a non-streaming call. An event that reports an error raises on
+        iteration, after the chunks that came before it. So does a stream
+        that ends without any event or before its final one.
+
+        The response is closed when the stream ends, raises, or the caller
+        closes the generator, even if it was never iterated.
+        ``normalize`` maps one wire event to a chunk, or ``None`` to skip it.
+        """
+        chunks = self._stream_chunks(
+            url, headers=headers, json=json, normalize=normalize, parse=parse
+        )
+        next(chunks)  # run up to the priming yield: send the request, check the status
+        return cast(Generator[ChatCompletionChunk, None, None], chunks)
+
+    def _stream_chunks(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], Generator[Dict[str, Any], None, None]],
+    ) -> Generator[Optional[ChatCompletionChunk], None, None]:
+        """Yield ``None`` once the request succeeded, then the chunks."""
+        with self.client.stream("POST", url, headers=headers, json=json) as response:
+            if not response.is_success:
+                response.read()
+                self._raise_stream_error(response)
+            yield None  # consumed by _stream_post
+            empty = True
+            end = _StreamEnd()
+            with closing(parse(response)) as events:
+                for event in events:
+                    if event is STREAM_DONE:
+                        end.done = True
+                        continue
+                    empty = False
+                    self._raise_stream_event_error(event)
+                    chunk = normalize(event)
+                    if chunk is not None:
+                        end.see(chunk)
+                        yield chunk
+            self._raise_unfinished_stream(empty, end.reached)
+
+    async def _astream_post(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], AsyncGenerator[Dict[str, Any], None]] = aiter_sse_events,
+    ) -> AsyncGenerator[ChatCompletionChunk, None]:
+        """Async twin of :meth:`_stream_post`."""
+        chunks = self._astream_chunks(
+            url, headers=headers, json=json, normalize=normalize, parse=parse
+        )
+        await chunks.__anext__()
+        return cast(AsyncGenerator[ChatCompletionChunk, None], chunks)
+
+    async def _astream_chunks(
+        self,
+        url: str,
+        *,
+        headers: Dict[str, str],
+        json: Dict[str, Any],
+        normalize: Callable[[Dict[str, Any]], Optional[ChatCompletionChunk]],
+        parse: Callable[[httpx.Response], AsyncGenerator[Dict[str, Any], None]],
+    ) -> AsyncGenerator[Optional[ChatCompletionChunk], None]:
+        """Async twin of :meth:`_stream_chunks`."""
+        async with self.async_client.stream("POST", url, headers=headers, json=json) as response:
+            if not response.is_success:
+                await response.aread()
+                self._raise_stream_error(response)
+            yield None  # consumed by _astream_post
+            empty = True
+            end = _StreamEnd()
+            async with aclosing(parse(response)) as events:
+                async for event in events:
+                    if event is STREAM_DONE:
+                        end.done = True
+                        continue
+                    empty = False
+                    self._raise_stream_event_error(event)
+                    chunk = normalize(event)
+                    if chunk is not None:
+                        end.see(chunk)
+                        yield chunk
+            self._raise_unfinished_stream(empty, end.reached)
 
     def _get_provider_type(self) -> str:
         """Return provider type for timeout configuration.

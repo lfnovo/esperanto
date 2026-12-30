@@ -98,7 +98,7 @@ GEMINI_API_BASE_URL=https://generativelanguage.googleapis.com
 ```
 
 ```python
-model = AIFactory.create_language("google", "gemini-pro", config={
+model = AIFactory.create_language("google", "gemini-3.5-flash-lite", config={
     "api_key": "...",  # Or from env var
     "timeout": 60.0
 })
@@ -335,8 +335,9 @@ AZURE_OPENAI_API_VERSION_TTS=...
 
 ```bash
 VERTEX_PROJECT=your-gcp-project-id
-VERTEX_LOCATION=us-east5
 GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
+# Optional: language models default to global, embeddings to us-central1
+# VERTEX_LOCATION=global
 ```
 
 → **[Full Vertex AI Setup Guide](./providers/vertex.md)**

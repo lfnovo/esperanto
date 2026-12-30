@@ -47,7 +47,7 @@ XAI_API_KEY="xai-..."
 from esperanto.factory import AIFactory
 
 # Create Grok model
-model = AIFactory.create_language("xai", "grok-beta")
+model = AIFactory.create_language("xai", "grok-4.5")
 
 # Chat completion
 messages = [{"role": "user", "content": "What's happening in AI today?"}]
@@ -67,8 +67,10 @@ print(response.choices[0].message.content)
 
 | Model | Context Window | Best For |
 |-------|----------------|----------|
-| **grok-beta** | 128K tokens | Latest Grok with current knowledge |
-| **grok-2-latest** | 128K tokens | Stable production model |
+| **grok-4.5** (default) | 500K tokens | General use |
+| **grok-4.3** | 1M tokens | Longer context |
+
+List the models your key can use with `AIFactory.get_provider_models("xai")`.
 
 **Configuration:**
 
@@ -77,7 +79,7 @@ from esperanto.factory import AIFactory
 
 model = AIFactory.create_language(
     "xai",
-    "grok-beta",
+    "grok-4.5",
     config={
         "temperature": 0.7,           # Randomness (0.0 - 2.0)
         "max_tokens": 1000,           # Maximum response length
@@ -95,7 +97,7 @@ model = AIFactory.create_language(
 from esperanto.factory import AIFactory
 
 # Create Grok model
-model = AIFactory.create_language("xai", "grok-beta")
+model = AIFactory.create_language("xai", "grok-4.5")
 
 # Simple chat
 messages = [
@@ -111,7 +113,7 @@ print(response.choices[0].message.content)
 
 ```python
 # Grok has access to real-time information
-model = AIFactory.create_language("xai", "grok-beta")
+model = AIFactory.create_language("xai", "grok-4.5")
 
 messages = [{
     "role": "user",
@@ -145,7 +147,7 @@ asyncio.run(stream_async())
 # Enable JSON output
 model = AIFactory.create_language(
     "xai",
-    "grok-beta",
+    "grok-4.5",
     config={"structured": {"type": "json"}}
 )
 
@@ -163,7 +165,7 @@ print(response.choices[0].message.content)
 
 ```python
 async def chat_async():
-    model = AIFactory.create_language("xai", "grok-beta")
+    model = AIFactory.create_language("xai", "grok-4.5")
 
     messages = [{"role": "user", "content": "Explain quantum computing"}]
     response = await model.achat_complete(messages)
@@ -193,14 +195,14 @@ print(response.choices[0].message.content)
 # More creative (higher temperature)
 creative_model = AIFactory.create_language(
     "xai",
-    "grok-beta",
+    "grok-4.5",
     config={"temperature": 1.2, "max_tokens": 1024}
 )
 
 # More focused (lower temperature)
 focused_model = AIFactory.create_language(
     "xai",
-    "grok-beta",
+    "grok-4.5",
     config={"temperature": 0.3, "max_tokens": 1024}
 )
 
@@ -213,11 +215,11 @@ focused_response = focused_model.chat_complete(messages)
 **Example - Long Context:**
 
 ```python
-# Grok supports 128K token context
-model = AIFactory.create_language("xai", "grok-beta")
+# grok-4.5 supports 500K tokens of context
+model = AIFactory.create_language("xai", "grok-4.5")
 
 long_document = """
-[Your long document content here - up to 128K tokens]
+[Your long document content here - up to 500K tokens]
 """
 
 messages = [
@@ -231,7 +233,7 @@ print(response.choices[0].message.content)
 **Example - Code Generation:**
 
 ```python
-model = AIFactory.create_language("xai", "grok-beta")
+model = AIFactory.create_language("xai", "grok-4.5")
 
 messages = [{
     "role": "user",
@@ -328,7 +330,7 @@ Grok supports structured JSON output:
 ```python
 model = AIFactory.create_language(
     "xai",
-    "grok-beta",
+    "grok-4.5",
     config={"structured": {"type": "json"}}
 )
 
@@ -346,7 +348,7 @@ response = model.chat_complete(messages)
 Grok has access to current information:
 
 ```python
-model = AIFactory.create_language("xai", "grok-beta")
+model = AIFactory.create_language("xai", "grok-4.5")
 
 # Ask about recent events
 messages = [{
@@ -366,7 +368,7 @@ Customize request timeouts:
 # Extended timeout for complex tasks
 model = AIFactory.create_language(
     "xai",
-    "grok-beta",
+    "grok-4.5",
     config={
         "timeout": 120.0,    # 2 minutes
         "max_tokens": 4096
@@ -379,7 +381,7 @@ model = AIFactory.create_language(
 ```python
 from esperanto.factory import AIFactory
 
-model = AIFactory.create_language("xai", "grok-beta")
+model = AIFactory.create_language("xai", "grok-4.5")
 langchain_model = model.to_langchain()
 
 # Use with LangChain
@@ -389,33 +391,18 @@ print(response.content)
 
 ## Model Selection Guide
 
-### Grok Beta (Latest)
-**Best for:** Latest features, cutting-edge capabilities
-- Most recent Grok version
-- Latest improvements
-- May have new features
-- Good for experimentation
+`grok-4.5` is the default when you name no model. Name one to choose for yourself:
 
 ```python
-model = AIFactory.create_language("xai", "grok-beta")
-```
-
-### Grok 2 Latest (Stable)
-**Best for:** Production deployments, stability
-- Stable production model
-- Reliable performance
-- Good for production use
-- Consistent behavior
-
-```python
-model = AIFactory.create_language("xai", "grok-2-latest")
+model = AIFactory.create_language("xai", "grok-4.3")
 ```
 
 ## Performance Characteristics
 
 ### Context Window
-All Grok models support 128K token context:
-- Approximately 96,000 words
+The limit depends on the model:
+- `grok-4.5`: 500K tokens
+- `grok-4.3`: 1M tokens
 - Long document processing
 - Extensive conversation history
 
@@ -449,7 +436,7 @@ All Grok models support 128K token context:
 
 **1. Current Events Analysis:**
 ```python
-model = AIFactory.create_language("xai", "grok-beta")
+model = AIFactory.create_language("xai", "grok-4.5")
 
 messages = [{
     "role": "user",
@@ -461,7 +448,7 @@ response = model.chat_complete(messages)
 
 **2. Research Assistance:**
 ```python
-model = AIFactory.create_language("xai", "grok-beta")
+model = AIFactory.create_language("xai", "grok-4.5")
 
 messages = [{
     "role": "user",
@@ -473,7 +460,7 @@ response = model.chat_complete(messages)
 
 **3. Conversational AI:**
 ```python
-model = AIFactory.create_language("xai", "grok-beta")
+model = AIFactory.create_language("xai", "grok-4.5")
 
 messages = [
     {"role": "user", "content": "Tell me an interesting fact about space"},
@@ -486,7 +473,7 @@ response = model.chat_complete(messages)
 
 **4. Code Explanation:**
 ```python
-model = AIFactory.create_language("xai", "grok-beta")
+model = AIFactory.create_language("xai", "grok-4.5")
 
 code = """
 def fibonacci(n):
@@ -526,7 +513,7 @@ Error: Prompt is too long
 **Solution:**
 - Reduce message history
 - Summarize earlier messages
-- Maximum is 128K tokens
+- Use a model with a larger context window
 
 **Timeout Error:**
 ```
@@ -541,17 +528,14 @@ config={"timeout": 120.0, "max_tokens": 1024}
 ```
 Error: Model not found
 ```
-**Solution:** Use exact model names:
-- `grok-beta`
-- `grok-2-latest`
+**Solution:** xAI retires older models. List the current ones with
+`AIFactory.get_provider_models("xai")`.
 
 ### Best Practices
 
 1. **Leverage Real-Time Knowledge:** Take advantage of Grok's access to current information
 
-2. **Use Appropriate Model:**
-   - Beta for latest features
-   - Grok-2-latest for production stability
+2. **Name a Model:** Set the model explicitly so a new default does not change your answers
 
 3. **Temperature Settings:**
    - 0.3-0.5 for factual tasks
@@ -562,7 +546,7 @@ Error: Model not found
 
 5. **Streaming:** Enable streaming for better UX with longer responses
 
-6. **Context Management:** Take advantage of 128K context for long documents
+6. **Context Management:** Use the large context window for long documents
 
 ## See Also
 

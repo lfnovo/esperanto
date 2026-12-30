@@ -70,8 +70,16 @@ async def _provider(monkeypatch, modality, credentials):
             body = {"predictions": [{"embeddings": {"values": [0.1]}} for _ in inputs]}
         else:
             body = {"audioContent": base64.b64encode(b"audio").decode()}
+        if request.url.path.endswith(":streamGenerateContent"):
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/event-stream"},
+                text=f"data: {json.dumps(body)}\r\n\r\n",
+            )
         return httpx.Response(200, json=body)
 
+    model.client.close()
+    model.client = httpx.Client(transport=httpx.MockTransport(respond))
     await model.async_client.aclose()
     model.async_client = httpx.AsyncClient(transport=httpx.MockTransport(respond))
     try:
@@ -685,3 +693,80 @@ def test_missing_google_auth_dependency_is_an_adc_error(
             assert model._get_access_token() == "cli-token"
             assert "dependency unavailable" in caplog.text
             run.assert_called_once()
+
+
+@pytest.mark.parametrize("modality", ["llm", "embedding", "tts"])
+@pytest.mark.parametrize("quota", ["quota-project", "", None])
+async def test_vertex_quota_project_from_credentials(monkeypatch, modality, quota):
+    credentials = _Credentials()
+    credentials.quota_project_id = quota
+    async with _provider(monkeypatch, modality, credentials) as (model, requests):
+        if modality == "tts":
+            model.generate_speech("hello", "en-US-Standard-A")
+        elif modality == "embedding":
+            model.embed(["hello"])
+        else:
+            model.chat_complete([{"role": "user", "content": "hello"}])
+        await _invoke(model, modality)
+        assert len(requests) == 2
+        for request in requests:
+            assert request.headers.get("x-goog-user-project") == (quota or None)
+
+
+@pytest.mark.parametrize("modality", ["llm", "embedding", "tts"])
+@pytest.mark.parametrize(
+    ("env_value", "expected"),
+    [("quota-project", "quota-project"), ("", None), ("   ", None), (None, None)],
+)
+async def test_vertex_quota_project_from_env_in_gcloud_fallback(
+    monkeypatch, modality, env_value, expected
+):
+    if env_value is None:
+        monkeypatch.delenv("GOOGLE_CLOUD_QUOTA_PROJECT", raising=False)
+    else:
+        monkeypatch.setenv("GOOGLE_CLOUD_QUOTA_PROJECT", env_value)
+    real_import = builtins.__import__
+
+    def fake_import(name, *args, **kwargs):
+        if name == "google.auth":
+            raise ImportError("no google.auth")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    monkeypatch.setattr(
+        "esperanto.providers.vertex_auth.subprocess.run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stdout="cli-token\n", stderr=""
+        ),
+    )
+    async with _provider(monkeypatch, modality, None) as (model, requests):
+        if modality == "tts":
+            model.generate_speech("hello", "en-US-Standard-A")
+        elif modality == "embedding":
+            model.embed(["hello"])
+        else:
+            model.chat_complete([{"role": "user", "content": "hello"}])
+        await _invoke(model, modality)
+        assert len(requests) == 2
+        for request in requests:
+            assert request.headers.get("x-goog-user-project") == expected
+
+
+@pytest.mark.parametrize("modality", ["llm", "embedding", "tts"])
+async def test_vertex_credentials_without_quota_project_ignore_env(
+    monkeypatch, modality
+):
+    monkeypatch.setenv("GOOGLE_CLOUD_QUOTA_PROJECT", "env-quota")
+    credentials = _Credentials()
+    credentials.quota_project_id = None
+    async with _provider(monkeypatch, modality, credentials) as (model, requests):
+        if modality == "tts":
+            model.generate_speech("hello", "en-US-Standard-A")
+        elif modality == "embedding":
+            model.embed(["hello"])
+        else:
+            model.chat_complete([{"role": "user", "content": "hello"}])
+        await _invoke(model, modality)
+        assert len(requests) == 2
+        for request in requests:
+            assert request.headers.get("x-goog-user-project") is None

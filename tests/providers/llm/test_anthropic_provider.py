@@ -17,6 +17,8 @@ from esperanto.common_types import (
 )
 from esperanto.providers.llm.anthropic import AnthropicLanguageModel
 
+from .fake_stream import anthropic_events, serve
+
 
 class TripPlan(BaseModel):
     summary: str
@@ -128,6 +130,67 @@ async def test_achat_complete(anthropic_model):
     
     # Check response
     assert response.choices[0].message.content == "Test response"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "cache_usage, expected_prompt_tokens",
+    [
+        ({}, 12),
+        ({"cache_creation_input_tokens": None, "cache_read_input_tokens": 0}, 12),
+        ({"cache_creation_input_tokens": 1024}, 1036),
+        ({"cache_read_input_tokens": 3072}, 3084),
+        (
+            {
+                "cache_creation_input_tokens": 1024,
+                "cache_read_input_tokens": 3072,
+                "cache_creation": {"ephemeral_5m_input_tokens": 1024},
+            },
+            4108,
+        ),
+    ],
+)
+async def test_prompt_tokens_include_cache_reads_and_writes(
+    anthropic_model, mock_anthropic_response, cache_usage, expected_prompt_tokens, caplog
+):
+    mock_anthropic_response["usage"] = {
+        "input_tokens": 12,
+        "output_tokens": 8,
+        **cache_usage,
+    }
+    system = [{"type": "text", "text": "Context", "cache_control": {"type": "ephemeral"}}]
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": "Hi"}]
+
+    response = anthropic_model.chat_complete(messages)
+    async_response = await anthropic_model.achat_complete(messages)
+
+    for client in (anthropic_model.client, anthropic_model.async_client):
+        assert client.post.call_args.kwargs["json"]["system"] == system
+    for result in (response, async_response):
+        assert result.usage.prompt_tokens == expected_prompt_tokens
+        assert result.usage.completion_tokens == 8
+        assert result.usage.total_tokens == expected_prompt_tokens + 8
+    assert not caplog.records
+
+
+@pytest.mark.parametrize("invalid", [-1, True, False, "", "unexpected", {}])
+def test_invalid_cache_count_preserves_valid_usage(
+    anthropic_model, mock_anthropic_response, invalid, caplog
+):
+    mock_anthropic_response["usage"] = {
+        "input_tokens": 12,
+        "output_tokens": 8,
+        "cache_creation_input_tokens": invalid,
+        "cache_read_input_tokens": 3072,
+    }
+    messages = [{"role": "user", "content": "Hi"}]
+    result = anthropic_model.chat_complete(messages)
+
+    assert anthropic_model.client.post.call_args.kwargs["json"]["messages"] == messages
+    assert result.choices[0].message.content == "Test response"
+    assert result.usage.prompt_tokens == 3084
+    assert result.usage.total_tokens == 3092
+    assert caplog.messages == ["Ignoring invalid Anthropic cache_creation_input_tokens"]
 
 
 def test_to_langchain(anthropic_model):
@@ -371,113 +434,54 @@ def mock_stream_events():
 
 def test_chat_complete_streaming():
     """Test streaming chat completion."""
-    from unittest.mock import Mock
-
     from esperanto.providers.llm.anthropic import AnthropicLanguageModel
-    
-    # Create fresh model instance without fixtures
+
     model = AnthropicLanguageModel(api_key="test-key")
-    
-    messages = [{"role": "user", "content": "Hello!"}]
-    
-    # Mock streaming response data as it would come from Anthropic
-    stream_data = [
-        "data: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"text\": \"Hello\"}}\n",
-        "data: {\"type\": \"content_block_delta\", \"index\": 1, \"delta\": {\"text\": \" there\"}}\n",
-        "data: {\"type\": \"message_delta\", \"index\": 2, \"delta\": {\"stop_reason\": \"end_turn\"}}\n"
-    ]
-    
-    # Mock response with iter_text method following OpenAI pattern
-    mock_response = Mock()
-    mock_response.status_code = 200
-    mock_response.iter_text.return_value = stream_data
-    
-    # Mock the client
-    mock_client = Mock()
-    mock_client.post.return_value = mock_response
-    model.client = mock_client
+    server = serve(model, anthropic_events(["Hello", " there"]))
 
-    # Test streaming
-    generator = model.chat_complete(messages, stream=True)
-    chunks = list(generator)
+    chunks = list(model.chat_complete([{"role": "user", "content": "Hello!"}], stream=True))
 
+    assert str(server.request.url).endswith("/messages")
+    assert server.payload["stream"] is True
     assert len(chunks) == 3
     assert chunks[0].choices[0].delta.content == "Hello"
     assert chunks[1].choices[0].delta.content == " there"
     assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
     # end_turn is mapped to "stop" for consistency with OpenAI format
     assert chunks[2].choices[0].finish_reason == "stop"
+    # Every chunk carries the message id from message_start.
+    assert {chunk.id for chunk in chunks} == {"msg_stream_1"}
 
 
 @pytest.mark.asyncio
 async def test_achat_complete_streaming():
     """Test async streaming chat completion."""
-    from unittest.mock import Mock
-
     from esperanto.providers.llm.anthropic import AnthropicLanguageModel
 
-    # Create fresh model instance without fixtures
     model = AnthropicLanguageModel(api_key="test-key")
+    serve(model, anthropic_events(["Hello", " there"]))
 
-    messages = [{"role": "user", "content": "Hello!"}]
-
-    # Mock async stream response following OpenAI pattern
-    async def mock_aiter_text():
-        yield "data: {\"type\": \"content_block_delta\", \"index\": 0, \"delta\": {\"text\": \"Hello\"}}\n"
-        yield "data: {\"type\": \"content_block_delta\", \"index\": 1, \"delta\": {\"text\": \" there\"}}\n"
-        yield "data: {\"type\": \"message_delta\", \"index\": 2, \"delta\": {\"stop_reason\": \"end_turn\"}}\n"
-
-    # Mock response with aiter_text method following OpenAI pattern
-    mock_response = Mock()  # Use regular Mock, not AsyncMock
-    mock_response.status_code = 200
-    mock_response.aiter_text = mock_aiter_text  # Set as the function itself
-
-    # Mock the async client
-    from unittest.mock import AsyncMock
-    mock_async_client = AsyncMock()
-    mock_async_client.post.return_value = mock_response
-    model.async_client = mock_async_client
-
-    # Test streaming
-    generator = await model.achat_complete(messages, stream=True)
-    chunks = []
-    async for chunk in generator:
-        chunks.append(chunk)
+    generator = await model.achat_complete([{"role": "user", "content": "Hello!"}], stream=True)
+    chunks = [chunk async for chunk in generator]
 
     assert len(chunks) == 3
     assert chunks[0].choices[0].delta.content == "Hello"
     assert chunks[1].choices[0].delta.content == " there"
     assert all(chunk.choices[0].finish_reason is None for chunk in chunks[:-1])
-    # end_turn is mapped to "stop" for consistency with OpenAI format
     assert chunks[2].choices[0].finish_reason == "stop"
+    assert {chunk.id for chunk in chunks} == {"msg_stream_1"}
 
 
-def test_api_kwargs_handling(anthropic_model):
-    """Test API kwargs handling."""
-    # Test temperature clamping
-    kwargs = anthropic_model._get_api_kwargs()
-    assert kwargs["temperature"] == 0.7  # Default
+def test_streaming_without_message_start_uses_one_id_per_stream():
+    from esperanto.providers.llm.anthropic import AnthropicLanguageModel
 
-    anthropic_model.temperature = 1.5
-    kwargs = anthropic_model._get_api_kwargs()
-    assert kwargs["temperature"] == 1.0  # Clamped to max
+    model = AnthropicLanguageModel(api_key="test-key")
+    serve(model, anthropic_events(["a", "b"])[1:])  # drop message_start
 
-    anthropic_model.temperature = -0.5
-    kwargs = anthropic_model._get_api_kwargs()
-    assert kwargs["temperature"] == 0.0  # Clamped to min
+    chunks = list(model.chat_complete([{"role": "user", "content": "Hi"}], stream=True))
 
-    # Test max_tokens conversion
-    anthropic_model.max_tokens = "1000"
-    kwargs = anthropic_model._get_api_kwargs()
-    assert kwargs["max_tokens"] == 1000  # Converted to int
-
-    # Test streaming parameter
-    anthropic_model.streaming = True
-    kwargs = anthropic_model._get_api_kwargs()
-    assert kwargs["stream"] is True
-
-    kwargs = anthropic_model._get_api_kwargs(exclude_stream=True)
-    assert "stream" not in kwargs
+    assert len(chunks) == 3
+    assert len({chunk.id for chunk in chunks}) == 1
 
 
 def test_to_langchain_with_custom_params():
@@ -1433,6 +1437,9 @@ def test_fallback_model_list_includes_current_generation():
 
     windows = {m.id: m.context_window for m in model._get_models()}
 
+    assert windows["claude-opus-5-6"] == 1_000_000
+    assert windows["claude-sonnet-5-6"] == 1_000_000
+    assert windows["claude-fable-5-2"] == 1_000_000
     assert windows["claude-opus-5-5"] == 1_000_000
     assert windows["claude-sonnet-5-5"] == 1_000_000
     assert windows["claude-fable-5-2"] == 1_000_000
@@ -1636,6 +1643,8 @@ def test_json_schema_mode_does_not_warn(anthropic_model):
 # --------------------------------------------------------------------------- #
 
 NO_FORCED_TOOL_CHOICE_MODELS = [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6",
     "claude-opus-5-5",
     "claude-sonnet-5-5",
     "claude-fable-5-1",
@@ -2102,13 +2111,20 @@ async def _sent_sampling(model, path, **call):
     if path == "langchain":
         chat = model.to_langchain()
         return {"temperature": chat.temperature, "top_p": chat.top_p}
-    if path.startswith("async"):
-        client = model.async_client
-        await model.achat_complete(MESSAGES, stream=path.endswith("stream"), **call)
+    if path.endswith("stream"):
+        server = serve(model, anthropic_events(["Hello"]))
+        if path.startswith("async"):
+            async for _ in await model.achat_complete(MESSAGES, stream=True, **call):
+                pass
+        else:
+            list(model.chat_complete(MESSAGES, stream=True, **call))
+        payload = server.payload
+    elif path == "async":
+        await model.achat_complete(MESSAGES, **call)
+        payload = model.async_client.post.call_args.kwargs["json"]
     else:
-        client = model.client
-        model.chat_complete(MESSAGES, stream=path.endswith("stream"), **call)
-    payload = client.post.call_args.kwargs["json"]
+        model.chat_complete(MESSAGES, **call)
+        payload = model.client.post.call_args.kwargs["json"]
     return {name: payload.get(name) for name in ("temperature", "top_p")}
 
 

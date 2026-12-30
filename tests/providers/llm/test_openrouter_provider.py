@@ -21,6 +21,10 @@ def test_provider_name():
     model = OpenRouterLanguageModel(api_key="test-key")
     assert model.provider == "openrouter"
 
+def test_default_model():
+    model = OpenRouterLanguageModel(api_key="test-key")
+    assert model.get_model_name() == "openai/gpt-5.4-mini"
+
 def test_initialization_with_api_key():
     model = OpenRouterLanguageModel(api_key="test-key")
     assert model.api_key == "test-key"

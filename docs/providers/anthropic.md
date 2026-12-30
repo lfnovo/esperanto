@@ -79,24 +79,32 @@ When all system messages contain text strings, Esperanto joins them in order
 with a blank line between messages. If any message uses native content blocks,
 Esperanto preserves the block order and metadata and converts strings to text blocks.
 
+For non-streaming responses, `usage.prompt_tokens` includes uncached input,
+cache writes and cache reads, following [Anthropic's token
+breakdown](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#tracking-cache-performance).
+`usage.total_tokens` adds the output tokens to that count.
+
 **Available Models:**
 
 | Model | Context Window | Best For |
 |-------|----------------|----------|
-| **claude-opus-5-5** | 1M tokens | Current Opus. Complex tasks |
-| **claude-sonnet-5-5** | 1M tokens | Current Sonnet. Fast, capable everyday work |
+| **claude-opus-5-6** | 1M tokens | Current Opus. Complex tasks |
+| **claude-sonnet-5-6** | 1M tokens | Current Sonnet. Fast, capable everyday work |
 | **claude-fable-5-2** | 1M tokens | Most capable model, for the hardest reasoning tasks |
+| **claude-opus-5-5** | 1M tokens | Previous Opus |
+| **claude-sonnet-5-5** | 1M tokens | Previous Sonnet |
+| **claude-haiku-5-5** | 1M tokens | Current Haiku. Fast responses, cost-effective |
 | **claude-fable-5-1** | 1M tokens | Previous Fable |
 | **claude-sonnet-5** | 1M tokens | Default. Balanced performance and speed |
 | **claude-opus-5** | 1M tokens | Previous Opus |
 | **claude-opus-4-5-20251101** | 200K tokens | Pinned Opus 4.5 |
-| **claude-sonnet-4-5-20250929** | 1M tokens | Pinned Sonnet 4.5 |
-| **claude-haiku-4-5-20251001** | 200K tokens | Fast responses, cost-effective |
+| **claude-haiku-4-5-20251001** | 200K tokens | Pinned Haiku 4.5 |
 
 Each id names one model generation: `claude-sonnet-5` does not move to Sonnet
 5.5. Change the id to use a newer generation.
 
-Claude Opus 5.5, Fable 5.2 and Fable 5.1 always think, and Sonnet 5.5 thinks by default.
+Claude Opus 5.6, Sonnet 5.6, Opus 5.5, Fable 5.2 and Fable 5.1 always think, and
+Sonnet 5.5 thinks by default.
 Thinking counts against `max_tokens`, so leave enough room for the answer (see
 [Empty Structured Responses](#empty-structured-responses-and-thinking-budgets)).
 These models (and Claude Mythos 5.1 and Mythos 5.2) also reject forced tool choice
@@ -420,21 +428,21 @@ print(response.content)
 **Best for:** Most use cases, balanced performance
 - Strong reasoning and analysis at moderate cost
 - 1M token context window
-- Sonnet 5.5 is the current Sonnet; it thinks by default and does not support forced tool choice (Esperanto falls back to `auto` with a warning)
+- Sonnet 5.6 is the current Sonnet; it always thinks and does not support forced tool choice (Esperanto falls back to `auto` with a warning)
 
 ```python
 model = AIFactory.create_language("anthropic", "claude-sonnet-5")    # default
-model = AIFactory.create_language("anthropic", "claude-sonnet-5-5")  # current Sonnet
+model = AIFactory.create_language("anthropic", "claude-sonnet-5-6")  # current Sonnet
 ```
 
-### Claude Opus 5.5
+### Claude Opus 5.6
 **Best for:** Complex reasoning and agentic work
 - Current Opus; thinking is always on and counts against `max_tokens`
 - 1M token context window
 - Does not support forced tool choice (Esperanto falls back to `auto` with a warning)
 
 ```python
-model = AIFactory.create_language("anthropic", "claude-opus-5-5")
+model = AIFactory.create_language("anthropic", "claude-opus-5-6")
 ```
 
 ### Claude Fable 5.2
@@ -447,13 +455,13 @@ model = AIFactory.create_language("anthropic", "claude-opus-5-5")
 model = AIFactory.create_language("anthropic", "claude-fable-5-2")
 ```
 
-### Claude Haiku 4.5
+### Claude Haiku 5.5
 **Best for:** High-volume, fast responses
-- Fastest and most cost-effective Claude model
-- 200K token context window
+- Fastest current Claude model; it thinks by default
+- 1M token context window
 
 ```python
-model = AIFactory.create_language("anthropic", "claude-haiku-4-5-20251001")
+model = AIFactory.create_language("anthropic", "claude-haiku-5-5")
 ```
 
 ## Performance Characteristics
