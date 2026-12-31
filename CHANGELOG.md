@@ -13,6 +13,17 @@ after a minor release with migration guidance.
 
 ## [Unreleased]
 
+### Fixed
+
+- Transformers embeddings no longer fail on texts longer than 512 tokens with the
+  default model, `intfloat/multilingual-e5-large-instruct`, and other models with
+  `e5` or `multilingual` in their name. Texts were cut at 1,024 tokens, more than
+  these models read, and one long text made the whole `embed()` call fail. The limit
+  is now the one the model's tokenizer declares, when that is lower. **If you use
+  `late_chunking` with these models,** texts longer than 2,051 characters, counting
+  any `task_type` prefix, that did embed are now split and get a different vector:
+  re-embed them.
+
 ## [2.30.0] - 2026-12-29
 
 ### Added
