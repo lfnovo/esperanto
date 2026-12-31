@@ -505,3 +505,15 @@ def test_cohere_to_langchain_omits_default_base_url():
     with patch("langchain_cohere.ChatCohere") as MockChat:
         model.to_langchain()
     assert "base_url" not in MockChat.call_args.kwargs
+
+
+def test_cohere_to_langchain_warns_when_streaming_is_requested():
+    """D-021: streaming is not forwarded on Cohere yet, so say so."""
+    with patch.object(CohereLanguageModel, "_create_http_clients", lambda self: None):
+        model = CohereLanguageModel(
+            model_name="command-a-03-2025", api_key="test-key", streaming=True
+        )
+    with patch("langchain_cohere.ChatCohere") as MockChat:
+        with pytest.warns(UserWarning, match="streaming is not forwarded"):
+            model.to_langchain()
+    assert "streaming" not in MockChat.call_args.kwargs

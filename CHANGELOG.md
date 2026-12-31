@@ -21,6 +21,14 @@ after a minor release with migration guidance.
   still default off; opt in with `supports_stream_usage=True` on
   `OpenAICompatibleProfile` or `langchain_model.stream_usage = True`. (#554)
 
+### Changed
+
+- **Cohere warns when `streaming` is not forwarded.** `to_langchain()` on the
+  Cohere provider now emits a `UserWarning` when streaming is turned on, naming
+  the reason: `langchain-cohere` 0.6.0 mangles sync tool calls when it streams.
+  The option is still left out of the model, so `invoke()` makes a normal call
+  instead of streaming; `.stream()` is unaffected. (#571)
+
 ## [2.30.0] - 2026-12-29
 
 ### Added
