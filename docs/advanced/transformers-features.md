@@ -152,9 +152,11 @@ embeddings = model.embed([long_document])  # Returns single aggregated embedding
 
 1. **Text Analysis**: Document is analyzed for length
 2. **Sentence Segmentation**: If too long, split at sentence boundaries
-3. **Chunk Processing**: Each chunk is embedded independently
-4. **Aggregation**: Chunk embeddings are averaged into a single vector
-5. **Final Embedding**: Single vector representing entire document
+3. **Token Check**: A chunk still over the limit is cut again until it fits, between
+   sentences of any script, then between words, then between letters
+4. **Chunk Processing**: Each chunk is embedded independently
+5. **Aggregation**: Chunk embeddings are averaged into a single vector
+6. **Final Embedding**: Single vector representing entire document
 
 ### Advanced Configuration
 

@@ -469,6 +469,12 @@ for Qwen3) that were embedded with late chunking. The prefix added by
 `task_type`, up to 56 characters, counts towards that length. Installs made with
 `esperanto[transformers]` include both packages and are unaffected.
 
+Earlier versions cut the end off a chunk that was over the model's token limit,
+with no error. English prose was rarely affected. Long texts in most other
+languages lost much of their content, and so did text without punctuation or
+capital letters. Re-embed long texts of these kinds that were embedded with late
+chunking. Texts whose chunks all fitted get the same vectors as before.
+
 Intelligently segment long texts that exceed model context:
 
 ```python
@@ -488,6 +494,8 @@ embeddings = model.embed([long_document])  # Single aggregated embedding
 
 **How it works:**
 - Splits at sentence boundaries, without loading a second model
+- Counts tokens with the model's own tokenizer, and cuts a chunk that is over the
+  limit between sentences, or between words when a sentence is too long
 - Model-aware chunk sizing (512-8192 tokens based on model)
 - Mean aggregation of chunk embeddings
 - Same chunks with or without `sentence-transformers` and `scikit-learn`

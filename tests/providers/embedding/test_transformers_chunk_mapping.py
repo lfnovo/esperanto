@@ -21,6 +21,7 @@ def model(monkeypatch):
         "values": torch.tensor([VECTORS[t] for t in batch])
     }
     instance.model = lambda values: values
+    monkeypatch.setattr(instance, "_count_tokens", lambda text: len(text) // 4)
     monkeypatch.setattr(instance, "_pool_embeddings", lambda output, mask: output)
     return instance
 
@@ -66,7 +67,9 @@ def test_late_chunking_groups_sentences_within_token_budget(
 
     chunks = model._apply_late_chunking([text, "Short. Text."])
 
-    assert chunks == [f"{first} {second}", too_long, last, "Short. Text."]
+    # The sentence of 20 tokens does not fit in a chunk, so it is cut in two.
+    halves = [too_long[:40], too_long[40:]]
+    assert chunks == [f"{first} {second}", *halves, last, "Short. Text."]
 
 
 @pytest.mark.parametrize("packages_available", [True, False])
