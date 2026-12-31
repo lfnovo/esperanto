@@ -7,7 +7,7 @@ import httpx
 from esperanto.common_types import Model
 from esperanto.providers.llm.profiles import OpenAICompatibleProfile
 from esperanto.providers.profile_mixin import ProfileAwareMixin
-from esperanto.utils.connect import _DefaultConfig
+from esperanto.utils.connect import _DefaultConfig, wrap_error
 from esperanto.utils.embedding import decode_embedding_batch
 from esperanto.utils.logging import logger
 
@@ -233,7 +233,7 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
             return results
 
         except Exception as e:
-            raise RuntimeError(f"Failed to generate embeddings: {str(e)}") from e
+            raise wrap_error(f"Failed to generate embeddings: {str(e)}", e) from e
 
     async def aembed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts using OpenAI-compatible Embedding API asynchronously.
@@ -275,4 +275,4 @@ class OpenAICompatibleEmbeddingModel(ProfileAwareMixin, EmbeddingModel):
             return results
 
         except Exception as e:
-            raise RuntimeError(f"Failed to generate embeddings: {str(e)}") from e
+            raise wrap_error(f"Failed to generate embeddings: {str(e)}", e) from e

@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
+from esperanto.utils.connect import wrap_error
 from esperanto.utils.deprecation import DeprecatedClassAttribute
 
 from .base import AudioResponse, Model, TextToSpeechModel, Voice
@@ -269,7 +270,7 @@ class AzureTextToSpeechModel(TextToSpeechModel):
             )
 
         except Exception as e:
-            raise RuntimeError(f"Failed to generate speech: {str(e)}") from e
+            raise wrap_error(f"Failed to generate speech: {str(e)}", e) from e
 
     async def agenerate_speech(
         self,
@@ -336,4 +337,4 @@ class AzureTextToSpeechModel(TextToSpeechModel):
             )
 
         except Exception as e:
-            raise RuntimeError(f"Failed to generate speech: {str(e)}") from e
+            raise wrap_error(f"Failed to generate speech: {str(e)}", e) from e

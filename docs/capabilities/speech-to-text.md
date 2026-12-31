@@ -312,6 +312,9 @@ except Exception as e:
     print(f"Transcription error: {e}")
 ```
 
+When the provider answers with a 4xx or 5xx, the error has the status in
+[`status_code`](../configuration.md#http-status-of-an-api-error).
+
 ## Best Practices
 
 ### File Size Limits

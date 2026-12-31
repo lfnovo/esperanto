@@ -9,6 +9,7 @@ import httpx
 from esperanto.common_types import Model
 from esperanto.common_types.reranker import RerankResponse, RerankResult
 from esperanto.common_types.response import Usage
+from esperanto.utils.connect import api_error
 
 from .base import RerankerModel
 
@@ -61,7 +62,9 @@ class CohereRerankerModel(RerankerModel):
 
     def _handle_error(self, response: httpx.Response) -> None:
         """Handle error responses from Cohere API."""
-        raise RuntimeError(f"Cohere API error: {self._error_reason(response)}")
+        raise api_error(
+            f"Cohere API error: {self._error_reason(response)}", response.status_code
+        )
 
     def _parse_response(
         self, response_data: Dict[str, Any], documents: List[str]

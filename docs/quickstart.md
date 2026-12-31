@@ -364,6 +364,9 @@ except Exception as e:
     print(f"API error: {e}")
 ```
 
+When the provider answers with a 4xx or 5xx, the error has the status in
+[`status_code`](./configuration.md#http-status-of-an-api-error).
+
 ## Environment Setup Best Practices
 
 Create a `.env` file for your API keys:

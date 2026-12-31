@@ -7,7 +7,7 @@ import httpx
 
 from esperanto.common_types import Model
 from esperanto.common_types.task_type import EmbeddingTaskType
-from esperanto.utils.connect import _warn_deprecated_config
+from esperanto.utils.connect import _warn_deprecated_config, api_error
 from esperanto.utils.embedding import decode_embedding_batch
 
 from .base import EmbeddingModel
@@ -146,7 +146,9 @@ class JinaEmbeddingModel(EmbeddingModel):
             error_type = f" ({response.json()['error']['type']})"
         except Exception:
             error_type = ""
-        raise RuntimeError(f"Jina API error{error_type}: {self._error_reason(response)}")
+        raise api_error(
+            f"Jina API error{error_type}: {self._error_reason(response)}", response.status_code
+        )
 
     def embed(self, texts: List[str], **kwargs) -> List[List[float]]:
         """Create embeddings for the given texts.

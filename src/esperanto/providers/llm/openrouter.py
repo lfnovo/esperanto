@@ -29,6 +29,7 @@ from esperanto.providers.llm.structured_output import (
     is_json_schema_unsupported_error,
     resolve_structured_output,
 )
+from esperanto.utils.connect import wrap_error
 
 if TYPE_CHECKING:
     from langchain_openai import ChatOpenAI
@@ -113,11 +114,12 @@ class OpenRouterLanguageModel(OpenAILanguageModel):
             and resolved_structured.is_schema_mode
             and is_json_schema_unsupported_error(error)
         ):
-            raise RuntimeError(
+            raise wrap_error(
                 f"Model '{self.get_model_name()}' does not support schema-driven "
                 "structured output (json_schema) via OpenRouter. Use a model that "
                 "supports it (json_object mode is also only honored on OpenAI "
-                "models via OpenRouter)."
+                "models via OpenRouter).",
+                error,
             ) from error
 
     def _get_api_kwargs(

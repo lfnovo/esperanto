@@ -539,6 +539,12 @@ async def generate_audio_async():
     )
 ```
 
+**Errors:** a wrong API key raises a `RuntimeError` without a
+[`status_code`](../configuration.md#http-status-of-an-api-error). OpenAI accepts
+the WebSocket connection first and then reports the key in an `error` event,
+which has no HTTP status. If the connection itself is refused with a 4xx or 5xx,
+the error has that `status_code`.
+
 The provider reads `OPENAI_API_KEY`, and honours the usual timeout and SSL
 configuration. The model is conversational: the instruction asks it to read the
 text verbatim, but check the output for texts that look like questions or

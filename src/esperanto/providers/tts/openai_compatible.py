@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional, Union
 from esperanto.common_types import Model
 from esperanto.providers.llm.profiles import OpenAICompatibleProfile
 from esperanto.providers.profile_mixin import ProfileAwareMixin
+from esperanto.utils.connect import wrap_error
 from esperanto.utils.logging import logger
 
 from .base import AudioResponse, Voice
@@ -264,7 +265,7 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAILegacyTextToSpe
             )
 
         except Exception as e:
-            raise RuntimeError(f"Failed to generate speech: {str(e)}") from e
+            raise wrap_error(f"Failed to generate speech: {str(e)}", e) from e
 
     async def agenerate_speech(
         self,
@@ -330,4 +331,4 @@ class OpenAICompatibleTextToSpeechModel(ProfileAwareMixin, OpenAILegacyTextToSpe
             )
 
         except Exception as e:
-            raise RuntimeError(f"Failed to generate speech: {str(e)}") from e
+            raise wrap_error(f"Failed to generate speech: {str(e)}", e) from e

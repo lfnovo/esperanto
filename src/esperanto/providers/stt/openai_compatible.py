@@ -7,6 +7,7 @@ import httpx
 from esperanto.common_types import Model, TranscriptionResponse
 from esperanto.providers.llm.profiles import OpenAICompatibleProfile
 from esperanto.providers.profile_mixin import ProfileAwareMixin
+from esperanto.utils.connect import wrap_error
 from esperanto.utils.logging import logger
 
 from .base import (
@@ -267,7 +268,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             return self._build_response(response_data, language)
 
         except Exception as e:
-            raise RuntimeError(f"Failed to transcribe audio: {str(e)}") from e
+            raise wrap_error(f"Failed to transcribe audio: {str(e)}", e) from e
 
     async def atranscribe(
         self,
@@ -322,7 +323,7 @@ class OpenAICompatibleSpeechToTextModel(ProfileAwareMixin, SpeechToTextModel):
             return self._build_response(response_data, language)
 
         except Exception as e:
-            raise RuntimeError(f"Failed to transcribe audio: {str(e)}") from e
+            raise wrap_error(f"Failed to transcribe audio: {str(e)}", e) from e
 
     def get_model_name(self) -> str:
         """Get the model name.
