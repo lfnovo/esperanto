@@ -13,6 +13,17 @@ after a minor release with migration guidance.
 
 ## [Unreleased]
 
+### Fixed
+
+- Transformers late chunking no longer drops part of a long text without an error.
+  Texts were split only before a capital letter from A to Z, and chunk sizes were
+  estimated at four characters per token, so long texts in Arabic, Chinese, Russian
+  and other languages, or without punctuation, stayed in chunks the model cut at its
+  limit. Chunks are now measured with the model's tokenizer and cut again until they
+  fit. [Re-embed long texts](docs/providers/transformers.md#late-chunking) of these
+  kinds built with `late_chunking=True`. Texts whose chunks all fitted keep the same
+  vectors.
+
 ## [2.30.0] - 2026-12-29
 
 ### Added

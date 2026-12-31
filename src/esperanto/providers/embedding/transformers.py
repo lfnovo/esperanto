@@ -4,6 +4,7 @@ import asyncio
 import functools
 import logging
 import re
+import threading
 from dataclasses import dataclass
 from typing import List, Literal, Optional
 
@@ -28,6 +29,20 @@ except ImportError:
     ADVANCED_FEATURES_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
+
+# A fast tokenizer keeps its truncation setting between calls, and `aembed()` runs in
+# threads: counting tokens must not change the setting while another call encodes.
+_TOKENIZER_LOCK = threading.Lock()
+
+# Where a chunk that is still over the token limit may be cut, best first.
+_CUT_PATTERNS = (
+    # The end of a sentence. CJK puts no space after its punctuation.
+    re.compile(r"[.!?؟۔।॥։።។။][\"'”’»)\]]*\s+|[。！？｡]+[”’」』）]*"),
+    # Between words.
+    re.compile(r"\s+"),
+    # Scripts without spaces: before a letter, never before a combining mark.
+    re.compile(r"(?=\w)"),
+)
 
 
 @dataclass
@@ -240,7 +255,7 @@ class TransformersEmbeddingModel(EmbeddingModel):
         return texts
 
     def _apply_late_chunking(self, texts: List[str], max_chunk_size: int = 8192) -> List[str]:
-        """Split texts that exceed the token limit into chunks of whole sentences.
+        """Split texts that exceed the token limit, between sentences if possible.
 
         The caller decides whether late chunking is on: the option may come from
         the call, not only from the config.
@@ -262,7 +277,10 @@ class TransformersEmbeddingModel(EmbeddingModel):
 
     def _semantic_chunk_text(self, text: str) -> List[str]:
         """Chunk text at sentence boundaries.
-        
+
+        Chunks are grouped by an estimate of their size. The estimate is too low
+        for many languages, so a chunk that is really over the limit is cut again.
+
         Args:
             text: Text to chunk.
             
@@ -272,16 +290,37 @@ class TransformersEmbeddingModel(EmbeddingModel):
         # Estimate token count (rough approximation: 1 token ≈ 4 characters)
         estimated_tokens = len(text) // 4
         
-        if estimated_tokens <= self._max_chunk_tokens:
+        chunks = [text]
+        if estimated_tokens > self._max_chunk_tokens:
+            sentences = self._split_into_sentences(text)
+            if sentences:
+                chunks = self._create_simple_chunks(sentences)
+
+        return [part for chunk in chunks for part in self._split_to_fit(chunk)]
+
+    def _count_tokens(self, text: str) -> int:
+        """Count the tokens the model receives for a text, special tokens included."""
+        with _TOKENIZER_LOCK:
+            encoded = self.tokenizer(text, truncation=False, verbose=False)
+        return len(encoded["input_ids"])
+
+    def _split_to_fit(self, text: str) -> List[str]:
+        """Halve a text until every part fits, so that truncation drops nothing."""
+        if len(text) < 2 or self._count_tokens(text) <= self._max_chunk_tokens:
             return [text]
 
-        # Split into sentences first
-        sentences = self._split_into_sentences(text)
-        
-        if not sentences:
-            return [text]
+        # Stay in the middle half: every part has the same weight in the mean.
+        middle = len(text) // 2
+        cut = middle
+        for pattern in _CUT_PATTERNS:
+            found = pattern.finditer(text, middle - middle // 2, middle + middle // 2)
+            ends = [match.end() for match in found]
+            if ends:
+                cut = min(ends, key=lambda end: abs(end - middle))
+                break
 
-        return self._create_simple_chunks(sentences)
+        parts = (text[:cut].strip(), text[cut:].strip())
+        return [piece for part in parts if part for piece in self._split_to_fit(part)]
 
     def _split_into_sentences(self, text: str) -> List[str]:
         """Split text into sentences using advanced regex patterns."""
@@ -440,7 +479,8 @@ class TransformersEmbeddingModel(EmbeddingModel):
                 **kwargs.get("tokenizer_config", {}),
             }
 
-            encoded = self.tokenizer(batch_texts, **tokenizer_config)
+            with _TOKENIZER_LOCK:
+                encoded = self.tokenizer(batch_texts, **tokenizer_config)
 
             # Move inputs to device
             encoded = {k: v.to(self.device) for k, v in encoded.items()}
