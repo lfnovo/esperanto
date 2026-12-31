@@ -122,13 +122,17 @@ Late chunking intelligently segments long texts that exceed the model's context 
 
 ### Model-Specific Limits
 
-The provider automatically detects optimal chunk sizes based on the model:
+The limit depends on the model name:
 
 | Model Pattern | Max Chunk Tokens |
 |---------------|-------------------|
 | Qwen3/Qwen-3 | 8192 |
 | E5/multilingual | 1024 |
 | Default/BERT-like | 512 |
+
+If the model's tokenizer declares a lower `model_max_length`, that value is used
+instead. For example, `intfloat/multilingual-e5-large-instruct` declares 512. The
+same limit applies to truncation when late chunking is off.
 
 ### Usage
 

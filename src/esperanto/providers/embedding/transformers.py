@@ -196,6 +196,13 @@ class TransformersEmbeddingModel(EmbeddingModel):
         else:
             self._max_chunk_tokens = 512  # Default/BERT-like models
 
+        # The name is only a guess. A model fails on inputs longer than it can read,
+        # so the limit its tokenizer declares wins when it is lower. Tokenizers that
+        # declare none report a very large number.
+        declared = getattr(getattr(self, "tokenizer", None), "model_max_length", None)
+        if isinstance(declared, int) and 0 < declared < self._max_chunk_tokens:
+            self._max_chunk_tokens = declared
+
     def _initialize_advanced_features(self):
         """Warn if output_dimensions is set without the packages PCA reduction needs."""
         if not ADVANCED_FEATURES_AVAILABLE and self.output_dimensions is not None:
@@ -546,7 +553,7 @@ class TransformersEmbeddingModel(EmbeddingModel):
             Model(
                 id="intfloat/multilingual-e5-large-instruct",
                 owned_by="Microsoft",
-                context_window=1024,
+                context_window=512,
             ),
             Model(
                 id="sentence-transformers/all-MiniLM-L6-v2",
