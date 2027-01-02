@@ -86,7 +86,9 @@ class OpenAICompatibleProfile:
     """Maximum texts per embedding request; None uses the adapter default."""
 
     supports_stream_usage: bool = False
-    """Whether the endpoint accepts stream_options.include_usage in LangChain streaming."""
+    """Whether the endpoint accepts stream_options.include_usage in LangChain
+    streaming. Applies to the host of ``base_url`` and its subdomains, not to an
+    override that points somewhere else."""
 
     def __post_init__(self) -> None:
         ceiling = self.max_embed_batch_size

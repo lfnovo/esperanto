@@ -144,7 +144,8 @@ Notes:
 - **Token usage in LangChain streams.** Set `supports_stream_usage=True` if the
   endpoint accepts `stream_options: {"include_usage": true}`. Streams from
   `to_langchain()` then include `usage_metadata`. It is off by default because
-  some endpoints reject the option.
+  some endpoints reject the option, and it does not apply when the profile's
+  base URL is overridden to another host or port.
 - **Model listing.** `AIFactory.get_provider_models("my-gateway")` works for any
   registered profile. See
   [Model Discovery](../advanced/model-discovery.md#provider-profiles).

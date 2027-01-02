@@ -265,10 +265,22 @@ def test_azure_stream_usage_override_wins(server, create_chat):
 
 
 @pytest.mark.parametrize(
-    "base_url", [None, "https://api.openai.com/v1/", "https://eu.api.openai.com/v1"]
+    "provider,model_name,base_url,expected_host",
+    [
+        ("openai", "gpt-4o", None, "api.openai.com"),
+        ("openai", "gpt-4o", "https://api.openai.com/v1/", "api.openai.com"),
+        ("openai", "gpt-4o", "https://eu.api.openai.com/v1", "eu.api.openai.com"),
+        ("xai", "grok-4.5", None, "api.x.ai"),
+        ("xai", "grok-4.5", "https://api.x.ai/v1/", "api.x.ai"),
+        ("xai", "grok-4.5", "https://eu-west-1.api.x.ai/v1", "eu-west-1.api.x.ai"),
+        ("minimax", "MiniMax-M3", None, "api.minimax.io"),
+    ],
 )
-async def test_openai_stream_includes_usage(monkeypatch, base_url):
-    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+async def test_official_endpoint_stream_includes_usage(
+    monkeypatch, provider, model_name, base_url, expected_host
+):
+    for name in ("OPENAI_BASE_URL", "XAI_BASE_URL", "MINIMAX_BASE_URL"):
+        monkeypatch.delenv(name, raising=False)
     requests = []
 
     def answer(request):
@@ -278,9 +290,10 @@ async def test_openai_stream_includes_usage(monkeypatch, base_url):
         return httpx.Response(200, headers={"Content-Type": content_type}, content=data)
 
     transport = httpx.MockTransport(answer)
-    model = AIFactory.create_language(
-        "openai", "gpt-4o", config={"api_key": "test-key", "base_url": base_url}
-    )
+    config = {"api_key": "test-key"}
+    if base_url:
+        config["base_url"] = base_url
+    model = AIFactory.create_language(provider, model_name, config=config)
     with httpx.Client(transport=transport) as sync_client:
         async with httpx.AsyncClient(transport=transport) as async_client:
             monkeypatch.setattr(
@@ -296,18 +309,22 @@ async def test_openai_stream_includes_usage(monkeypatch, base_url):
 
     assert len(requests) == 2
     for host, body in requests:
-        assert host.endswith("api.openai.com")
+        assert host == expected_host
         assert body["stream_options"] == {"include_usage": True}
 
 
 @pytest.mark.parametrize(
     "provider,model_name,path",
-    [p for p in PROVIDERS if p.values[0] != "azure"],
+    [
+        *(p for p in PROVIDERS if p.values[0] != "azure"),
+        pytest.param("xai", "grok-4.5", "/v1", id="xai"),
+        pytest.param("minimax", "MiniMax-M3", "/v1", id="minimax"),
+    ],
 )
 def test_other_endpoints_are_not_asked_for_usage(
     server, create_chat, provider, model_name, path
 ):
-    """They may reject stream_options; ``openai`` here has a custom base_url."""
+    """They may reject stream_options; every provider here has a custom base_url."""
     chat = create_chat(provider, model_name, path)
 
     assert _text_chunks(chat.stream("Count")) == PIECES
@@ -315,19 +332,25 @@ def test_other_endpoints_are_not_asked_for_usage(
 
 
 @pytest.mark.parametrize(
-    "provider,model_name",
-    [("xai", "grok-4.5"), ("minimax", "MiniMax-M3")],
+    "base_url",
+    [
+        "https://proxy.example.com/v1",
+        "https://notapi.x.ai/v1",
+        "https://api.x.ai.example.com/v1",
+        "https://api.x.ai:8443/v1",
+    ],
 )
-async def test_xai_and_minimax_streams_include_usage(
-    server, create_chat, provider, model_name
+async def test_base_url_from_environment_on_another_host_turns_usage_off(
+    monkeypatch, base_url
 ):
-    chat = create_chat(provider, model_name, "/v1")
-
-    assert _tokens(_merge(list(chat.stream("Count")))) == (5, 3)
-    assert _tokens(_merge([chunk async for chunk in chat.astream("Count")])) == (5, 3)
-    assert len(server.requests) == 2
-    for body in server.requests:
-        assert body["stream_options"] == {"include_usage": True}
+    monkeypatch.setenv("XAI_BASE_URL", base_url)
+    model = AIFactory.create_language("xai", "grok-4.5", config={"api_key": "test-key"})
+    chat = model.to_langchain()
+    try:
+        assert not chat.stream_usage
+    finally:
+        chat.http_client.close()
+        await chat.http_async_client.aclose()
 
 
 @pytest.mark.parametrize("supports_stream_usage", [False, True])

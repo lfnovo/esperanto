@@ -304,7 +304,7 @@ for chunk in langchain_model.stream("Tell me a story"):
 
 Chains stream too: `chain.stream({...})` yields the parsed output as it arrives.
 
-On OpenAI, Azure OpenAI, xAI, and MiniMax, the stream includes token usage in `usage_metadata`. `openai-compatible` with a custom URL and other OpenAI-compatible profiles leave it off by default because some endpoints reject the option. To opt in for a single converted model or a user-registered profile:
+On OpenAI, Azure OpenAI, xAI, and MiniMax, the stream includes token usage in `usage_metadata`. `openai-compatible` with a custom URL and other OpenAI-compatible profiles leave it off by default because some endpoints reject the option. So do OpenAI, xAI, and MiniMax when you set a base URL on another host, such as a proxy or `https://api.minimax.cn/v1`. To opt in for a single converted model:
 
 ```python
 langchain_model = AIFactory.create_language(
