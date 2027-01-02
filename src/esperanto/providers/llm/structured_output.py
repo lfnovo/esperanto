@@ -4,8 +4,10 @@ import copy
 import json
 import logging
 import re
+import sys
 from dataclasses import dataclass
-from typing import Any, Dict, Optional, Tuple, Type, Union, cast
+from typing import Any, ClassVar, Dict, Optional, Tuple, Type, Union, cast
+from weakref import WeakKeyDictionary
 
 from pydantic import BaseModel, ValidationError
 
@@ -381,3 +383,168 @@ def apply_structured_output(
     if not changed:
         return result
     return result.model_copy(update={"choices": new_choices})
+
+
+_LANGCHAIN_FINISH_REASONS = {
+    "stop": "stop",
+    "end_turn": "stop",
+    "stop_sequence": "stop",
+    "complete": "stop",
+    "length": "length",
+    "max_tokens": "length",
+    "max_token": "length",
+    "content_filter": "content_filter",
+    "refusal": "content_filter",
+    "safety": "content_filter",
+    "recitation": "content_filter",
+    "blocklist": "content_filter",
+    "prohibited_content": "content_filter",
+    "spii": "content_filter",
+    "image_safety": "content_filter",
+    "image_prohibited_content": "content_filter",
+    "image_recitation": "content_filter",
+    "tool_use": "tool_calls",
+    "tool_calls": "tool_calls",
+    "tool_call": "tool_calls",
+}
+
+_GUARDED_LANGCHAIN_CLASSES: "WeakKeyDictionary[type, type]" = WeakKeyDictionary()
+
+
+def _normalize_langchain_finish_reason(raw: Any) -> Optional[str]:
+    if hasattr(raw, "name") and isinstance(raw.name, str):
+        raw = raw.name
+    if not isinstance(raw, str):
+        return None
+    normalized = raw.strip().lower()
+    if not normalized:
+        return None
+    return _LANGCHAIN_FINISH_REASONS.get(normalized, normalized)
+
+
+def _extract_langchain_text(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict) and block.get("type") == "text":
+                text = block.get("text")
+                if isinstance(text, str):
+                    parts.append(text)
+        return "".join(parts)
+    return ""
+
+
+def _extract_langchain_finish_reason(
+    generation: Any, llm_output: Optional[Dict[str, Any]]
+) -> Optional[str]:
+    message = getattr(generation, "message", None)
+    sources = (
+        getattr(generation, "generation_info", None),
+        getattr(message, "response_metadata", None),
+        llm_output,
+    )
+    for source in sources:
+        if not isinstance(source, dict):
+            continue
+        for key in ("finish_reason", "stop_reason", "done_reason"):
+            reason = _normalize_langchain_finish_reason(source.get(key))
+            if reason is not None:
+                return reason
+    return None
+
+
+def _raise_if_openai_finish_reason_error(exc: Exception, model_name: str) -> None:
+    openai_mod = sys.modules.get("openai")
+    if openai_mod is None:
+        return
+    length_err = getattr(openai_mod, "LengthFinishReasonError", None)
+    if isinstance(length_err, type) and isinstance(exc, length_err):
+        raise EmptyCompletionError(model=model_name, finish_reason="length") from exc
+    filter_err = getattr(openai_mod, "ContentFilterFinishReasonError", None)
+    if isinstance(filter_err, type) and isinstance(exc, filter_err):
+        raise EmptyCompletionError(
+            model=model_name, finish_reason="content_filter"
+        ) from exc
+
+
+def _validate_langchain_chat_result(result: Any, model_name: str) -> Any:
+    generations = getattr(result, "generations", None) or ()
+    llm_output = getattr(result, "llm_output", None)
+    for generation in generations:
+        message = getattr(generation, "message", None)
+        if message is None:
+            continue
+        if getattr(message, "tool_calls", None):
+            continue
+        text = _LEADING_THINK_BLOCKS.sub(
+            "", _extract_langchain_text(getattr(message, "content", ""))
+        )
+        if not text.strip():
+            finish_reason = _extract_langchain_finish_reason(generation, llm_output)
+            raise EmptyCompletionError(model=model_name, finish_reason=finish_reason)
+    return result
+
+
+def wrap_langchain_structured_output(chat_model: Any, model_name: str) -> Any:
+    """Wrap a LangChain chat model so empty structured answers raise ``EmptyCompletionError``."""
+    try:
+        from langchain_core.language_models.chat_models import BaseChatModel
+    except ImportError:
+        return chat_model
+    if not isinstance(chat_model, BaseChatModel):
+        return chat_model
+
+    from pydantic import PrivateAttr
+
+    base_cls = type(chat_model)
+    if getattr(base_cls, "_esperanto_structured_guard", False):
+        object.__setattr__(chat_model, "_esperanto_model_name", model_name)
+        return chat_model
+
+    guarded_cls = _GUARDED_LANGCHAIN_CLASSES.get(base_cls)
+    if guarded_cls is None:
+
+        class _StructuredGuardedChatModel(base_cls):  # type: ignore[valid-type, misc]
+            _esperanto_structured_guard: ClassVar[bool] = True
+            _esperanto_model_name: str = PrivateAttr(default="")
+
+            def _resolved_model_name(self) -> str:
+                return (
+                    self._esperanto_model_name
+                    or getattr(self, "model_name", None)
+                    or getattr(self, "model", None)
+                    or getattr(self, "deployment_name", None)
+                    or ""
+                )
+
+            def _generate_with_cache(self, *args: Any, **kwargs: Any) -> Any:
+                model_name = self._resolved_model_name()
+                try:
+                    result = super()._generate_with_cache(*args, **kwargs)
+                except Exception as exc:
+                    _raise_if_openai_finish_reason_error(exc, model_name)
+                    raise
+                return _validate_langchain_chat_result(result, model_name)
+
+            async def _agenerate_with_cache(self, *args: Any, **kwargs: Any) -> Any:
+                model_name = self._resolved_model_name()
+                try:
+                    result = await super()._agenerate_with_cache(*args, **kwargs)
+                except Exception as exc:
+                    _raise_if_openai_finish_reason_error(exc, model_name)
+                    raise
+                return _validate_langchain_chat_result(result, model_name)
+
+        _StructuredGuardedChatModel.__name__ = base_cls.__name__
+        _StructuredGuardedChatModel.__qualname__ = base_cls.__qualname__
+        _StructuredGuardedChatModel.__module__ = base_cls.__module__
+        guarded_cls = _StructuredGuardedChatModel
+        _GUARDED_LANGCHAIN_CLASSES[base_cls] = guarded_cls
+
+    object.__setattr__(chat_model, "__class__", guarded_cls)
+    object.__setattr__(chat_model, "_esperanto_model_name", model_name)
+    return chat_model

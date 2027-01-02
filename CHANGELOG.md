@@ -15,6 +15,10 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- `to_langchain()` now raises `EmptyCompletionError` (with the normalized
+  `finish_reason`) on empty structured answers across providers, including
+  OpenAI `LengthFinishReasonError` and `ContentFilterFinishReasonError`
+  (preserving the SDK exception as `__cause__`). (#575)
 - `to_langchain()` now sets `stream_usage=True` on the built-in `xai` and
   `minimax` profiles so `.stream()` and `.astream()` return `usage_metadata`.
   Other OpenAI-compatible profiles and custom `openai-compatible` endpoints

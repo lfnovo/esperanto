@@ -625,6 +625,7 @@ class AzureLanguageModel(LanguageModel):
                 self.deployment_name,
                 overrides.get("temperature", self.temperature),
                 overrides.get("top_p", self.top_p),
+                stacklevel=4,
             )
             if not is_gpt6:
                 langchain_kwargs["temperature"] = 1
