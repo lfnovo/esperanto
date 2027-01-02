@@ -15,6 +15,12 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- A response that starts with `<think>` and ends before `</think>`, for example
+  at the token limit, no longer returns its reasoning as the answer.
+  `Message.cleaned_content` is now `""` and `Message.thinking` holds the
+  reasoning. JSON and schema modes raise `EmptyCompletionError` for it: JSON mode
+  returned the reasoning, and schema mode raised `StructuredOutputValidationError`.
+  (#561)
 - `to_langchain()` now sets `stream_usage=True` on the built-in `xai` and
   `minimax` profiles so `.stream()` and `.astream()` return `usage_metadata`.
   Other OpenAI-compatible profiles and custom `openai-compatible` endpoints

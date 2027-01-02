@@ -13,7 +13,7 @@ from esperanto.common_types.exceptions import (
     EmptyCompletionError,
     StructuredOutputValidationError,
 )
-from esperanto.common_types.response import ChatCompletion
+from esperanto.common_types.response import ChatCompletion, unclosed_reasoning
 
 logger = logging.getLogger(__name__)
 
@@ -342,7 +342,7 @@ def apply_structured_output(
 
     Centralizes the structured-output checks so every provider behaves
     identically. For any structured mode (``json_object`` or ``json_schema``),
-    a choice with empty or whitespace-only content and no tool calls raises
+    a choice with no tool calls and no content after its reasoning raises
     ``EmptyCompletionError`` instead of handing the caller an empty string.
 
     In schema mode, each choice's content is also parsed into
@@ -366,7 +366,7 @@ def apply_structured_output(
             new_choices.append(choice)
             continue
         content = _LEADING_THINK_BLOCKS.sub("", message.content or "")
-        if not content.strip():
+        if not content.strip() or unclosed_reasoning(content) is not None:
             raise EmptyCompletionError(
                 model=result.model, finish_reason=choice.finish_reason
             )
