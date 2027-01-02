@@ -15,6 +15,9 @@ after a minor release with migration guidance.
 
 ### Fixed
 
+- ElevenLabs multi-speaker speech uses the model the instance was created with,
+  instead of always sending `eleven_v3`, and a line whose speaker is unknown or
+  missing is an error rather than a silently dropped line. (#576)
 - `to_langchain()` now sets `stream_usage=True` on the built-in `xai` and
   `minimax` profiles so `.stream()` and `.astream()` return `usage_metadata`.
   Other OpenAI-compatible profiles and custom `openai-compatible` endpoints

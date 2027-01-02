@@ -205,31 +205,13 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
             self.validate_parameters(text, config["voice"])
         # Create speaker mapping
         speaker_to_voice = {config["speaker"]: config["voice"] for config in speaker_configs}
-        
-        # Parse the text to extract dialogue lines
-        dialogue_inputs = []
-        lines = text.strip().split('\n')
-        
-        for line in lines:
-            line = line.strip()
-            if ':' in line:
-                speaker, dialogue = line.split(':', 1)
-                speaker = speaker.strip()
-                dialogue = dialogue.strip()
-                
-                if speaker in speaker_to_voice:
-                    dialogue_inputs.append({
-                        "text": dialogue,
-                        "voice_id": speaker_to_voice[speaker]
-                    })
-        
-        if not dialogue_inputs:
-            raise ValueError("No valid dialogue found. Text should contain speaker names followed by ':' and their dialogue.")
-        
+
+        dialogue_inputs = self._parse_dialogue(text, speaker_to_voice)
+
         # Prepare request payload
         payload = {
             "inputs": dialogue_inputs,
-            "model_id": kwargs.get("model_id", "eleven_v3"),
+            "model_id": kwargs.get("model_id", self.model_name),
             "output_format": kwargs.get("output_format", "mp3_44100_128")
         }
         
@@ -287,31 +269,13 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
             self.validate_parameters(text, config["voice"])
         # Create speaker mapping
         speaker_to_voice = {config["speaker"]: config["voice"] for config in speaker_configs}
-        
-        # Parse the text to extract dialogue lines
-        dialogue_inputs = []
-        lines = text.strip().split('\n')
-        
-        for line in lines:
-            line = line.strip()
-            if ':' in line:
-                speaker, dialogue = line.split(':', 1)
-                speaker = speaker.strip()
-                dialogue = dialogue.strip()
-                
-                if speaker in speaker_to_voice:
-                    dialogue_inputs.append({
-                        "text": dialogue,
-                        "voice_id": speaker_to_voice[speaker]
-                    })
-        
-        if not dialogue_inputs:
-            raise ValueError("No valid dialogue found. Text should contain speaker names followed by ':' and their dialogue.")
-        
+
+        dialogue_inputs = self._parse_dialogue(text, speaker_to_voice)
+
         # Prepare request payload
         payload = {
             "inputs": dialogue_inputs,
-            "model_id": kwargs.get("model_id", "eleven_v3"),
+            "model_id": kwargs.get("model_id", self.model_name),
             "output_format": kwargs.get("output_format", "mp3_44100_128")
         }
         
@@ -345,6 +309,52 @@ class ElevenLabsTextToSpeechModel(TextToSpeechModel):
             self.save_audio(audio_bytes, output_file)
 
         return response_audio
+
+    @staticmethod
+    def _parse_dialogue(
+        text: str, speaker_to_voice: Dict[str, str]
+    ) -> List[Dict[str, str]]:
+        """Turn "Speaker: dialogue" rows into the dialogue inputs of the request.
+
+        A row that cannot be attributed is an error rather than a silent drop: a
+        typo in a speaker name would otherwise remove that speaker's lines from
+        the audio without telling anyone.
+        """
+        dialogue_inputs = []
+        problems = []
+
+        for number, line in enumerate(text.splitlines(), start=1):
+            line = line.strip()
+            if not line:
+                continue
+
+            speaker, separator, dialogue = line.partition(':')
+            speaker = speaker.strip()
+            dialogue = dialogue.strip()
+
+            if not separator:
+                problems.append(f"line {number} has no ':' after the speaker")
+                continue
+
+            if speaker not in speaker_to_voice:
+                problems.append(f"line {number} names the unknown speaker {speaker!r}")
+                continue
+
+            dialogue_inputs.append({
+                "text": dialogue,
+                "voice_id": speaker_to_voice[speaker]
+            })
+
+        if problems:
+            raise ValueError(
+                "Every line must read 'Speaker: dialogue', with a speaker from "
+                "speaker_configs: " + "; ".join(problems)
+            )
+
+        if not dialogue_inputs:
+            raise ValueError("No valid dialogue found. Text should contain speaker names followed by ':' and their dialogue.")
+
+        return dialogue_inputs
 
     def get_supported_tags(self) -> List[str]:
         """Get list of supported SSML tags.
