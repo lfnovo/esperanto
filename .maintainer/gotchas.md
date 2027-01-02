@@ -29,5 +29,8 @@
   allows tracked xfails; do not hide a new regression under an unreviewed xfail.
 - STT real-API tests use the committed tests/fixtures/sample.mp3. Audio tests can
   leave local outputs; inspect status and remove only files created by the run.
-- CHANGELOG.md uses merge=union for independent additions. Review the final
-  section structure after merges; the driver does not resolve semantic conflicts.
+- Changelog entries are fragments in changelog.d/; only the release PR writes
+  CHANGELOG.md, with make changelog. Do not bring back merge=union: GitHub merges
+  in bare repositories, which ignore .gitattributes, and where union does apply
+  it stacks sections without a blank line. The Changelog check guards CHANGELOG.md
+  edits itself because towncrier check skips itself when the news file changes.

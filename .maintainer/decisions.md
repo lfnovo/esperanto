@@ -43,3 +43,30 @@ been made by this profile bootstrap.
 - Evidence: proposal by Gyovana Prado in #337, narrowed to the three
   destinations in `.maintainer/README.md` and the decision records from #352.
 - Scope: no issue is migrated, relabelled or closed, and no label is deleted.
+
+## 2027-01-02 — Experiment: changelog entries are per-PR fragments (towncrier)
+
+- Status: experiment in esperanto only. It becomes the standard after the first
+  release built from fragments (2.31.0) and the rollout to content-core,
+  podcast-creator and open-notebook. Until then the shared blocks of
+  CONTRIBUTING.md and AGENTS.md still speak of an entry in CHANGELOG.md; the
+  local "Changelog" section of CONTRIBUTING.md and the Changelog check win.
+- Decision: every PR a user can notice adds `changelog.d/+<branch>.<type>.md`,
+  with the issue reference in its text; only the release PR changes
+  CHANGELOG.md, through `make changelog` (towncrier build). Types are the six of
+  Keep a Changelog; entries within a type follow towncrier's order, and only the
+  release PR may reorder them by hand.
+- Decision: CI fails a PR without a fragment unless a maintainer applies
+  `skip-changelog`, and fails a PR that edits CHANGELOG.md without consuming
+  fragments (towncrier check skips itself when the news file changes).
+  Dependabot PRs are exempt. The check starts as optional and becomes required
+  in branch protection after the open PRs move to fragments.
+- Decision: drop `CHANGELOG.md merge=union`. GitHub merges in bare repositories,
+  which ignore .gitattributes in the tree; where union does apply, it stacks
+  sections without a blank line.
+- Reasoning: 56 of 56 pairs among the 8 mergeable PRs on 2027-01-01 conflicted
+  on CHANGELOG.md alone; fragments are new files and never conflict. towncrier
+  reproduced the 2.30.0 section exactly except for entry order.
+- Evidence: commits 66fc60c8, ffe32b1d, 808aa756; `git merge-tree` of #571 and
+  #572 in a bare clone, with and without `--attr-source`;
+  https://github.com/orgs/community/discussions/9288.

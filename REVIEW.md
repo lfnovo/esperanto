@@ -43,4 +43,4 @@ What blocks a merge, for people and bots alike. Judge by the active [decisions](
 
 ## Changelog
 
-A missing entry for a change users can notice is a P2. Ask for **Breaking** only when working code has to change; a fix that restores the documented behaviour is not breaking.
+Entries are fragments in [`changelog.d/`](changelog.d/README.md). A missing fragment for a change users can notice is a P2, and so is an edit to `CHANGELOG.md` outside a release PR. A wrong type, or text that is not a single bullet, is a P3. Ask for **Breaking** only when working code has to change; a fix that restores the documented behaviour is not breaking.

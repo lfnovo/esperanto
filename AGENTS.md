@@ -13,6 +13,7 @@ One interface to many AI providers (LLM, embedding, reranking, speech-to-text, t
 uv sync --locked --all-extras && make test   # the gate: offline, no credentials
 uv run ruff check . && uv run mypy src/esperanto
 make package-check                           # after touching dependencies, extras or packaging
+make changelog-draft                         # the changelog entry is a file in changelog.d/, never an edit to CHANGELOG.md
 ```
 
 Never run `pytest -m release` or `tests/integration/`: they call paid APIs. Tests reach only localhost; set credentials with `monkeypatch`.
