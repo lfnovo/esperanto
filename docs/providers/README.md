@@ -26,6 +26,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 | [oMLX](./omlx.md)* | ✅ | ✅ | ❌ | ❌ | ❌ | ⚠️* |
 | [OpenRouter](./openrouter.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
 | [PayPerQ (PPQ)](./ppq.md) | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ |
+| [Lokutor](./lokutor.md)* | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ |
 | [Eden AI](./edenai.md) | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
 | [Transformers](./transformers.md) | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | [Jina](./jina.md) | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -39,6 +40,8 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 *Novita is available as a built-in OpenAI-compatible LLM profile. Use `AIFactory.create_language("novita", "moonshotai/kimi-k2.5")` with `NOVITA_API_KEY`. See [Novita](./novita.md).
 
 *oMLX is a built-in OpenAI-compatible profile for the local oMLX MLX server (language + embedding, no API key). Use `AIFactory.create_language("omlx", "<your-model>")`; base URL defaults to `http://localhost:11435/v1` (override via `OMLX_API_BASE`). See [oMLX](./omlx.md).
+
+*Lokutor is a built-in OpenAI-compatible profile for [Lokutor](https://lokutor.com) speech-to-text and text-to-speech (default models `whisper-1` and `tts-1`). Use `AIFactory.create_speech_to_text("lokutor", "whisper-1")` and `AIFactory.create_text_to_speech("lokutor", "tts-1")` with `LOKUTOR_API_KEY`. See [Lokutor](./lokutor.md).
 
 ## Quick Selection Guide
 
@@ -57,6 +60,7 @@ Welcome to the Esperanto provider guide. This page helps you choose the right AI
 - **[Groq](./groq.md)**: LLM + STT (fastest inference)
 - **[Vertex AI](./vertex.md)**: LLM + Embedding + TTS (Google Cloud)
 - **[ElevenLabs](./elevenlabs.md)**: STT + TTS (premium voice quality)
+- **[Lokutor](./lokutor.md)**: STT + TTS (OpenAI-compatible profile, multilingual)
 #### Need Privacy/Local Deployment?
 
 **Fully Local:**
@@ -347,6 +351,7 @@ Require API keys, pay-per-use:
 - [Novita](./novita.md) (OpenAI-compatible profile)
 - [Z.ai](./zai.md)
 - [PayPerQ (PPQ)](./ppq.md) (OpenAI-compatible profile)
+- [Lokutor](./lokutor.md) (OpenAI-compatible profile, STT + TTS)
 - [Eden AI](./edenai.md) (OpenAI-compatible profile)
 - [Jina](./jina.md)
 - [Voyage](./voyage.md)
