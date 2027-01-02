@@ -13,6 +13,7 @@ from typing import (
     Optional,
     Union,
 )
+from urllib.parse import urlsplit
 
 from esperanto.common_types import ChatCompletion, ChatCompletionChunk, Model, Tool
 from esperanto.common_types.validation import (
@@ -152,6 +153,20 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
         # Check for exact port 1234 (not 12345, 12346, etc.)
         # Port is followed by "/" or end of host portion
         return ":1234/" in self.base_url or self.base_url.rstrip("/").endswith(":1234")
+
+    def _accepts_stream_usage(self) -> bool:
+        """Whether to ask for usage in LangChain streams.
+
+        The profile speaks for its own endpoint, regional subdomains included.
+        A base_url override may point to a proxy that rejects stream_options.
+        """
+        if not self._profile or not self._profile.supports_stream_usage:
+            return False
+        own = urlsplit(self._profile.base_url)
+        current = urlsplit(self.base_url or "")
+        own_host, host = own.hostname or "", current.hostname or ""
+        same_host = host == own_host or host.endswith(f".{own_host}")
+        return bool(own_host) and same_host and current.port == own.port
 
     def _handle_error(self, response) -> None:
         """Handle HTTP error responses, keeping the whole body in the debug log."""
@@ -825,12 +840,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             "temperature": self.temperature,
             "top_p": self.top_p,
             "streaming": self._langchain_streaming(),
-            # Only profiles verified to accept stream_options.include_usage opt in.
-            "stream_usage": (
-                True
-                if (self._profile and self._profile.supports_stream_usage)
-                else None
-            ),
+            "stream_usage": True if self._accepts_stream_usage() else None,
             "api_key": self.api_key,
             "base_url": self.base_url,
             "model": self.get_model_name(),
