@@ -825,6 +825,12 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             "temperature": self.temperature,
             "top_p": self.top_p,
             "streaming": self._langchain_streaming(),
+            # Only profiles verified to accept stream_options.include_usage opt in.
+            "stream_usage": (
+                True
+                if (self._profile and self._profile.supports_stream_usage)
+                else None
+            ),
             "api_key": self.api_key,
             "base_url": self.base_url,
             "model": self.get_model_name(),

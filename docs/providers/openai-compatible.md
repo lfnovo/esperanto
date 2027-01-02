@@ -141,6 +141,10 @@ Notes:
   integer in `OpenAICompatibleProfile(...)` if the endpoint accepts fewer
   than 2048 texts per request. The model's `embed_batch_size` option can
   lower the profile's ceiling but cannot raise it.
+- **Token usage in LangChain streams.** Set `supports_stream_usage=True` if the
+  endpoint accepts `stream_options: {"include_usage": true}`. Streams from
+  `to_langchain()` then include `usage_metadata`. It is off by default because
+  some endpoints reject the option.
 - **Model listing.** `AIFactory.get_provider_models("my-gateway")` works for any
   registered profile. See
   [Model Discovery](../advanced/model-discovery.md#provider-profiles).
