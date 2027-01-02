@@ -849,7 +849,7 @@ class OpenAICompatibleLanguageModel(ProfileAwareMixin, OpenAILanguageModel):
             if "max_tokens" in langchain_kwargs:
                 langchain_kwargs["max_completion_tokens"] = langchain_kwargs.pop("max_tokens")
             self._warn_dropped_sampling_params(
-                self.get_model_name(), self.temperature, self.top_p
+                self.get_model_name(), self.temperature, self.top_p, stacklevel=4
             )
             langchain_kwargs["temperature"] = 1
             langchain_kwargs["top_p"] = None

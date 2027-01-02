@@ -565,7 +565,7 @@ class OpenAILanguageModel(LanguageModel):
                     "max_tokens"
                 )
             self._warn_dropped_sampling_params(
-                self.get_model_name(), self.temperature, self.top_p
+                self.get_model_name(), self.temperature, self.top_p, stacklevel=4
             )
             langchain_kwargs["temperature"] = 1
             langchain_kwargs["top_p"] = None

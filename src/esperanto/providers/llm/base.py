@@ -1,5 +1,6 @@
 """Base language model interface."""
 
+import functools
 import warnings
 from abc import ABC, abstractmethod
 from contextlib import aclosing, closing
@@ -314,6 +315,8 @@ class LanguageModel(HttpConnectionMixin, ABC):
         model_name: str,
         temperature: Optional[float],
         top_p: Optional[float],
+        *,
+        stacklevel: int = 3,
     ) -> None:
         """Warn that sampling values are not sent to a reasoning model (D-003).
 
@@ -333,7 +336,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 f"no temperature or top_p; dropping {' and '.join(dropped)} and "
                 "using the model's default sampling.",
                 UserWarning,
-                stacklevel=3,
+                stacklevel=stacklevel,
             )
 
     def _langchain_streaming(self) -> Optional[bool]:
@@ -365,7 +368,7 @@ class LanguageModel(HttpConnectionMixin, ABC):
                 f"'{model_name}'; dropping temperature={temperature} and using the "
                 "model's default sampling.",
                 UserWarning,
-                stacklevel=3,
+                stacklevel=4,
             )
 
     @abstractmethod
@@ -664,6 +667,35 @@ class LanguageModel(HttpConnectionMixin, ABC):
             str: "language" for LLM providers
         """
         return "language"
+
+    def _wrap_langchain_structured(self, chat_model: Any) -> Any:
+        from esperanto.providers.llm.structured_output import (
+            resolve_structured_output,
+            wrap_langchain_structured_output,
+        )
+
+        if resolve_structured_output(self.structured):
+            return wrap_langchain_structured_output(
+                chat_model, self.get_model_name()
+            )
+        return chat_model
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        fn = cls.__dict__.get("to_langchain")
+        if (
+            fn is None
+            or getattr(fn, "__isabstractmethod__", False)
+            or getattr(fn, "_esperanto_structured_wrapped", False)
+        ):
+            return
+
+        @functools.wraps(fn)
+        def _wrapped_to_langchain(self: "LanguageModel", *args: Any, **kw: Any) -> Any:
+            return self._wrap_langchain_structured(fn(self, *args, **kw))
+
+        _wrapped_to_langchain._esperanto_structured_wrapped = True  # type: ignore[attr-defined]
+        setattr(cls, "to_langchain", _wrapped_to_langchain)
 
     @abstractmethod
     def to_langchain(self) -> Any:

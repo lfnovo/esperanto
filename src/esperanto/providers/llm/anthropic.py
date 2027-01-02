@@ -196,10 +196,12 @@ _JSON_MODE_WARNING = (
 )
 
 
-def _warn_if_json_mode(resolved_structured: Optional[ResolvedStructuredOutput]) -> None:
+def _warn_if_json_mode(
+    resolved_structured: Optional[ResolvedStructuredOutput], stacklevel: int = 3
+) -> None:
     """Warn that JSON mode is best-effort on Anthropic (only json_schema is enforced)."""
     if resolved_structured and resolved_structured.mode == "json_object":
-        warnings.warn(_JSON_MODE_WARNING, UserWarning, stacklevel=3)
+        warnings.warn(_JSON_MODE_WARNING, UserWarning, stacklevel=stacklevel)
 
 
 @dataclass
@@ -1040,7 +1042,7 @@ class AnthropicLanguageModel(LanguageModel):
 
         model_kwargs: Dict[str, Any] = {}
         resolved_structured = resolve_structured_output(self.structured)
-        _warn_if_json_mode(resolved_structured)
+        _warn_if_json_mode(resolved_structured, stacklevel=4)
         if resolved_structured and resolved_structured.is_schema_mode:
             schema_payload = (
                 resolved_structured.response_format
@@ -1065,18 +1067,18 @@ class AnthropicLanguageModel(LanguageModel):
 
         if _rejects_sampling_params(model_name):
             _warn_dropped_sampling_params(
-                model_name, self.temperature, self.top_p, stacklevel=2
+                model_name, self.temperature, self.top_p, stacklevel=3
             )
         elif self.temperature is not None:
             sent_temperature = _clamp_temperature(
-                model_name, self.temperature, stacklevel=2
+                model_name, self.temperature, stacklevel=3
             )
             if self.top_p is not None:
                 _warn_dropped_top_p(
                     model_name,
                     sent_temperature,
                     self.top_p,
-                    stacklevel=2,
+                    stacklevel=3,
                 )
             kwargs["temperature"] = sent_temperature
         elif self.top_p is not None:
