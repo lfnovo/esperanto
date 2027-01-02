@@ -307,7 +307,11 @@ Chains stream too: `chain.stream({...})` yields the parsed output as it arrives.
 On OpenAI, Azure OpenAI, xAI, and MiniMax, the stream includes token usage in `usage_metadata`. `openai-compatible` with a custom URL and other OpenAI-compatible profiles leave it off by default because some endpoints reject the option. To opt in for a single converted model or a user-registered profile:
 
 ```python
-langchain_model = AIFactory.create_language("openai-compatible", "my-model").to_langchain()
+langchain_model = AIFactory.create_language(
+    "openai-compatible",
+    "my-model",
+    config={"base_url": "http://localhost:1234/v1"},
+).to_langchain()
 langchain_model.stream_usage = True
 ```
 
