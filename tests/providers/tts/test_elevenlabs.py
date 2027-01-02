@@ -123,3 +123,108 @@ def test_available_voices(tts_model):
     assert voices["test-voice-1"].language_code == "en"
     assert voices["test-voice-1"].description == "A test voice"
     assert voices["test-voice-1"].preview_url == "https://example.com/preview.mp3"
+
+
+def _capture_payloads(tts_model):
+    payloads = []
+
+    def mock_post(url, **kwargs):
+        payloads.append(kwargs["json"])
+        response = Mock()
+        response.status_code = 200
+        response.content = b"test audio data"
+        return response
+
+    async def mock_async_post(url, **kwargs):
+        return mock_post(url, **kwargs)
+
+    tts_model.client.post = mock_post
+    tts_model.async_client.post = mock_async_post
+    return payloads
+
+
+SPEAKERS = [
+    {"speaker": "Joe", "voice": "voice-joe"},
+    {"speaker": "Jane", "voice": "voice-jane"},
+]
+
+
+def test_multi_speaker_uses_the_instance_model(tts_model):
+    """The request carries the model the instance was created with (#576)."""
+    payloads = _capture_payloads(tts_model)
+
+    tts_model.generate_multi_speaker_speech(
+        text="Joe: Hello\nJane: Hi", speaker_configs=SPEAKERS
+    )
+
+    assert payloads[0]["model_id"] == "eleven_multilingual_v2"
+    assert payloads[0]["inputs"] == [
+        {"text": "Hello", "voice_id": "voice-joe"},
+        {"text": "Hi", "voice_id": "voice-jane"},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_agenerate_multi_speaker_uses_the_instance_model(tts_model):
+    payloads = _capture_payloads(tts_model)
+
+    await tts_model.agenerate_multi_speaker_speech(
+        text="Joe: Hello\nJane: Hi", speaker_configs=SPEAKERS
+    )
+
+    assert payloads[0]["model_id"] == "eleven_multilingual_v2"
+    assert payloads[0]["inputs"] == [
+        {"text": "Hello", "voice_id": "voice-joe"},
+        {"text": "Hi", "voice_id": "voice-jane"},
+    ]
+
+
+def test_multi_speaker_model_id_argument_still_wins(tts_model):
+    payloads = _capture_payloads(tts_model)
+
+    tts_model.generate_multi_speaker_speech(
+        text="Joe: Hello", speaker_configs=SPEAKERS, model_id="eleven_v3"
+    )
+
+    assert payloads[0]["model_id"] == "eleven_v3"
+
+
+def test_multi_speaker_refuses_an_unknown_speaker(tts_model):
+    """A typo in a speaker name is an error, not a silently missing speaker (#576)."""
+    payloads = _capture_payloads(tts_model)
+
+    with pytest.raises(ValueError, match="line 2 names the unknown speaker 'Jone'"):
+        tts_model.generate_multi_speaker_speech(
+            text="Joe: Hello\nJone: Hi", speaker_configs=SPEAKERS
+        )
+
+    assert payloads == []
+
+
+def test_multi_speaker_refuses_a_line_without_a_speaker(tts_model):
+    payloads = _capture_payloads(tts_model)
+
+    with pytest.raises(ValueError, match="line 2 has no ':' after the speaker"):
+        tts_model.generate_multi_speaker_speech(
+            text="Joe: Hello\nand a line with nobody", speaker_configs=SPEAKERS
+        )
+
+    assert payloads == []
+
+
+def test_multi_speaker_blank_lines_are_ignored(tts_model):
+    payloads = _capture_payloads(tts_model)
+
+    tts_model.generate_multi_speaker_speech(
+        text="Joe: Hello\n\nJane: Hi\n", speaker_configs=SPEAKERS
+    )
+
+    assert len(payloads[0]["inputs"]) == 2
+
+
+def test_multi_speaker_line_numbers_count_from_the_first_line(tts_model):
+    """A leading blank line does not shift the number in the error."""
+    with pytest.raises(ValueError, match="line 3 names the unknown speaker 'Jone'"):
+        tts_model.generate_multi_speaker_speech(
+            text="\nJoe: Hello\nJone: Hi", speaker_configs=SPEAKERS
+        )
