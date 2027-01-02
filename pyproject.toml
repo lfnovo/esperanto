@@ -98,6 +98,50 @@ ignore = ["E501"]
 profile = "black"
 line-length = 88
 
+# Changelog fragments: see changelog.d/README.md.
+
+[tool.towncrier]
+name = "esperanto"
+filename = "CHANGELOG.md"
+directory = "changelog.d"
+template = "changelog.d/_template.md"  # the .md suffix makes towncrier render markdown
+start_string = "<!-- towncrier release notes start -->\n"
+title_format = "## [{version}] - {project_date}"
+issue_format = "#{issue}"  # not rendered: the fragment text carries the issue
+orphan_prefix = "+"
+wrap = false
+all_bullets = true
+
+[[tool.towncrier.type]]
+directory = "added"
+name = "Added"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "changed"
+name = "Changed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "deprecated"
+name = "Deprecated"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "removed"
+name = "Removed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "fixed"
+name = "Fixed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "security"
+name = "Security"
+showcontent = true
+
 [dependency-groups]
 dev = [
     "ipykernel>=6.29.5",
@@ -126,4 +170,6 @@ dev = [
     "langchain-mistralai>=1.1.1,<2.0.0",
     "langchain-deepseek>=1.0.1,<2.0.0",
     "langchain-cohere>=0.4.0",
+    {include-group = "changelog"},
 ]
+changelog = ["towncrier>=26.9,<27"]

@@ -1,4 +1,4 @@
-.PHONY: setup ruff lint test package-check pack-sources tag
+.PHONY: setup ruff lint test package-check pack-sources changelog changelog-draft tag
 
 setup:
 	uv venv
@@ -19,6 +19,16 @@ package-check:
 
 pack-sources:
 	repomix . --include "**/*.py" --compress --style xml -o ai_docs/all_docs.txt
+
+# The next CHANGELOG.md section from changelog.d/, for the version in pyproject.toml.
+# changelog-draft only prints it; changelog writes it and git-rms the fragments.
+changelog-draft:
+	@version=$$(grep '^version = ' pyproject.toml | sed 's/version = "\(.*\)"/\1/'); \
+	uv run --locked --only-group changelog towncrier build --draft --version "$$version"
+
+changelog:
+	@version=$$(grep '^version = ' pyproject.toml | sed 's/version = "\(.*\)"/\1/'); \
+	uv run --locked --only-group changelog towncrier build --yes --version "$$version"
 
 
 tag:
