@@ -26,7 +26,7 @@ Write "none" if the PR touches no design choice.
 
 #### Checks
 - [ ] Every acceptance criterion of the issue is done, or I say below which is not and why
-- [ ] `CHANGELOG.md` has an entry, or users will not notice the change
+- [ ] A fragment in `changelog.d/` describes the change ([how](https://github.com/lfnovo/esperanto/blob/main/changelog.d/README.md)), or users will not notice it
 - [ ] I read the whole diff again after the last change
 
 Tested against a real API (which provider and model, or "no"):

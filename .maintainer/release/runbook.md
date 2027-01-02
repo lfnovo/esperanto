@@ -15,6 +15,10 @@ configuration excludes release tests.
 Record the candidate SHA, interpreter, command, exit status and evidence. CI's
 Python matrix is in test.yml.
 
+The next changelog section is the fragments in changelog.d/. Run
+`make changelog-draft` to read it against the candidate's diff; close a gap by
+adding a fragment, not by editing CHANGELOG.md.
+
 ## Package gate
 
 Run `make package-check`. The command builds fresh wheel and sdist artifacts in
@@ -40,10 +44,13 @@ must not conceal regressions introduced by this candidate.
 
 ## Cut
 
-Choose the version from the consumer-visible diff. Update pyproject.toml and date
-the CHANGELOG.md release section, then use release.lock_command to regenerate
-uv.lock. Commit both version files together. When the minor version changes,
-update the supported line in SECURITY.md. Follow CONTRIBUTING.md for the PR.
+Choose the version from the consumer-visible diff. Update pyproject.toml, then
+run `make changelog`: it writes the dated section under the towncrier marker and
+git-rms the fragments. Review the section; reordering entries by hand is allowed
+here and only here. Then use release.lock_command to regenerate uv.lock. Commit
+the version files, CHANGELOG.md and the removed fragments together. The
+Changelog check passes a PR that consumes fragments. When the minor version
+changes, update the supported line in SECURITY.md. Follow CONTRIBUTING.md for the PR.
 Repeat gates against the final candidate after version or source changes.
 Prepare and approve release notes before any distribution trigger.
 

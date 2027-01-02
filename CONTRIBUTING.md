@@ -53,6 +53,12 @@ make test                      # offline, no credentials
 
 A documentation-only PR skips the Python jobs; [`scripts/ci_scope.py`](scripts/ci_scope.py) says which files count. To reproduce the coverage gate: `make test PYTEST_ARGS="--cov=esperanto --cov-fail-under=79"`. Tests that download Hugging Face weights run apart: `uv run pytest tests/providers -m hf_model`.
 
+## Changelog
+
+The changelog entry is a new file in [`changelog.d/`](changelog.d/README.md), not an edit to `CHANGELOG.md`: `changelog.d/+<branch>.<type>.md`, where `<type>` is `added`, `changed`, `deprecated`, `removed`, `fixed` or `security`. It holds the entry's text, with the issue number at the end. Only the release PR changes `CHANGELOG.md`, with `make changelog`. `make changelog-draft` previews the next section.
+
+The **Changelog** check fails a PR with no fragment or one that edits `CHANGELOG.md`. A maintainer applies `skip-changelog` when users will not notice the change, or to correct an old entry.
+
 ## New provider
 
 You may not need a PR: `AIFactory.register_openai_compatible_profile()` adds any OpenAI-compatible endpoint in your own code ([how](docs/providers/openai-compatible.md)).
