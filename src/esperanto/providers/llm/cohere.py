@@ -5,6 +5,7 @@ import logging
 import os
 import time
 import uuid
+import warnings
 from dataclasses import dataclass
 from typing import (
     TYPE_CHECKING,
@@ -703,5 +704,20 @@ class CohereLanguageModel(LanguageModel):
                 kwargs["base_url"] = base_url
 
         kwargs["timeout_seconds"] = self._get_timeout()
+
+        # D-021 asks for the streaming option to reach the LangChain model, but
+        # langchain-cohere 0.6.0 mangles sync tool calls when it streams: one
+        # add(a=1) comes back as three calls, one of them with an empty name,
+        # and usage_metadata is None. The same code serves sync .stream(), so
+        # leave the option out until a release carries the upstream fix, and
+        # say so rather than dropping it in silence.
+        if self._langchain_streaming():
+            warnings.warn(
+                "Cohere: streaming is not forwarded to LangChain yet, because "
+                "langchain-cohere breaks sync tool calls when it streams. "
+                "invoke() will make a normal call instead of streaming.",
+                UserWarning,
+                stacklevel=2,
+            )
 
         return ChatCohere(**kwargs)  # type: ignore[arg-type]
