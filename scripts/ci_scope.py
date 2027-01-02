@@ -13,7 +13,7 @@ def is_documentation(path: str) -> bool:
     if path == ".maintainer/profile.toml":
         return True
     return file.suffix == ".md" and (
-        len(file.parts) == 1 or file.parts[0] in {"docs", "decisions", ".maintainer"}
+        len(file.parts) == 1 or file.parts[0] in {"docs", "decisions", ".maintainer", "changelog.d"}
     )
 
 

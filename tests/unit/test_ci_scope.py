@@ -17,6 +17,9 @@ from scripts.ci_scope import docs_only, is_documentation
         "CLAUDE.md",
         ".maintainer/profile.toml",
         ".maintainer/release/runbook.md",
+        "changelog.d/+fix-vertex-quota.fixed.md",
+        "changelog.d/_template.md",
+        "changelog.d/README.md",
     ],
 )
 def test_documentation(path):
@@ -35,6 +38,9 @@ def test_documentation(path):
         "Makefile",
         "docs/example.py",
         "unknown/file.md",
+        "changelog.d/notes.txt",
+        ".github/workflows/changelog.yml",
+        "scripts/changelog_check.py",
     ],
 )
 def test_full_checks(path):

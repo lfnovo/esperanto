@@ -1,0 +1,30 @@
+name: Changelog
+
+# Every PR users can notice adds a fragment in changelog.d/; see changelog.d/README.md.
+# labeled/unlabeled re-run the check when a maintainer applies skip-changelog.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    branches: [ main, 'feat/*' ]
+
+permissions:
+  contents: read
+
+jobs:
+  fragment:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Check the changelog fragment
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: uv run --locked --only-group changelog python scripts/changelog_check.py --base "origin/$BASE_REF"
