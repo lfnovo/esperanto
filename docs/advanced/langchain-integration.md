@@ -304,12 +304,18 @@ for chunk in langchain_model.stream("Tell me a story"):
 
 Chains stream too: `chain.stream({...})` yields the parsed output as it arrives.
 
-On OpenAI and Azure OpenAI, the stream includes token usage in `usage_metadata`. Some OpenAI-compatible endpoints, such as xAI and MiniMax, send it only on request, and others reject the option, so Esperanto does not set it there. To ask for it:
+On OpenAI, Azure OpenAI, xAI, and MiniMax, the stream includes token usage in `usage_metadata`. `openai-compatible` with a custom URL and other OpenAI-compatible profiles leave it off by default because some endpoints reject the option. To opt in for a single converted model or a user-registered profile:
 
 ```python
-langchain_model = AIFactory.create_language("xai", "grok-4.5").to_langchain()
+langchain_model = AIFactory.create_language(
+    "openai-compatible",
+    "my-model",
+    config={"base_url": "http://localhost:1234/v1"},
+).to_langchain()
 langchain_model.stream_usage = True
 ```
+
+Or set `supports_stream_usage=True` when registering an `OpenAICompatibleProfile`.
 
 ### Structured Output with LangChain
 

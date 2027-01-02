@@ -44,6 +44,7 @@ class TestOpenAICompatibleProfile:
         )
         assert profile.base_url_env is None
         assert profile.supports_response_format is True
+        assert profile.supports_stream_usage is False
         assert profile.model_prefix_filter is None
         assert profile.owned_by is None
         assert profile.display_name is None
@@ -66,6 +67,7 @@ class TestProfileRegistry:
         profile = get_profile("deepseek")
         assert profile is not None
         assert profile.name == "deepseek"
+        assert profile.supports_stream_usage is False
         assert profile.base_url == "https://api.deepseek.com/v1"
         assert profile.api_key_env == "DEEPSEEK_API_KEY"
         assert profile.default_model_for("language") == "deepseek-chat"
@@ -84,7 +86,11 @@ class TestProfileRegistry:
         profile = get_profile("xai")
         assert profile is not None
         assert profile.supports_response_format is False
+        assert profile.supports_stream_usage is True
         assert profile.model_prefix_filter == "grok"
+        minimax = get_profile("minimax")
+        assert minimax is not None
+        assert minimax.supports_stream_usage is True
 
     def test_get_dashscope_profile(self):
         profile = get_profile("dashscope")

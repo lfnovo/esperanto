@@ -85,6 +85,9 @@ class OpenAICompatibleProfile:
     max_embed_batch_size: Optional[int] = None
     """Maximum texts per embedding request; None uses the adapter default."""
 
+    supports_stream_usage: bool = False
+    """Whether the endpoint accepts stream_options.include_usage in LangChain streaming."""
+
     def __post_init__(self) -> None:
         ceiling = self.max_embed_batch_size
         if ceiling is not None and (
@@ -155,6 +158,7 @@ BUILTIN_PROFILES: Dict[str, OpenAICompatibleProfile] = {
         model_prefix_filter="grok",
         owned_by="X.AI",
         display_name="XAI",
+        supports_stream_usage=True,
     ),
     "dashscope": OpenAICompatibleProfile(
         name="dashscope",
@@ -173,6 +177,7 @@ BUILTIN_PROFILES: Dict[str, OpenAICompatibleProfile] = {
         default_models={"language": "MiniMax-M3"},
         owned_by="MiniMax",
         display_name="MiniMax",
+        supports_stream_usage=True,
     ),
     "novita": OpenAICompatibleProfile(
         name="novita",
